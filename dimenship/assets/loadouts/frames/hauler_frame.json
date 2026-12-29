@@ -4,7 +4,7 @@
   "artwork": "hauler_frame.svg",
   "canvas": { "width": 1200, "height": 720 },
   "sockets": [
-    { "id": "tool", "anchor": { "x": 884, "y": 370 }, "box": { "x": 1150, "y": 500 } },
+    { "id": "tool", "anchor": { "x": 752, "y": 370 }, "box": { "x": 1150, "y": 500 } },
     { "id": "thruster", "anchor": { "x": 377, "y": 370 }, "box": { "x": 60, "y": 500 } },
     { "id": "power", "anchor": { "x": 553, "y": 377 }, "box": { "x": 60, "y": 150 } },
     { "id": "sensor", "anchor": { "x": 684, "y": 208 }, "box": { "x": 1150, "y": 150 } },

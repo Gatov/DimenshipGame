@@ -35,7 +35,7 @@ public sealed partial class SimulationEngine
             if (executor.SwitchOverRemaining == 0
                 && CurrentOf(executor) is { RunActive: true, RunAwaitingDeposit: false } task)
             {
-                inProgress.Add((task, RunCharge(executor, task, out _, out _)));
+                inProgress.Add((task, RunCharge(_resolve.Shape(executor, task.Job), task)));
             }
         }
 

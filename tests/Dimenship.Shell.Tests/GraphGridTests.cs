@@ -22,8 +22,25 @@ public class GraphGridTests
         var grid = GraphGrid.For(new[] { (0, 0, 1), (2, 3, 1) });
 
         Assert.That(grid.Rect(2, 3), Is.EqualTo(GraphGeometry.CellRect(2, 3)));
-        Assert.That(grid.ContentSize, Is.EqualTo(GraphGeometry.ContentSize(new[] { (0, 0), (2, 3) })));
+        Assert.That(grid.ContentSize, Is.EqualTo((756, 632)));
     }
+
+    [Test]
+    public void ContentSize_BoundsEveryCellFromTheOrigin()
+    {
+        var size = GraphGrid.For(new[] { (1, 1, 1), (2, 0, 1) }).ContentSize;
+
+        Assert.That(
+            size.W, Is.EqualTo(2 * GraphGeometry.StrideX + GraphGeometry.CellWidth),
+            "the widest cell is column 2, and its whole card must fit");
+        Assert.That(
+            size.H, Is.EqualTo(GraphGeometry.CellHeight + GraphGeometry.GutterY + GraphGeometry.CellHeight),
+            "the lowest cell is row 1");
+    }
+
+    [Test]
+    public void ContentSize_OfNothing_IsNothing() =>
+        Assert.That(GraphGrid.For(Array.Empty<(int, int, int)>()).ContentSize, Is.EqualTo((0, 0)));
 
     [Test]
     public void ASpanningCell_IsAsWideAsItsColumnsAndTheGuttersBetween() =>

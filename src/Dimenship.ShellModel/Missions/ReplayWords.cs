@@ -13,6 +13,10 @@ public static class ReplayWords
     public const string Waiting = "WAITING";
     public const string Holding = "HOLDING CARGO";
     public const string Idle = "IDLE";
+    public const string Fighting = "FIGHTING";
+    public const string Loading = "LOADING SCRAP";
+    public const string Down = "DOWN";
+    public const string Patrolling = "PATROLLING";
 
     /// <summary>The preparation and the flights out and home, drawn once across every lane.</summary>
     public const string Transit = "IN TRANSIT";
@@ -26,6 +30,9 @@ public static class ReplayWords
     /// <summary>That chip's tooltip.</summary>
     public const string NewerRulesTip = "The rules have changed since this trip flew. This is the trip as they fly it today.";
 
+    /// <summary>What a drone is called, by its number from 1, as the report calls it: <c>DRONE 3</c>.</summary>
+    public static string Drone(int number) => $"DRONE {number}";
+
     /// <summary>A kind of span, for the legend.</summary>
     public static string Of(LaneKind kind) => kind switch
     {
@@ -35,6 +42,10 @@ public static class ReplayWords
         LaneKind.Waiting => Waiting,
         LaneKind.Holding => Holding,
         LaneKind.Idle => Idle,
+        LaneKind.Fighting => Fighting,
+        LaneKind.Loading => Loading,
+        LaneKind.Down => Down,
+        LaneKind.Patrolling => Patrolling,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A kind of span with no word."),
     };
 

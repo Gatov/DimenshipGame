@@ -3,6 +3,7 @@ using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
+using Dimenship.Core.Trips;
 using Dimenship.ShellModel.Launch;
 using NUnit.Framework;
 

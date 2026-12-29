@@ -126,6 +126,38 @@ public sealed class BotProgramTests
         });
     }
 
+    /// <summary>What a fight adds to a bot's words (drone swarm spec, Decision 13), in the file and back.</summary>
+    [Test]
+    public void TheWordsOfAFighter()
+    {
+        const string written = """[{"name":"Go home","body":[{"if":"armour","compare":"<","percent":30,"then":[{"return":"craft"}]},{"if":"cannot_fire","then":[{"return":"craft"}]}]}]""";
+        var options = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        };
+
+        var read = ProgramJson.Read(
+            JsonSerializer.Deserialize<IReadOnlyList<RuleDto>>(written, options), (path, message) => Assert.Fail($"{path}: {message}"))!;
+
+        Assert.That(((Branch)read[0].Body[0]).If, Is.EqualTo(new ArmourIs(Comparison.LessThan, 30)));
+        Assert.That(((Branch)read[0].Body[1]).If, Is.EqualTo(new FactHolds(Fact.CannotFire)));
+        Assert.That(JsonSerializer.Serialize(ProgramJson.Write(read), options), Is.EqualTo(written));
+        Assert.That(Faults(ProgramFor.OfPurpose(new PurposeId("mining")), read), Is.Empty);
+        foreach (var type in new[] { FacilityType.Factory, FacilityType.MatterReactor, FacilityType.MissionDock })
+        {
+            Assert.That(Faults(type, read).Select(f => f.Path), Is.SupersetOf(new[] { "rules[0].body[0].if", "rules[0].body[1].if" }), type.ToString());
+        }
+    }
+
+    [TestCase(-1)]
+    [TestCase(101)]
+    public void AnArmourCondition_IsRefused_PastItsPercents(int percent)
+    {
+        var rules = new[] { new ProgramRule("Ask", new RuleStep[] { new Branch(new ArmourIs(Comparison.LessThan, percent), new RuleStep[] { new ExitProgram() }, null) }) };
+        Assert.That(Faults(ProgramFor.OfPurpose(new PurposeId("mining")), rules).Select(f => f.Path), Is.EqualTo(new[] { "rules[0].body[0].percent" }));
+    }
+
     [Test]
     public void AFillCondition_IsRefused_PastItsPercents_AndInTheWrongKindOfProgram()
     {
@@ -196,6 +228,8 @@ public sealed class BotProgramTests
 
         public int CargoPercentFull => 0;
 
-        public bool? StockCovers(ItemId item, int batches) => false;
+        public int ArmourPercent => 0;
+
+        public bool? StockCovers(ItemId item, int runs) => false;
     }
 }

@@ -34,7 +34,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   holoscreen through the Rift's trip and opens for the evidence bot's beat. The checkpoints are
   recorded on `campaign`, and from `06-evidence_bot` on they hold the flag. A malformed `unlock` is a collected loader error naming
   `strata[i].unlock`, and a site's `unlock: null` reads as absent. A flag is only a gate: nothing in
-  content says when it is recorded, which is the shell's (Gotchas, and `LawyerRequest`).
+  content says when it is recorded, which is the shell's (*Expeditions* in the kernel's notes, and `LawyerRequest`). **A purpose and a fitting that is no tool may
+  name a flag too** (drone swarm spec, Decision 20; `CheckUnlocks`), and the loader holds what waits together: some site waits for the
+  flag, or nothing could record it; a site of a purpose that waits names the same flag; and a basic set of a purpose that is open holds no
+  part that waits. A tool may name none, since it waits with its purpose, and a program has none to name. **Everything of a fight waits for
+  `lost_ship`, which nothing records yet**, so nothing of it shows in a campaign or the demo (`LockedFightTests`).
 - **A scenario may open with bare slots** (unfinished vessel spec, Decision 6),
   in any scenario and beside `basedOn`. `unfinished`
   (`{ material, prices, linesLeftUnbuilt, slots: [{ facility, supplyLine, history }] }`) names the
@@ -74,7 +78,13 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   flight's turning at most 3,600 ticks and the work limit at most 900, past which the drawn moment is no longer exact
   (`FieldRules`' constants). `purpose` is the work the site takes bots for: a purpose's id, or `""` for a site that takes no bot, never omitted, and refused empty
   at a field, which bots work. A field has exactly one yield, which names its item, and what its bots carry, cut and fly at
-  is worked out from their fittings (`BotReading`). The Rift's fields hold
+  is worked out from their fittings (`BotReading`). **A field may hold a `swarm`** (drone swarm spec, Decisions 1, 9 and 10;
+  `JsonContentSource.Swarm.cs`): `kind`, `program`, `distance`, `ring`, `fewest`, `most`, `near`, `far`, `sprintTicks`, `scrapKind`,
+  `loadsPerTick` and `drone` (`acceleration`, `weapon`, `strength`, `scrap`), each required. Such a field may leave out all ten numbers of its rocks, from `kind` to `stand`, and then
+  yields a quantity of 0; one of them given asks for the rest. Its drones stand inside the ring and the ring stops short of the
+  craft, there are at most 32, and every tool for the site's purpose is a weapon.
+  **Every fitting a bot sent there may carry has a `strength`**, which is asked of nothing else. Where a drone
+  leaves scrap the site's one yield is the Scrap item, whether or not it has rocks, and its purpose targets the `scrapKind`. Shipped, the `lost_ship` has one and no rocks, and every number of it is a placeholder. The Rift's fields hold
   at least 16,000 kg, twice the craft hold, so a trip ends when the hold is full
   and never by running out of rocks. A `mission_dock` archetype requires a positive `craftHold` (the most its
   craft brings back, and where a field trip stops) and no other archetype may carry one. **A `mission_dock` likewise requires a positive `craftBays`** (launch holoscreen spec step B: how
@@ -86,7 +96,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - **The kinds of thing a bot can target are content** (`catalog/targets.json`, target picker spec, Decision 2). Each
   kind has an id, a label and `properties`, each a `number` with a `unit` (`kg` or `m`, milli-units, or `count`) or a
   `tag` with its `values` and no unit. `distance` and `locks` are the engine's for every kind and a kind declaring either
-  is refused. A purpose lists the kinds its programs may target in its `targets`; an unknown kind is refused. Only `rock` ships, with its `load`.
+  is refused. A purpose lists the kinds its programs may target in its `targets`; an unknown kind is refused. Shipped are `rock`, with its `load`, and the fight's `enemy` and `scrap`.
 - **Frames, fittings and purposes are content** (bot equipment spec, `2026-12-25-bot-equipment-and-robotics-design.md`,
   Decisions 1 and 3; the loader's half is `JsonContentSource.Bots.cs`). A bot's item requires a `frame`, refused on anything else:
   its letter, volume, mass, power, cost, work, energy and `sockets`, each a `name` and a `kind`, at most one tool and one thruster.
@@ -94,10 +104,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   no fitting is an item. `catalog/purposes.json` holds the work a tool is for: its letter, its `targets` (required, may be empty)
   and at least one basic set, at most one a frame, held to `BotBuilds.Fault` as a player's build is. A cost is in items that weigh
   something and are no bot, and a catalog with fittings needs a Scrap item. Caps are `BotPartLimits`' and
-  `FieldRules.LongestTicks`, so no sum of a reading wraps. **A tool whose purpose has targets cuts at least 1**, or its bot would stand at a rock to the work
+  `FieldRules.LongestTicks`, so no sum of a reading wraps. **A tool whose purpose has targets cuts at least 1 or is a `weapon`** (`bestRange`, the distance its bot circles at, `farRange`, `damage`, `fireTicks` and `turnSpeed`, in millionths of a radian a tick), or its bot would stand at a rock to the work
   limit, and **no thruster may fly a frame, bare but for itself, past `FieldRules.LongestDistance`** a tick squared, which is as far as `Flight`'s sums hold. A catalog with no bots leaves both files' lists empty. **What a
   bot can do is read from these and nowhere else**: an item's `mining`, `letters` and `targets` are refused as unknown fields, and so is a schematic that makes or takes a bot. Shipped: two frames
-  (`hauler`, `surveyor`), three thrusters, three power fittings, a laser and a camera; nothing fits a `sensor` or a `defense` socket yet.
+  (`hauler`, `surveyor`), three thrusters, three power fittings, a laser, a camera, two weapons and an armour plate; nothing fits a `sensor` socket yet.
 - **The hangar and the bot tier are content** (launch holoscreen spec, Decisions 1 and 2). `storages.json`
   ships a `hangar` archetype (`capacityPermille` 30: six bots, the arithmetic is in its notes), the
   default vessel a placed `hangar` node under the Launch Pads and between them (one for the vessel, not
@@ -122,25 +132,28 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   field: the player may eject any item in storage (room programs spec, Decision 5), so content marks none. A
   bulkhead is one factory run of 800 kg of Basic Metals and four Components.
   `hangar_link`'s `standingPowerDraw` is 100 and the vessel's energy
-  capacity stays 10,000: the power budget is the owner's balance knob, and a new line does not move it.
+  capacity did not move for it: the power budget is the owner's balance knob, and a new line does not move it.
 - **A scenario may open with bots** (`bots`; bot equipment spec, Decision 1): each names its `hangar`, its `frame`, and either a `purpose`, whose basic set it takes, or
   its own `fittings`, never both. A bot in a storage's `initial` is refused, since stock says nothing of what is fitted, and so is anything else in a hangar's.
 - `catalog/programs.json` holds the **programs** (`2026-12-18-facility-programs-design.md`), read into
-  `ContentCatalog.Programs` in file order as `FacilityProgram` trees (`src/Dimenship.Core/Programs/`). Each is `for`
+  `ContentCatalog.Programs` in file order as `FacilityProgram` trees (`src/Dimenship.Core/Programs/`). An optional
+  `swarmPrograms` beside them, by the same rules and with no id of theirs, is what swarms run (`ContentCatalog.SwarmPrograms`):
+  every list the player reads is built from `Programs`, so none has to leave one out. Each is `for`
   one kind of facility (`factory`, `matter_reactor` or `mission_dock`) or the purpose of a bot's tool, by its id
   (`mining`), and **the first for a kind is what that kind starts on** (for a purpose, what a new bot of it starts on until
   the player sets another). A bot's actions are `target` and `return` (`craft`), and its conditions `no_target`,
-  `carries_cargo`, `at_craft` and `cargo_fill` (`compare` and `percent`, of what the bot can carry), and no other. A pad's
+  `carries_cargo`, `at_craft`, `cannot_fire`, `cargo_fill` (`compare` and `percent`, of what the bot can carry) and `armour` (the same two, of
+  what it left with), and no other. A pad's
   are `stock`, `storage_fill` (both Resource Storage, as for every facility) and `carries_cargo`, which asks its own hold. A program is `rules`, which may be empty for any kind; a rule is a
   `name` (1 to 24 plain characters, unique in any case) and a `body` of steps, with no kind: what a rule may hold is
   the program's type's (`unload` for a pad alone), and the rules run top to bottom, a later action overwriting an
   earlier one (`2026-12-21-named-rules-design.md`). A rule written with `"rule"` is refused at that field. A step is exactly one verb: `if` (a condition, `then` and optionally `else`), `exit` (`here`; nothing may follow it
   in its list, nor any rule a rule holding it directly),
-  `job` (`product` with an `item`, or `ordered_work`; `size` is `batches` or `up_to_need` with `batches`, or `all`,
-  queued work's alone), `load` (`job_needs`, or `item` naming one) or `unload` (`this`). The conditions are `no_job`,
+  `job` (`product` with an `item`, or `ordered_work`; `size` is `exactly` or `up_to_need`, with
+  `fullRuns` or `amount` in milli-units, or `all`; `all` is queued work's alone, and queued work takes no `amount`), `load` (`job_needs`, or `item` naming one) or `unload` (`this`). The conditions are `no_job`,
   `ordered_work` (the player reads `queued work`), `job_needs_material`, `job_lacks_material` (what is set aside for the job is
   less than one run of it), `job_is_ordered_work`, `need` and `stock` (an `item`, `compare` and `amount` in
-  milli-units), `stock_for` (an `item` and `batches`) and `storage_fill` (`compare` and `percent`). Any other word, one
+  milli-units), `stock_for` (an `item` and `runs`) and `storage_fill` (`compare` and `percent`). Any other word, one
   a program of that type has no meaning for, and a product or source the kind has no recipe for are collected errors
   naming their path (`programs[0].rules[0].body[0].then[0].job`); `ProgramCheck` is the one judge, for content, saves
   and the player's commands. The text is printed from the tree by `RuleText` and run from it by `RuleRunner`, which
@@ -155,6 +168,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the campaign's DIRECTIVE 9 has the player write it. The evidence bot's mission is pre-coded
   (`DemoTimelines.DayBehind` in the shell model) and none of these. A scenario authors no tasks: `initialTasks` is refused
   as an unknown field, and only `initialTransfers` (standing hauls) remain.
+- **A recipe is one lot's, the least of the product made at once** (`docs/superpowers/specs/2026-12-27-batch-size-from-energy-design.md`, Decision 2): its `output`, what that
+  takes and its `energy`. How much a run makes is worked out from the machine's `runEnergy` and is stated nowhere, so a recipe rewritten for a bigger lot changes the
+  least a player can make and not the price. `runTicks` and `runEnergy` are required on every archetype but a dock, which may have neither. A product
+  counted in pieces has a lot of whole pieces, or it is refused by path.
 - Each JSON file carries a `notes` field explaining its own conventions — read it before editing.
 - The test project copies the shipped tree beside the test binary, so the fidelity test reads the
   same files the game will. Every other loader test builds its tree in memory.
@@ -176,11 +193,14 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `hangar`, are refused when the narrow card's column lies outside the span, because the shell joins
   those two by a straight stub and the stub would miss. Two rows apart is not held. So a facility
   added at a new column fails the load until both spans are lengthened, which is the reminder.
-- **A scenario's `computing` is the vessel's computer, and the kernel never reads it** (optional; a vessel field, so
-  refused beside `basedOn`): `column`, `row` and `badge` as any card's, with no `span`, and `compute` and `powerDraw`,
-  both required, whole and positive, in milli-units. Its cell is held to the "both sit at" rule. `powerDraw` is shown
-  and not drawn: a real draw is a sink in `sinks`, and the figure leaves the entry the day one is named
-  (`docs/superpowers/specs/2026-12-26-central-computing-card-design.md`, Decisions 2 and 3).
+- **`catalog/computers.json` holds the computers** (`docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md`, Decision 2): `capacity`, `perProgramStep`,
+  `simulation` and `research` in thousandths of a micro-core, and `powerDraw` and `powerPerCore`, the draw to be on and for each whole micro-core in use.
+  The first one's capacity follows a rule (Decision 8) that `ComputerSizeTests` holds, and its message says which capacities are allowed.
+- **A scenario's `computing` is the vessel's computer** (optional; a vessel field, so refused beside `basedOn`): `column`, `row` and `badge` as any
+  card's, with no `span`, and `model`, a computer's id. Its cell is held to the "both sit at" rule. The loader counts a full computer's draw in its check
+  that what stands fits `energyCapacity`.
+- **`coresStanding` and `coresWorking` are required on every facility**: what it uses once built, and what it adds at work. `coresWorking` is 0 on a mission dock, which is never at work,
+  and above 0 on all else.
 - Adding an item, facility, schematic or scenario means editing JSON in `dimenship/content/`, not
   C#. The vessel is content; there is no longer a hand-written `WorldDefinition` to construct one
   from.

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
@@ -24,6 +25,7 @@ public sealed partial class StatusBar : HBoxContainer
 {
     private readonly SimulationDriver _driver;
     private readonly ShellActions _actions;
+    private readonly Func<bool> _verbose;
 
     private Label _time = null!;
     private IconSlot _stateIcon = null!;
@@ -35,17 +37,18 @@ public sealed partial class StatusBar : HBoxContainer
     private Label _stratum = null!;
     private IconSlot _alertIcon = null!;
     private Button _attention = null!;
-    private readonly System.Collections.Generic.List<Button> _speedButtons = new();
+    private readonly List<Button> _speedButtons = new();
 
     /// <summary>Which face the transport button is currently wearing. <see cref="Refresh"/> runs
     /// every frame, and swapping a texture it is already showing is work for nothing.</summary>
     private bool? _offeringPlay;
 
-    /// <summary>The snapshot <see cref="_items"/> was read from. Reference inequality is the change
-    /// test, as in <see cref="ShellRoot"/>: the summary is recounted per snapshot, not per frame.</summary>
-    private WorldSnapshot? _countedSnapshot;
+    /// <summary>The snapshot and the fault the clock, the health and the summary were last drawn from. Reference
+    /// inequality is the change test, as in <see cref="ShellRoot"/>: they are drawn per snapshot, not per frame.</summary>
+    private WorldSnapshot? _shownSnapshot;
+    private string? _shownFault;
 
-    private System.Collections.Generic.List<AttentionItem> _items = new();
+    private List<AttentionItem> _items = new();
 
     /// <summary>Which item the next press opens. Pressing again walks the list, so a second
     /// problem is one press away rather than behind a search of the graph.</summary>
@@ -56,14 +59,12 @@ public sealed partial class StatusBar : HBoxContainer
     /// frame: the tick count and the stratum's code are the developer's readings and show only then.
     /// The clock beside them is the player's and always shows.
     /// </param>
-    public StatusBar(SimulationDriver driver, ShellActions actions, System.Func<bool> verbose)
+    public StatusBar(SimulationDriver driver, ShellActions actions, Func<bool> verbose)
     {
         _driver = driver;
         _actions = actions;
         _verbose = verbose;
     }
-
-    private readonly System.Func<bool> _verbose;
 
     public override void _Ready()
     {
@@ -73,13 +74,12 @@ public sealed partial class StatusBar : HBoxContainer
         _time = AddLabel("RUNNING ×1");
         _time.AddThemeColorOverride("font_color", ShellPalette.TextPrimary);
 
-        _playPause = AddIconButton("control", "pause", _driver.TogglePause);
-        _step = AddIconButton("control", "step", _driver.Step);
+        _playPause = AddIconButton("pause", _driver.TogglePause);
+        _step = AddIconButton("step", _driver.Step);
 
         foreach (var speed in SimulationDriver.Speeds.Skip(1))
         {
-            var captured = speed;
-            _speedButtons.Add(AddButton($"×{speed}", () => _driver.SetSpeed(captured)));
+            _speedButtons.Add(AddButton($"×{speed}", () => _driver.SetSpeed(speed)));
         }
 
         AddChild(new IconSlot("status", "time", IconSlot.RowSize, ShellPalette.TextDim));
@@ -115,12 +115,8 @@ public sealed partial class StatusBar : HBoxContainer
 
     public override void _Process(double delta) => Refresh();
 
-    public void Refresh()
+    private void Refresh()
     {
-        var snapshot = _driver.Snapshot;
-
-        _clock.Text = Units.FormatSimTime(snapshot.Tick);
-        _tick.Text = $"tick {snapshot.Tick}";
         _tick.Visible = _stratum.Visible = _verbose();
         _time.Text = _driver.IsPaused ? "PAUSED" : $"RUNNING ×{_driver.Speed}";
 
@@ -141,13 +137,22 @@ public sealed partial class StatusBar : HBoxContainer
             _speedButtons[i].Disabled = _driver.Speed == SimulationDriver.Speeds[i + 1];
         }
 
-        if (!ReferenceEquals(snapshot, _countedSnapshot))
+        // The rest changes only with the snapshot or the driver's fault, which is asked beside it because a tick that
+        // throws may leave the snapshot as it was.
+        var snapshot = _driver.Snapshot;
+        if (ReferenceEquals(snapshot, _shownSnapshot) && _driver.FaultMessage == _shownFault)
         {
-            _countedSnapshot = snapshot;
-            _items = Attention(snapshot);
+            return;
         }
 
-        var blocked = _items.Count(i => i.Kind == AttentionKind.Blocked);
+        _shownSnapshot = snapshot;
+        _shownFault = _driver.FaultMessage;
+
+        _clock.Text = Units.FormatSimTime(snapshot.Tick);
+        _tick.Text = $"tick {snapshot.Tick}";
+
+        _items = Attention(snapshot);
+        var blocked = _items.Count(i => i.Blocked);
         var anyFault = _items.Any(i => i.Fault);
 
         _alertIcon.Visible = _items.Count > 0;
@@ -155,13 +160,13 @@ public sealed partial class StatusBar : HBoxContainer
         if (_items.Count > 0)
         {
             var colour = anyFault ? ShellPalette.StateFault : ShellPalette.StateWarn;
-            _attention.Text = Summary(_items);
-            _attention.TooltipText = $"OPEN {_items[_cursor % _items.Count].Name}";
+            _attention.Text = Summary(blocked, _items.Count - blocked);
+            NameNextItem();
             _attention.AddThemeColorOverride("font_color", colour);
             _alertIcon.SetTint(colour);
         }
 
-        if (_driver.FaultMessage is { } message)
+        if (_shownFault is { } message)
         {
             SetHealth(message, "blocked", ShellPalette.StateFault);
         }
@@ -202,9 +207,9 @@ public sealed partial class StatusBar : HBoxContainer
     /// than counted a second time beside it.
     /// </para>
     /// </summary>
-    private static System.Collections.Generic.List<AttentionItem> Attention(WorldSnapshot snapshot)
+    private static List<AttentionItem> Attention(WorldSnapshot snapshot)
     {
-        var items = new System.Collections.Generic.List<AttentionItem>();
+        var items = new List<AttentionItem>();
 
         foreach (var executor in snapshot.Executors)
         {
@@ -212,7 +217,7 @@ public sealed partial class StatusBar : HBoxContainer
             {
                 items.Add(new AttentionItem(
                     executor.Label.ToUpperInvariant(),
-                    AttentionKind.Blocked,
+                    Blocked: true,
                     Fault: true,
                     new GraphSelection(GraphNodeKind.Executor, executor.Id.Value)));
             }
@@ -224,7 +229,7 @@ public sealed partial class StatusBar : HBoxContainer
             {
                 items.Add(new AttentionItem(
                     line.Label.ToUpperInvariant(),
-                    AttentionKind.Blocked,
+                    Blocked: true,
                     Fault: true,
                     new GraphSelection(GraphNodeKind.Transport, line.Id.Value)));
             }
@@ -239,7 +244,7 @@ public sealed partial class StatusBar : HBoxContainer
 
             items.Add(new AttentionItem(
                 "ALERT",
-                AttentionKind.Alert,
+                Blocked: false,
                 Fault: alert.Severity == AlertSeverity.Critical,
                 Selection: null));
         }
@@ -261,6 +266,7 @@ public sealed partial class StatusBar : HBoxContainer
 
         var item = _items[_cursor % _items.Count];
         _cursor = (_cursor + 1) % _items.Count;
+        NameNextItem();
 
         if (item.Selection is { } selection)
         {
@@ -270,48 +276,34 @@ public sealed partial class StatusBar : HBoxContainer
         }
     }
 
-    /// <summary>"2 BLOCKED · 1 ALERT": one count per kind present, in the kind's order.</summary>
-    private static string Summary(System.Collections.Generic.IReadOnlyList<AttentionItem> items)
-    {
-        var parts = new System.Collections.Generic.List<string>(2);
-        foreach (var kind in new[] { AttentionKind.Blocked, AttentionKind.Alert })
-        {
-            var count = items.Count(i => i.Kind == kind);
-            if (count == 0)
-            {
-                continue;
-            }
+    /// <summary>The tooltip names what the next press opens, so it follows the cursor as well as the list.</summary>
+    private void NameNextItem() => _attention.TooltipText = $"OPEN {_items[_cursor % _items.Count].Name}";
 
-            parts.Add(kind switch
-            {
-                AttentionKind.Blocked => $"{count} BLOCKED",
-                _ => $"{count} ALERT{(count == 1 ? "" : "S")}",
-            });
+    /// <summary>"2 BLOCKED · 1 ALERT": one count per kind present.</summary>
+    private static string Summary(int blocked, int alerts)
+    {
+        var parts = new List<string>(2);
+        if (blocked > 0)
+        {
+            parts.Add($"{blocked} BLOCKED");
+        }
+
+        if (alerts > 0)
+        {
+            parts.Add($"{alerts} ALERT{(alerts == 1 ? "" : "S")}");
         }
 
         return string.Join(" · ", parts);
     }
 
-    /// <summary>What an attention item is, for the summary's wording. <see cref="AttentionItem.Fault"/>
-    /// carries the colour separately, because a kernel alert's severity is its own.</summary>
-    private enum AttentionKind
-    {
-        Blocked,
-        Alert,
-    }
-
-    /// <summary>One thing the attention summary can open: a graph selection, or nothing.</summary>
-    private readonly record struct AttentionItem(
-        string Name, AttentionKind Kind, bool Fault, GraphSelection? Selection);
+    /// <summary>One thing the attention summary can open: a graph selection, or nothing. What is not blocked is a kernel
+    /// alert. <see cref="Fault"/> carries the colour separately, because an alert's severity is its own.</summary>
+    private readonly record struct AttentionItem(string Name, bool Blocked, bool Fault, GraphSelection? Selection);
 
     private Label AddLabel(string text)
     {
-        var label = new Label
-        {
-            Text = text,
-            VerticalAlignment = VerticalAlignment.Center,
-            ThemeTypeVariation = ShellTheme.Caption,
-        };
+        var label = ShellTheme.Text(text, ShellTheme.Caption);
+        label.VerticalAlignment = VerticalAlignment.Center;
         AddChild(label);
         return label;
     }
@@ -331,7 +323,7 @@ public sealed partial class StatusBar : HBoxContainer
         return label;
     }
 
-    private Button AddButton(string text, System.Action onPressed)
+    private Button AddButton(string text, Action onPressed)
     {
         var button = new Button { Text = text };
         button.Pressed += onPressed;
@@ -344,15 +336,11 @@ public sealed partial class StatusBar : HBoxContainer
     /// together in a fixed order and are the only icon-only controls in the shell, which is what
     /// makes them readable without labels; anything else on the bar keeps its text.
     /// </summary>
-    private Button AddIconButton(string domain, string name, System.Action onPressed)
+    private Button AddIconButton(string name, Action onPressed)
     {
-        var button = new Button
-        {
-            Icon = IconSlot.Load(domain, name),
-            TooltipText = name.ToUpperInvariant(),
-        };
-        button.Pressed += onPressed;
-        AddChild(button);
+        var button = AddButton(string.Empty, onPressed);
+        button.Icon = IconSlot.Load("control", name);
+        button.TooltipText = name.ToUpperInvariant();
         return button;
     }
 }

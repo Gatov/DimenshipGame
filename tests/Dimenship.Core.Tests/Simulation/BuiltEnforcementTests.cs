@@ -33,7 +33,7 @@ public class BuiltEnforcementTests
             .Item(Alloy, holdCapacity: 100)
             .Storage(Buffer, 100, new ItemAmount(Ore, 50))
             .Schematic(Smelt, new ItemAmount(Alloy, 2), FacilityType.MatterReactor,
-                energy: 1_000, effort: 100, inputs: new ItemAmount(Ore, 10))
+                energy: 1_000, inputs: new ItemAmount(Ore, 10))
             .Producer(Smelter, FacilityType.MatterReactor, Smelt, standingDraw: 250,
                 storage: Buffer, builtAtStart: false, commandable: false)
             .Engine();

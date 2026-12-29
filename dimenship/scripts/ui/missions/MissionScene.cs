@@ -4,6 +4,7 @@ using System.Linq;
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
@@ -351,6 +352,10 @@ public sealed partial class MissionScene : Control
         AddChild(_station);
         AddChild(_bot.Rect);
 
+        // Over the craft, which its bots leave and come back to.
+        _fight = new FightLayer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        AddChild(_fight);
+
         _covert = new CovertStage { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         AddChild(_covert);
 
@@ -507,7 +512,7 @@ public sealed partial class MissionScene : Control
     public int? Picked { get; set; }
 
     /// <summary>The lane of the bot a viewer follows now (<see cref="StagePose.LaneOn"/>), or null before a moment is drawn.</summary>
-    public int? LaneOn => _pose?.LaneOn(Picked);
+    public int? LaneOn => FightLane ?? _pose?.LaneOn(Picked);
 
     /// <summary>The stretch a viewer should hold in view along x, wider than <see cref="Focus"/>, or null when the focus is all there is to follow.</summary>
     public (int From, int To)? InView => _covert.Visible ? _covert.InView : null;
@@ -524,6 +529,11 @@ public sealed partial class MissionScene : Control
             if (_covert.Visible && _covert.Bot is { } covert)
             {
                 return ((int)Math.Round(covert.X), (int)Math.Round(covert.Y));
+            }
+
+            if (FightFocus is { } flier)
+            {
+                return flier;
             }
 
             if (_pose?.FollowedOn(Picked) is { } bot)
@@ -922,6 +932,7 @@ public sealed partial class MissionScene : Control
         }
 
         _covert.Visible = false;
+        _fight.Visible = false;
         _ghost.Visible = false;
         _marks.Visible = false;
         _cargo.Visible = false;
@@ -990,6 +1001,8 @@ public sealed partial class MissionScene : Control
         _station.Size = Size;
         _covert.Position = Vector2.Zero;
         _covert.Size = Size;
+        _fight.Position = Vector2.Zero;
+        _fight.Size = Size;
         _ghost.Position = Vector2.Zero;
         _ghost.Size = Size;
         _rocks.Position = Vector2.Zero;
@@ -1194,6 +1207,7 @@ public sealed partial class MissionScene : Control
             }
         }
 
+        PlaceFight();
         Read();
     }
 

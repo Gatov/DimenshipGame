@@ -263,12 +263,28 @@ public sealed class WorldState
     /// </summary>
     public Bot Enrol(ContentCatalog catalog, BotDesign design, StorageId hangar)
     {
-        var purpose = BotReading.Of(catalog, design.Build).Purpose;
+        var purpose = BotReading.PurposeOf(catalog, design.Build);
         var frame = catalog.Item(design.Build.Frame)!.Frame!;
         return Bots.Enrol(
             design.Build, frame.Letter, purpose is { } letters ? catalog.Purpose(letters)!.Letter : null, hangar,
-            ProgramToKeep(catalog, design.Build, design.Program));
+            ProgramToKeep(catalog, design.Build, design.Program), WasLost);
     }
+
+    /// <summary>
+    /// Whether a bot's id was given out and the last trip it flew is a lost one, which is how a bot the caller found missing from the roster
+    /// was lost, since none has flown after that. Any other that is missing was dropped from a save. One that stayed aboard answers
+    /// yes too, and is home.
+    /// </summary>
+    internal bool FlewLastOnALostTrip(BotId bot) =>
+        bot.Value >= 1 && bot.Value <= Bots.NextBotId
+        && Missions.Missions.LastOrDefault(m => m.Bots.Contains(bot))?.Phase == MissionPhase.Lost;
+
+    /// <summary>
+    /// Whether a bot that is gone from the roster was called so on any lost trip it flew, one it stayed aboard for and came home from
+    /// included: that trip's report goes on saying the name.
+    /// </summary>
+    private bool WasLost(string name) => Missions.Missions.Any(
+        m => m.Phase == MissionPhase.Lost && m.Bots.Zip(m.Names).Any(b => BotDesignation.Same(b.Second, name) && Bots.Find(b.First) is null));
 
     /// <summary>
     /// The program a bot fitted so keeps, as it is enrolled and as it is refitted: <paramref name="wanted"/> while it still
@@ -276,7 +292,7 @@ public sealed class WorldState
     /// </summary>
     internal ProgramId? ProgramToKeep(ContentCatalog catalog, BotBuild build, ProgramId? wanted)
     {
-        var purpose = BotReading.Of(catalog, build).Purpose;
+        var purpose = BotReading.PurposeOf(catalog, build);
         return ProgramToKeep(purpose, wanted is { } named ? ProgramOf(catalog, named) : null, NewBotProgramOf(catalog, purpose));
     }
 

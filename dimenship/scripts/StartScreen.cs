@@ -17,7 +17,6 @@ public partial class StartScreen : Control
     private Label _versionLabel = null!;
     private PanelContainer _glass = null!;
     private VBoxContainer _column = null!;
-    private Button _campaignButton = null!;
     private Button _settingsButton = null!;
     private Button _quitButton = null!;
     private SettingsOverlay? _settings;
@@ -67,13 +66,13 @@ public partial class StartScreen : Control
 
     public override void _Ready()
     {
-        if (OS.GetCmdlineUserArgs().Contains(VerifyCheckpointsArgument))
+        var arguments = OS.GetCmdlineUserArgs();
+        if (arguments.Contains(VerifyCheckpointsArgument))
         {
             VerifyCheckpointsAndQuit();
             return;
         }
 
-        var arguments = OS.GetCmdlineUserArgs();
         if (Array.IndexOf(arguments, TripStills.Argument) is var at and >= 0 && at + 1 < arguments.Length)
         {
             AddChild(new TripStills(arguments[(at + 1)..]));
@@ -111,10 +110,10 @@ public partial class StartScreen : Control
         // follows. Built here and not in the scene: it is the director's one door, and
         // keeping it beside the code that reads it means the entry cannot be left in the scene with
         // nothing behind it.
-        _campaignButton = Command("Campaign");
-        _campaignButton.Name = "CampaignButton";
-        InsertBeforeSettings(_campaignButton);
-        _campaignButton.Pressed += OnCampaignPressed;
+        var campaign = Command("Campaign");
+        campaign.Name = "CampaignButton";
+        InsertBeforeSettings(campaign);
+        campaign.Pressed += OnCampaignPressed;
 
         var sandbox = Command(ShellContent.DefaultVessel.Label);
         InsertBeforeSettings(sandbox);
@@ -126,13 +125,12 @@ public partial class StartScreen : Control
         // Platforms where the OS owns app lifetime have no business showing a Quit button.
         _quitButton.Visible = OS.GetName() is not ("Android" or "iOS" or "Web");
 
-        _campaignButton.GrabFocus();
+        campaign.GrabFocus();
 
         StartReveal();
 
-        var userArgs = OS.GetCmdlineUserArgs();
-        var rehearsal = RehearsalArguments.Parse(userArgs);
-        if (rehearsal is not null || userArgs.Contains(PresenterArgument))
+        var rehearsal = RehearsalArguments.Parse(arguments);
+        if (rehearsal is not null || arguments.Contains(PresenterArgument))
         {
             DemoSession.BeginPresenting();
         }
@@ -308,9 +306,8 @@ public partial class StartScreen : Control
 
     private void InsertBeforeSettings(Button button)
     {
-        var column = _settingsButton.GetParent();
-        column.AddChild(button);
-        column.MoveChild(button, _settingsButton.GetIndex());
+        _column.AddChild(button);
+        _column.MoveChild(button, _settingsButton.GetIndex());
     }
 
     private void OnSandboxPressed()

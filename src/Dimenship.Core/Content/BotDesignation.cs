@@ -125,6 +125,9 @@ public static class BotDesignation
             ? string.Empty
             : string.Join(' ', name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
+    /// <summary>Whether a name is one a bot can have been left with: nothing wrong with it, and no space to mend.</summary>
+    public static bool IsKept(string name) => Check(name) == NameProblem.None && name == Tidy(name);
+
     /// <summary>
     /// What is wrong with a name the player typed, judged after <see cref="Tidy"/>, so a stray space is mended and not
     /// refused. A letter of any alphabet will do: the player's own language is not a strange character.

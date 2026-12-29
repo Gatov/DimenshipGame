@@ -35,8 +35,7 @@ public class ContentLoaderTests
               "id": "s{{i}}",
               "output": { "item": "alloy", "quantity": 1 },
               "inputs": [ { "item": "unobtanium_{{i}}", "quantity": 1 } ],
-              "effortPerRun": 100,
-              "energyPerRun": 0,
+              "energy": 1,
               "requiredFacilityType": "matter_reactor"
             }
             """));
@@ -74,13 +73,29 @@ public class ContentLoaderTests
         // Every number is an integer in milli-units, which is what lets the parser reject this
         // outright rather than rounding it somewhere nobody looks.
         var result = ContentTree.Valid()
-            .Edit(ContentTree.Schematics, "\"effortPerRun\": 1600", "\"effortPerRun\": 1600.5")
+            .Edit(ContentTree.Schematics, "\"energy\": 200", "\"energy\": 200.5")
             .Load();
 
         Assert.That(
             result.Errors.Any(e => e.File == ContentTree.Schematics),
             Is.True,
             string.Join("\n", Messages(result)));
+    }
+
+    /// <summary>Alloy counted in pieces, made a tenth of a piece at a time: half a piece in storage is a thing nothing can take.</summary>
+    [Test]
+    public void ACountedProduct_IsMadeInWholePieces_OrIsALoadError()
+    {
+        var counted = ContentTree.Valid().Edit(ContentTree.Items,
+            "\"label\": \"Alloy\", \"holdCapacity\": 500000, \"bot\": false, \"unit\": \"kg\"",
+            "\"label\": \"Alloy\", \"holdCapacity\": 500000, \"bot\": false, \"unit\": \"count\"");
+
+        var refused = counted.Load();
+        Assert.That(refused.Errors.Any(e => e.File == ContentTree.Schematics && e.Path == "schematics[0].output.quantity"), Is.True,
+            string.Join("\n", Messages(refused)));
+
+        var whole = counted.Edit(ContentTree.Schematics, "\"item\": \"alloy\", \"quantity\": 100 }", "\"item\": \"alloy\", \"quantity\": 1000 }").Load();
+        Assert.That(whole.Errors.Any(e => e.Path.EndsWith("output.quantity", StringComparison.Ordinal)), Is.False, string.Join("\n", Messages(whole)));
     }
 
     [Test]
@@ -141,18 +156,49 @@ public class ContentLoaderTests
             string.Join("\n", Messages(result)));
     }
 
-    [Test]
-    public void AFacilityThatDoesNoWorkPerTick_IsRejected()
+    /// <summary>A machine that makes anything has both numbers of its run: a full run is worked out from them, so neither may be made up.</summary>
+    [TestCase("\"runTicks\": 16,\n", "", "runTicks", TestName = "AMachineWithoutARunsTime_IsRejected")]
+    [TestCase("\"runEnergy\": 200,\n", "", "runEnergy", TestName = "AMachineWithoutARunsEnergy_IsRejected")]
+    [TestCase("\"runTicks\": 16,", "\"runTicks\": 0,", "runTicks", TestName = "ARunOfNoTime_IsRejected")]
+    [TestCase("\"runEnergy\": 200,", "\"runEnergy\": 0,", "runEnergy", TestName = "ARunOfNoEnergy_IsRejected")]
+    public void AMachine_HasAWholeRun(string find, string replace, string field)
     {
-        var result = ContentTree.Valid()
-            .Edit(ContentTree.Facilities, "\"workRatePerTick\": 100,\n      \"standingPowerDraw\": 150,\n      \"switchOverTicks\": 30,\n      \"bufferPermille\": 25,\n      \"commandable\": true,\n      \"constructionUnit\": null",
-                "\"workRatePerTick\": 0,\n      \"standingPowerDraw\": 150,\n      \"switchOverTicks\": 30,\n      \"bufferPermille\": 25,\n      \"commandable\": true,\n      \"constructionUnit\": null")
-            .Load();
+        var refinery = "\"type\": \"matter_reactor\",\n      ";
+        var result = ContentTree.Valid().Edit(ContentTree.Facilities, refinery + Lead(field) + find, refinery + Lead(field) + replace).Load();
+
+        Assert.That(result.Errors.Any(e => e.Path == $"facilities[0].{field}"), Is.True, string.Join("\n", Messages(result)));
+
+        static string Lead(string field) => field == "runTicks" ? "" : "\"runTicks\": 16,\n      ";
+    }
+
+    [TestCase("runTicks")]
+    [TestCase("runEnergy")]
+    public void ADockWithARun_IsRejected(string field)
+    {
+        var result = HangarLoaderTests.Tree()
+            .Edit(ContentTree.Facilities, "\"type\": \"mission_dock\",", $"\"type\": \"mission_dock\", \"{field}\": 8,").Load();
 
         Assert.That(
-            result.Errors.Any(e => e.Path == "facilities[0].workRatePerTick"),
-            Is.True,
+            result.Errors.Any(e => e.Path == $"facilities[0].{field}" && e.Message.Contains("makes nothing")), Is.True,
             string.Join("\n", Messages(result)));
+    }
+
+    [Test]
+    public void ARecipeThatTakesNoEnergy_IsRejected()
+    {
+        var result = ContentTree.Valid().Edit(ContentTree.Schematics, "\"energy\": 200", "\"energy\": 0").Load();
+
+        Assert.That(result.Errors.Any(e => e.Path == "schematics[0].energy"), Is.True, string.Join("\n", Messages(result)));
+    }
+
+    /// <summary>Work said what energy says, so a file that still writes it is told, rather than having it ignored.</summary>
+    [TestCase(ContentTree.Schematics, "\"energy\": 200", "\"energy\": 200, \"effortPerRun\": 1600")]
+    [TestCase(ContentTree.Facilities, "\"type\": \"extractor\",", "\"type\": \"extractor\", \"workRatePerTick\": 100,")]
+    public void Work_IsAFieldNobodyKnows(string file, string find, string replace)
+    {
+        var result = ContentTree.Valid().Edit(file, find, replace).Load();
+
+        Assert.That(result.Errors.Any(e => e.File == file), Is.True, string.Join("\n", Messages(result)));
     }
 
     [Test]
@@ -782,9 +828,7 @@ public class ContentLoaderTests
     [Test]
     public void ACraftHold_OnAMissionDock_Loads()
     {
-        var result = ContentTree.Valid()
-            .Edit(ContentTree.Facilities, "\"type\": \"extractor\",", "\"type\": \"mission_dock\", \"craftHold\": 100000, \"craftBays\": 2,")
-            .Load();
+        var result = ContentTree.WithDock(ContentTree.Valid(), "\"craftHold\": 100000, \"craftBays\": 2").Load();
 
         Assert.That(Messages(result), Is.Empty);
         Assert.That(result.Catalog!.Facility(new FacilityArchetypeId("collector"))!.CraftHold, Is.EqualTo(100000));
@@ -794,9 +838,7 @@ public class ContentLoaderTests
     [Test]
     public void AMissionDockWithoutACraftHold_IsRejected()
     {
-        var result = ContentTree.Valid()
-            .Edit(ContentTree.Facilities, "\"type\": \"extractor\",", "\"type\": \"mission_dock\", \"craftBays\": 2,")
-            .Load();
+        var result = ContentTree.WithDock(ContentTree.Valid(), "\"craftBays\": 2").Load();
 
         Assert.That(result.Errors.Any(e => e.File == ContentTree.Facilities && e.Path == "facilities[1].craftHold"), Is.True,
             string.Join("\n", Messages(result)));
@@ -816,9 +858,7 @@ public class ContentLoaderTests
     [Test]
     public void ADockWithoutCraftBays_IsRefused_NamingTheArchetype()
     {
-        var result = ContentTree.Valid()
-            .Edit(ContentTree.Facilities, "\"type\": \"extractor\",", "\"type\": \"mission_dock\", \"craftHold\": 100000,")
-            .Load();
+        var result = ContentTree.WithDock(ContentTree.Valid(), "\"craftHold\": 100000").Load();
 
         Assert.That(
             result.Errors.Any(e => e.File == ContentTree.Facilities && e.Path == "facilities[1].craftBays" && e.Message.Contains("required")),
@@ -841,9 +881,7 @@ public class ContentLoaderTests
     [Test]
     public void ACraftBaysOfZero_IsRefused()
     {
-        var result = ContentTree.Valid()
-            .Edit(ContentTree.Facilities, "\"type\": \"extractor\",", "\"type\": \"mission_dock\", \"craftHold\": 100000, \"craftBays\": 0,")
-            .Load();
+        var result = ContentTree.WithDock(ContentTree.Valid(), "\"craftHold\": 100000, \"craftBays\": 0").Load();
 
         Assert.That(result.Errors.Any(e => e.File == ContentTree.Facilities && e.Path == "facilities[1].craftBays"), Is.True,
             string.Join("\n", Messages(result)));

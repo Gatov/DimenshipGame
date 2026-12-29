@@ -5,6 +5,7 @@ using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Missions;
+using Dimenship.ShellModel.Robotics;
 using Dimenship.ShellModel.Story;
 
 namespace Dimenship.ShellModel.Demo;
@@ -142,7 +143,7 @@ public static class PublisherDemo
             new[] { "A mining trip needs a bot to do the mining. Have the factory make an extraction bot." },
             new[] { new Objective("An extraction bot is assembled", d => Assembled(d.Snapshot, Mining)) },
             "Open Robotics and press NEW BOT, then HAULER. Press AUTO FIT and choose Mining rocks, then press ASSEMBLE and CONFIRM ASSEMBLE.",
-            "loadouts/frames/hauler_frame.svg"),
+            BotArt.Picture(new ItemId("hauler"), new FittingId("mining_laser_mk1"))),
 
         Directive(3, "rift", "Send it to the Shallow Rift",
             new[]
@@ -184,7 +185,7 @@ public static class PublisherDemo
                 new Objective("An evidence bot is assembled", d => Assembled(d.Snapshot, Evidence)),
             },
             "Open Robotics and press NEW BOT, then SURVEYOR. Press the TOOL box and fit the High-Res Evidence Camera, then press ASSEMBLE and CONFIRM ASSEMBLE.",
-            "loadouts/frames/surveyor_frame.svg"),
+            BotArt.Picture(new ItemId("surveyor"), new FittingId("high_res_evidence_camera"))),
 
         Directive(6, "watch", "Watch the night again",
             new[] { "A stratum a day behind home still has the night Varn died to come. Send the evidence bot to watch the corridor outside his lab, and bring the craft home. The bot will hang there as one more ceiling light from 01:59 to 02:29." },
@@ -298,7 +299,7 @@ public static class PublisherDemo
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(snapshot);
-        return (draft is not null && BotReading.Of(catalog, draft.Build).Purpose == Evidence)
+        return (draft is not null && BotReading.PurposeOf(catalog, draft.Build) == Evidence)
             || BotOrder.UnderWay(snapshot, catalog, Evidence)
             || snapshot.Bots.Any(b => b.Purpose == Evidence);
     }

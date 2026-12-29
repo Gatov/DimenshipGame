@@ -45,26 +45,17 @@ public class DesignOrderTests
         Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
     }
 
-    private static void Until(SimulationEngine engine, Func<bool> reached)
-    {
-        for (var tick = 0; !reached(); tick++)
-        {
-            Assert.That(tick, Is.LessThan(5_000), $"fixture: never reached; Factory Alpha says {WaitLine(engine, FactoryA)}");
-            engine.Advance(1);
-        }
-    }
-
     /// <summary>The figures of the two bot recipes the designs replaced, read off them the day they went.</summary>
     [Test]
     public void TheTwoDesignsTheDemoBuilds_TakeTheMaterialTimeAndPowerTheirRecipesDid()
     {
         var miner = JobRecipe.Of(Shipped.Catalog, new Assemble(Design("mining", Hauler)));
         Assert.That(miner.Inputs, Is.EqualTo(new[] { new ItemAmount(BasicMetals, 300_000) }));
-        Assert.That((miner.EffortPerRun.Value, miner.EnergyPerRun.Value, miner.RequiredFacilityType), Is.EqualTo((1_600L, 4_800L, FacilityType.Factory)));
+        Assert.That((miner.Energy.Value, new MachineRun(8, 2_400).Of(miner).TicksOf(1), miner.RequiredFacilityType), Is.EqualTo((4_800L, 16L, FacilityType.Factory)));
 
         var camera = JobRecipe.Of(Shipped.Catalog, new Assemble(Design("evidence", Surveyor)));
         Assert.That(camera.Inputs, Is.EqualTo(new[] { new ItemAmount(BasicMetals, 65_000), new ItemAmount(TechnicalMaterials, 35_000) }));
-        Assert.That((camera.EffortPerRun.Value, camera.EnergyPerRun.Value, camera.RequiredFacilityType), Is.EqualTo((2_400L, 7_200L, FacilityType.Factory)));
+        Assert.That((camera.Energy.Value, new MachineRun(8, 2_400).Of(camera).TicksOf(1), camera.RequiredFacilityType), Is.EqualTo((7_200L, 24L, FacilityType.Factory)));
     }
 
     [Test]

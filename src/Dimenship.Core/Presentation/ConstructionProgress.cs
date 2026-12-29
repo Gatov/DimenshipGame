@@ -112,7 +112,7 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
     /// whose rooms let go of its batches and made no run reads queued again until a room calls for it, and
     /// a unit in transit that another delivery takes or the player ejects reads waiting.
     /// Blocked while a room on one of its jobs is stopped by something the player
-    /// must answer (material nobody is making, a full storage, no power), named by the postpone reason
+    /// must answer (material nobody is making, a full storage, no power, no micro-cores free), named by the postpone reason
     /// closest to it; producing while its jobs are under way; and once every job is made, in transit
     /// while the unit is moving to the slot (<see cref="OrderReading.Delivering"/>, the order list's
     /// DELIVERING), and waiting while none is in storage for it, as the order list's WAITING: NONE IN
@@ -140,7 +140,7 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
         }
 
         var working = snapshot.Executors
-            .Where(e => e.Room?.Job is { } job && order.Jobs.Any(j => j.Id == job && j.Made < j.Runs))
+            .Where(e => e.Room?.Job is { } job && order.Jobs.Any(j => j.Id == job && j.Made < j.Lots))
             .ToList();
         var rooms = working.Select(e => e.Room!).ToList();
         var blocked = rooms
@@ -154,7 +154,7 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
             return Read(ConstructionPhase.Blocked, PostponeReasons.RootCause(blocked));
         }
 
-        if (order.Jobs.All(j => j.Made >= j.Runs))
+        if (order.Jobs.All(j => j.Made >= j.Lots))
         {
             return Read(order.Delivering ? ConstructionPhase.InTransit : ConstructionPhase.Waiting);
         }
@@ -164,7 +164,7 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
         // QUEUED again after PRODUCING (fix round 2, item 2). A released order whose rooms let go of its
         // batches while it was held, with no run made, is not begun until a room calls for it again.
         var begun = order.Jobs.Any(j => j.Made > 0)
-            || working.Any(e => e.Room!.Wait is RoomWait.None or RoomWait.NoPower || e.Room.Kits > 0 || Called(snapshot, e, order));
+            || working.Any(e => e.Room!.Wait is RoomWait.None or RoomWait.NoPower || e.Room.Lots > 0 || Called(snapshot, e, order));
         return Read(begun ? ConstructionPhase.ProducingUnit : ConstructionPhase.Queued);
     }
 

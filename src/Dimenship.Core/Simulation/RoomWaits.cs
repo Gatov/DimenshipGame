@@ -101,9 +101,15 @@ internal sealed class RoomWaits(WorldState state, Resolver resolve, StorageMath 
         }
 
         // Only after a command: in a tick a run in hand always has another turn.
-        if (resolve.CurrentOf(room) is { RunActive: true } or { RunAwaitingDeposit: true })
+        if (resolve.CurrentOf(room) is { RunActive: true })
         {
             return Said(room);
+        }
+
+        // Only after a command, as above: in a tick a batch that has asked either starts or says so itself.
+        if (room.Batch is { AskedAtTick: not null })
+        {
+            return new(RoomWait.NoCores);
         }
 
         if (room.Batch is { } batch)

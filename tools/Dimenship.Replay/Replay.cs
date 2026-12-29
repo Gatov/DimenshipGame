@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Dimenship.Core.Content;
@@ -9,6 +8,7 @@ using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
+using static Dimenship.Replay.ReplayReport;
 
 namespace Dimenship.Replay;
 
@@ -168,47 +168,25 @@ public sealed record ReplayResult(
 /// </summary>
 public static class Replay
 {
-    public static ReplayResult Run(
-        ContentCatalog catalog, Scenario scenario, ReplayScript script, IController? controller = null)
+    public static ReplayResult Run(ContentCatalog catalog, ReplayScript script, IController? controller = null)
     {
         controller ??= new QueueOrder();
-        if (scenario.Id != script.Scenario)
-        {
-            throw new ArgumentException(
-                $"The script runs '{script.Scenario}', not '{scenario.Id}'.", nameof(scenario));
-        }
-
-        if (script.ReadyHull)
-        {
-            scenario = scenario.WithReadyHull();
-        }
-
-        if (script.Stock is { } stock)
-        {
-            scenario = scenario.WithHoldStock(stock);
-        }
-
+        var scenario = script.Stock is { } stock ? script.Scenario.WithHoldStock(stock) : script.Scenario;
         var engine = SimulationEngine.NewGame(catalog, scenario);
-        SetRooms(engine, script, catalog);
-        var run = new Accumulators(engine, catalog, script.BuildOrder);
-        var context = new ControllerContext(run, catalog, scenario, script.BuildOrder);
+        SetRooms(engine, script);
+        var run = new Accumulators(engine, script.BuildOrder);
+        var context = new ControllerContext(run, scenario, script.BuildOrder);
 
         for (var now = 0L; ; now++)
         {
-            foreach (var demand in script.Demands)
+            foreach (var demand in script.Demands.Where(d => d.Tick == now))
             {
-                if (demand.Tick == now)
-                {
-                    run.Apply(demand);
-                }
+                run.Apply(demand);
             }
 
-            foreach (var command in script.Commands)
+            foreach (var command in script.Commands.Where(c => c.Tick == now))
             {
-                if (command.Tick == now)
-                {
-                    run.Apply(command);
-                }
+                run.Apply(command);
             }
 
             controller.Decide(context);
@@ -240,9 +218,9 @@ public static class Replay
             script.Demands.Select(run.Outcome).ToList(),
             run.CommandOutcomes,
             run.Orders.Select(run.Outcome).ToList(),
-            run.ControllerCommandCounts(),
-            run.Stock(catalog),
-            run.Material(catalog),
+            run.ControllerCommands,
+            run.Stock(),
+            run.Material(),
             run.Space(),
             run.ChangeoverReadings(),
             run.Time(),
@@ -260,7 +238,7 @@ public static class Replay
     /// that takes that much queued work at a time. The parser has already checked both, so a refusal here is the
     /// harness's bug, and reporting it as a refusal would hide it.
     /// </summary>
-    private static void SetRooms(SimulationEngine engine, ReplayScript script, ContentCatalog catalog)
+    private static void SetRooms(SimulationEngine engine, ReplayScript script)
     {
         var copies = new Dictionary<ProgramId, ProgramId>();
         var held = new Dictionary<string, ProgramId>(StringComparer.Ordinal);
@@ -271,7 +249,7 @@ public static class Replay
                 continue;
             }
 
-            var program = script.Program is { } chosen && catalog.Program(chosen)!.For == executor.Type ? chosen : room.Program;
+            var program = script.Program is { } chosen && engine.Catalog.Program(chosen)!.For == executor.Type ? chosen : room.Program;
             if (script.Programs?.FirstOrDefault(p => p.Facility == executor.Id).Program is { } name)
             {
                 program = ScriptPrograms.Named(name) is { } written ? Held(name, written) : new ProgramId(name);
@@ -313,11 +291,11 @@ public static class Replay
         _ => throw new InvalidOperationException("A command was neither accepted nor refused."),
     };
 
-    /// <summary>The steps with every <c>job = next queued work</c> taking <paramref name="batches"/> at a time.</summary>
+    /// <summary>The steps with every <c>job = next queued work</c> taking <paramref name="batches"/> full runs at a time.</summary>
     private static IReadOnlyList<RuleStep> TakingOrdered(IReadOnlyList<RuleStep> steps, int batches) =>
         steps.Select(step => step switch
         {
-            TakeOrderedWork => new TakeOrderedWork(new JobSize(SizeKind.Batches, batches)),
+            TakeOrderedWork => new TakeOrderedWork(JobSize.FullRuns(batches)),
             Branch branch => branch with
             {
                 Then = TakingOrdered(branch.Then, batches),
@@ -329,37 +307,23 @@ public static class Replay
     /// <summary>The accumulators for one run. Dictionaries are lookups only; every list written out
     /// is rebuilt in declaration order from the catalog or the snapshot, or kept in the order it
     /// happened.</summary>
-    internal sealed class Accumulators
+    internal sealed class Accumulators(SimulationEngine engine, IReadOnlyList<ExecutorId> buildOrder)
     {
-        private readonly SimulationEngine _engine;
-        private readonly ContentCatalog _catalog;
         private readonly Dictionary<string, DemandState> _demands = new(StringComparer.Ordinal);
         private readonly Dictionary<OrderId, DemandState> _byOrder = new();
         private readonly Dictionary<ItemId, (long Sum, long Peak)> _material = new();
         private readonly Dictionary<StorageId, (long Sum, long Peak)> _space = new();
-        private readonly Dictionary<ExecutorId, long> _changeovers = new();
-        private readonly HashSet<ExecutorId> _switching = new();
-        private readonly Dictionary<ExecutorId, long[]> _time = new();
-        private readonly int _categories = Enum.GetValues<UtilizationCategory>().Length;
-        private readonly List<KnownOrder> _known = new();
-        private readonly List<(string Kind, int Accepted, int Refused)> _controllerCommands = new();
-        private readonly List<(ExecutorId Facility, long? Tick)> _built;
-        private long _seen;
+        private readonly Dictionary<ExecutorId, Tally> _tallies = engine.Snapshot.Executors.ToDictionary(e => e.Id, _ => new Tally());
+        private long _seen = engine.Snapshot.TotalEventsEmitted;
         private long _samples;
 
-        public Accumulators(SimulationEngine engine, ContentCatalog catalog, IReadOnlyList<ExecutorId> buildOrder)
-        {
-            _engine = engine;
-            _catalog = catalog;
-            _seen = engine.Snapshot.TotalEventsEmitted;
-            _built = buildOrder.Select(f => (f, (long?)null)).ToList();
-        }
+        public SimulationEngine Engine { get; } = engine;
 
         /// <summary>
         /// The build order, each with the tick its <see cref="EventCode.FacilityBuilt"/> was emitted,
         /// caught as events drain because a commissioning is in the journal only for a while.
         /// </summary>
-        public IReadOnlyList<(ExecutorId Facility, long? Tick)> Built => _built;
+        public List<(ExecutorId Facility, long? Tick)> Built { get; } = buildOrder.Select(f => (f, (long?)null)).ToList();
 
         public int Interventions { get; private set; }
 
@@ -369,27 +333,20 @@ public static class Replay
         /// <summary>Every trip's yield, as it landed.</summary>
         public List<Flow> Mined { get; } = new();
 
-        private void Record(Command command, CommandResult result)
-        {
-            if (command is EjectStock eject && result is not CommandRefused)
-            {
-                Ejected.Add(new Flow(_engine.Snapshot.Tick, eject.Item, eject.Quantity));
-            }
-        }
-
         /// <summary>Room picks that moved a job off the room the planner chose (E3). Each is also an
         /// intervention, because a player picking a room has made a decision.</summary>
         public int Assignments { get; private set; }
 
-        public SimulationEngine Engine => _engine;
-
         /// <summary>Every order a demand or the controller placed, in placing order.</summary>
-        public IReadOnlyList<KnownOrder> Known => _known;
+        public List<KnownOrder> Known { get; } = new();
 
         /// <summary>The controller's orders, in the order it placed them, placed or refused.</summary>
         public List<ScriptedDemand> Orders { get; } = new();
 
         public List<CommandOutcome> CommandOutcomes { get; } = new();
+
+        /// <summary>The controller's commands counted by kind, in the order each kind was first used.</summary>
+        public List<ControllerCommands> ControllerCommands { get; } = new();
 
         public void Apply(ScriptedDemand demand) => Place(demand, byController: false);
 
@@ -402,44 +359,49 @@ public static class Replay
             SchematicId? recipe, BotDesign? design)
         {
             var order = new ScriptedDemand(
-                $"{goal.Item}#{Orders.Count + 1}", _engine.Snapshot.Tick, goal, destination, assemble,
+                $"{goal.Item}#{Orders.Count + 1}", Engine.Snapshot.Tick, goal, destination, assemble,
                 Assign: assign is { Count: > 0 } ? assign : null, Recipe: recipe, Design: design);
             Orders.Add(order);
             return Place(order, byController: true);
         }
 
-        /// <summary>
-        /// A controller's command. Accepted ones are interventions, as a scripted command's are; a
-        /// refused one changed nothing and counts for nothing.
-        /// </summary>
+        /// <summary>A controller's command, counted by its kind.</summary>
         public CommandResult Execute(Command command)
         {
-            var result = _engine.Execute(command);
-            Record(command, result);
+            var result = Issue(command);
             var kind = command.GetType().Name;
-            var at = _controllerCommands.FindIndex(c => c.Kind == kind);
+            var at = ControllerCommands.FindIndex(c => c.Kind == kind);
             if (at < 0)
             {
-                _controllerCommands.Add((kind, 0, 0));
-                at = _controllerCommands.Count - 1;
+                at = ControllerCommands.Count;
+                ControllerCommands.Add(new ControllerCommands(kind, 0, 0));
             }
 
-            var (_, accepted, refused) = _controllerCommands[at];
-            if (result is CommandRefused)
-            {
-                _controllerCommands[at] = (kind, accepted, refused + 1);
-            }
-            else
+            var counted = ControllerCommands[at];
+            ControllerCommands[at] = result.Accepted
+                ? counted with { Accepted = counted.Accepted + 1 }
+                : counted with { Refused = counted.Refused + 1 };
+            return result;
+        }
+
+        /// <summary>
+        /// Executes a command, scripted or the controller's, an order's placing among them. An accepted one is an
+        /// intervention; a refused one changed nothing and counts for nothing.
+        /// </summary>
+        private CommandResult Issue(Command command)
+        {
+            var result = Engine.Execute(command);
+            if (result.Accepted)
             {
                 Interventions++;
-                _controllerCommands[at] = (kind, accepted + 1, refused);
+                if (command is EjectStock eject)
+                {
+                    Ejected.Add(new Flow(Engine.Snapshot.Tick, eject.Item, eject.Quantity));
+                }
             }
 
             return result;
         }
-
-        public IReadOnlyList<ControllerCommands> ControllerCommandCounts() =>
-            _controllerCommands.Select(c => new ControllerCommands(c.Kind, c.Accepted, c.Refused)).ToList();
 
         /// <summary>
         /// Plans and places one demand. A construction demand with no destination of its own is sent
@@ -452,18 +414,12 @@ public static class Replay
             var state = new DemandState();
             _demands[demand.Id] = state;
 
-            var destination = demand.Destination;
-            if (destination is null && demand.Assemble is { } slot)
-            {
-                destination = _engine.State.Vessel.Facilities.Single(f => f.Id == slot).LocalStorage;
-            }
-            else if (destination is null && demand.Design is { } design)
-            {
-                destination = BotOrder.New(_engine.Snapshot, design).Destination;
-            }
-
+            var destination = demand.Destination ?? (
+                demand.Assemble is { } slot ? Engine.Snapshot.Executor(slot)!.LocalStorage
+                : demand.Design is { } design ? BotOrder.New(Engine.Snapshot, design).Destination
+                : null);
             var request = new OrderRequest(demand.Goal, destination, demand.Assemble, demand.Recipe, Design: demand.Design);
-            var plan = _engine.PlanOrder(request with { Rooms = Picks(demand.Assign) });
+            var plan = Engine.PlanOrder(request with { Rooms = demand.Assign?.ToDictionary(a => a.Schematic, a => a.Facility) });
             state.Shortfall = plan.Takes.Where(t => !t.BeingMade).Sum(t => t.Lacked);
             if (plan.Refusal is { } refusal)
             {
@@ -471,23 +427,23 @@ public static class Replay
                 return null;
             }
 
-            var moved = demand.Assign is null ? 0 : Moved(_engine.PlanOrder(request), plan);
-            switch (_engine.Execute(new PlaceOrder(plan)))
+            var moved = demand.Assign is null ? 0 : Moved(Engine.PlanOrder(request), plan);
+            switch (Issue(new PlaceOrder(plan)))
             {
                 case CommandRefused refused:
                     state.Refusal = refused.Reason;
                     return null;
 
                 case CommandAccepted { Order: { } id }:
-                    Interventions += 1 + moved;
+                    Interventions += moved;
                     Assignments += moved;
                     state.Order = id;
-                    state.PlacedAtTick = _engine.Snapshot.Tick;
+                    state.PlacedAtTick = Engine.Snapshot.Tick;
 
                     // An order the hold covers in full completes inside PlaceOrder; its event is
                     // drained after this tick's moves, by which time the order is known here.
                     _byOrder[id] = state;
-                    _known.Add(new KnownOrder(demand.Id, demand.Goal, destination, demand.Assemble, id, byController));
+                    Known.Add(new KnownOrder(demand.Id, demand.Goal, destination, demand.Assemble, id, byController));
                     return id;
 
                 default:
@@ -495,19 +451,13 @@ public static class Replay
             }
         }
 
-        private static IReadOnlyDictionary<SchematicId, ExecutorId>? Picks(IReadOnlyList<ScriptedAssignment>? assign) =>
-            assign?.ToDictionary(a => a.Schematic, a => a.Facility);
-
         /// <summary>
         /// Whether a room pick moved the job, 1 or 0. A pick of the room the planner chose anyway moves nothing.
         /// </summary>
         private static int Moved(OrderPlan unpicked, OrderPlan picked) =>
             picked.Job is { } job && unpicked.Job is { } own && own.Schematic == job.Schematic && own.Room != job.Room ? 1 : 0;
 
-        /// <summary>
-        /// Applies one scripted command. Accepted commands are interventions; a refused one is
-        /// reported with the kernel's reason and counts for nothing, because it changed nothing.
-        /// </summary>
+        /// <summary>Applies one scripted command. A refused one is reported with the kernel's reason.</summary>
         public void Apply(ScriptedCommand scripted)
         {
             OrderId order = default;
@@ -534,23 +484,12 @@ public static class Replay
                 _ => throw new InvalidOperationException($"Unknown command kind {scripted.Kind}."),
             };
 
-            var outcome = _engine.Execute(command);
-            Record(command, outcome);
-            switch (outcome)
-            {
-                case CommandRefused refused:
-                    CommandOutcomes.Add(new CommandOutcome(scripted, refused.Reason));
-                    break;
-                default:
-                    Interventions++;
-                    CommandOutcomes.Add(new CommandOutcome(scripted, null));
-                    break;
-            }
+            CommandOutcomes.Add(new CommandOutcome(scripted, (Issue(command) as CommandRefused)?.Reason));
         }
 
         public void Drain()
         {
-            var snapshot = _engine.Snapshot;
+            var snapshot = Engine.Snapshot;
             var fresh = snapshot.TotalEventsEmitted - _seen;
             if (fresh > snapshot.RecentEvents.Count)
             {
@@ -576,7 +515,7 @@ public static class Replay
                         {
                             Mined.Add(new Flow(e.Tick, mined, work.Amount));
                         }
-                        else if (_catalog.Stratum(mission.Site) is { } site)
+                        else if (Engine.Catalog.Stratum(mission.Site) is { } site)
                         {
                             Mined.AddRange(site.Yields.Select(y => new Flow(e.Tick, y.Item, y.Quantity)));
                         }
@@ -584,10 +523,10 @@ public static class Replay
                         break;
 
                     case EventCode.FacilityBuilt:
-                        var finished = _built.FindIndex(b => b.Facility.Value == e.Subject && b.Tick is null);
+                        var finished = Built.FindIndex(b => b.Facility.Value == e.Subject && b.Tick is null);
                         if (finished >= 0)
                         {
-                            _built[finished] = (_built[finished].Facility, e.Tick);
+                            Built[finished] = (Built[finished].Facility, e.Tick);
                         }
 
                         break;
@@ -599,7 +538,7 @@ public static class Replay
 
         public void Sample()
         {
-            var snapshot = _engine.Snapshot;
+            var snapshot = Engine.Snapshot;
             _samples++;
 
             foreach (var item in snapshot.InProcess)
@@ -622,25 +561,14 @@ public static class Replay
                 var category = executor.Room is { } room
                     ? UtilizationWindow.CategoryOf(room.Wait)
                     : UtilizationWindow.CategoryOf(executor.Status, executor.BlockReason);
-                if (category == UtilizationCategory.SwitchingOver)
+                var tally = _tallies[executor.Id];
+                if (category == UtilizationCategory.SwitchingOver && tally.Last != category)
                 {
-                    if (_switching.Add(executor.Id))
-                    {
-                        _changeovers[executor.Id] = _changeovers.GetValueOrDefault(executor.Id) + 1;
-                    }
-                }
-                else
-                {
-                    _switching.Remove(executor.Id);
+                    tally.Changeovers++;
                 }
 
-                if (!_time.TryGetValue(executor.Id, out var ticks))
-                {
-                    ticks = new long[_categories];
-                    _time[executor.Id] = ticks;
-                }
-
-                ticks[(int)category]++;
+                tally.Last = category;
+                tally.Ticks[(int)category]++;
             }
         }
 
@@ -654,41 +582,36 @@ public static class Replay
         /// Every item a demand or an order asked for, in catalog order, and what the vessel's
         /// storages hold of it at the end. Over-production is what this shows.
         /// </summary>
-        public IReadOnlyList<EndStock> Stock(ContentCatalog catalog)
+        public IReadOnlyList<EndStock> Stock()
         {
-            var asked = _known.Select(k => k.Goal.Item).ToHashSet();
-            var resources = _engine.Snapshot.Resources.ToDictionary(r => r.Id, r => r.Amount);
-            return catalog.Items
+            var asked = Known.Select(k => k.Goal.Item).ToHashSet();
+            var resources = Engine.Snapshot.Resources.ToDictionary(r => r.Id, r => r.Amount);
+            return Engine.Catalog.Items
                 .Where(item => asked.Contains(item.Id))
                 .Select(item => new EndStock(item.Id, resources.GetValueOrDefault(item.Id)))
                 .ToList();
         }
 
         /// <summary>Per item, in catalog order; an item never in process is left out.</summary>
-        public IReadOnlyList<Reading> Material(ContentCatalog catalog) =>
-            catalog.Items
+        public IReadOnlyList<Reading> Material() =>
+            Engine.Catalog.Items
                 .Where(item => _material.TryGetValue(item.Id, out var m) && m.Peak > 0)
                 .Select(item => Mean(item.Id.Value, _material[item.Id]))
                 .ToList();
 
         public IReadOnlyList<Reading> Space() =>
-            _engine.Snapshot.Storages
+            Engine.Snapshot.Storages
                 .Select(s => Mean(s.Id.Value, _space.GetValueOrDefault(s.Id)))
                 .ToList();
 
         public IReadOnlyList<Changeovers> ChangeoverReadings() =>
-            _engine.Snapshot.Executors
+            Engine.Snapshot.Executors
                 .Select(e => new Changeovers(
-                    e.Id,
-                    _changeovers.GetValueOrDefault(e.Id),
-                    _time.TryGetValue(e.Id, out var ticks) ? ticks[(int)UtilizationCategory.SwitchingOver] : 0))
+                    e.Id, _tallies[e.Id].Changeovers, _tallies[e.Id].Ticks[(int)UtilizationCategory.SwitchingOver]))
                 .ToList();
 
         public IReadOnlyList<FacilityTime> Time() =>
-            _engine.Snapshot.Executors
-                .Select(e => new FacilityTime(
-                    e.Id, _time.TryGetValue(e.Id, out var ticks) ? ticks : new long[_categories]))
-                .ToList();
+            Engine.Snapshot.Executors.Select(e => new FacilityTime(e.Id, _tallies[e.Id].Ticks)).ToList();
 
         /// <summary>
         /// Every part of a not-ready demand's order still open at the end, in demand order (the
@@ -696,34 +619,33 @@ public static class Replay
         /// </summary>
         public IReadOnlyList<UnfinishedTask> Unfinished(IEnumerable<ScriptedDemand> demands)
         {
-            var snapshot = _engine.Snapshot;
+            var snapshot = Engine.Snapshot;
             var open = new List<UnfinishedTask>();
             foreach (var demand in demands)
             {
                 var state = _demands[demand.Id];
-                if (state.ReadyAtTick is not null || state.Order is not { } id
-                    || snapshot.Orders.FirstOrDefault(o => o.Id == id) is not { } order)
+                if (state.ReadyAtTick is not null || state.Order is not { } id || snapshot.Order(id) is not { } order)
                 {
                     continue;
                 }
 
                 foreach (var job in order.Jobs)
                 {
-                    if (job.Made >= job.Runs)
+                    if (job.Made >= job.Lots)
                     {
                         continue;
                     }
 
-                    var room = snapshot.Executors.Single(e => e.Id == job.Room).Room;
+                    var room = snapshot.Executor(job.Room)!.Room;
                     var says = order.State != OrderState.Active ? order.State.ToString()
                         : order.Held ? "held"
                         : room?.Job == job.Id ? Says(room) : "waits its turn";
                     open.Add(new UnfinishedTask(
-                        demand.Id, job.Id, job.Room, $"{job.Schematic} {N(job.Made)}/{N(job.Runs)} runs", says));
+                        demand.Id, job.Id, job.Room, $"{job.Schematic} {OutOf(job)}", says));
                 }
 
                 var sentOn = order.AssemblyTarget is not null
-                    || (order.Destination is { } to && to != _engine.State.Vessel.Hold);
+                    || (order.Destination is { } to && to != Engine.State.Vessel.Hold);
                 if (sentOn && order.Delivered < order.Goal.Quantity)
                 {
                     open.Add(new UnfinishedTask(
@@ -736,14 +658,19 @@ public static class Replay
             return open;
         }
 
+        /// <summary>How much of a job is made, in pieces or kilograms.</summary>
+        private string OutOf(JobState job)
+        {
+            var (product, made, asked) = JobRecipe.Progress(Engine.Catalog, job.Work, job.Made, job.Lots);
+            return ItemQuantity.OutOf(Engine.Catalog.Item(product)!, made, asked);
+        }
+
         /// <summary>A room's wait as one line: the wait, and what it lacks and whether help is coming.</summary>
         private static string Says(RoomState room) =>
             room.Missing is { } missing
                 ? $"{room.Wait}: {missing.Item} {N(missing.Quantity)}, "
                     + (room.SomebodyIsMakingIt ? "somebody is making it" : "nobody is making it")
                 : room.Wait.ToString();
-
-        private static string N(long value) => value.ToString(CultureInfo.InvariantCulture);
 
         private Reading Mean(string subject, (long Sum, long Peak) sampled) =>
             new(subject, _samples == 0 ? 0 : sampled.Sum / _samples, sampled.Peak);
@@ -767,5 +694,18 @@ public static class Replay
         public long Shortfall { get; set; }
 
         public long? ReadyAtTick { get; set; }
+    }
+
+    /// <summary>
+    /// One facility's ticks by category, and its changeovers: a tick of switching over that follows a tick of anything else
+    /// begins one.
+    /// </summary>
+    private sealed class Tally
+    {
+        public long[] Ticks { get; } = new long[Enum.GetValues<UtilizationCategory>().Length];
+
+        public long Changeovers { get; set; }
+
+        public UtilizationCategory? Last { get; set; }
     }
 }

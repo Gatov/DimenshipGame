@@ -39,7 +39,7 @@ public static class Settings
         {
             if (_applied is null)
             {
-                _applied = SettingsStore.Load(SettingsState.Defaults).State;
+                _applied = SettingsStore.Load(SettingsState.Defaults);
                 _saved = _applied;
             }
 

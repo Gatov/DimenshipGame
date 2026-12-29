@@ -167,6 +167,9 @@ public static class ShellPalette
     public static readonly Color LaneBurdened = new(StateWarn, 0.42f);
     public static readonly Color LaneQuiet = BgSlot;
 
+    /// <summary>A flier that is down, to the end of its lane: red, since of all a lane shows it is the one thing the trip does not get back.</summary>
+    public static readonly Color LaneFallen = new(StateFault, 0.7f);
+
     /// <summary>The hairline round a quiet span and round the transits, which are fills too dark to be seen without one.</summary>
     public static readonly Color LaneEdge = BorderCard;
 
@@ -195,6 +198,14 @@ public static class ShellPalette
     public static readonly Color Exhaust = new(Color.FromHtml("D6FAFF"), 0.95f);
     public static readonly Color ExhaustEnd = new(Accent, 0f);
     public static readonly Color ThrusterGas = TextTitle;
+
+    /// <summary>
+    /// A fight's own (drone swarm spec, Decision 16): the swarm's fliers and what they shoot, in the lit red nothing of ours is ever drawn in; the
+    /// ring they watch; and whatever has fallen, of either crew, in the grey of a thing with nobody in it. Our bots are the art's cyan, as every bot is.
+    /// </summary>
+    public static readonly Color Drone = StateFaultLit;
+    public static readonly Color DroneRing = new(StateFaultLit, 0.35f);
+    public static readonly Color Wreck = TextFaint;
 
     /// <summary>A rock's body, dark and all but solid, so what lies behind a rock is behind it and not in it.</summary>
     public static readonly Color RockBody = new(Color.FromHtml("101E26"), 0.92f);

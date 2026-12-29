@@ -11,7 +11,7 @@ namespace Dimenship.Ui;
 /// <para>
 /// A plain <see cref="Control"/>, deliberately not a container: a container lays out every
 /// <see cref="Control"/> child, which would fight the explicit positions
-/// <see cref="GraphGeometry.CellRect"/> gives each card. It is a <see cref="Control"/> rather than
+/// <see cref="GraphGrid.Rect"/> gives each card. It is a <see cref="Control"/> rather than
 /// a <c>Node2D</c> — which <c>FrostPane</c> chose for the same reason — because cards must be
 /// focusable and take GUI input, and a <c>Node2D</c>'s children cannot be.
 /// </para>
@@ -27,17 +27,13 @@ public sealed partial class GraphCanvas : Control
     /// One drawn route. <paramref name="BackId"/> is the opposing line when two routes join the
     /// same pair of storages: they are merged into one double-headed edge rather than drawn as
     /// two lines a few pixels apart, because that is what the player means by "the link".
-    /// <paramref name="Band"/> colours the shared polyline and mid-edge label — the worse of the
-    /// two legs when both exist — while <paramref name="ForwardBand"/> and <paramref name="BackBand"/>
-    /// colour only their own arrowheads, so a busy A→B leg does not light the idle B→A tip.
-    /// <paramref name="ForwardFillPermille"/> and <paramref name="BackFillPermille"/> are how much
-    /// of each direction's belt is loaded, and they are per side for the same reason the bands are:
-    /// the two directions are two conveyors, and one of them can be stuck full while the other runs
-    /// empty. There is deliberately no merged figure — the worse-of-two rule that suits a shared
-    /// stroke would report a jam on the side that has none.
+    /// <paramref name="Forward"/> and <paramref name="Back"/> are the two directions' conveyors, each
+    /// with its own arrowhead, fill reading and cargo, because one of them can be stuck full while the
+    /// other runs empty. There is deliberately no merged fill: the worse-of-two rule that suits the
+    /// shared stroke (<see cref="Band"/>) would report a jam on the side that has none.
     /// <paramref name="Built"/> is false when the route it draws — or the back leg it is merged
     /// with — is not: an authored interconnect nothing has commissioned yet. An unbuilt route
-    /// never carries live throughput, so its <paramref name="Band"/> is always <see
+    /// never carries live throughput, so its <see cref="Band"/> is always <see
     /// cref="FlowBand.Idle"/>, and without this flag it would be indistinguishable from a built
     /// line nothing happens to be using right now — two very different states on the graph.
     /// <paramref name="EndsBuilt"/> is false when either card the edge joins is an unbuilt
@@ -48,8 +44,6 @@ public sealed partial class GraphCanvas : Control
     /// is quiet (<see cref="Faded"/>). A feed carrying a construction unit into the slot, or frozen
     /// with one aboard, is the one line doing real work there, and fading its load or its fault
     /// would hide the reading the player needs most.
-    /// <paramref name="ForwardBelt"/> and <paramref name="BackBelt"/> are what each direction's
-    /// belt carries, slot by slot, for <see cref="BeltLayer"/> to draw moving along it.
     /// <paramref name="Clamp"/> marks a docking clamp: a Launch Pad joined to its hangar, which is
     /// one structure and not a line. It is drawn as a short solid stroke in
     /// <see cref="ShellPalette.ClampLine"/>, and never as a belt: no band, no arrowheads, no fill
@@ -60,17 +54,19 @@ public sealed partial class GraphCanvas : Control
         string Id,
         string? BackId,
         IReadOnlyList<(int X, int Y)> Points,
-        FlowBand Band,
-        FlowBand ForwardBand,
-        FlowBand? BackBand,
-        long ForwardFillPermille,
-        long BackFillPermille,
+        Belt Forward,
+        Belt? Back,
         bool Built,
         bool EndsBuilt,
-        Belt ForwardBelt,
-        Belt? BackBelt,
         bool Clamp = false)
     {
+        /// <summary>
+        /// The shared polyline's band: the worse of the two directions' when both exist. Each arrowhead
+        /// keeps its own direction's, so a busy A→B leg does not light the idle B→A tip.
+        /// </summary>
+        public FlowBand Band =>
+            Back is null ? Forward.Band : (FlowBand)Math.Max((int)Forward.Band, (int)Back.Band);
+
         /// <summary>
         /// Whether the whole edge draws at <see cref="ShellPalette.UnbuiltModulate"/>. An unbuilt
         /// line always does. A built line into an unbuilt slot does only while both its directions
@@ -81,24 +77,26 @@ public sealed partial class GraphCanvas : Control
             !Built ||
             (!EndsBuilt &&
              Band == FlowBand.Idle &&
-             ForwardFillPermille == 0 &&
-             BackFillPermille == 0);
+             Forward.FillPermille == 0 &&
+             (Back?.FillPermille ?? 0) == 0);
     }
 
     /// <summary>
-    /// One direction's belt as the graph draws it. <paramref name="Frozen"/> is the kernel's
-    /// blocked status, which for a line means exactly a head it cannot put down and nothing else,
-    /// so it is the one reading that says the cargo is not moving.
+    /// One direction's belt as the graph draws it: how hard it works, how much of it is loaded, and
+    /// what it carries, slot by slot, for <see cref="BeltLayer"/> to draw moving along it.
     /// </summary>
-    public sealed record Belt(IReadOnlyList<BeltParcel> Parcels, long LengthTicks, bool Frozen);
+    public sealed record Belt(FlowBand Band, long FillPermille, IReadOnlyList<BeltParcel> Parcels, long LengthTicks)
+    {
+        /// <summary>A clamp's, which is no belt.</summary>
+        public static readonly Belt None = new(FlowBand.Idle, 0, Array.Empty<BeltParcel>(), 0);
 
-    /// <summary>
-    /// How far to the right of travel every line's markers ride. Every line, not only a merged
-    /// pair: a pair needs a lane per direction so the two pass rather than run through each other,
-    /// and a one-way line riding its stroke beside a pair riding beside theirs read as two
-    /// different kinds of cargo. One rule also says which way a paused pip is headed.
-    /// </summary>
-    private const float BeltLane = 3.5f;
+        /// <summary>
+        /// <see cref="FlowBand.Blocked"/> is the kernel's blocked status, which for a line means exactly a
+        /// head it cannot put down and nothing else, so it is the one reading that says the cargo is not
+        /// moving.
+        /// </summary>
+        public bool Frozen => Band == FlowBand.Blocked;
+    }
 
     private const float LineWidth = 2f;
 
@@ -203,7 +201,7 @@ public sealed partial class GraphCanvas : Control
             // A clamp carries nothing, and the belt layer never hears of one.
             if (edge.Clamp ||
                 edge.Points.Count < 2 ||
-                (edge.ForwardBelt.Parcels.Count == 0 && (edge.BackBelt?.Parcels.Count ?? 0) == 0))
+                (edge.Forward.Parcels.Count == 0 && (edge.Back?.Parcels.Count ?? 0) == 0))
             {
                 continue;
             }
@@ -211,16 +209,16 @@ public sealed partial class GraphCanvas : Control
             var path = Rounded(Corners(edge));
             var detailed = _detailed || IsSelected(edge);
 
-            if (edge.ForwardBelt.Parcels.Count > 0)
+            if (edge.Forward.Parcels.Count > 0)
             {
-                runs.Add(Run(edge, path, edge.ForwardBelt, edge.ForwardBand, detailed, BeltLane));
+                runs.Add(Run(edge, path, edge.Forward, detailed));
             }
 
-            if (edge.BackBelt is { Parcels.Count: > 0 } back && edge.BackBand is { } backBand)
+            if (edge.Back is { Parcels.Count: > 0 } back)
             {
                 var reversed = (Vector2[])path.Clone();
                 Array.Reverse(reversed);
-                runs.Add(Run(edge, reversed, back, backBand, detailed, BeltLane));
+                runs.Add(Run(edge, reversed, back, detailed));
             }
         }
 
@@ -232,16 +230,21 @@ public sealed partial class GraphCanvas : Control
     /// draining after its source ran dry loads nothing and so bands idle, but its cargo is moving
     /// all the same, and drawing it in the idle colour would bury the one thing moving on the line.
     /// </summary>
-    private static BeltLayer.Run Run(Edge edge, Vector2[] path, Belt belt, FlowBand band, bool detailed, float lane)
-    {
-        var colour = ColorOf(band == FlowBand.Idle ? FlowBand.Low : band);
-        if (edge.Faded)
-        {
-            colour *= ShellPalette.UnbuiltModulate;
-        }
+    private static BeltLayer.Run Run(Edge edge, Vector2[] path, Belt belt, bool detailed) =>
+        new(
+            path,
+            belt.Parcels,
+            belt.LengthTicks,
+            belt.Frozen,
+            Shade(edge, ColorOf(belt.Band == FlowBand.Idle ? FlowBand.Low : belt.Band)),
+            detailed);
 
-        return new BeltLayer.Run(path, belt.Parcels, belt.LengthTicks, belt.Frozen, colour, detailed, lane);
-    }
+    /// <summary>
+    /// A colour as an edge draws it: dimmed the same way an unbuilt card is, alpha only, through the one
+    /// shared modulate rather than a second faded colour ramp for edges.
+    /// </summary>
+    private static Color Shade(Edge edge, Color colour) =>
+        edge.Faded ? colour * ShellPalette.UnbuiltModulate : colour;
 
     private static Vector2[] Corners(Edge edge)
     {
@@ -281,24 +284,15 @@ public sealed partial class GraphCanvas : Control
             // arc in the hit path would buy nothing a click can feel.
             var points = Rounded(corners);
 
-            // Dimmed the same way an unbuilt card is: alpha only, through the one shared modulate
-            // rather than a second faded colour ramp for edges.
-            Color Tint(FlowBand band)
-            {
-                var c = ColorOf(band);
-                return edge.Faded ? c * ShellPalette.UnbuiltModulate : c;
-            }
-
             // A clamp is structure: one solid stroke, dimmed with an unbuilt pad like the card it
             // joins, and nothing else drawn on it.
             if (edge.Clamp)
             {
-                var clamp = edge.Faded ? ShellPalette.ClampLine * ShellPalette.UnbuiltModulate : ShellPalette.ClampLine;
-                DrawPolyline(points, clamp, ShellPalette.ClampWidth, antialiased: true);
+                DrawPolyline(points, Shade(edge, ShellPalette.ClampLine), ShellPalette.ClampWidth, antialiased: true);
                 continue;
             }
 
-            var color = Tint(edge.Band);
+            var color = Shade(edge, ColorOf(edge.Band));
             var selected = IsSelected(edge);
 
             // A route nothing has commissioned is dashed, in the vocabulary an unbuilt card already
@@ -319,12 +313,10 @@ public sealed partial class GraphCanvas : Control
                 ShellTheme.DrawDashedPolyline(this, points, color, width);
             }
 
-            Arrow(corners[^2], corners[^1], Tint(edge.ForwardBand));
-            FillLabel(font, corners[^2], corners[^1], edge.ForwardFillPermille, Tint(edge.ForwardBand));
-            if (edge.BackBand is { } backBand)
+            Tip(font, corners[^2], corners[^1], edge.Forward, Shade(edge, ColorOf(edge.Forward.Band)));
+            if (edge.Back is { } back)
             {
-                Arrow(corners[1], corners[0], Tint(backBand));
-                FillLabel(font, corners[1], corners[0], edge.BackFillPermille, Tint(backBand));
+                Tip(font, corners[1], corners[0], back, Shade(edge, ColorOf(back.Band)));
             }
 
             // No band word along the edge: the stroke's colour already says the band (the legend
@@ -374,28 +366,35 @@ public sealed partial class GraphCanvas : Control
     }
 
     /// <summary>
-    /// How full one direction's belt is, written beside the arrowhead that direction points at.
-    /// Beside the tip rather than in the shared mid-edge label, because a merged edge is two belts
-    /// and they fill independently — which is the whole reason the reading is per side.
+    /// The end of one direction: its arrowhead, and beside it how full that direction's belt is. Beside
+    /// the tip and not once for the edge, because a merged edge is two belts and they fill
+    /// independently — which is the whole reason the reading is per side.
     /// <para>
     /// A belt carrying anything at all reads at least one percent. Rounding a live load down to
     /// nothing would say the line is empty at the exact moment it has started to back up.
     /// </para>
     /// </summary>
-    private void FillLabel(Font font, Vector2 from, Vector2 to, long permille, Color color)
+    private void Tip(Font font, Vector2 from, Vector2 to, Belt belt, Color color)
     {
-        if (permille <= 0)
-        {
-            return;
-        }
-
         var direction = (to - from).Normalized();
         if (direction == Vector2.Zero)
         {
             return;
         }
 
-        var text = $"{Math.Max(1, permille / 10)}%";
+        var back = to - (direction * ArrowLength);
+        var side = new Vector2(-direction.Y, direction.X) * (ArrowLength * 0.45f);
+
+        DrawPolygon(
+            new[] { to, back + side, back - side },
+            new[] { color, color, color });
+
+        if (belt.FillPermille <= 0)
+        {
+            return;
+        }
+
+        var text = $"{Math.Max(1, belt.FillPermille / 10)}%";
         var along = to - (direction * FillLabelBack);
 
         if (Mathf.Abs(direction.Y) >= Mathf.Abs(direction.X))
@@ -423,21 +422,5 @@ public sealed partial class GraphCanvas : Control
             width: FillLabelLevelWidth,
             fontSize: ShellPalette.FontMicro,
             modulate: color);
-    }
-
-    private void Arrow(Vector2 from, Vector2 to, Color color)
-    {
-        var direction = (to - from).Normalized();
-        if (direction == Vector2.Zero)
-        {
-            return;
-        }
-
-        var back = to - (direction * ArrowLength);
-        var side = new Vector2(-direction.Y, direction.X) * (ArrowLength * 0.45f);
-
-        DrawPolygon(
-            new[] { to, back + side, back - side },
-            new[] { color, color, color });
     }
 }

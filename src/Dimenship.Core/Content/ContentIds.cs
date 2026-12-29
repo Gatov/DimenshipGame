@@ -4,7 +4,7 @@ namespace Dimenship.Core.Content;
 /// Identifier for a class of production facility — what a facility is before one is built and
 /// named. Distinct from <see cref="Simulation.ExecutorId"/>, which names the built instance:
 /// "Factory Alpha" is an executor, "standard factory" is an archetype, and a scenario that
-/// confused the two would let a build sheet redefine a machine's work rate.
+/// confused the two would let a build sheet redefine a machine's run.
 /// </summary>
 public readonly record struct FacilityArchetypeId(string Value)
 {
@@ -40,6 +40,15 @@ public readonly record struct StratumId(string Value)
 /// scenario names one rather than describing one.
 /// </summary>
 public readonly record struct PowerSinkId(string Value)
+{
+    public override string ToString() => Value;
+}
+
+/// <summary>
+/// Identifier for a kind of vessel computer. A vessel's state holds this id and nothing else of it, so a bigger computer is
+/// another entry in <c>catalog/computers.json</c> and an upgrade changes one id.
+/// </summary>
+public readonly record struct ComputerId(string Value)
 {
     public override string ToString() => Value;
 }

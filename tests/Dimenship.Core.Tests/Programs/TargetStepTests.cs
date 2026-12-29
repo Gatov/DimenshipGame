@@ -18,16 +18,16 @@ public sealed class TargetStepTests
 {
     private static readonly PurposeId Mining = new("mining");
     private static readonly TargetKindId Rock = new("rock");
-    private static readonly TargetKindId Enemy = new("enemy");
+    private static readonly TargetKindId Friend = new("friend");
     private static readonly ProgramFor Bot = ProgramFor.OfPurpose(Mining);
 
-    private static readonly IReadOnlyList<TargetKind> Kinds = Shipped.Catalog.TargetKinds.Append(new TargetKind(Enemy, "Enemy", new[]
+    private static readonly IReadOnlyList<TargetKind> Kinds = Shipped.Catalog.TargetKinds.Append(new TargetKind(Friend, "Friend", new[]
     {
         new TargetProperty("role", "role", PropertyType.Tag, null, new[] { "repair", "cannon" }),
     })).ToList();
 
     private static readonly IReadOnlyList<PurposeDefinition> Purposes = Shipped.Catalog.Purposes
-        .Select(p => p.Id == Mining ? p with { Targets = new[] { Rock, Enemy } } : p).ToList();
+        .Select(p => p.Id == Mining ? p with { Targets = new[] { Rock, Friend } } : p).ToList();
 
     private static IReadOnlyList<ProgramRule> Targeting(TargetKindId kind, params TargetStage[] stages) =>
         new[] { new ProgramRule("Find", new RuleStep[] { new SetTarget(kind, stages) }) };
@@ -66,7 +66,7 @@ public sealed class TargetStepTests
     [Test]
     public void TheJson_RoundTrips_AWhereATagAndTwoSorts()
     {
-        var rules = Targeting(Enemy,
+        var rules = Targeting(Friend,
             new WhereTag("role", Comparison.Equal, "repair"), new WhereNumber("distance", Comparison.LessThan, 50_000),
             new SortBy("locks", SortOrder.High), new SortBy("distance", SortOrder.Low));
 
@@ -74,7 +74,7 @@ public sealed class TargetStepTests
         var read = ProgramJson.Read(written, (path, message) => Assert.Fail($"{path}: {message}"))!;
 
         Assert.That(read[0].Body[0], Is.EqualTo(rules[0].Body[0]));
-        Assert.That(written[0].Body![0].Target, Is.EqualTo("enemy"));
+        Assert.That(written[0].Body![0].Target, Is.EqualTo("friend"));
         Assert.That(written[0].Body![0].Stages!.Select(s => (s.Where, s.Sort, s.Compare, s.Amount, s.Tag, s.Order)), Is.EqualTo(new[]
         {
             ((string?)"role", (string?)null, (string?)"=", (long?)null, (string?)"repair", (string?)null),
@@ -120,7 +120,7 @@ public sealed class TargetStepTests
 
     [Test]
     public void APickerThatCanRun_HasNoFault() =>
-        Assert.That(Faults(Targeting(Enemy, new WhereTag("role", Comparison.Equal, "repair"), new SortBy("distance", SortOrder.Low))), Is.Empty);
+        Assert.That(Faults(Targeting(Friend, new WhereTag("role", Comparison.Equal, "repair"), new SortBy("distance", SortOrder.Low))), Is.Empty);
 
     [Test]
     public void AnUnknownKind_IsRefused() =>
@@ -128,7 +128,7 @@ public sealed class TargetStepTests
 
     [Test]
     public void AKindThePurposeDoesNotList_IsRefused() =>
-        Assert.That(Faults(Targeting(Enemy), Shipped.Catalog.Purposes), Is.EqualTo(new[] { "rules[0].body[0].target" }));
+        Assert.That(Faults(Targeting(Friend), Shipped.Catalog.Purposes), Is.EqualTo(new[] { "rules[0].body[0].target" }));
 
     [Test]
     public void APropertyTheKindLacks_IsRefused()
@@ -140,21 +140,21 @@ public sealed class TargetStepTests
     [Test]
     public void ATag_ComparedAsANumber_OrANumberAsATag_IsRefused()
     {
-        Assert.That(Faults(Targeting(Enemy, new WhereNumber("role", Comparison.LessThan, 1))), Is.EqualTo(new[] { "rules[0].body[0].stages[0].where" }));
+        Assert.That(Faults(Targeting(Friend, new WhereNumber("role", Comparison.LessThan, 1))), Is.EqualTo(new[] { "rules[0].body[0].stages[0].where" }));
         Assert.That(Faults(Targeting(Rock, new WhereTag("load", Comparison.Equal, "big"))), Is.EqualTo(new[] { "rules[0].body[0].stages[0].where" }));
     }
 
     [Test]
     public void ATag_ComparedByOrder_IsRefused() =>
-        Assert.That(Faults(Targeting(Enemy, new WhereTag("role", Comparison.LessThan, "repair"))), Is.EqualTo(new[] { "rules[0].body[0].stages[0].compare" }));
+        Assert.That(Faults(Targeting(Friend, new WhereTag("role", Comparison.LessThan, "repair"))), Is.EqualTo(new[] { "rules[0].body[0].stages[0].compare" }));
 
     [Test]
     public void ASortOnATag_IsRefused() =>
-        Assert.That(Faults(Targeting(Enemy, new SortBy("role", SortOrder.Low))), Is.EqualTo(new[] { "rules[0].body[0].stages[0].sort" }));
+        Assert.That(Faults(Targeting(Friend, new SortBy("role", SortOrder.Low))), Is.EqualTo(new[] { "rules[0].body[0].stages[0].sort" }));
 
     [Test]
     public void ATagValueThePropertyDoesNotList_IsRefused() =>
-        Assert.That(Faults(Targeting(Enemy, new WhereTag("role", Comparison.Equal, "medic"))), Is.EqualTo(new[] { "rules[0].body[0].stages[0].tag" }));
+        Assert.That(Faults(Targeting(Friend, new WhereTag("role", Comparison.Equal, "medic"))), Is.EqualTo(new[] { "rules[0].body[0].stages[0].tag" }));
 
     [Test]
     public void AWhereAfterASort_IsRefused() =>

@@ -4,6 +4,7 @@ using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Trips;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Simulation;
@@ -86,10 +87,11 @@ public class ShippedExpeditionTests
         Assert.That(archive.WorkTicks, Is.EqualTo(200));
     }
 
+    /// <summary>Of the demo's two sites. How long a fight lasts is nobody's to tune yet.</summary>
     [Test]
     public void TheWorkAtEachSite_IsTheTripsLongestPhase()
     {
-        foreach (var site in Shipped.Catalog.Strata)
+        foreach (var site in Shipped.Catalog.Strata.Where(s => s.Kind != MissionKind.Combat))
         {
             Assert.That(WorkAt(site, 1), Is.GreaterThan(site.TransitTicks),
                 $"{site.Id}: the demo reads as a trip to somewhere worth the visit");
@@ -169,7 +171,7 @@ public class ShippedExpeditionTests
         {
             var plan = engine.PlanOrder(BotOrder.New(engine.Snapshot, new BotDesign(set, null)));
 
-            Assert.That((plan.Job!.Runs, plan.Job.Room), Is.EqualTo((1, DefaultVessel.FactoryA)), $"{set.Frame}");
+            Assert.That((plan.Job!.Lots, plan.Job.Room), Is.EqualTo((1, DefaultVessel.FactoryA)), $"{set.Frame}");
             Assert.That(plan.Refusal, Is.Null, $"{set.Frame}");
         }
 

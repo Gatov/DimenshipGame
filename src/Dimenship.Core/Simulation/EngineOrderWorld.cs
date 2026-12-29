@@ -51,7 +51,7 @@ internal sealed class EngineOrderWorld(
                 rooms.Add(new RoomView(
                     facility.Id,
                     resolve.Archetype(facility).Type,
-                    resolve.WorkRate(facility),
+                    resolve.Run(facility),
                     ListedTicks(facility),
                     LastRecipe(facility),
                     resolve.SwitchOverTicks(facility))
@@ -104,7 +104,7 @@ internal sealed class EngineOrderWorld(
     {
         get
         {
-            var mining = catalog.Strata.Where(s => s.Yields.Count > 0).Select(s => s.Purpose).OfType<PurposeId>().ToHashSet();
+            var mining = catalog.Strata.Where(s => s.Brings.Any()).Select(s => s.Purpose).OfType<PurposeId>().ToHashSet();
             if (mining.Count == 0)
             {
                 return false;
@@ -184,7 +184,13 @@ internal sealed class EngineOrderWorld(
     public bool IsBot(ItemId item) => acceptance.IsBot(item);
 
     /// <inheritdoc />
-    public string? FaultOf(BotBuild build) => BotBuilds.Fault(catalog, build);
+    /// <remarks>
+    /// The story's lock is asked here (drone swarm spec, Decision 20), so a new bot and a refit are refused for it by one question, when
+    /// planned and when placed. Held by a screen alone it would be a lock any other caller walks past.
+    /// </remarks>
+    public string? FaultOf(BotBuild build) =>
+        BotBuilds.Fault(catalog, build)
+        ?? (StoryLock.FirstClosed(build, catalog, state.StoryLocks, state.StoryFlags) is { } closed ? StoryLock.Refusal(closed.Label) : null);
 
     /// <inheritdoc />
     public SchematicDefinition RecipeOf(TaskAction job) => JobRecipe.Of(catalog, job);
@@ -286,18 +292,16 @@ internal sealed class EngineOrderWorld(
     }
 
     /// <summary>
-    /// The ticks of work a room's unfinished jobs still have, by remaining runs: the work listed for
+    /// The ticks of work a room's unfinished jobs still have, by the runs their remaining lots take: the work listed for
     /// it, whatever their orders' rank, held orders included, because a room reaches every job in its
     /// list sooner or later.
     /// </summary>
     private long ListedTicks(FacilityInstance room)
     {
-        var rate = Math.Max(1, resolve.WorkRate(room));
         var listed = 0L;
         foreach (var job in RoomJobs(room))
         {
-            var effort = JobRecipe.Of(catalog, job.Job).EffortPerRun.Value;
-            listed += RunsLeft(job) * IntMath.CeilDiv(effort, rate);
+            listed += resolve.Shape(room, job.Job).TicksFor(RoomList.LotsLeft(job));
         }
 
         return listed;
@@ -332,7 +336,4 @@ internal sealed class EngineOrderWorld(
             }
         }
     }
-
-    /// <summary>A job's runs not yet finished, in a long, because they are multiplied by quantities here.</summary>
-    private static long RunsLeft(TaskInstance job) => RoomList.RunsLeft(job);
 }

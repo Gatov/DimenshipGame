@@ -82,13 +82,24 @@ public sealed class RoboticsScreen : IParked
 
     /// <summary>
     /// What the socket picked could hold, nothing at all first and then the catalog's fittings of its kind. Empty with no
-    /// socket picked, for one no fitting is made for, and for a bot nothing can be planned for.
+    /// socket picked, for one there is nothing to fit in, and for a bot nothing can be planned for.
     /// </summary>
     public IReadOnlyList<FittingChoice> Choices => _choices ??= ChoicesNow();
 
-    /// <summary>The purposes with a basic set for the frame on the card, or none where nothing can be changed.</summary>
+    /// <summary>The purposes with a basic set for the frame on the card, or none where nothing can be changed. One the story keeps back is not named.</summary>
     public IReadOnlyList<PurposeDefinition> AutoFits =>
-        Editable is { } build ? _catalog.Purposes.Where(p => p.BasicSet(build.Frame) is not null).ToList() : Array.Empty<PurposeDefinition>();
+        Editable is { } build && _snapshot is { } snapshot
+            ? _catalog.Purposes.Where(p => p.BasicSet(build.Frame) is not null && StoryLock.ClosedBy(p, snapshot.StoryLocks, snapshot.StoryFlags) is null).ToList()
+            : Array.Empty<PurposeDefinition>();
+
+    /// <summary>
+    /// The fittings a player may order as the story stands (drone swarm spec, Decision 20), by the kernel's own question: one offered that the
+    /// order is refused for would tell of a part the story has not come to.
+    /// </summary>
+    private IReadOnlyList<FittingDefinition> OnOffer =>
+        _snapshot is { } snapshot
+            ? _catalog.Fittings.Where(f => StoryLock.ClosedBy(f, _catalog, snapshot.StoryLocks, snapshot.StoryFlags) is null).ToList()
+            : Array.Empty<FittingDefinition>();
 
     /// <summary>The one bot being designed, kept while the player looks at others, or null.</summary>
     public BotDesign? Draft { get; private set; }
@@ -111,19 +122,26 @@ public sealed class RoboticsScreen : IParked
         : null;
 
     /// <summary>
-    /// Takes the vessel as it is now. The first bot is picked while none is. A press waiting for its second is taken back
+    /// Takes the vessel as it is now. The first bot is picked while none is, and when the one picked was lost, whose plan goes with it:
+    /// the card would otherwise stand empty with the hangar full. A press waiting for its second is taken back
     /// when what it would order cannot be ordered any more, or a bot come home would be sent off by one press.
     /// </summary>
     public void See(WorldSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         _snapshot = snapshot;
-        _picked ??= snapshot.Bots.Count > 0 ? snapshot.Bots[0].Id : null;
-        foreach (var bot in snapshot.Bots)
+        if (_picked is not { } picked || snapshot.Bots.All(b => b.Id != picked))
         {
-            if (_planned.TryGetValue(bot.Id, out var to) && to == bot.Build)
+            _picked = snapshot.Bots.Count > 0 ? snapshot.Bots[0].Id : null;
+            _socket = _onDraft ? _socket : null;
+        }
+
+        // A plan for a bot that is gone, or built so already, has nothing left to change.
+        foreach (var (id, to) in _planned.ToList())
+        {
+            if (snapshot.Bots.FirstOrDefault(b => b.Id == id) is not { } bot || to == bot.Build)
             {
-                _planned.Remove(bot.Id);
+                _planned.Remove(id);
             }
         }
 
@@ -198,12 +216,28 @@ public sealed class RoboticsScreen : IParked
     public bool AutoFit(PurposeId purpose)
     {
         Begin();
-        if (Editable is not { } build || _catalog.Purpose(purpose)?.BasicSet(build.Frame) is not { } set || set == build)
+        if (Editable is not { } build || AutoFits.FirstOrDefault(p => p.Id == purpose)?.BasicSet(build.Frame) is not { } set || set == build)
         {
             return false;
         }
 
         Change(set);
+        return true;
+    }
+
+    /// <summary>
+    /// Plans a new part of the same make in every broken socket of the bot on the card (drone swarm spec, Decision 7), keeping whatever else is planned
+    /// for it. The order is still the player's to send, as any refit's is. False with nothing broken in the plan.
+    /// </summary>
+    public bool Repair()
+    {
+        Begin();
+        if (_onDraft || Editable is not { } build || !build.IsBroken())
+        {
+            return false;
+        }
+
+        Change(build.Repaired());
         return true;
     }
 
@@ -246,14 +280,14 @@ public sealed class RoboticsScreen : IParked
 
     /// <summary>
     /// Makes the draft a copy of a bot, wherever it is: its frame, its fittings and its program as they are, and not as a refit
-    /// is planned. It takes the place of what the draft was.
+    /// is planned. What is broken on the bot is whole in the copy, since no factory makes a broken part. It takes the place of what the draft was.
     /// </summary>
     public void CopyOf(BotId bot)
     {
         Begin();
         if (_snapshot?.Bots.FirstOrDefault(b => b.Id == bot) is { } source)
         {
-            Start(new BotDesign(source.Build, source.Program));
+            Start(new BotDesign(source.Build.Repaired(), source.Program));
             _onDraft = true;
             _socket = null;
         }
@@ -435,7 +469,7 @@ public sealed class RoboticsScreen : IParked
         : Bot is { } bot && CanBePlanned(bot) && _planned.TryGetValue(bot.Id, out var to) ? BotOrder.Refit(snapshot, bot.Id, to)
         : null;
 
-    private PurposeId? PurposeOf(BotBuild build) => BotReading.Of(_catalog, build).Purpose;
+    private PurposeId? PurposeOf(BotBuild build) => BotReading.PurposeOf(_catalog, build);
 
     private IReadOnlyList<FacilityProgram> ProgramsFor(PurposeId? purpose) =>
         purpose is { } work && _snapshot is { } snapshot
@@ -445,23 +479,26 @@ public sealed class RoboticsScreen : IParked
     private IReadOnlyList<RosterRow> RosterOf(WorldSnapshot snapshot)
     {
         var rows = snapshot.Bots
-            .Select(b => new RosterRow(b.Id, null, b.Kind, b.Name, BotPlace.Of(b, snapshot), null, !_onDraft && b.Id == _picked))
+            .Select(b => new RosterRow(b.Id, null, b.Kind, GlyphOf(b.Build), b.Name, BotPlace.Of(b, snapshot), null, !_onDraft && b.Id == _picked, CardWords.Damage(b.Build)))
             .ToList();
         foreach (var order in snapshot.Orders)
         {
             if (BotOrder.Progress(snapshot, order.Id) is { } progress)
             {
-                rows.Add(new RosterRow(null, order.Id, order.Goal.Item, New, BotPlace.BeingBuilt, progress.Words, false));
+                var design = order.Jobs.Select(j => (j.Work as Assemble)?.Design.Build).FirstOrDefault(b => b is not null);
+                rows.Add(new RosterRow(null, order.Id, order.Goal.Item, design is null ? BotArt.Glyph(_catalog, order.Goal.Item, null) : GlyphOf(design), New, BotPlace.BeingBuilt, progress.Words, false));
             }
         }
 
         if (Draft is { } draft)
         {
-            rows.Add(new RosterRow(null, null, draft.Build.Frame, New, BotPlace.Draft, null, _onDraft));
+            rows.Add(new RosterRow(null, null, draft.Build.Frame, GlyphOf(draft.Build), New, BotPlace.Draft, null, _onDraft));
         }
 
         return rows;
     }
+
+    private string GlyphOf(BotBuild build) => BotArt.Glyph(_catalog, build.Frame, BotArt.ToolOf(_catalog, build));
 
     private IReadOnlyList<FittingChoice> ChoicesNow()
     {
@@ -471,14 +508,14 @@ public sealed class RoboticsScreen : IParked
             return Array.Empty<FittingChoice>();
         }
 
-        var fittings = _catalog.Fittings.Where(f => f.Kind == socket.Kind).ToList();
+        var fittings = OnOffer.Where(f => f.Kind == socket.Kind).ToList();
         if (fittings.Count == 0)
         {
             return Array.Empty<FittingChoice>();
         }
 
         var now = BotReading.Of(_catalog, build);
-        var (inBox, carried) = (SocketBoxes.At(_catalog, build, socket), SocketBoxes.At(_catalog, Bot?.Build ?? build, socket));
+        var (inBox, carried) = (SocketBoxes.In(_catalog, build, socket), SocketBoxes.In(_catalog, Bot?.Build ?? build, socket));
 
         // Taking a part out is never refused, even where what is left is still too much: it is the only way back.
         return fittings.Select(f => Choice(f.Id, f.Label, BotBuilds.Fault(_catalog, build.With(name, f.Id))))
@@ -488,8 +525,11 @@ public sealed class RoboticsScreen : IParked
         FittingChoice Choice(FittingId? fitting, string label, string? refusal)
         {
             var with = BotReading.Of(_catalog, build.With(name, fitting));
-            var mark = FittingWords.MarkOf(fitting, fitting == inBox, fitting == carried);
-            return new FittingChoice(fitting, label, fitting == inBox, mark, BotFigures.Between(now, with), BotFigures.Lack(with, _catalog), refusal);
+
+            // By the socket whole: a new part of the make that is broken is another part, and is there to be chosen.
+            var here = new SocketFitting(name, fitting) == inBox;
+            var mark = FittingWords.MarkOf(fitting, here, new SocketFitting(name, fitting) == carried, inBox.Broken && inBox.Fitting == fitting);
+            return new FittingChoice(fitting, label, here, mark, BotFigures.Between(now, with), BotFigures.Lack(with, _catalog), refusal);
         }
     }
 
@@ -508,7 +548,7 @@ public sealed class RoboticsScreen : IParked
         return new BotCard(
             null, NewBotName, draft.Build.Frame, FrameLabel(draft.Build.Frame), PurposeLabel(reading), BotPlace.Draft,
             Program(snapshot, reading.Purpose, BotOrder.StartsOn(snapshot, _catalog, draft), null), null,
-            SocketBoxes.Of(_catalog, draft.Build, _start!, SocketBoxes.Changed, _socket), BotFigures.Of(reading), lack,
+            SocketBoxes.Of(_catalog, OnOffer, draft.Build, _start!, SocketBoxes.Changed, _socket), BotFigures.Of(reading), lack,
             _catalog.Items.Where(i => i.Frame is not null)
                 .Select(i => new FrameChoice(i.Id, FrameLabel(i.Id), i.Id == draft.Build.Frame)).ToList(),
             snapshot.Bots.Select(b => new CopyChoice(b.Id, b.Name)).ToList(),
@@ -525,7 +565,7 @@ public sealed class RoboticsScreen : IParked
             bot.Id, bot.Name, bot.Kind, FrameLabel(bot.Kind), PurposeLabel(BotReading.Of(_catalog, bot.Build)), where,
             Program(snapshot, bot.Purpose, bot.Program, bot.Hangar is null ? $"{bot.Name} IS {where}" : null),
             BotRecord.Of(snapshot, _catalog, bot.Id).Words,
-            SocketBoxes.Of(_catalog, shown, bot.Build, SocketBoxes.Planned, _socket), BotFigures.Of(reading), lack,
+            SocketBoxes.Of(_catalog, OnOffer, shown, bot.Build, SocketBoxes.Planned, _socket), BotFigures.Of(reading), lack,
             Array.Empty<FrameChoice>(), Array.Empty<CopyChoice>(), StripOf(snapshot, bot, shown, where, lack), CanBePlanned(bot));
     }
 
@@ -541,13 +581,14 @@ public sealed class RoboticsScreen : IParked
 
         if (!planned)
         {
-            return Plain(NothingPlanned, Array.Empty<string>(), null, false);
+            var damage = new[] { CardWords.Damage(bot.Build) }.OfType<string>().ToList();
+            return Plain(NothingPlanned, damage, null, false) with { CanRepair = bot.Build.IsBroken() };
         }
 
         var changes = shown.Sockets.Count(socket => !bot.Build.Sockets.Contains(socket));
         return OrderStrip(
             snapshot, $"PLANNED REFIT · {changes} {(changes == 1 ? "CHANGE" : "CHANGES")}", Array.Empty<string>(),
-            "SEND TO FACTORY", "CONFIRM SEND", lack, canClear: true);
+            "SEND TO FACTORY", "CONFIRM SEND", lack, canClear: true) with { CanRepair = shown.IsBroken() };
 
         static CardStrip Plain(string headline, IReadOnlyList<string> notes, OrderRow? order, bool canClear) =>
             new(headline, Array.Empty<SupplyLine>(), notes, Array.Empty<string>(), null, null, order, canClear);

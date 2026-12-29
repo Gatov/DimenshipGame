@@ -3,6 +3,7 @@ using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 
 namespace Dimenship.Core.Simulation;
 
@@ -135,6 +136,12 @@ public sealed record ExecutorState(
     public StorageId? Hangar { get; init; }
 
     /// <summary>
+    /// The machine's run as it is now, null for a mission dock, which makes nothing. A screen reads it here and never off the
+    /// archetype, so what an upgrade does to it reaches every one of them.
+    /// </summary>
+    public MachineRun? Run { get; init; }
+
+    /// <summary>
     /// The hull around this slot: ready, bare, or being prepared, with what preparing it costs. A
     /// property beside the positional list, as <see cref="Hangar"/> is, and defaulting to a ready
     /// space with nothing to pay, which is every slot of a vessel nobody called unfinished.
@@ -154,6 +161,12 @@ public sealed record ExecutorState(
     /// A property beside the positional list, as <see cref="Space"/> is.
     /// </summary>
     public RoomState? Room { get; init; }
+
+    /// <summary>
+    /// What this facility uses of the vessel's computer, nothing for an unbuilt one, and null on a vessel with no computer: a
+    /// row that read 0 there would speak of a limit the vessel does not have.
+    /// </summary>
+    public CoreShare? Cores { get; init; }
 }
 
 /// <summary>
@@ -178,7 +191,7 @@ public enum RoomWait
     /// <summary>Re-tooling for its first job's recipe, which the call started.</summary>
     ChangingOver,
 
-    /// <summary>Storage cannot supply one whole kit of its first job; <see cref="RoomState.Missing"/> names the input.</summary>
+    /// <summary>Storage cannot supply the first run of its first job; <see cref="RoomState.Missing"/> names the input.</summary>
     MissingMaterial,
 
     /// <summary>
@@ -228,6 +241,12 @@ public enum RoomWait
     /// for ever. Said apart from <see cref="NoOrders"/>, which told the player there was nothing for it to do.
     /// </summary>
     NoOrderedWorkRule,
+
+    /// <summary>
+    /// Its batch is ready to start, and the vessel's computer has not the micro-cores for it, or another room is before it in
+    /// the line (<see cref="RoomState.ForCores"/>). It ends by itself, as others finish.
+    /// </summary>
+    NoCores,
 }
 
 /// <summary>
@@ -253,12 +272,12 @@ public sealed record RoomState(
     public long PendingScrap { get; init; }
 
     /// <summary>
-    /// The kits the room's batch has called for <see cref="Job"/>, and 0 with no batch. Beside the
+    /// The lots the room's batch has called for <see cref="Job"/>, and 0 with no batch. Beside the
     /// positional list like <see cref="PendingScrap"/>. Without it a batch whose call had landed, in a
     /// room still changing over, could not be told from a job not yet called for, and a construction
     /// order read QUEUED again after PRODUCING (fix round 2, item 2).
     /// </summary>
-    public int Kits { get; init; }
+    public int Lots { get; init; }
 
     /// <summary>
     /// The recipe of <see cref="Job"/>, or with none, the one a reactor's program has come to and cannot
@@ -276,7 +295,7 @@ public sealed record RoomState(
     /// <summary>What the room's job makes: its batch's, or the job its program has come to; null with neither.</summary>
     public ItemId? Product { get; init; }
 
-    /// <summary>The runs of its batch finished, of <see cref="Kits"/>.</summary>
+    /// <summary>The lots of its batch finished, of <see cref="Lots"/>.</summary>
     public int Made { get; init; }
 
     /// <summary>The tasks its program has made and not begun, no order's (<see cref="ProgramTask"/>), in the order its lines made them.</summary>
@@ -287,14 +306,17 @@ public sealed record RoomState(
     /// <see cref="RoomWait.MissingMaterial"/> (<see cref="RoomHelp.OfRooms"/>).
     /// </summary>
     public HelpReading? Help { get; init; }
+
+    /// <summary>What it waits for on the computer, and null unless <see cref="Wait"/> is <see cref="RoomWait.NoCores"/>.</summary>
+    public CoreWait? ForCores { get; init; }
 }
 
 /// <summary>
-/// One job of an order as the shell reads it: what its room is set up for to do it, its room, its runs and the runs made.
+/// One job of an order as the shell reads it: what its room is set up for to do it, its room, its lots and the lots made.
 /// <paramref name="Work"/> is the job itself, which a reader of what it takes or makes needs (<see cref="JobRecipe.Of"/>):
 /// <paramref name="Schematic"/> alone does not say, since two bots of one frame share a setup.
 /// </summary>
-public sealed record JobState(TaskId Id, SchematicId Schematic, ExecutorId Room, int Runs, int Made, TaskAction Work);
+public sealed record JobState(TaskId Id, SchematicId Schematic, ExecutorId Room, int Lots, int Made, TaskAction Work);
 
 /// <summary>
 /// One order as the shell reads it (room programs spec, Decisions 1, 2 and 7). <paramref name="Place"/>
@@ -421,7 +443,7 @@ public sealed record TaskInstanceState(
     TaskState State,
     PostponeReason? LastReason,
     long? PostponedAtTick,
-    int CompletedRuns,
+    int LotsDone,
     long MovedQuantity,
     long LoadedQuantity,
     long? EnqueuedAtTick,
@@ -490,6 +512,12 @@ public sealed record WorldSnapshot(
     /// everything else, rather than from a scenario a save may have moved past.
     /// </summary>
     public ItemId? PreparationMaterial { get; init; }
+
+    /// <summary>
+    /// The vessel's computer, what is in use of it and what that draws
+    /// (<c>docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md</c>, Decision 3), or null on a vessel that has none.
+    /// </summary>
+    public ComputerReading? Computer { get; init; }
 
     /// <summary>
     /// Every order the book keeps, in placing order: the unfinished ones and the latest finished
@@ -674,8 +702,14 @@ public sealed record MissionState(
     public IReadOnlyList<BotBuild> Builds { get; init; } = Array.Empty<BotBuild>();
 
     /// <summary>
-    /// The tick the craft docked, once it has (<see cref="MissionPhase.Unloading"/>, <see cref="MissionPhase.Delivered"/>);
-    /// null before, and for a trip called back or lost. It is the tick the last timed phase ended
+    /// What each of <see cref="Bots"/> was called on this trip (<see cref="Mission.Names"/>). For whoever words a bot that may be gone, and
+    /// then through <see cref="Presentation.BotNames"/>: a bot that is still aboard goes by the name it has now.
+    /// </summary>
+    public IReadOnlyList<string> Names { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// The tick the craft docked, once it has (<see cref="MissionPhase.Unloading"/>, <see cref="MissionPhase.Delivered"/>,
+    /// <see cref="MissionPhase.Lost"/>); null before, and for a trip called back. It is the tick the last timed phase ended
     /// (<see cref="Mission.ArrivesAtTick"/>), which a docked mission keeps, so nothing new is saved for it; a craft that
     /// waits for room in the hold docked when it came home, and not when its cargo landed.
     /// <para>

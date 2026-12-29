@@ -46,8 +46,8 @@ public class StandingOrderTests
         engine.Advance(500);
 
         var task = engine.Snapshot.Tasks.Where(t => t.Action is Produce).Single();
-        Assert.That(task.Action is Produce { Runs: null }, Is.True);
-        Assert.That(task.CompletedRuns, Is.GreaterThan(1), "the order stopped after its first run");
+        Assert.That(task.Action is Produce { Lots: null }, Is.True);
+        Assert.That(task.LotsDone, Is.GreaterThan(1), "the order stopped after its first run");
         Assert.That(task.State, Is.Not.EqualTo(TaskState.Complete), "an indefinite task completed");
     }
 

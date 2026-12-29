@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Production;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 
 namespace Dimenship.Core.Simulation;
 
@@ -74,12 +75,14 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
 
     /// <summary>
     /// What lands from <paramref name="mission"/>'s site: a field's run's cargo, a timed site's yields whole. Nothing
-    /// for a site the catalog has lost.
+    /// for a site the catalog has lost, and no entry at all for one that brings nothing: an amount of 0 would still be written
+    /// into the hold as an item it has held. So it is for a lost trip, and for a fight nobody brought scrap home from.
     /// </summary>
     public IReadOnlyList<ItemAmount> YieldsOf(Mission mission) =>
         catalog.Stratum(mission.Target) is not { } site ? Array.Empty<ItemAmount>()
-        : RunOf(mission) is { } run ? new[] { new ItemAmount(run.Item, run.Landed) }
-        : site.Yields;
+        : RunOf(mission) is not { } run ? site.Brings.Any() ? site.Yields : Array.Empty<ItemAmount>()
+        : run.Lost || run.Landed == 0 && !site.Brings.Any() ? Array.Empty<ItemAmount>()
+        : new[] { new ItemAmount(run.Item, run.Landed) };
 
     /// <summary>
     /// What the pad's hold keeps room for while <paramref name="mission"/> is away: the most its site can land
@@ -104,14 +107,22 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
         catalog.Storage(storage.Archetype)
         ?? throw new KeyNotFoundException($"No storage archetype '{storage.Archetype}'.");
 
-    /// <summary>Work per tick after upgrades, floored at one: a facility that does no work per
-    /// tick would never finish a run, and a permille of zero is a content error, not a rate.</summary>
-    public long WorkRate(FacilityInstance facility) =>
-        Math.Max(1, Archetype(facility).WorkRatePerTick * facility.WorkRatePermille / 1000);
+    /// <summary>A machine's run, which upgrades will move here and nowhere else, or null for a mission dock.</summary>
+    public MachineRun? RunOrNone(FacilityInstance facility) => Archetype(facility).Run;
+
+    /// <summary>
+    /// The run of a machine that makes things. Asking for a mission dock's is a fault in the caller: nothing it could be given
+    /// would make a dock's job finish.
+    /// </summary>
+    public MachineRun Run(FacilityInstance facility) =>
+        RunOrNone(facility) ?? throw new InvalidOperationException($"{facility.Id} makes nothing, so it has no run.");
+
+    /// <summary>What a job is on the machine that does it: how much a run of it makes, how long one takes and what it draws.</summary>
+    public RunShape Shape(FacilityInstance facility, TaskAction job) => Run(facility).Of(JobRecipe.Of(catalog, job));
 
     public long SwitchOverTicks(FacilityInstance facility) => Archetype(facility).SwitchOverTicks;
 
-    /// <inheritdoc cref="WorkRate"/>
+    /// <summary>What a line takes on in a tick after upgrades, floored at one: a line that takes nothing on would never finish a haul.</summary>
     public long Throughput(TransportInstance line) =>
         Math.Max(1, Archetype(line).ThroughputPerTick * line.ThroughputPermille / 1000);
 

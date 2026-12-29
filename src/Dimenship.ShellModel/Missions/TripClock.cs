@@ -2,6 +2,7 @@ using System.Globalization;
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 
 namespace Dimenship.ShellModel.Missions;
 
@@ -60,21 +61,19 @@ public static class TripClock
 {
     /// <summary>
     /// The moment of <paramref name="mission"/> at <paramref name="tick"/>, or null for a trip with
-    /// nothing to show: <see cref="MissionPhase.Cancelled"/> never left the pad and
-    /// <see cref="MissionPhase.Lost"/> is declared and unreachable. A landing
-    /// (<see cref="MissionPhase.Unloading"/>, <see cref="MissionPhase.Delivered"/>) is the end of
-    /// both spans, and a phase of no length is at its end (<see cref="Through"/>).
+    /// nothing to show: <see cref="MissionPhase.Cancelled"/> never left the pad. A craft
+    /// that has docked (<see cref="MissionPhases.HasDocked"/>), with its crew or without, is at the end of both spans, and a phase of no length is at its end (<see cref="Through"/>).
     /// </summary>
     public static TripMoment? Of(MissionState mission, StratumDefinition site, long tick, int subTickPermille)
     {
-        switch (mission.Phase)
+        if (mission.Phase == MissionPhase.Cancelled)
         {
-            case MissionPhase.Cancelled:
-            case MissionPhase.Lost:
-                return null;
-            case MissionPhase.Unloading:
-            case MissionPhase.Delivered:
-                return new TripMoment(mission.Phase, 1000, 1000, 1000);
+            return null;
+        }
+
+        if (MissionPhases.HasDocked(mission.Phase))
+        {
+            return new TripMoment(mission.Phase, 1000, 1000, 1000);
         }
 
         var phase = (int)(Through(mission, site, tick, subTickPermille) / 1000);

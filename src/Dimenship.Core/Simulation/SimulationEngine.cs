@@ -16,9 +16,9 @@ namespace Dimenship.Core.Simulation;
 /// Task 12) and are gone, not dormant.
 /// </para>
 /// <para>
-/// The catalog is the rulebook and the state is this world: the engine reads work rates, capacities
-/// and throughputs <b>through the archetype at the point of use</b>, so an upgrade moves a permille
-/// on an instance and no schematic, task or run in flight is touched.
+/// The catalog is the rulebook and the state is this world: the engine reads a machine's run, capacities
+/// and throughputs <b>through the archetype at the point of use</b>, so an upgrade moves a number
+/// of the instance and no schematic, task or run in flight is touched.
 /// </para>
 /// </summary>
 public sealed partial class SimulationEngine
@@ -36,6 +36,7 @@ public sealed partial class SimulationEngine
     private readonly RoomCall _calls;
     private readonly RoomHelp _help;
     private readonly RoomWaits _waits;
+    private readonly CoreUse _cores;
     private readonly SnapshotBuilder _snapshots;
 
     private bool _starvedThisTick;
@@ -82,10 +83,11 @@ public sealed partial class SimulationEngine
         var bookings = new Bookings(catalog, state, _storage);
         _orders = new EngineOrderWorld(catalog, state, _resolve, _storage, Acceptance, bookings, (item, lacked, room) => _help!.WouldBeMade(item, lacked, room));
         _needs = new Needs(catalog, state, _storage, bookings);
-        _calls = new RoomCall(catalog, state, _storage, _orders, _needs, bookings);
+        _calls = new RoomCall(catalog, state, _resolve, _storage, _orders, _needs, bookings);
         _help = new RoomHelp(catalog, state, _resolve, _storage, _orders, _calls);
         _waits = new RoomWaits(state, _resolve, _storage, _orders, _help);
-        _snapshots = new SnapshotBuilder(catalog, state, _resolve, _storage, _needs, bookings);
+        _cores = new CoreUse(catalog, state, _resolve);
+        _snapshots = new SnapshotBuilder(catalog, state, _resolve, _storage, _needs, bookings, _cores);
 
         Snapshot = BuildSnapshot(DecideCall());
     }
@@ -137,17 +139,27 @@ public sealed partial class SimulationEngine
         State.Vessel.Energy.DrawLastTick = 0;
         _starvedThisTick = false;
 
+        // Read before anything moves: the computer draws for what is in use as the tick begins, so its draw does not depend on
+        // which room this tick starts first.
+        var computer = _cores.Read();
+
         var before = new Dictionary<ItemId, long>(Catalog.Items.Count);
         foreach (var item in Catalog.Items)
         {
             before[item.Id] = _storage.TotalOf(item.Id);
         }
 
-        // Standing draw first and unconditionally: sinks, then every executor whatever it is
+        // Standing draw first and unconditionally: sinks, the computer, then every executor whatever it is
         // doing. Only the production charge that follows can be refused.
         foreach (var sink in _resolve.Sinks())
         {
             State.Vessel.Energy.DrawLastTick += sink.PowerDraw;
+        }
+
+        if (computer is not null)
+        {
+            State.Vessel.Energy.DrawLastTick += computer.PowerDraw;
+            State.Vessel.Computer!.PowerDrawLastTick = computer.PowerDraw;
         }
 
         foreach (var executor in State.Vessel.Facilities)
@@ -278,15 +290,13 @@ public sealed partial class SimulationEngine
         }
     }
 
-    // The engine's own spellings of the collaborators' answers, so a phase reads WorkRate(executor)
+    // The engine's own spellings of the collaborators' answers, so a phase reads Throughput(line)
     // and Available(storage, item) as it always did. The rules themselves live in Resolver and
     // StorageMath; nothing here adds to them.
 
     private FacilityArchetype Archetype(FacilityInstance facility) => _resolve.Archetype(facility);
 
     private TransportArchetype Archetype(TransportInstance line) => _resolve.Archetype(line);
-
-    private long WorkRate(FacilityInstance facility) => _resolve.WorkRate(facility);
 
     private long SwitchOverTicks(FacilityInstance facility) => _resolve.SwitchOverTicks(facility);
 

@@ -88,14 +88,14 @@ public class BotOrderTests
         var result = (CommandAccepted)engine.Execute(new PlaceOrder(engine.PlanOrder(BotOrder.Refit(engine.Snapshot, bot.Id, to))));
         var made = Order(engine, Design("mining", DefaultVessel.Hauler));
 
-        Assert.That(BotOrder.Refitted(engine.Snapshot, result.Order!.Value)?.Id, Is.EqualTo(bot.Id));
+        Assert.That(BotOrder.Refitted(engine.Snapshot, result.Order!.Value), Is.EqualTo(bot.Id));
         Assert.That(BotOrder.Refitted(engine.Snapshot, made.Id), Is.Null);
         Assert.That(BotOrder.Refitted(engine.Snapshot, new OrderId(99)), Is.Null);
         Assert.That(BotOrder.RefitTitle(engine.Snapshot, result.Order!.Value), Is.EqualTo($"{bot.Name} · REFIT"));
         Assert.That(BotOrder.RefitTitle(engine.Snapshot, made.Id), Is.Null, "a new bot's order is named by its goal, as goods are");
 
         RunUntilComplete(engine, result.Order!.Value, 5_000);
-        Assert.That(BotOrder.Refitted(engine.Snapshot, result.Order!.Value)?.Id, Is.EqualTo(bot.Id), "its news is told once it is done");
+        Assert.That(BotOrder.Refitted(engine.Snapshot, result.Order!.Value), Is.EqualTo(bot.Id), "its news is told once it is done");
     }
 
     /// <summary>Held against the bot itself: what the reading says beforehand is what the kernel enrols it with.</summary>

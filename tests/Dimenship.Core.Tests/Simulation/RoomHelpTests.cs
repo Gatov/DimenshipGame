@@ -80,7 +80,7 @@ public class RoomHelpTests
     /// <summary>A batch no order owns.</summary>
     private void Makes(ExecutorId room, SchematicId recipe) => Batch(room, Task(new Produce(recipe, 1), room));
 
-    private void Batch(ExecutorId room, TaskInstance job) => Room(room).Batch = new Batch { Job = job.Id, Kits = 1 };
+    private void Batch(ExecutorId room, TaskInstance job) => Room(room).Batch = new Batch { Job = job.Id, Lots = 1 };
 
     private void GoesHome(ItemId item, HaulPurpose purpose = HaulPurpose.Return) =>
         Task(new Transfer(item, 1_000, Room(FactoryC).LocalStorage, _state.Vessel.Hold), FactoryC, purpose);
@@ -202,7 +202,7 @@ public class RoomHelpTests
     public void AnUnfinishedRunOfACancelledOrder_ReadsBeingMade_NotOnTheWay()
     {
         Lacks(FactoryA, Component);
-        Ordered(FactoryC, PressComponents, state: OrderState.Cancelled).RunActive = true;
+        Ordered(FactoryC, PressComponents, state: OrderState.Cancelled).RunLots = 1;
 
         Assert.That(Help(FactoryA), Is.EqualTo(Says(HelpKind.BeingMade)));
     }
@@ -330,11 +330,11 @@ public class RoomHelpTests
 
         Lacks(FactoryA, BasicMetals);
         var run = Ordered(FactoryC, PressComponents, state: OrderState.Cancelled);
-        run.RunActive = true;
+        run.RunLots = 1;
         Assert.That(Help(ReactorA), Is.EqualTo(Says(HelpKind.BeingMade)), "a run in hand, of whatever order");
 
-        run.RunActive = false;
-        Task(new Produce(PressComponents, null), FactoryC).RunActive = true;
+        run.RunLots = 0;
+        Task(new Produce(PressComponents, null), FactoryC).RunLots = 1;
         Assert.That(Help(ReactorA), Does.StartWith("Loop"), "a run nobody ordered is no help, and only the other broke it");
         GoesHome(Component);
         Assert.That(Help(ReactorA), Is.EqualTo(Says(HelpKind.BeingMade)), "goods going home");

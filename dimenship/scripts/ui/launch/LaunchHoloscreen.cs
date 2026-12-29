@@ -4,6 +4,7 @@ using System.Linq;
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
@@ -192,6 +193,9 @@ public sealed partial class LaunchHoloscreen : Control
     /// nothing has been sent and nothing changed.
     /// </summary>
     public event Action<SimulatedTrip>? Simulated;
+
+    /// <summary>Whether this is a simulation's setup and not a launch: the shell holds either in one place, and only one keeps the computer busy.</summary>
+    public bool IsSimulation => _simulation is not null;
 
     /// <summary>The screen has gone: CANCEL, Esc, a launch or the caller. The caller gives the keyboard back.</summary>
     public event Action? Closed;
@@ -738,11 +742,8 @@ public sealed partial class LaunchHoloscreen : Control
         // makes over the sample fields; what is one number beside it (the saving, the ×5 reading, the bar) is of the
         // middle one, and says TYPICALLY or ABOUT where it could be read as a promise.
         var field = estimate.Sampled;
-        var usually = field ? "TYPICALLY " : "";
-        _tripCaption.Text = field ? "TYPICAL TRIP" : "TRIP AT ×1";
-        _tripTotal.Text = field
-            ? $"{TripClock.Text(estimate.Typical.Shortest)} TO {TripClock.Text(estimate.Typical.Longest)}"
-            : TripClock.Text(estimate.Total);
+        _tripCaption.Text = TripWords.Caption(estimate);
+        _tripTotal.Text = TripWords.Length(estimate);
         _tripSaving.Visible = estimate.Saving > 0;
         var saving = $"\u2212{TripClock.Text(Math.Max(0, estimate.Saving))}";
         _tripSaving.Text = field ? $"ABOUT {saving}" : saving;
@@ -750,7 +751,7 @@ public sealed partial class LaunchHoloscreen : Control
         // stands in for is only a reminder.
         _note.Text = _setup.MissionNote ?? words.Consequence(_setup.Crew);
         _note.ThemeTypeVariation = _setup.MissionNote is null ? ShellTheme.Note : ShellTheme.Tag;
-        _tripFast.Text = $"{usually}{TripClock.Text(estimate.Total / MissionPace.DemoSpeed)} AT ×{MissionPace.DemoSpeed}";
+        _tripFast.Text = TripWords.Fast(estimate, MissionPace.DemoSpeed);
         _tripLine.Text = TripLine(site, estimate);
         if (_simulation is { } flown)
         {
@@ -806,6 +807,11 @@ public sealed partial class LaunchHoloscreen : Control
             return $"{crew} · {TripClock.Text(estimate.Work)} ON SITE · NOTHING TO HAUL";
         }
 
+        if (estimate.ByLimit)
+        {
+            return TripWords.FightLine(crew, estimate, Labels.Item(site.Yields[0].Item));
+        }
+
         var haul = string.Concat(SiteWork.MostYields(site, _setup.Dock)
             .Select(y => $" · HAUL {Labels.ShortQuantity(y.Item, y.Quantity)} {Labels.Item(y.Item)}"));
         return $"{crew} · TYPICALLY {TripClock.Text(estimate.Work)} AMONG THE ROCKS{haul}";
@@ -851,7 +857,7 @@ public sealed partial class LaunchHoloscreen : Control
                 null, bay.Note ?? (_setup.BotsFor(bay.Number).Any(b => !b.Refused) ? words.AddABot : words.NoneToAdd), null, true);
         }
 
-        var picture = BotPicture.Of(bot.Kind);
+        var picture = BotPicture.Of(bot);
         var program = ProgramName(bay);
         return new BayFace(
             bot.Name,
@@ -1016,6 +1022,11 @@ public sealed partial class LaunchHoloscreen : Control
     /// <summary>What a site gives and how it is worked, under its button.</summary>
     private string SiteDetail(StratumDefinition site)
     {
+        if (site.Field is { Swarm: not null })
+        {
+            return TripWords.FightDetail(Labels.Item(site.Yields[0].Item));
+        }
+
         if (site.Field is { } field)
         {
             var most = SiteWork.MostYields(site, _setup.Dock).FirstOrDefault();
@@ -1055,7 +1066,7 @@ public sealed partial class LaunchHoloscreen : Control
             row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
             card.AddChild(row);
 
-            var picture = BotPicture.Of(bot.Kind);
+            var picture = BotPicture.Of(bot);
             row.AddChild(picture is null
                 ? new Control { CustomMinimumSize = BotThumb }
                 : LineArtThumb.Create(picture.Art, BotThumb, usable ? ShellPalette.Projection : ShellPalette.TextFaint));
@@ -1269,7 +1280,7 @@ public sealed partial class LaunchHoloscreen : Control
         _offered = _setup.BotsFor(_pickerBay + 1);
         var choices = _offered.Select(bot =>
         {
-            var picture = BotPicture.Of(bot.Kind);
+            var picture = BotPicture.Of(bot);
             var kept = bot.Program is { } id ? _snapshot?.Program(id)?.Label.ToUpperInvariant() : null;
             return new PickerChoice(
                 $"{bot.Name} · {Labels.Item(bot.Kind)}",

@@ -1,12 +1,13 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Trips;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Missions;
 
 namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
-/// The demo's mission scenes as timelines: the Rift's space miners flying the run the kernel worked out from their
-/// programs, and the corridor's covert trip.
+/// The mission scenes as timelines: the Rift's space miners flying the run the kernel worked out from their
+/// programs, the corridor's covert trip, and the fight at the lost ship, which the demo never shows, since a campaign has it closed.
 /// </summary>
 /// <remarks>
 /// The corridor's trip is authored whole and is the same every time (<c>2026-12-17-evidence-drone-design.md</c>): the mission
@@ -39,33 +40,46 @@ public static class DemoTimelines
 
     private static readonly StratumId RiftSite = new("shallow_rift");
     private static readonly StratumId DayBehindSite = new("native_day_behind");
+    private static readonly StratumId LostShipSite = new("lost_ship");
+
+    /// <summary>Where the lost ship's scene has the first dock, which its field is counted from as the Rift's is from <see cref="RiftDock"/>.</summary>
+    private static readonly (int X, int Y) LostShipDock = (230, 150);
 
     /// <summary>The sites that have a scene. A trip to any other has nothing to animate.</summary>
-    public static IReadOnlyCollection<StratumId> Sites { get; } = new[] { RiftSite, DayBehindSite };
+    public static IReadOnlyCollection<StratumId> Sites { get; } = new[] { RiftSite, DayBehindSite, LostShipSite };
 
     /// <summary>
     /// The timeline of <paramref name="site"/>, or null for a site with no scene. The corridor's is
     /// <see cref="DayBehind"/>, the only one a trip there flies.
     /// <paramref name="run"/> is the trip's run as the snapshot carries it on the mission (<c>MissionState.Run</c>), which
     /// is what the Rift's miners fly. A Rift trip with none is one whose field is unseen, and its timeline the craft's flight
-    /// alone (<see cref="RiftUnseen"/>): null there would have the feed say the site has no scene.
+    /// alone (<see cref="Unseen"/>), and so is a fight's: null there would have the feed say the site has no scene.
     /// </summary>
     public static MissionTimeline? For(StratumId site, FieldRun? run)
     {
         if (site == RiftSite)
-            return run is null ? RiftUnseen : Rift(run);
+            return run is null ? Unseen : Rift(run);
         if (site == DayBehindSite)
             return DayBehind;
+        if (site == LostShipSite)
+            return run is null ? Unseen : LostShip(run);
         return null;
     }
 
     /// <summary>
-    /// The Shallow Rift before the craft arrives, and all a trip called back ever has (seeded rock field spec, Decision 9):
-    /// the station and the craft, with no miner flying and no rock placed. How many bots are aboard is not said here either,
+    /// A field before the craft arrives, and all a trip called back ever has (seeded rock field spec, Decision 9):
+    /// the station and the craft, with no bot flying, no rock placed and nothing said of a swarm. How many bots are aboard is not said here either,
     /// since nobody is drawn; the lanes come with the run (<c>MissionScene.Reveal</c>).
     /// </summary>
-    private static readonly MissionTimeline RiftUnseen =
+    private static readonly MissionTimeline Unseen =
         new(Array.Empty<TimelineEvent>());
+
+    /// <summary>The fight at the lost ship, flown as <paramref name="run"/> has it (<see cref="FightStage"/>).</summary>
+    public static MissionTimeline LostShip(FieldRun run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        return new MissionTimeline(Array.Empty<TimelineEvent>(), WorkTicks: run.WorkTicks, Fight: new FightStage(run, LostShipDock));
+    }
 
     /// <summary>
     /// The Shallow Rift: a crew of space miners flying <paramref name="run"/>, one lane per bot, on the trip's own field

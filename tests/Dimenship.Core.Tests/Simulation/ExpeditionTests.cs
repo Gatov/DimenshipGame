@@ -5,6 +5,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Trips;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Simulation;
@@ -517,7 +518,7 @@ public class ExpeditionTests
         var loaded = new SimulationEngine(engine.Catalog, read.State!);
 
         Assert.That(loaded.Snapshot.Missions.Single().DockedAtTick, Is.EqualTo(4 + Trip));
-        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(17));
+        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(20));
         Assert.That(save, Does.Not.Contain("docked").IgnoreCase, "nothing new is saved for it");
     }
 
@@ -950,7 +951,7 @@ public class ExpeditionTests
 
         var trip = engine.Snapshot.Missions.Single();
         Assert.That(trip.Phase, Is.EqualTo(MissionPhase.Working));
-        Assert.That(RunNote.Text(trip.Run!.Report[0], CrewNames.Of(trip, engine.Snapshot)), Is.EqualTo("HM-K8 STAYED ABOARD: NO THRUSTER"));
+        Assert.That(RunNoteText.Of(trip.Run!.Report[0], CrewNames.Of(trip, engine.Snapshot)), Is.EqualTo("HM-K8 STAYED ABOARD: NO THRUSTER"));
         Assert.That(Room(), Is.EqualTo(before - 8_000_000), "the most the site lands, whoever flies");
         var progress = MissionProgress.Of(trip, 500)!;
         Assert.That(progress.Landed + progress.Carried, Is.InRange(1, progress.Hold), "the one that flies");

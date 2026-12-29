@@ -3,8 +3,10 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 using Dimenship.ShellModel.Missions;
 using Dimenship.ShellModel.Programs;
+using Dimenship.ShellModel.Robotics;
 using Dimenship.ShellModel.Story;
 
 namespace Dimenship.ShellModel.Launch;
@@ -36,7 +38,11 @@ public sealed record LaunchBay(int Number, bool Open, BotId? Bot, string? Note, 
 /// </para>
 /// </summary>
 public sealed record HangarBot(
-    BotId Id, string Name, ItemId Kind, ProgramId? Program, bool Aboard, string? Lack, bool Refused, string? Where = null);
+    BotId Id, string Name, ItemId Kind, ProgramId? Program, bool Aboard, string? Lack, bool Refused, string? Where = null)
+{
+    /// <summary>What is in its tool socket, which its picture shows, or null.</summary>
+    public FittingId? Tool { get; init; }
+}
 
 /// <summary>
 /// The trip a launch would fly, phase by phase, in ticks. At a timed site they are the numbers the kernel will step. At a
@@ -47,8 +53,10 @@ public sealed record HangarBot(
 /// would stay aboard, since a trip nobody works is the shortest there is. It is the ghost a bigger crew is measured against, so <see cref="Saving"/> is what the crew in the bays buys and is 0 for one bot.
 /// <see cref="Sampled"/> is true at a rock field, where a view has to word every number of the work as usual and not as
 /// promised; the range cannot say so itself, because a crew with nothing to cut makes one length of every field.
+/// <see cref="ByLimit"/> is true at a fight, whose work is the site's limit, no reading of any crew and not the longest it may take (<see cref="TripWords"/>).
 /// </summary>
-public readonly record struct TripEstimate(long Prep, long Out, long Work, long Back, long OneBotTotal, TripRange Typical, bool Sampled)
+public readonly record struct TripEstimate(
+    long Prep, long Out, long Work, long Back, long OneBotTotal, TripRange Typical, bool Sampled, bool ByLimit = false)
 {
     /// <summary>Launch to landing, which is <see cref="TripClock.TripLength"/> of the middle sample.</summary>
     public long Total => Prep + Out + Work + Back;
@@ -87,7 +95,8 @@ public readonly record struct TripEstimate(long Prep, long Out, long Work, long 
 /// launch the kernel takes or offer one it refuses.
 /// </para>
 /// <para>
-/// A site the story still holds back (step C) is shown and refused, never hidden: <see cref="KindLock"/>
+/// A site the story still holds back (step C) is shown and refused, never hidden, unless what its bots are for waits with it: a type of
+/// mission nobody was told of is not listed (drone swarm spec, Decision 20). <see cref="KindLock"/>
 /// and <see cref="SiteLock"/> say why, and <see cref="ChooseKind"/> and <see cref="ChooseSite"/> will not
 /// take it. Locked or not is <see cref="StoryLock.ClosedBy"/> over the latest snapshot's
 /// <see cref="WorldSnapshot.StoryLocks"/> and <see cref="WorldSnapshot.StoryFlags"/>, the very test the
@@ -164,7 +173,7 @@ public sealed class LaunchComposer : ILaunchSetup
         _aboard = new BotId?[_craftBays];
         _choices = new BayChoice[_craftBays];
 
-        Kinds = Enum.GetValues<MissionKind>().Where(k => catalog.Strata.Any(s => s.Kind == k)).ToList();
+        Kinds = Enum.GetValues<MissionKind>().Where(k => SitesOf(k).Any()).ToList();
         if (Kinds.Count == 0)
         {
             throw new ArgumentException("The catalog has no site to launch to.", nameof(catalog));
@@ -228,14 +237,15 @@ public sealed class LaunchComposer : ILaunchSetup
 
     /// <summary>
     /// The mission kinds some site in the catalog has, in enum order, a locked one included: the
-    /// screen draws it with its <see cref="KindLock"/> rather than leaving a gap the player cannot read.
+    /// screen draws it with its <see cref="KindLock"/> rather than leaving a gap the player cannot read. A kind whose every site
+    /// is for a purpose the story keeps back is left out. Read once, since the composer is built afresh on each opening.
     /// </summary>
     public IReadOnlyList<MissionKind> Kinds { get; }
 
     public MissionKind Kind { get; private set; }
 
     /// <summary>The chosen kind's sites, in catalog order, a locked one included (<see cref="SiteLock"/>).</summary>
-    public IReadOnlyList<StratumDefinition> Sites => _catalog.Strata.Where(s => s.Kind == Kind).ToList();
+    public IReadOnlyList<StratumDefinition> Sites => SitesOf(Kind).ToList();
 
     public StratumDefinition Site { get; private set; }
 
@@ -317,7 +327,7 @@ public sealed class LaunchComposer : ILaunchSetup
 
     private HangarBot Row(BotState bot) => new(
         bot.Id, bot.Name, bot.Kind, bot.Program, _aboard.Contains(bot.Id),
-        bot.RefitOrder is null ? LackOf(bot) : WaitingForRefit, Refused: bot.RefitOrder is not null || !SiteTakes(bot));
+        bot.RefitOrder is null ? LackOf(bot) : WaitingForRefit, Refused: bot.RefitOrder is not null || !SiteTakes(bot)) { Tool = BotArt.ToolOf(_catalog, bot.Build) };
 
     /// <summary>Why a bot cannot do the chosen site's work, in words, or null: nothing is wrong, or its tool is for other work.</summary>
     private string? LackOf(BotState bot)
@@ -328,7 +338,7 @@ public sealed class LaunchComposer : ILaunchSetup
         }
 
         var reading = BotReading.Of(_catalog, bot.Build);
-        var lack = reading.Lack(atField: Site.Field is not null);
+        var lack = SiteWork.LackAt(Site, reading);
         return lack == BotLack.None ? null : BotLackText.Of(lack, reading);
     }
 
@@ -337,11 +347,20 @@ public sealed class LaunchComposer : ILaunchSetup
     /// <summary>
     /// The trip the crew in the bays would fly, over the sample fields at a rock field, beside the one-bot trip. An
     /// empty craft is estimated as one bot, which is what a site taking no bot flies and what filling one bay would.
+    /// At a fight nothing is flown: its work is the tick the craft calls its bots back, the same for any crew.
     /// </summary>
     public TripEstimate Estimate
     {
         get
         {
+            if (Limit is { } limit)
+            {
+                var length = TripClock.TripLength(Site, SiteWork.None) + limit;
+                return new TripEstimate(
+                    SimulationEngine.LaunchPreparationTicks, Site.TransitTicks, limit, Site.TransitTicks, length, new TripRange(length, length, length),
+                    Sampled: false, ByLimit: true);
+            }
+
             var crew = Flown();
             var typical = Typical(crew);
             return new TripEstimate(
@@ -350,6 +369,9 @@ public sealed class LaunchComposer : ILaunchSetup
                 Sampled: Site.Field is not null);
         }
     }
+
+    /// <summary>How long after its arrival the craft calls its bots back where there is a fight, or null at any other site.</summary>
+    private long? Limit => Site.Field is { Swarm: not null } rules ? rules.WorkLimit : null;
 
     /// <summary>
     /// That the bot aboard carries its mission, at an investigation, where the player might look for a program to
@@ -580,17 +602,23 @@ public sealed class LaunchComposer : ILaunchSetup
     /// Whether the <paramref name="ordinal"/>th bot aboard that can work leaves the trip no shorter than the trip without it:
     /// the middle sample of the first <paramref name="ordinal"/> of them on their programs against that of the first one
     /// fewer, or a timed site, whose work is the same for any crew. A bot that stays aboard is not counted, or the one that
-    /// does all the work beside it would be said to save no time.
+    /// does all the work beside it would be said to save no time. Never at a fight, where a second bot is there for more than haste and
+    /// saying which crew is quicker would say how the fight goes.
     /// </summary>
     private bool AddsNoRound(int ordinal)
     {
+        if (Limit is not null)
+        {
+            return false;
+        }
+
         var crew = Workers(Flown());
         return Typical(crew.Take(ordinal).ToList()).Middle >= Typical(crew.Take(ordinal - 1).ToList()).Middle;
     }
 
     /// <summary>Those of a field's <paramref name="crew"/> that can work there, in bay order.</summary>
     private IReadOnlyList<CrewMember> Workers(IReadOnlyList<CrewMember> crew) =>
-        crew.Where(m => BotReading.Of(_catalog, m.Build).Lack(atField: true) == BotLack.None).ToList();
+        crew.Where(m => SiteWork.LackAt(Site, BotReading.Of(_catalog, m.Build)) == BotLack.None).ToList();
 
     /// <summary>
     /// The crew in the bays as the kernel will fly it, in bay order: each bot aboard, fitted as it is, on the program it
@@ -623,15 +651,12 @@ public sealed class LaunchComposer : ILaunchSetup
     }
 
     /// <summary>
-    /// <see cref="TripSamples.Fly"/> for <paramref name="crew"/> at the chosen site, flown once for each site, crew, what
-    /// each bot is fitted with and program text. The key holds the text and not the program's object, because a snapshot hands out new objects on
-    /// ticks that change nothing and the player can edit a program's rules under the same id while the screen is up. It
-    /// holds the bay too, since a bot's dock is part of how far it flies.
+    /// <see cref="TripSamples.Fly"/> for <paramref name="crew"/> at the chosen site, flown once for each site and crew (<see cref="TripSamples.KeyOf"/>).
     /// </summary>
     private TripRange Typical(IReadOnlyList<CrewMember> crew)
     {
         var key = string.Join('\n', crew
-            .Select(m => $"{m.Build.Frame} {string.Join(' ', m.Build.Sockets.Select(s => $"{s.Socket}={s.Fitting}"))} {m.Bay}\n{string.Join('\n', RuleText.Lines(m.Program, _catalog).Select(l => l.Text))}")
+            .Select(m => TripSamples.KeyOf(m, _catalog))
             .Prepend(Site.Id.ToString()));
         if (!_flown.TryGetValue(key, out var range))
         {
@@ -660,7 +685,9 @@ public sealed class LaunchComposer : ILaunchSetup
         Settle();
     }
 
-    private IEnumerable<StratumDefinition> SitesOf(MissionKind kind) => _catalog.Strata.Where(s => s.Kind == kind);
+    /// <summary>A kind's sites, less those for a purpose the story keeps back, whose bots nobody could build or had heard of.</summary>
+    private IEnumerable<StratumDefinition> SitesOf(MissionKind kind) => _catalog.Strata.Where(s => s.Kind == kind
+        && (s.Purpose is not { } purpose || _catalog.Purpose(purpose) is not { } work || StoryLock.ClosedBy(work, _snapshot.StoryLocks, _snapshot.StoryFlags) is null));
 
     /// <summary>The first site of <paramref name="kind"/> the story does not hold back, else its first.</summary>
     private StratumDefinition FirstOpenSite(MissionKind kind) =>

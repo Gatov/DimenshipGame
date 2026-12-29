@@ -30,7 +30,7 @@ internal sealed record Collaborators(
         return new Collaborators(catalog, state, resolve, acceptance, storage);
     }
 
-    public SnapshotBuilder Snapshots() => new(Catalog, State, Resolve, Storage, Needs, Bookings());
+    public SnapshotBuilder Snapshots() => new(Catalog, State, Resolve, Storage, Needs, Bookings(), new CoreUse(Catalog, State, Resolve));
 
     /// <summary>What every order together still needs made.</summary>
     public Needs Needs { get; } = new(Catalog, State, Storage, new Bookings(Catalog, State, Storage));
@@ -49,6 +49,6 @@ internal sealed record Collaborators(
     public RoomHelp Help()
     {
         var orders = Orders();
-        return new RoomHelp(Catalog, State, Resolve, Storage, orders, new RoomCall(Catalog, State, Storage, orders, Needs, Bookings()));
+        return new RoomHelp(Catalog, State, Resolve, Storage, orders, new RoomCall(Catalog, State, Resolve, Storage, orders, Needs, Bookings()));
     }
 }

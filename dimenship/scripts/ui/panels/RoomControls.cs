@@ -13,8 +13,8 @@ namespace Dimenship.Ui;
 /// <summary>
 /// A room's program, job, wait, time and needs in the inspector (room programs spec, "What the player
 /// sees"; facility programs spec, Decisions 2, 9 and 10): a button naming its program, which opens it in Programs, and
-/// the text it runs with the line that set the job marked, the job it is on whoever it is for and, under it, what each
-/// of its runs loses (<see cref="RecipeLoss"/>, issue #98), the wait in words, the
+/// the text it runs with the line that set the job marked, the job it is on whoever it is for and, under it, what a
+/// full run of it loses (<see cref="RecipeLoss"/>, issue #98), the wait in words, the
 /// time shares, and what is needed that its kind makes. The work orders have for it is the queue above these
 /// (<see cref="MakeControls"/>). A program is chosen and changed on
 /// the Programs screen and nowhere else: a second list of programs here was a second place to look for the same thing.
@@ -127,7 +127,8 @@ public sealed partial class RoomControls : VBoxContainer
         _job.Text = report.Job is { } job ? JobText(job) : "NONE";
 
         var loss = executor.Room!.Recipe is { } recipe && _catalog.Schematics.TryGet(recipe, out var schematic)
-            ? RecipeLoss.EachRun(schematic, _catalog)
+            && executor.Run is { } run
+            ? RecipeLoss.FullRun(schematic, run.Of(schematic), _catalog)
             : null;
         _lossRow.Visible = loss is not null;
         _loss.Text = loss ?? string.Empty;
@@ -182,9 +183,9 @@ public sealed partial class RoomControls : VBoxContainer
         }
     }
 
-    /// <summary>A job as its row reads it: <c>COMPONENTS 2 / 5</c>, or the product alone while its source is not chosen.</summary>
+    /// <summary>A job as its row reads it: <c>COMPONENTS 32/80</c>, or the product alone while its source is not chosen.</summary>
     private static string JobText(RoomJobNow job) =>
-        $"{Labels.Goods(job.Product)}{(job.Batches > 0 ? $" {job.Made} / {job.Batches}" : string.Empty)}";
+        $"{Labels.Goods(job.Product)}{(job.Asked > 0 ? $" {Labels.OutOf(job.Product, job.Made, job.Asked)}" : string.Empty)}";
 
     /// <summary>
     /// One need as two lines: how much for how many orders and facilities, then what of it is coming or what is made first.

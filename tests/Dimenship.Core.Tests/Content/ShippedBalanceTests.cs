@@ -4,6 +4,7 @@ using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Simulation;
+using Dimenship.Core.Trips;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Content;
@@ -116,7 +117,7 @@ public class ShippedBalanceTests
             new ItemAmount(DefaultVessel.BasicMetals, 800_000), new ItemAmount(DefaultVessel.Component, 4_000),
         }));
         Assert.That(recipe.RequiredFacilityType, Is.EqualTo(FacilityType.Factory));
-        Assert.That(recipe.EffortPerRun, Is.EqualTo(new WorkAmount(800)));
+        Assert.That(recipe.Energy, Is.EqualTo(new EnergyAmount(2_400)));
         Assert.That(recipe.Inputs.Sum(i => Shipped.Catalog.Item(i.Item)!.WeightOf(i.Quantity)), Is.EqualTo(820_000));
     }
 
@@ -136,11 +137,68 @@ public class ShippedBalanceTests
             var bots = catalog.Purposes.SelectMany(p => p.BasicSets).Select(set => JobRecipe.Of(catalog, new Assemble(new BotDesign(set, null))));
             foreach (var schematic in catalog.Schematics.All.Concat(bots).Where(s => s.RequiredFacilityType == archetype.Type))
             {
-                var permille = schematic.Inputs.Append(schematic.Output).Sum(a => PermilleOfAHold(catalog, a));
+                var full = archetype.Run!.Value.Of(schematic).FullRun;
+                var permille = schematic.Inputs.Append(schematic.Output).Sum(a => PermilleOfAHold(catalog, a with { Quantity = a.Quantity * full }));
                 Assert.That(permille, Is.LessThanOrEqualTo(buffer.CapacityPermille),
-                    $"{facility.Id} cannot hold one run of {schematic.Id} beside its output: {permille} permille");
+                    $"{facility.Id} cannot hold one full run of {schematic.Id} beside its output: {permille} permille");
             }
         }
+    }
+
+    /// <summary>
+    /// Decision 2's table (batch size spec), as the machines and the recipes work it out: what a full run makes and takes, and how
+    /// long it is. No recipe says any of it, so an energy mistyped by a nought would only show as a factory ten times as fast.
+    /// </summary>
+    [TestCase("press_components", 16_000, 8, "basic_metals 80000")]
+    [TestCase("assemble_modules", 4_000, 8, "component 16000, technical_materials 1000")]
+    [TestCase("assemble_frames", 1_000, 8, "module 4000")]
+    [TestCase("assemble_bulkheads", 1_000, 8, "basic_metals 800000, component 4000")]
+    [TestCase("assemble_dock_unit", 1_000, 16, "basic_metals 6000000")]
+    [TestCase("assemble_reactor_unit", 1_000, 16, "basic_metals 8000000")]
+    [TestCase("assemble_factory_unit", 1_000, 16, "basic_metals 10000000")]
+    [TestCase("separate_basic", 50_000, 8, "matter_mix 250000")]
+    [TestCase("separate_technical", 1_250, 8, "matter_mix 250000")]
+    [TestCase("synthesize_basic", 5_000, 8, "hydrogen 25000")]
+    [TestCase("recycle_scrap", 72_000, 8, "scrap 80000")]
+    [TestCase("extract_hydrogen", 20_000, 60, "")]
+    public void EveryFullRunThatShips_IsTheTableInTheSpec(string id, long makes, long ticks, string takes)
+    {
+        var recipe = Shipped.Catalog.Schematics.Get(new(id));
+        var shape = Shipped.Catalog.Facilities.First(f => f.Type == recipe.RequiredFacilityType).Run!.Value.Of(recipe);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(shape.FullRun * recipe.Output.Quantity, Is.EqualTo(makes));
+            Assert.That(shape.TicksOf(shape.FullRun), Is.EqualTo(ticks));
+            Assert.That(string.Join(", ", recipe.Inputs.Select(i => $"{i.Item} {i.Quantity * shape.FullRun}")), Is.EqualTo(takes));
+        });
+    }
+
+    /// <summary>Every recipe that ships has a row in the table above, so one added without is seen.</summary>
+    [Test]
+    public void EveryRecipeThatShips_HasItsRow() => Assert.That(Shipped.Catalog.Schematics.All, Has.Count.EqualTo(12));
+
+    /// <summary>
+    /// What a thing costs, whoever makes how much of it at a time: energy, and each input, for so much of the product. Written as
+    /// the run of old, whose prices these are, because a recipe written for one lot must cost what it did.
+    /// </summary>
+    [TestCase("press_components", 16_000, 2_400, "basic_metals 80000")]
+    [TestCase("assemble_modules", 4_000, 2_400, "component 16000, technical_materials 1000")]
+    [TestCase("separate_basic", 50_000, 2_400, "matter_mix 250000")]
+    [TestCase("separate_technical", 1_250, 2_400, "matter_mix 250000")]
+    [TestCase("synthesize_basic", 20_000, 9_600, "hydrogen 100000")]
+    [TestCase("recycle_scrap", 72_000, 2_400, "scrap 80000")]
+    public void EveryPriceAndYield_IsWhatItWas(string id, long makes, long energy, string takes)
+    {
+        var recipe = Shipped.Catalog.Schematics.Get(new(id));
+        var lots = recipe.LotsFor(makes);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(lots * recipe.Output.Quantity, Is.EqualTo(makes));
+            Assert.That(lots * recipe.Energy.Value, Is.EqualTo(energy));
+            Assert.That(string.Join(", ", recipe.Inputs.Select(i => $"{i.Item} {i.Quantity * lots}")), Is.EqualTo(takes));
+        });
     }
 
     private static long PermilleOfAHold(ContentCatalog catalog, ItemAmount amount)

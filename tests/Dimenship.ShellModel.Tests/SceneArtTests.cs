@@ -20,6 +20,7 @@ public class SceneArtTests
 
     [TestCase("shallow_rift")]
     [TestCase("native_day_behind")]
+    [TestCase("lost_ship")]
     public void EveryShippedScene_Loads_WithNoWarnings(string scene)
     {
         var result = SceneArtSerializer.Load(SidecarOf(scene));
@@ -34,10 +35,12 @@ public class SceneArtTests
     {
         Assert.That(Scene("shallow_rift").Canvas, Is.EqualTo((1600, 300)));
         Assert.That(Scene("native_day_behind").Canvas, Is.EqualTo((1600, 300)));
+        Assert.That(Scene("lost_ship").Canvas, Is.EqualTo((1600, 300)));
     }
 
     [TestCase("shallow_rift")]
     [TestCase("native_day_behind")]
+    [TestCase("lost_ship")]
     public void EveryShippedScene_HasASidecarCanvasEqualToItsSvgViewBox(string scene)
     {
         // LaserArt fits the SVG's viewBox into the stage, while the actors are placed through the
@@ -170,6 +173,33 @@ public class SceneArtTests
                 Assert.That(y, Is.InRange(most, height - most), $"seed {seed} {place}");
             }
         }
+    }
+
+    /// <summary>
+    /// The craft leaves both bots starboard, as at the Rift, and the ring the drones watch is not reached by a bot that only stands at its dock.
+    /// Where the ship stands is <c>FightStageTests</c>' to hold to the site's distance.
+    /// </summary>
+    [Test]
+    public void TheLostShipsDocks_AreClearOfTheCraft_AndOfTheRing()
+    {
+        var places = Scene("lost_ship").Places;
+        var swarm = Fights.Site.Field!.Swarm!;
+
+        Assert.That(places.Keys, Is.EquivalentTo(new[] { "landing", "dock", "dock_2", "ship" }));
+        Assert.That((places["dock"], places["dock_2"]), Is.EqualTo((Scene("shallow_rift").Places["dock"], Scene("shallow_rift").Places["dock_2"])));
+        Assert.That(places["ship"].X - places["dock"].X, Is.GreaterThan(swarm.Ring / 1000));
+    }
+
+    [TestCase("drone")]
+    [TestCase("fighter")]
+    [TestCase("hauler")]
+    [TestCase("turret")]
+    public void AFightsGlyphs_AreWellFormed_AndOnTheMinersCanvas(string glyph)
+    {
+        var svg = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "assets", "missions", "glyphs", glyph + ".svg"));
+
+        Assert.That(SvgSource.IsWellFormed(svg), Is.True, "Godot crashes on SVG that is not");
+        Assert.That(XDocument.Parse(svg).Root!.Attribute("viewBox")!.Value, Is.EqualTo($"0 0 {MissionGlyphs.MinerSide} {MissionGlyphs.MinerSide}"));
     }
 
     [Test]

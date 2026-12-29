@@ -18,11 +18,7 @@ if (args.Length != 2)
 var content = new JsonContentSource(new DirectoryContentFileSystem(args[0])).Load();
 if (!content.Succeeded)
 {
-    foreach (var error in content.Errors)
-    {
-        Console.Error.WriteLine(error);
-    }
-
+    Console.Error.WriteLine(string.Join(Environment.NewLine, content.Errors));
     return 1;
 }
 

@@ -1,4 +1,6 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Programs;
+using Dimenship.Core.Trips;
 using Dimenship.ShellModel.Missions;
 
 namespace Dimenship.ShellModel.Launch;
@@ -29,6 +31,16 @@ public static class TripSamples
     private const int Mid = 10;
 
     private const int High = 17;
+
+    /// <summary>
+    /// What decides how <paramref name="member"/> flies, as text, for a screen that keeps the flights it has worked out: its bay, since a
+    /// bot's dock is part of how far it flies, its frame, each socket and its program. One key for the launch and the simulation, and a socket is
+    /// written whole, by its record, since a key that left something out would go on showing a repaired bot the trip it flew damaged. The
+    /// program is in it by what it says and not as an object, because a snapshot hands out new objects on ticks that change nothing and the
+    /// player can edit a program's rules under the same id while the screen is up.
+    /// </summary>
+    internal static string KeyOf(CrewMember member, ContentCatalog catalog) =>
+        $"{member.Bay} {member.Build.Frame} {string.Join(' ', member.Build.Sockets)}\n{string.Join('\n', RuleText.Lines(member.Program, catalog).Select(l => l.Text))}";
 
     /// <summary>
     /// The lengths of <paramref name="crew"/>'s trip to <paramref name="site"/> by the kernel's own rules. A timed site

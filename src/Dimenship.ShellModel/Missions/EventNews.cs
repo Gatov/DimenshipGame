@@ -1,7 +1,9 @@
+using System.Globalization;
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using Dimenship.ShellModel.Story;
 
 namespace Dimenship.ShellModel.Missions;
@@ -33,7 +35,7 @@ public static class EventNews
     /// <summary>Whether <paramref name="e"/> is news (see the class remarks).</summary>
     public static bool IsNews(SimEvent e) => e.Code switch
     {
-        EventCode.ExpeditionReturned or EventCode.ExpeditionCancelled => true,
+        EventCode.ExpeditionReturned or EventCode.ExpeditionCancelled or EventCode.ExpeditionLost => true,
         EventCode.FacilityBuilt or EventCode.OrderCompleted => true,
 
         // A space made ready is hours of bulkheads finished and a slot that can be built in from now
@@ -75,6 +77,8 @@ public static class EventNews
                 return own ? $"Launched to {Site(e, snapshot, catalog)}" : $"{Executor(e.Subject, snapshot)} launched to {Site(e, snapshot, catalog)}";
             case EventCode.ExpeditionReturned:
                 return own ? $"Home from {Site(e, snapshot, catalog)}" : $"{Executor(e.Subject, snapshot)}'s craft is home from {Site(e, snapshot, catalog)}";
+            case EventCode.ExpeditionLost:
+                return own ? $"Crew lost at {Site(e, snapshot, catalog)}" : $"{Executor(e.Subject, snapshot)}'s crew was lost at {Site(e, snapshot, catalog)}";
             case EventCode.ExpeditionCancelled:
                 return own ? $"Trip to {Site(e, snapshot, catalog)} cancelled" : $"{Executor(e.Subject, snapshot)}'s trip to {Site(e, snapshot, catalog)} was cancelled";
             case EventCode.FacilityBuilt:
@@ -95,9 +99,9 @@ public static class EventNews
         }
     }
 
-    /// <summary>The bot an enrolment names, by name: the event carries its id, and the roster never forgets a bot.</summary>
+    /// <summary>The bot an enrolment names, by name: the event carries its id, and a bot lost since is named by the trip it was lost on.</summary>
     private static string Bot(SimEvent e, WorldSnapshot snapshot) =>
-        snapshot.Bots.FirstOrDefault(b => b.Id.ToString() == e.Subject)?.Name ?? "A bot";
+        (long.TryParse(e.Subject, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? BotNames.Of(snapshot, new BotId(id)) : null) ?? "A bot";
 
     private static string Executor(string id, WorldSnapshot snapshot) =>
         snapshot.LabelOf(new ExecutorId(id));
@@ -148,7 +152,7 @@ public static class EventNews
             ? snapshot.Order(new OrderId(id))
             : null;
         return order is null ? "An order is done"
-            : BotOrder.Refitted(snapshot, order.Id) is { } bot ? $"{bot.Name} was refitted"
+            : BotOrder.Refitted(snapshot, order.Id) is { } bot ? $"{BotNames.Of(snapshot, bot) ?? "A bot"} was refitted"
             : $"Order done: {Amount(order.Goal.Quantity, order.Goal.Item.Value, catalog)}";
     }
 }

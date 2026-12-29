@@ -45,17 +45,25 @@ public sealed record FrameDefinition(
     long Mass,
     long Power,
     IReadOnlyList<ItemAmount> Cost,
-    WorkAmount Work,
     EnergyAmount Energy,
     IReadOnlyList<SocketDefinition> Sockets);
 
 /// <summary>
 /// Something that goes in one kind of socket (bot equipment spec, Decision 1). It is no item: nothing makes one to stock and
-/// no storage holds one, so its <see cref="Cost"/>, <see cref="Work"/> and <see cref="Energy"/> are what fitting it adds to
-/// the job that builds or refits a bot. The energy is a figure of its own, as a recipe's is.
+/// no storage holds one, so its <see cref="Cost"/> and <see cref="Energy"/> are what fitting it adds to the job that
+/// builds or refits a bot.
 /// <para>
 /// <see cref="Power"/> is signed: a core supplies and anything else draws. <see cref="Tool"/> is set exactly on a tool and
 /// <see cref="Thruster"/> exactly on a thruster, so that a reader never meets a thruster with no force or a core that cuts.
+/// </para>
+/// <para>
+/// <see cref="Strength"/> is the damage it takes before it breaks (drone swarm spec, Decision 4), and null where content gives
+/// none, which it need not while no bot that carries it can be shot at. It is no 0: a fitting that broke at a touch would be
+/// a number somebody forgot, and would look like one somebody chose.
+/// </para>
+/// <para>
+/// <see cref="Unlock"/> is the story flag it waits for (Decision 20), and never set on a tool, which is closed with the work it is for
+/// (<see cref="StoryLock"/>).
 /// </para>
 /// </summary>
 public sealed record FittingDefinition(
@@ -66,13 +74,17 @@ public sealed record FittingDefinition(
     long Mass,
     long Power,
     IReadOnlyList<ItemAmount> Cost,
-    WorkAmount Work,
     EnergyAmount Energy,
     ToolPart? Tool,
-    ThrusterPart? Thruster);
+    ThrusterPart? Thruster,
+    long? Strength = null,
+    string? Unlock = null);
 
-/// <summary>What a tool adds: the work it is for, and how much of a target it cuts in a tick, in milli-units, which is 0 for a tool that cuts nothing.</summary>
-public sealed record ToolPart(PurposeId Purpose, long CutsPerTick);
+/// <summary>
+/// What a tool adds: the work it is for, how much of a target it cuts in a tick, in milli-units, which is 0 for a tool that
+/// cuts nothing, and what it is as a weapon, or null for a tool that is none.
+/// </summary>
+public sealed record ToolPart(PurposeId Purpose, long CutsPerTick, WeaponPart? Weapon = null);
 
 /// <summary>What a thruster adds: its force in kg·mm per tick², and the ticks of a flight it spends turning, whatever the mass.</summary>
 public sealed record ThrusterPart(long Force, long TurnTicks);
@@ -85,13 +97,19 @@ public sealed record ThrusterPart(long Force, long TurnTicks);
 /// Content and not an enum, so gas or combat is a catalog edit. A purpose is asked of the tool and never of the frame, since
 /// either frame may carry any tool.
 /// </para>
+/// <para>
+/// <see cref="Unlock"/> is the story flag this work waits for, with every tool and program for it, or null for one open from the start
+/// (drone swarm spec, Decision 20). It is authored and not read off the sites that want the work: an investigation's site may wait while its
+/// bots are built.
+/// </para>
 /// </summary>
 public sealed record PurposeDefinition(
     PurposeId Id,
     string Label,
     char Letter,
     IReadOnlyList<TargetKindId> Targets,
-    IReadOnlyList<BotBuild> BasicSets)
+    IReadOnlyList<BotBuild> BasicSets,
+    string? Unlock = null)
 {
     /// <summary>What a bot on <paramref name="frame"/> is fitted with for this purpose, or null where the purpose has no set for it.</summary>
     public BotBuild? BasicSet(ItemId frame) => BasicSets.FirstOrDefault(set => set.Frame == frame);
@@ -111,4 +129,16 @@ public static class BotPartLimits
 
     /// <summary>A thruster's force.</summary>
     public const long MostForce = 1_000_000_000_000;
+
+    /// <summary>
+    /// A fitting's or a drone's strength, and a shot's damage. A bot's strengths are added up, and a shot's damage is multiplied by
+    /// two shares in permille.
+    /// </summary>
+    public const long MostStrength = 1_000_000_000;
+
+    /// <summary>
+    /// How fast a gun turns, in millionths of a radian a tick: more than a whole turn, past which there is nothing left to follow.
+    /// It is multiplied by the square of a range (<see cref="Trips.Gunnery.Hit"/>).
+    /// </summary>
+    public const long MostTurnSpeed = 10_000_000;
 }

@@ -5,7 +5,7 @@ namespace Dimenship.Core.Content.Json;
 // The shapes the files on disk actually have: one record per file, one per row.
 //
 // Everything is nullable, including the numbers and the flags, because "absent" has to be a
-// collectable error rather than a silent default. A facility that forgot its work rate must be
+// collectable error rather than a silent default. A facility that forgot its run must be
 // reported, not quietly built at zero. The link phase is where absence becomes a message.
 //
 // Every record disallows unmapped members, which is what makes a misspelled field a load error
@@ -48,7 +48,7 @@ public sealed record PlacementDto
 }
 
 /// <summary>
-/// A scenario's <c>computing</c> entry: the cell of the vessel's computer and the two figures its card shows. A cell
+/// A scenario's <c>computing</c> entry: the cell of the vessel's computer and the id of the computer it is. A cell
 /// written out rather than a <see cref="PlacementDto"/>, so a <c>span</c> is an unknown field here: the card's rows
 /// are laid out for one cell.
 /// </summary>
@@ -61,9 +61,7 @@ public sealed record ComputingDto
 
     public string? Badge { get; init; }
 
-    public long? Compute { get; init; }
-
-    public long? PowerDraw { get; init; }
+    public string? Model { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -108,9 +106,7 @@ public sealed record SchematicDto
 
     public IReadOnlyList<ItemAmountDto>? Inputs { get; init; }
 
-    public long? EffortPerRun { get; init; }
-
-    public long? EnergyPerRun { get; init; }
+    public long? Energy { get; init; }
 
     public string? RequiredFacilityType { get; init; }
 
@@ -137,13 +133,21 @@ public sealed record FacilityDto
 
     public string? Type { get; init; }
 
-    public long? WorkRatePerTick { get; init; }
+    public long? RunTicks { get; init; }
+
+    public long? RunEnergy { get; init; }
 
     public long? StandingPowerDraw { get; init; }
 
     public long? SwitchOverTicks { get; init; }
 
     public long? BufferPermille { get; init; }
+
+    /// <summary>Required: the thousandths of a micro-core it uses once built.</summary>
+    public long? CoresStanding { get; init; }
+
+    /// <summary>Required: what it uses beside that while it works, which is 0 on a <c>mission_dock</c> alone.</summary>
+    public long? CoresWorking { get; init; }
 
     public bool? Commandable { get; init; }
 
@@ -277,6 +281,9 @@ public sealed record ReactorsFile
 public sealed record ProgramsFile
 {
     public IReadOnlyList<ProgramDto>? Programs { get; init; }
+
+    /// <summary>Optional: the programs swarms run, which no list the player reads names.</summary>
+    public IReadOnlyList<ProgramDto>? SwarmPrograms { get; init; }
 
     public string? Notes { get; init; }
 }
@@ -537,7 +544,7 @@ public sealed record ScenarioBotDto
 
 /// <summary>
 /// A rock field: the rules a trip's rocks are grown by. Loads are milli-units and distances millimetres, and every one is
-/// required.
+/// required, except that a field with a <see cref="Swarm"/> may leave out every number of its rocks and have none.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record RockFieldDto
@@ -567,6 +574,78 @@ public sealed record RockFieldDto
     public long? UnloadTicks { get; init; }
 
     public long? WorkLimit { get; init; }
+
+    /// <summary>Optional: the drones the field holds.</summary>
+    public SwarmDto? Swarm { get; init; }
+}
+
+/// <summary>
+/// The swarm of a field (drone swarm spec, Decision 1): the rules its drones are grown by. Distances are millimetres, and
+/// every field is required.
+/// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SwarmDto
+{
+    /// <summary>The kind of target its drones are.</summary>
+    public string? Kind { get; init; }
+
+    /// <summary>The program each drone runs, an id of <c>swarmPrograms</c>.</summary>
+    public string? Program { get; init; }
+
+    /// <summary>How far from the craft the ship lies.</summary>
+    public long? Distance { get; init; }
+
+    /// <summary>How far from the ship a drone sees.</summary>
+    public long? Ring { get; init; }
+
+    public long? Fewest { get; init; }
+
+    public long? Most { get; init; }
+
+    public long? Near { get; init; }
+
+    public long? Far { get; init; }
+
+    public long? SprintTicks { get; init; }
+
+    /// <summary>The kind of target the scrap of its drones is.</summary>
+    public string? ScrapKind { get; init; }
+
+    /// <summary>How much scrap a bot loads in a tick, in milli-units.</summary>
+    public long? LoadsPerTick { get; init; }
+
+    public DroneDto? Drone { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record DroneDto
+{
+    public long? Acceleration { get; init; }
+
+    public WeaponDto? Weapon { get; init; }
+
+    /// <summary>The damage it takes before it is down.</summary>
+    public long? Strength { get; init; }
+
+    /// <summary>What it leaves where it falls, in milli-units; 0 for nothing.</summary>
+    public long? Scrap { get; init; }
+}
+
+/// <summary>What makes a tool a weapon, on a fitting's tool and on a drone alike.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record WeaponDto
+{
+    public long? BestRange { get; init; }
+
+    public long? FarRange { get; init; }
+
+    public long? Damage { get; init; }
+
+    /// <summary>The ticks from one shot to the next.</summary>
+    public long? FireTicks { get; init; }
+
+    /// <summary>How fast it can follow a target, in millionths of a radian a tick.</summary>
+    public long? TurnSpeed { get; init; }
 }
 
 /// <summary><c>catalog/targets.json</c>: the kinds of thing a bot can target (target picker spec, Decision 2).</summary>
@@ -620,8 +699,6 @@ public sealed record FrameDto
 
     public IReadOnlyList<ItemAmountDto>? Cost { get; init; }
 
-    public long? Work { get; init; }
-
     public long? Energy { get; init; }
 
     public IReadOnlyList<SocketDto>? Sockets { get; init; }
@@ -662,13 +739,17 @@ public sealed record FittingDto
 
     public IReadOnlyList<ItemAmountDto>? Cost { get; init; }
 
-    public long? Work { get; init; }
-
     public long? Energy { get; init; }
 
     public ToolDto? Tool { get; init; }
 
     public ThrusterDto? Thruster { get; init; }
+
+    /// <summary>The damage it takes before it breaks. Asked for only where a bot that carries it can be shot at.</summary>
+    public long? Strength { get; init; }
+
+    /// <summary>The story flag it waits for. Never on a tool, which waits with its purpose.</summary>
+    public string? Unlock { get; init; }
 
     public string? Notes { get; init; }
 }
@@ -679,6 +760,9 @@ public sealed record ToolDto
     public string? Purpose { get; init; }
 
     public long? CutsPerTick { get; init; }
+
+    /// <summary>Optional: absent for a tool that is no weapon.</summary>
+    public WeaponDto? Weapon { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -687,6 +771,37 @@ public sealed record ThrusterDto
     public long? Force { get; init; }
 
     public long? TurnTicks { get; init; }
+}
+
+/// <summary><c>catalog/computers.json</c>: the computers a vessel may have (micro-cores spec, Decision 2).</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ComputersFile
+{
+    public IReadOnlyList<ComputerDto>? Computers { get; init; }
+
+    public string? Notes { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ComputerDto
+{
+    public string? Id { get; init; }
+
+    public string? Label { get; init; }
+
+    public long? Capacity { get; init; }
+
+    public long? PowerDraw { get; init; }
+
+    public long? PowerPerCore { get; init; }
+
+    public long? PerProgramStep { get; init; }
+
+    public long? Simulation { get; init; }
+
+    public long? Research { get; init; }
+
+    public string? Notes { get; init; }
 }
 
 /// <summary><c>catalog/purposes.json</c>: the work a tool does (bot equipment spec, Decision 1).</summary>
@@ -710,6 +825,9 @@ public sealed record PurposeDto
     public IReadOnlyList<string>? Targets { get; init; }
 
     public IReadOnlyList<BasicSetDto>? BasicSets { get; init; }
+
+    /// <summary>The story flag this work waits for, with its tools and its programs.</summary>
+    public string? Unlock { get; init; }
 
     public string? Notes { get; init; }
 }

@@ -101,7 +101,7 @@ public class TripLogTests
         Missions.AdvanceUntilAllHome(vessel.Engine);
         var snapshot = vessel.Engine.Snapshot;
 
-        Assert.That(TripLog.CanSimulate(snapshot.Missions.Single(), Vessel.Catalog), Is.True);
+        Assert.That(TripLog.CanSimulate(snapshot.Missions.Single(), snapshot, Vessel.Catalog), Is.True);
         Assert.That(TripLog.Of(snapshot, Vessel.Catalog).Single().Simulate, Is.True);
         Assert.That(PastFields.Of(snapshot, Vessel.Catalog).Select(f => f.Trip.Id), Is.EqualTo(new[] { snapshot.Missions.Single().Id }),
             "the same trips the setup lists");
@@ -114,11 +114,11 @@ public class TripLogTests
         Missions.LaunchFromDockA(vessel);
         var away = vessel.Engine.Snapshot.Missions.Single();
 
-        Assert.That(TripLog.CanSimulate(away, Vessel.Catalog), Is.False, "a trip still away would tell how it ends");
+        Assert.That(TripLog.CanSimulate(away, vessel.Engine.Snapshot, Vessel.Catalog), Is.False, "a trip still away would tell how it ends");
         Assert.That(TripLog.Of(vessel.Engine.Snapshot, Vessel.Catalog).Single().Simulate, Is.False);
 
         Assert.That(vessel.Engine.Execute(new CancelExpedition(away.Id)), Is.Not.InstanceOf<CommandRefused>());
-        Assert.That(TripLog.CanSimulate(vessel.Engine.Snapshot.Missions.Single(), Vessel.Catalog), Is.False, "a trip called back met no field");
+        Assert.That(TripLog.CanSimulate(vessel.Engine.Snapshot.Missions.Single(), vessel.Engine.Snapshot, Vessel.Catalog), Is.False, "a trip called back met no field");
 
         var corridor = new Vessel();
         corridor.LaunchToTheDayBehind();
@@ -126,7 +126,42 @@ public class TripLogTests
         var home = corridor.Engine.Snapshot.Missions.Single();
 
         Assert.That(home.Phase, Is.EqualTo(MissionPhase.Delivered), "fixture");
-        Assert.That(TripLog.CanSimulate(home, Vessel.Catalog), Is.False, "a timed site has no field");
+        Assert.That(TripLog.CanSimulate(home, corridor.Engine.Snapshot, Vessel.Catalog), Is.False, "a timed site has no field");
         Assert.That(TripLog.Of(corridor.Engine.Snapshot, Vessel.Catalog).Single().Simulate, Is.False);
+    }
+
+    /// <summary>The line keeps its place and says the computer is busy, and never the figures, which change every few ticks.</summary>
+    [Test]
+    public void WhileTheComputerIsBusy_ALineThatOffersASimulation_SaysSo()
+    {
+        var vessel = new Vessel();
+        Missions.LaunchFromDockA(vessel);
+        Assert.That(BusyRow(vessel, 23_000), Is.EqualTo((false, false)), "a trip still away offers none, busy or not");
+
+        Missions.AdvanceUntilAllHome(vessel.Engine);
+
+        Assert.That(BusyRow(vessel, 23_000), Is.EqualTo((true, true)));
+        Assert.That(BusyRow(vessel, 15_000), Is.EqualTo((true, false)));
+        Assert.That(BusyRow(vessel, 23_000, open: true), Is.EqualTo((true, false)), "the next one takes the open one's place");
+        Assert.That(SimulationWords.Busy, Is.EqualTo("SIMULATE · COMPUTER BUSY"));
+    }
+
+    private static (bool Offered, bool Busy) BusyRow(Vessel vessel, long inUse, bool open = false)
+    {
+        var row = TripLog.Of(Computers.With(inUse, open, vessel.Engine.Snapshot), Vessel.Catalog).Single();
+        return (row.Simulate, row.SimulateBusy);
+    }
+
+    /// <summary>A vessel may have no computer, and then no trip offers what nothing aboard could work out (micro-cores spec, Decision 2).</summary>
+    [Test]
+    public void WithNoComputer_NoTripOffersASimulation()
+    {
+        var vessel = new Vessel();
+        Missions.LaunchFromDockA(vessel);
+        Missions.AdvanceUntilAllHome(vessel.Engine);
+        var snapshot = vessel.Engine.Snapshot with { Computer = null };
+
+        Assert.That(TripLog.CanSimulate(snapshot.Missions.Single(), snapshot, Vessel.Catalog), Is.False);
+        Assert.That(TripLog.Of(snapshot, Vessel.Catalog).Single().Simulate, Is.False);
     }
 }

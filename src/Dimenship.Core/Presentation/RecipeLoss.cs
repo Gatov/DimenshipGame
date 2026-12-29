@@ -29,47 +29,50 @@ namespace Dimenship.Core.Presentation;
 /// </summary>
 public static class RecipeLoss
 {
-    /// <summary>What one run of <paramref name="recipe"/> loses, in milli-kilograms, or null when it is not all weighed or loses nothing.</summary>
-    public static long? Of(SchematicDefinition recipe, ContentCatalog catalog)
+    /// <summary>What <paramref name="lots"/> of <paramref name="recipe"/> lose, in milli-kilograms, or null when it is not all weighed or loses nothing.</summary>
+    public static long? Of(SchematicDefinition recipe, long lots, ContentCatalog catalog)
     {
         if (recipe.Inputs.Count == 0 || !Weighed(recipe.Output, catalog) || !recipe.Inputs.All(input => Weighed(input, catalog)))
         {
             return null;
         }
 
-        var lost = recipe.Inputs.Sum(input => input.Quantity) - recipe.Output.Quantity;
+        var lost = lots * (recipe.Inputs.Sum(input => input.Quantity) - recipe.Output.Quantity);
         return lost > 0 ? lost : null;
     }
 
     /// <summary>
-    /// The inspector's line under a reactor's JOB: <c>EACH RUN 250 kg MATTER MIX → 50 kg · 200 kg LOST</c>, or null when
-    /// <see cref="Of"/> is. The output is named by its amount alone, since the JOB row above already names it.
+    /// The inspector's line under a reactor's JOB: <c>FULL RUN 250 kg MATTER MIX → 50 kg · 200 kg LOST</c>, or null when
+    /// <see cref="Of"/> is. The output is named by its amount alone,
+    /// since the JOB row above already names it. A full run and not the recipe's own amounts: those are of one kilogram,
+    /// and a run is what the player sees going in and coming out.
     /// </summary>
-    public static string? EachRun(SchematicDefinition recipe, ContentCatalog catalog)
+    public static string? FullRun(SchematicDefinition recipe, RunShape shape, ContentCatalog catalog)
     {
-        if (Of(recipe, catalog) is not { } lost)
+        var lots = shape.FullRun;
+        if (Of(recipe, lots, catalog) is not { } lost)
         {
             return null;
         }
 
-        var inputs = string.Join(" + ", recipe.Inputs.Select(input => $"{Weight(input, catalog)} {Label(input.Item, catalog)}"));
-        return $"EACH RUN {inputs} → {Weight(recipe.Output, catalog)} · {ItemQuantity.Kilograms(lost)} LOST";
+        var inputs = string.Join(" + ", recipe.Inputs.Select(input => $"{Weight(input, lots, catalog)} {Label(input.Item, catalog)}"));
+        return $"FULL RUN {inputs} → {Weight(recipe.Output, lots, catalog)} · {ItemQuantity.Kilograms(lost)} LOST";
     }
 
     /// <summary>
-    /// The MAKE form's line for an order's plan: its job's runs times its recipe's loss, as
+    /// The MAKE form's line for an order's plan: what its job loses, however it divides into runs, as
     /// <c>1,000 kg LOST</c>; null when it has no job or loses nothing.
     /// </summary>
     public static string? Total(PlannedJob? job, ContentCatalog catalog) =>
-        job is not null && catalog.Schematics.TryGet(job.Schematic, out var recipe) && Of(recipe, catalog) is { } lost
-            ? $"{ItemQuantity.Kilograms(lost * job.Runs)} LOST"
+        job is not null && catalog.Schematics.TryGet(job.Schematic, out var recipe) && Of(recipe, job.Lots, catalog) is { } lost
+            ? $"{ItemQuantity.Kilograms(lost)} LOST"
             : null;
 
     private static bool Weighed(ItemAmount amount, ContentCatalog catalog) =>
         catalog.Item(amount.Item) is { Unit: ItemUnit.Kilogram };
 
-    private static string Weight(ItemAmount amount, ContentCatalog catalog) =>
-        ItemQuantity.Format(catalog.Item(amount.Item)!, amount.Quantity);
+    private static string Weight(ItemAmount amount, long lots, ContentCatalog catalog) =>
+        ItemQuantity.Format(catalog.Item(amount.Item)!, lots * amount.Quantity);
 
     private static string Label(ItemId item, ContentCatalog catalog) =>
         (catalog.Item(item)?.Label ?? item.Value).ToUpperInvariant();

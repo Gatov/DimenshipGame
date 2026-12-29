@@ -74,6 +74,7 @@ public class WorldStateTests
             ("BotBuild.Sockets", typeof(IReadOnlyList<SocketFitting>)),
             ("SocketFitting.Socket", typeof(string)),
             ("SocketFitting.Fitting", typeof(FittingId?)),
+            ("SocketFitting.Broken", typeof(bool)),
         }));
     }
 
@@ -126,32 +127,33 @@ public class WorldStateTests
     }
 
     [Test]
-    public void AnUpgradedWorkRate_ChangesExecutionWithoutTouchingTheSchematic()
+    public void AnUpgradedMachine_ChangesExecutionWithoutTouchingTheSchematic()
     {
-        // The point of the permille. Effort stays the schematic's and the task in flight is never
-        // rewritten; only what the facility gets through in a tick moves. The refinery is a passive
+        // A machine's run is its archetype's and is read at the point of use, so a faster one reaches a world already
+        // seeded, and the schematic and the task in flight are never rewritten. The refinery is a passive
         // source on a standing order, the one facility that runs without an order.
         var builder = new WorldBuilder()
             .Item(Ore)
             .Item(Alloy)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 1_000))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
-                effort: 400, inputs: new ItemAmount(Ore, 1))
-            .Producer(Refinery, FacilityType.MatterReactor, Smelt, workRate: 100, commandable: false);
+                inputs: new ItemAmount(Ore, 1))
+            .Producer(Refinery, FacilityType.MatterReactor, Smelt, runTicks: 4, commandable: false);
 
         var plain = builder.Engine();
         plain.Advance(8);
 
-        var upgraded = builder.State();
-        upgraded.Vessel.Facilities.Single().WorkRatePermille = 2000;
-        var faster = new SimulationEngine(builder.Catalog(), upgraded);
+        var catalog = builder.Catalog();
+        var machine = catalog.Facilities.Single();
+        var upgraded = catalog with { Facilities = new[] { machine with { Run = machine.Run!.Value with { Ticks = 2 } } } };
+        var faster = new SimulationEngine(upgraded, builder.State());
         faster.Advance(8);
 
-        Assert.That(plain.Available(Hold, Alloy), Is.EqualTo(2), "four ticks a run at 100");
-        Assert.That(faster.Available(Hold, Alloy), Is.EqualTo(4), "twice the rate, twice the runs");
+        Assert.That(plain.Available(Hold, Alloy), Is.EqualTo(2), "four ticks a run");
+        Assert.That(faster.Available(Hold, Alloy), Is.EqualTo(4), "half the ticks, twice the runs");
         Assert.That(
-            faster.Catalog.Schematics.Get(Smelt).EffortPerRun.Value,
-            Is.EqualTo(400),
+            faster.Catalog.Schematics.Get(Smelt),
+            Is.SameAs(catalog.Schematics.Get(Smelt)),
             "the schematic was rewritten to express an upgrade");
     }
 

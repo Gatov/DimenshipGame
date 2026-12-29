@@ -17,6 +17,15 @@
 > mission as its template, whose bots fly the programs they keep now. Read
 > §4.1's rows for an individual bot and a mission dock in that light.
 
+> *Note, 2026-12-28 (`docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`, Decision 13):* a bot with a weapon is programmed in the
+> same language. It has two kinds of target, `enemy` (its `strength` is the damage it can still take) and `scrap` (its `load`), and asks two
+> questions of its own: `if armour is < 30 %`, of what it left the craft with, and `if this cannot fire`. The view offers them only for bots whose
+> tools are weapons. The drones run a program of the same language, which the player is shown nowhere: a replay says what a drone does and not why.
+
+> *Note, 2026-12-27 (`docs/superpowers/specs/2026-12-27-batch-size-from-energy-design.md`):* a program's sizes are pieces and
+> kilograms, the unit its questions already used, or a number of full runs. Resource Storage is to have a program of its own that makes tasks
+> out of need, which is not designed. §7.2's compute cost is built: see the note there.
+
 | Field                    | Decision                                                                                                                                                                        |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Document purpose**     | Define Dimenship programming as a gameplay system: why it exists, how players use it, what it improves, and what design decisions remain.                                       |
@@ -172,7 +181,7 @@ Mission programming should focus on autonomous field behavior. The player cannot
 | Robot group | Formation priorities, shared retreat rules, evidence handling, hauler coordination | Improves mission survival and output quality. |
 | Mission dock | Launch conditions, repeat safe routes, pause if storage high, reserve drones for story operation | Prevents bad launches and supports long stable TimeFlow runs. |
 | Investigation package | When to scan, sample, preserve, retreat, or request verification | Improves evidence quality and reduces sample loss. |
-| Combat-as-hazard response | When to suppress, avoid, retreat, shield, or continue objective | Turns combat into a preparation and automation test rather than reflex gameplay. |
+| Combat-as-hazard response | When to suppress, avoid, retreat, shield, or continue objective. Built for one kind of fight (`docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`): which drone to go for, when to gather scrap, when to fly home | Turns combat into a preparation and automation test rather than reflex gameplay. |
 
 ## 4.2 Mission examples
 
@@ -518,8 +527,12 @@ Later automation becomes more powerful, broader in scope, and more risky.
 - Rule count: early controllers support few rules; advanced controllers support more.
 - Condition depth: early rules use one condition; later rules allow AND/OR groups.
 - Scope: local programs unlock before array-wide or vessel-wide controllers.
-- Compute cost: advanced logic may consume analysis/AI capacity.
+- Compute cost: each step of a facility's program takes a little of the computer's micro-cores (GDD §5.9).
 - Certification: found corrupted programs may need analysis before safe installation.
+
+> *Note, 2026-12-28 (`docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md`, Decision 3):* the compute cost is built, for the programs of facilities. A step is a condition or an action, whatever it says; a rule's name
+> and an `else` are free. The cost is there while the program is installed, working or not, and beside the limits every program has (10 rules, 100 steps) it is the only pressure on a program's length. A facility's inspector shows what its
+> program takes. The programs of bots cost nothing, on a trip or in a simulation.
 
 ---
 

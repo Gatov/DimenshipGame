@@ -3,6 +3,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
 
@@ -176,8 +177,8 @@ public sealed class ReplayLanesTests
             {
                 var spans = LaneOf(lanes, note.Bay).Spans.Where(s => s.Kind == LaneKind.Waiting && s.Start == lanes.WorkStart + note.At).ToList();
 
-                Assert.That(spans, Has.Count.EqualTo(1), RunNote.Text(note, Names(run)));
-                Assert.That(spans[0].End - spans[0].Start, Is.EqualTo(note.Ticks), RunNote.Text(note, Names(run)));
+                Assert.That(spans, Has.Count.EqualTo(1), RunNoteText.Of(note, Names(run)));
+                Assert.That(spans[0].End - spans[0].Start, Is.EqualTo(note.Ticks), RunNoteText.Of(note, Names(run)));
                 waits++;
             }
 
@@ -305,7 +306,7 @@ public sealed class ReplayLanesTests
         }
 
         Assert.That(lanes.Report.Select(line => line.At), Is.All.Null);
-        Assert.That(lanes.Report.Select(line => line.Text), Is.EqualTo(run.Report.Select(n => RunNote.Text(n, Names(run)))));
+        Assert.That(lanes.Report.Select(line => line.Text), Is.EqualTo(run.Report.Select(n => RunNoteText.Of(n, Names(run)))));
     }
 
     /// <summary>
@@ -345,7 +346,7 @@ public sealed class ReplayLanesTests
                 {
                     var note = run.Report.Single(n => n.Kind == RunNoteKind.NoRockMatched && n.Bay == lane.Bay && n.At + n.Ticks == stand.End);
                     Assert.That(last.End - last.Start, Is.EqualTo(note.Ticks), "a wait the recall ended is as long as its line says");
-                    Assert.That(lane.Marks.Count(mark => mark.At == last.Start && mark.Text == RunNote.Text(note, Names(run))), Is.EqualTo(1));
+                    Assert.That(lane.Marks.Count(mark => mark.At == last.Start && mark.Text == RunNoteText.Of(note, Names(run))), Is.EqualTo(1));
                     waited++;
                 }
             }
@@ -377,7 +378,7 @@ public sealed class ReplayLanesTests
                 }
 
                 seen.Add(note.Kind);
-                var mark = new LaneMark(lanes.WorkStart + at, i, RunNote.Text(note, names));
+                var mark = new LaneMark(lanes.WorkStart + at, i, RunNoteText.Of(note, names));
                 Assert.That(lanes.Bots.SelectMany(lane => lane.Marks.Where(m => m.Line == i).Select(m => (lane.Bay, Mark: m))),
                     Is.EqualTo(new[] { (note.Bay, mark) }), mark.Text);
                 Assert.That(lanes.Report[i], Is.EqualTo(new ReportLine(mark.Text, mark.At)), "the line leads where its mark stands");
@@ -409,7 +410,7 @@ public sealed class ReplayLanesTests
                 }
 
                 splits++;
-                var mark = new LaneMark(lanes.WorkStart + note.At!.Value, i, RunNote.Text(note, Names(run)));
+                var mark = new LaneMark(lanes.WorkStart + note.At!.Value, i, RunNoteText.Of(note, Names(run)));
                 Assert.That(note.Shares!.Count, Is.GreaterThan(1), "fixture: a split is shared");
                 Assert.That(lanes.Bots.Where(lane => lane.Marks.Contains(mark)).Select(lane => lane.Bay), Is.EqualTo(note.Shares.Select(s => s.Bay)));
                 Assert.That(lanes.Bots.Sum(lane => lane.Marks.Count(m => m.Line == i)), Is.EqualTo(note.Shares.Count), "and on no other lane");
@@ -427,7 +428,7 @@ public sealed class ReplayLanesTests
         foreach (var run in Trips)
         {
             var lanes = Lanes(run);
-            Assert.That(lanes.Report.Select(line => line.Text), Is.EqualTo(run.Report.Select(n => RunNote.Text(n, Names(run)))),
+            Assert.That(lanes.Report.Select(line => line.Text), Is.EqualTo(run.Report.Select(n => RunNoteText.Of(n, Names(run)))),
                 "the report's lines, in the report's order and words");
             for (var i = 0; i < run.Report.Count; i++)
             {
@@ -508,6 +509,7 @@ public sealed class ReplayLanesTests
         Assert.That(Enum.GetValues<LaneKind>().Select(ReplayWords.Of), Is.EqualTo(new[]
         {
             "FLYING", "CUTTING", "UNLOADING", "WAITING", "HOLDING CARGO", "IDLE",
+            "FIGHTING", "LOADING SCRAP", "DOWN", "PATROLLING",
         }));
         Assert.That(ReplayWords.Transit, Is.EqualTo("IN TRANSIT"));
         Assert.That(ReplayWords.Mark, Is.EqualTo("A LINE OF THE REPORT"));
@@ -597,6 +599,7 @@ public sealed class ReplayLanesTests
         Assert.That(Enum.GetValues<LaneKind>().Select(LaneLook.ToneOf), Is.EqualTo(new[]
         {
             LaneTone.Travel, LaneTone.Work, LaneTone.Handover, LaneTone.Lost, LaneTone.Burdened, LaneTone.Quiet,
+            LaneTone.Work, LaneTone.Handover, LaneTone.Fallen, LaneTone.Quiet,
         }));
     }
 
@@ -610,6 +613,93 @@ public sealed class ReplayLanesTests
         {
             var lanes = Lanes(run);
             Assert.That(lanes.Kinds, Is.EqualTo(lanes.Bots.SelectMany(lane => lane.Spans).Select(s => s.Kind).Distinct().OrderBy(k => k)));
+        }
+    }
+
+    /// <summary>A drone has a lane of its own under the bots' (drone swarm spec, Decision 16), and a trip to the Rift has none but the bots'.</summary>
+    [Test]
+    public void AFightsLanes_AreTheBots_ThenTheDrones()
+    {
+        foreach (var (run, _, _) in Fights.Trips)
+        {
+            var lanes = Fights.Lanes(run);
+
+            Assert.That(lanes.Bots.Select(l => l.Name), Is.EqualTo(run.Bays.Select(bay => $"HF-{bay}")));
+            Assert.That(lanes.All.Select(l => l.Name), Is.EqualTo(
+                run.Bays.Select(bay => $"HF-{bay}").Concat(Enumerable.Range(1, run.Drones.Count).Select(n => $"DRONE {n}"))));
+            Assert.That(lanes.All.Skip(run.Bots.Count).Select(l => l.Bay), Is.All.EqualTo(0));
+        }
+
+        var mined = Lanes(Fly(Runs.AnySeed, Crew(2, Runs.NearestRock)));
+        Assert.That(mined.All, Is.EqualTo(mined.Bots));
+    }
+
+    [Test]
+    public void EveryLaneOfAFight_CoversTheWork_AndSaysWhatItsLegsSay()
+    {
+        var kinds = new HashSet<LaneKind>();
+        foreach (var (run, _, _) in Fights.Trips)
+        {
+            var lanes = Fights.Lanes(run);
+            var legs = run.Bots.Concat(run.Drones).ToList();
+            for (var i = 0; i < lanes.All.Count; i++)
+            {
+                var spans = lanes.All[i].Spans;
+                Assert.That(spans[0].Start, Is.EqualTo(lanes.WorkStart));
+                Assert.That(spans[^1].End, Is.EqualTo(lanes.WorkEnd));
+                Assert.That(spans.Zip(spans.Skip(1)), Is.All.Matches<(LaneSpan, LaneSpan)>(pair => pair.Item1.End == pair.Item2.Start));
+                kinds.UnionWith(spans.Select(s => s.Kind));
+
+                foreach (var (kind, leg) in new[] { (LaneKind.Fighting, LegKind.Engage), (LaneKind.Loading, LegKind.Load), (LaneKind.Down, LegKind.Down), (LaneKind.Patrolling, LegKind.Patrol) })
+                {
+                    Assert.That(spans.Where(s => s.Kind == kind).Sum(s => s.End - s.Start), Is.EqualTo(TicksOf(legs[i], leg)), $"{kind}");
+                }
+            }
+        }
+
+        Assert.That(kinds, Is.SupersetOf(new[] { LaneKind.Flying, LaneKind.Fighting, LaneKind.Loading, LaneKind.Unloading, LaneKind.Down }), "fixture");
+    }
+
+    /// <summary>A drone's fall is in the lane of the bot that felled it and in its own, on one tick and in one line of the report.</summary>
+    [Test]
+    public void EveryBreakAndFall_IsAMarkOnTheLaneOfWhomItIsAbout()
+    {
+        var (breaks, falls) = (0, 0);
+        foreach (var (run, _, _) in Fights.Trips)
+        {
+            var lanes = Fights.Lanes(run);
+            for (var i = 0; i < run.Report.Count; i++)
+            {
+                var note = run.Report[i];
+                if (note.Kind is RunNoteKind.ArmourLost or RunNoteKind.PartBroken or RunNoteKind.BotDown or RunNoteKind.DroneDown)
+                {
+                    var mark = new LaneMark(lanes.WorkStart + note.At!.Value, i, lanes.Report[i].Text);
+                    Assert.That(LaneOf(lanes, note.Bay).Marks, Does.Contain(mark));
+                    breaks++;
+                    if (note.Kind == RunNoteKind.DroneDown)
+                    {
+                        Assert.That(lanes.All[run.Bots.Count + note.Drone - 1].Marks, Is.EqualTo(new[] { mark }));
+                        falls++;
+                    }
+                }
+            }
+        }
+
+        Assert.That((breaks > falls, falls > 0), Is.EqualTo((true, true)), "fixture: nothing broke, or no drone fell");
+    }
+
+    [Test]
+    public void APointer_ReadsADronesLaneToo()
+    {
+        var run = Fights.Trips.First(t => t.Run.Report.Any(n => n.Kind == RunNoteKind.DroneDown)).Run;
+        var fall = run.Report.First(n => n.Kind == RunNoteKind.DroneDown);
+        var lanes = Fights.Lanes(run);
+        var lane = run.Bots.Count + fall.Drone - 1;
+
+        Assert.That(lanes.MarkTip(lane, lanes.WorkStart + fall.At!.Value), Does.Contain($"DRONE {fall.Drone}"));
+        if (fall.At < run.WorkTicks)
+        {
+            Assert.That(lanes.Tip(lane, lanes.WorkStart + fall.At.Value), Does.StartWith("DOWN "));
         }
     }
 }

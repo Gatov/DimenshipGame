@@ -29,15 +29,13 @@ public interface IRunWatch
 /// </summary>
 public static class RuleRunner
 {
-    /// <summary>Runs every rule of the program once, in order, against the cycle, until the end or an <c>exit</c>.</summary>
-    public static RunEnd Run(FacilityProgram program, IProgramCycle cycle) => Run(program, cycle, null);
-
     /// <summary>
-    /// The same run, with a <paramref name="watch"/> told the path of each action reached. It is the one walk and not a
-    /// second beside it: a watched walk of its own would one day take a branch the run did not. Paths are written only
-    /// while somebody watches, so a room's call and a trip nobody asks about write none.
+    /// Runs every rule of the program once, in order, against the cycle, until the end or an <c>exit</c>. A
+    /// <paramref name="watch"/> is told the path of each action reached, by this one walk and not by a second beside it: a
+    /// watched walk of its own would one day take a branch the run did not. Paths are written only while somebody watches,
+    /// so a room's call and a trip nobody asks about write none.
     /// </summary>
-    public static RunEnd Run(FacilityProgram program, IProgramCycle cycle, IRunWatch? watch)
+    public static RunEnd Run(FacilityProgram program, IProgramCycle cycle, IRunWatch? watch = null)
     {
         ArgumentNullException.ThrowIfNull(program);
         ArgumentNullException.ThrowIfNull(cycle);
@@ -98,17 +96,16 @@ public static class RuleRunner
                 return Compares(readings.StoragePercentFull, fill.Compare, fill.Percent);
             case CargoFillIs cargo:
                 return Compares(readings.CargoPercentFull, cargo.Compare, cargo.Percent);
+            case ArmourIs armour:
+                return Compares(readings.ArmourPercent, armour.Compare, armour.Percent);
             case StockCovers covers:
-                switch (readings.StockCovers(covers.Item, covers.Batches))
+                var covered = readings.StockCovers(covers.Item, covers.Runs);
+                if (covered == false)
                 {
-                    case true:
-                        return true;
-                    case false:
-                        unmet.Add(covers);
-                        return false;
-                    default:
-                        return false;
+                    unmet.Add(covers);
                 }
+
+                return covered == true;
             default:
                 throw new InvalidOperationException($"A condition of type {condition.GetType().Name} has no meaning to the runner.");
         }

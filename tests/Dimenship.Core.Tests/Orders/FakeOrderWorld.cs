@@ -101,7 +101,7 @@ internal sealed class FakeOrderWorld : IOrderWorld
         long? hangarLine)
     {
         var buffer = new StorageId(id.Value + "_buffer");
-        _rooms.Add(new RoomView(id, type, WorkRatePerTick: 100, listed, last, SwitchOverTicks: 60));
+        _rooms.Add(new RoomView(id, type, new MachineRun(8, 2_400), listed, last, SwitchOverTicks: 60));
         _buffers[id] = buffer;
         if (feed is { } feedRate)
         {

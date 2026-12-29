@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="300" viewBox="0 0 1600 300" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The lost ship: a small ship that never had a crew, adrift in the void and dark
+       (2026-12-27-bots-fight-a-drone-swarm-design.md, Decision 1). Line art only: colour and glow are the
+       shader's. The craft holds station in the dashed ring at the left, as it does at the Shallow Rift, and
+       its bots leave from the starboard cradle (dock). The ship lies where the site's rules put it (ship);
+       the ring its drones guard, the drones, the bots, the shots and the scrap are the trip's own and the
+       stage draws them. Nothing on the ship is lit and no hatch is drawn: nobody was ever aboard. No dust or
+       stars are drawn here either: they are the trip's backdrop's. Place centres must match lost_ship.json. -->
+  <!-- The station (landing), as the Rift's. -->
+  <circle cx="150" cy="150" r="78" stroke-width="1" stroke-dasharray="6 8"/>
+  <path d="M150 66 L150 60 M150 234 L150 240 M66 150 L60 150" stroke-width="1"/>
+  <!-- The hull, tilted as a drifting thing is: a blunt nose to port, a long spine, a square stern. -->
+  <path d="M452 158 L458 146 L474 139 L503 135 L512 141 L510 156 L481 163 L464 165 Z"/>
+  <path d="M474 139 L477 163.5 M494 136.5 L497 159" stroke-width="1"/>
+  <!-- Its two engine bells, cold. -->
+  <path d="M512 141 L519 138 L518.5 147 L511.5 147.5 M511 150 L518 149.5 L517.5 157.5 L510 156"/>
+  <!-- The bridge that never had a window, and the mast an AI speaks through, bent. -->
+  <path d="M480 138.5 L483 131 L495 129.5 L498 136" stroke-width="1.5"/>
+  <path d="M489 130 L491 118 L498 113 M486 121 L495 122" stroke-width="1"/>
+  <!-- A panel hanging off its seam. -->
+  <path d="M466 164.5 L462 172 L473 175 L476 164" stroke-width="1"/>
+</svg>

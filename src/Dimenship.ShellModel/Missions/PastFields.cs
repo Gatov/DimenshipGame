@@ -1,7 +1,7 @@
 using Dimenship.Core.Content;
-using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 
 namespace Dimenship.ShellModel.Missions;
 
@@ -51,7 +51,7 @@ public sealed record PastField(MissionState Trip, StratumDefinition Site, Facili
 }
 
 /// <summary>
-/// The fields on offer to a simulation: one for every trip that came home from a rock field.
+/// The fields on offer to a simulation: one for every trip that came home from a rock field with nobody to fight in it.
 /// <para>
 /// Read off the mission records, which are kept for the life of the campaign, and never listed anywhere else: a list
 /// kept beside them would be the trips stored a second way, and would go stale on the first load of an older save.
@@ -103,19 +103,33 @@ public static class PastFields
     /// <summary>
     /// Whether <paramref name="mission"/> offers its field. It does once it is home with a run to show: a trip still
     /// away has a field the player is watching for the first time, a trip called back saw none, and a timed site has
-    /// none. The one test, so a trip's line in the log offers a simulation exactly when the setup lists its field.
+    /// none. <b>A field with a swarm is not offered</b> (drone swarm spec, Decision 17): flying a changed program against a swarm before
+    /// risking a bot is what the enemy's data, a find of a later step, is to buy. The one test, so a trip's line in the log offers a simulation exactly when the setup lists its field.
     /// </summary>
     public static bool Offers(MissionState mission, ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(mission);
         ArgumentNullException.ThrowIfNull(catalog);
-        return mission is { Phase: MissionPhase.Delivered, Run: not null, Work: not null, FieldSeed: not null }
-               && catalog.Stratum(mission.Site) is { Field: not null };
+        return SiteOf(mission, catalog) is { Field.Swarm: null };
     }
 
-    private static PastField? FieldOf(MissionState mission, WorldSnapshot snapshot, ContentCatalog catalog)
+    private static PastField? FieldOf(MissionState mission, WorldSnapshot snapshot, ContentCatalog catalog) =>
+        Offers(mission, catalog) ? FoundBy(mission, snapshot, catalog) : null;
+
+    /// <summary>The site of a trip that is home and found a field there, whatever it held.</summary>
+    private static StratumDefinition? SiteOf(MissionState mission, ContentCatalog catalog) =>
+        MissionPhases.IsHome(mission.Phase) && mission is { Run: not null, Work: not null, FieldSeed: not null }
+        && catalog.Stratum(mission.Site) is { Field: not null } site
+            ? site
+            : null;
+
+    /// <summary>
+    /// The field a trip found, offered to a simulation or not, or null for one that found none: what a replay's reasons are traced over. The
+    /// setup and its buttons ask <see cref="Offers"/> and <see cref="Of(WorldSnapshot, ContentCatalog)"/>, never this.
+    /// </summary>
+    internal static PastField? FoundBy(MissionState mission, WorldSnapshot snapshot, ContentCatalog catalog)
     {
-        if (!Offers(mission, catalog) || catalog.Stratum(mission.Site) is not { } site)
+        if (SiteOf(mission, catalog) is not { } site)
         {
             return null;
         }

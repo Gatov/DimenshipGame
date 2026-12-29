@@ -19,17 +19,22 @@ namespace Dimenship.Core.Tests.Orders;
 /// and its output is not down yet, so it is counted as the inputs until it is, a refit's bot with them), the Scrap a cancel
 /// or a refit left waiting in a room, and the bots aboard a craft that is away. A tick then changes the tally only by
 /// what the runs that finished in it made (their output in, their inputs out, and the Scrap of what a refit took out), by what a trip
-/// landed, by the construction unit a slot commissioned from (one whole unit out), and by the
+/// landed or, by its shots, lost (<see cref="FightSums"/>), by the construction unit a slot commissioned from (one whole unit out), and by the
 /// preparation material a space fitted (out, as much as it fitted); <see cref="Advance"/> asserts
 /// exactly that, every tick. A command's change (an eject, a cancel's scrap) is the test's to check,
 /// after which it calls <see cref="Rebase"/>.
+/// </para>
+/// <para>
+/// <b>A run in hand is asked about too</b> (batch size spec, Decisions 3 and 6): it makes no more than the machine's energy
+/// allows, and one that makes less is the last of its load. A run cut short in the middle of a load would lose no material, so the
+/// tally alone would pass it.
 /// </para>
 /// </summary>
 internal sealed class MaterialLedger
 {
     private readonly SimulationEngine _engine;
     private Dictionary<ItemId, long> _weighed = new();
-    private Dictionary<TaskId, (TaskAction Job, int? Runs, int Made)> _runs = new();
+    private Dictionary<TaskId, (TaskAction Job, int? Lots, int Made)> _runs = new();
     private HashSet<TaskId> _closed = new();
     private HashSet<MissionId> _away = new();
     private HashSet<ExecutorId> _built = new();
@@ -92,7 +97,7 @@ internal sealed class MaterialLedger
             {
                 foreach (var input in Recipe(catalog, task.Job).Inputs)
                 {
-                    Add(input.Item, input.Quantity);
+                    Add(input.Item, task.RunLots * input.Quantity);
                 }
 
                 if (task.Job is Refit refit)
@@ -154,8 +159,7 @@ internal sealed class MaterialLedger
             Id = new SchematicId($"frame:{frame}"),
             Inputs = takes.Select(t => new ItemAmount(t.Key, t.Value)).ToList(),
             Output = new ItemAmount(frame, 1_000),
-            EffortPerRun = new WorkAmount(Math.Max(1, (built?.Work.Value ?? 0) + fittings.Sum(f => f.Work.Value))),
-            EnergyPerRun = new EnergyAmount((built?.Energy.Value ?? 0) + fittings.Sum(f => f.Energy.Value)),
+            Energy = new EnergyAmount((built?.Energy.Value ?? 0) + fittings.Sum(f => f.Energy.Value)),
             RequiredFacilityType = FacilityType.Factory,
         };
     }
@@ -173,9 +177,13 @@ internal sealed class MaterialLedger
         return scrap;
     }
 
-    /// <summary>The fittings <paramref name="build"/> has in a socket where <paramref name="other"/> has something else.</summary>
+    /// <summary>
+    /// The fittings <paramref name="build"/> has in a socket where <paramref name="other"/> has something else, or the same one and only
+    /// one of them broken: a whole part in a broken one's place is another part.
+    /// </summary>
     private static List<FittingId> Changed(BotBuild build, BotBuild other) => build.Sockets
-        .Where(s => s.Fitting is not null && other.Sockets.Single(o => o.Socket == s.Socket).Fitting != s.Fitting)
+        .Where(s => s.Fitting is not null && other.Sockets.Single(o => o.Socket == s.Socket) is var there
+            && (there.Fitting != s.Fitting || there.Broken != s.Broken))
         .Select(s => s.Fitting!.Value)
         .ToList();
 
@@ -199,7 +207,7 @@ internal sealed class MaterialLedger
     public void Rebase()
     {
         _weighed = Weigh(_engine);
-        _runs = _engine.State.Tasks.All.Where(t => t.IsJob).ToDictionary(t => t.Id, t => (t.Job, t.Runs, t.CompletedRuns));
+        _runs = _engine.State.Tasks.All.Where(t => t.IsJob).ToDictionary(t => t.Id, t => (t.Job, t.Lots, t.LotsDone));
         _closed = _engine.State.Orders.All.Where(o => o.IsFinished).SelectMany(o => o.Jobs).ToHashSet();
         _away = _engine.State.Missions.Missions.Where(m => m.IsUnderWay).Select(m => m.Id).ToHashSet();
         _built = _engine.State.Vessel.Facilities.Where(f => f.Built).Select(f => f.Id).ToHashSet();
@@ -242,6 +250,31 @@ internal sealed class MaterialLedger
         }
     }
 
+    /// <summary>A run larger than its machine's energy allows, or a short one with more of its load behind it; null when there is none.</summary>
+    private string? RunFault()
+    {
+        foreach (var facility in _engine.State.Vessel.Facilities)
+        {
+            if (facility.Batch is not { } batch || _engine.State.Tasks.Task(batch.Job) is not { RunActive: true } task)
+            {
+                continue;
+            }
+
+            var most = Math.Max(1, _engine.Catalog.Facility(facility.Archetype)!.Run!.Value.Energy / Math.Max(1, Recipe(_engine.Catalog, task.Job).Energy.Value));
+            if (task.RunLots > most || task.RunLots <= 0)
+            {
+                return $"tick {_engine.State.Clock.Tick}: {facility.Id} makes {task.RunLots} lots in a run that has energy for {most}";
+            }
+
+            if (task.RunLots < most && batch.StartedLots < batch.Lots)
+            {
+                return $"tick {_engine.State.Clock.Tick}: {facility.Id} makes {task.RunLots} lots of {most} with {batch.Lots - batch.StartedLots} more of its load to make";
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// Advances one tick and answers what appeared or vanished in it, or null when nothing did. The
     /// check <see cref="Advance"/> asserts, answered as text for a caller that must add its own
@@ -255,12 +288,12 @@ internal sealed class MaterialLedger
         void Add(ItemId item, long quantity) => expected[item] = expected.GetValueOrDefault(item) + quantity;
 
         // A reactor's job for a need is forgotten in the tick its last run is made, so one that is gone made
-        // every run it had left. Not so the job of an order already finished or cancelled: it goes when the book drops
+        // all it had left. Not so the job of an order already finished or cancelled: it goes when the book drops
         // the order, and a cancelled one never made the rest.
-        var gone = _runs.Where(r => r.Value.Runs is not null && !_closed.Contains(r.Key) && _engine.State.Tasks.Task(r.Key) is null)
-            .Select(r => (r.Value.Job, Made: r.Value.Runs!.Value - r.Value.Made));
+        var gone = _runs.Where(r => r.Value.Lots is not null && !_closed.Contains(r.Key) && _engine.State.Tasks.Task(r.Key) is null)
+            .Select(r => (r.Value.Job, Made: r.Value.Lots!.Value - r.Value.Made));
         var worked = _engine.State.Tasks.All.Where(t => t.IsJob)
-            .Select(t => (t.Job, Made: t.CompletedRuns - _runs.GetValueOrDefault(t.Id).Made));
+            .Select(t => (t.Job, Made: t.LotsDone - _runs.GetValueOrDefault(t.Id).Made));
         foreach (var (job, made) in worked.Concat(gone))
         {
             if (made == 0)
@@ -288,10 +321,22 @@ internal sealed class MaterialLedger
 
         foreach (var mission in _engine.State.Missions.Missions)
         {
-            if (_away.Contains(mission.Id) && mission.Phase == MissionPhase.Delivered)
+            if (_away.Contains(mission.Id) && mission.Phase is MissionPhase.Delivered or MissionPhase.Lost)
             {
-                // A field's run lands what its crew mined; a timed site lands its yields whole.
+                // A crew that fell to the last bot is material that is gone, and brings nothing.
                 var reading = _engine.Snapshot.Missions.Single(m => m.Id == mission.Id);
+                var home = FightSums.Homecoming(_engine.Catalog, reading);
+                if (home.Contains(null))
+                {
+                    foreach (var frame in mission.Builds.Where((_, i) => home[i] is null).Select(b => b.Frame))
+                    {
+                        Add(frame, -1_000);
+                    }
+
+                    continue;
+                }
+
+                // A field's run lands what its crew mined; a timed site lands its yields whole.
                 var site = _engine.Catalog.Stratum(mission.Target)!;
                 foreach (var landed in reading.Run is { Item: { } mined } run ? new[] { new ItemAmount(mined, run.Landed) } : site.Yields)
                 {
@@ -321,7 +366,7 @@ internal sealed class MaterialLedger
         Rebase();
         var change = Change(expected, _weighed);
         return change.Count == 0
-            ? null
+            ? RunFault()
             : $"tick {_engine.State.Clock.Tick}: material appeared or vanished: "
               + string.Join(", ", change.Select(c => $"{c.Key} {c.Value:+#;-#}"))
               + "; it changed by " + string.Join(", ", Change(before, _weighed).Select(c => $"{c.Key} {c.Value:+#;-#}"));

@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Content.Json;
 using Dimenship.Core.Production;
+using Dimenship.Core.Simulation;
 
 namespace Dimenship.Core.State.Save;
 
@@ -139,6 +140,9 @@ public static partial class WorldSave
                 Started = preparation.Started,
             }
             : null,
+        Computer = vessel.Computer is { } computer
+            ? new ComputerDto { Model = computer.Model.Value, SimulationOpen = computer.SimulationOpen, PowerDrawLastTick = computer.PowerDrawLastTick }
+            : null,
     };
 
     private static FacilityDto Capture(FacilityInstance f) => new()
@@ -156,7 +160,6 @@ public static partial class WorldSave
             Fitted = f.Space.Fitted,
             SupplyLine = f.Space.SupplyLine?.Value,
         },
-        WorkRatePermille = f.WorkRatePermille,
         Configured = f.Configured?.Value,
         SwitchOverRemaining = f.SwitchOverRemaining,
         SwitchTarget = f.SwitchTarget?.Value,
@@ -168,14 +171,12 @@ public static partial class WorldSave
         Utilization = Capture(f.Utilization),
         Program = f.Program?.Value,
         Batch = f.Batch is { } batch
-            ? new BatchDto { Job = batch.Job.Value, Kits = batch.Kits, Started = batch.Started }
+            ? new BatchDto { Job = batch.Job.Value, Lots = batch.Lots, StartedLots = batch.StartedLots, AskedAtTick = batch.AskedAtTick }
             : null,
-        ProgramTasks = f.Standing.Select(t => new ProgramTaskDto { Recipe = t.Recipe.Value, Batches = t.Batches }).ToList(),
+        ProgramTasks = f.Standing.Select(t => new ProgramTaskDto { Recipe = t.Recipe.Value, Lots = t.Lots }).ToList(),
         PendingScrap = f.PendingScrap,
         Wait = f.Wait.ToString(),
-        Missing = f.Missing is { } missing
-            ? new ItemAmountDto { Item = missing.Item.Value, Quantity = missing.Quantity }
-            : null,
+        Missing = f.Missing is { } missing ? Capture(missing) : null,
         SomebodyIsMakingIt = f.SomebodyIsMakingIt,
     };
 
@@ -220,11 +221,10 @@ public static partial class WorldSave
         Executor = t.ExecutorId.Value,
         Action = Capture(t.Script.Action),
         State = t.State.ToString(),
-        CompletedRuns = t.CompletedRuns,
-        RunActive = t.RunActive,
+        LotsDone = t.LotsDone,
+        RunLots = t.RunLots,
         RunAwaitingDeposit = t.RunAwaitingDeposit,
-        WorkDoneThisRun = t.WorkDoneThisRun,
-        EnergyChargedThisRun = t.EnergyChargedThisRun,
+        TicksDoneThisRun = t.TicksDoneThisRun,
         MovedQuantity = t.MovedQuantity,
         LoadedQuantity = t.LoadedQuantity,
         LastReason = t.LastReason?.ToString(),
@@ -261,21 +261,22 @@ public static partial class WorldSave
         Dock = m.Dock.Value,
         DepartedAtTick = m.DepartedAtTick,
         ArrivesAtTick = m.ArrivesAtTick,
-        Manifest = m.Manifest
-            .Select(a => new ItemAmountDto { Item = a.Item.Value, Quantity = a.Quantity })
-            .ToList(),
+        Manifest = m.Manifest.Select(Capture).ToList(),
         Crew = m.Crew.Select(ProgramDto).ToList(),
         Bays = m.Bays.ToList(),
         Bots = m.Bots.Select(b => b.Value).ToList(),
         Builds = m.Builds.Select(Capture).ToList(),
+        Names = m.Names.ToList(),
         Destination = m.Destination.Value,
         FieldSeed = m.FieldSeed,
     };
 
+    private static ItemAmountDto Capture(ItemAmount amount) => new() { Item = amount.Item.Value, Quantity = amount.Quantity };
+
     private static BotBuildDto Capture(BotBuild build) => new()
     {
         Frame = build.Frame.Value,
-        Sockets = build.Sockets.Select(s => new SocketFittingDto { Socket = s.Socket, Fitting = s.Fitting?.Value }).ToList(),
+        Sockets = build.Sockets.Select(s => new SocketFittingDto { Socket = s.Socket, Fitting = s.Fitting?.Value, Broken = s.Broken }).ToList(),
     };
 
     private static BotDesignDto Capture(BotDesign design) => new() { Build = Capture(design.Build), Program = design.Program?.Value };
@@ -333,7 +334,7 @@ public static partial class WorldSave
             {
                 Kind = "produce",
                 Schematic = produce.Schematic.Value,
-                Runs = produce.Runs,
+                Lots = produce.Lots,
             },
             Transfer transfer => new TaskActionDto
             {

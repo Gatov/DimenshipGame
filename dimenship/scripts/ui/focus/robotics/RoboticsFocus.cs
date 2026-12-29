@@ -61,6 +61,7 @@ public sealed partial class RoboticsFocus : PanelBase
             Ordered = () => Send(_screen.Press),
             BackPressed = () => Press(_screen.Back),
             PlanCleared = () => Press(_screen.ClearPlan),
+            RepairPlanned = () => Press(() => _screen.Repair()),
         };
         split.AddChild(_card);
 

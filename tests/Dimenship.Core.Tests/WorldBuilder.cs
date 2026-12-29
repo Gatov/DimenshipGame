@@ -1,10 +1,10 @@
 using Dimenship.Core.Content;
-using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Programs;
+using Dimenship.Core.Trips;
 
 namespace Dimenship.Core.Tests;
 
@@ -42,6 +42,8 @@ internal sealed class WorldBuilder
     private readonly List<StratumDefinition> _strata = new();
     private readonly List<FittingDefinition> _fittings = new();
     private readonly List<PurposeDefinition> _purposes = new();
+    private readonly List<FacilityProgram> _swarmPrograms = new();
+    private readonly List<FacilityProgram> _ownPrograms = new();
 
     /// <summary>The kinds of target, <c>rock</c> with its <c>load</c> as shipped, so a field test needs no kinds of its own.</summary>
     private readonly List<TargetKind> _targetKinds = new()
@@ -56,9 +58,14 @@ internal sealed class WorldBuilder
     private readonly List<PowerSinkId> _vesselSinks = new();
     private readonly List<ScenarioTransfer> _transfers = new();
 
+    /// <summary>What a machine's run delivers until its recipes are all known, which is when the catalog is built.</summary>
+    private const long DearestRecipe = -1;
+
+    private ItemId? _scrap;
     private long _energyCapacity = 1_000_000;
     private int _cell;
     private bool _storyLocks;
+    private ComputerDefinition? _computer;
     private ScenarioUnfinished? _unfinished;
 
     /// <summary>
@@ -79,9 +86,25 @@ internal sealed class WorldBuilder
         return this;
     }
 
+    /// <summary>What a cancel turns a run into. With none, a run being made is finished instead.</summary>
+    public WorldBuilder Scrap(ItemId item)
+    {
+        _scrap = item;
+        return Item(item);
+    }
+
     public WorldBuilder Energy(long capacity)
     {
         _energyCapacity = capacity;
+        return this;
+    }
+
+    /// <summary>The vessel's computer. With none, which is what a world has unless a test says otherwise, no micro-core is counted.</summary>
+    public WorldBuilder Computer(
+        long capacity, long powerDraw = 0, long powerPerCore = 0, long perProgramStep = 0, long simulation = 1000, long research = 1000)
+    {
+        _computer = new ComputerDefinition(
+            new ComputerId("computer"), "Computer", capacity, powerDraw, powerPerCore, perProgramStep, simulation, research);
         return this;
     }
 
@@ -131,13 +154,9 @@ internal sealed class WorldBuilder
     public WorldBuilder Miner(
         ItemId id, long carries, long cutsPerTick, long acceleration, long turnTicks, long holdCapacity = 1_000_000)
     {
-        // Two fittings of a kilogram each in the space the load leaves, and three kilograms in all for the force to move.
         var rock = new[] { new TargetKindId("rock") };
-        Item(id, holdCapacity, bot: true,
-            frame: Frame(char.ToUpperInvariant(id.Value[0]), volume: carries + 2_000, mass: 1_000));
         var purpose = new PurposeId("mining");
-        Fitting(Tool(LaserOf(id), purpose, cutsPerTick));
-        Fitting(Thruster(ThrusterOf(id), force: acceleration * 3, turnTicks));
+        Flier(id, purpose, carries, cutsPerTick, acceleration, turnTicks, holdCapacity);
 
         var at = _purposes.FindIndex(p => p.Id == purpose);
         if (at < 0)
@@ -149,8 +168,48 @@ internal sealed class WorldBuilder
         return this;
     }
 
+    private void Flier(
+        ItemId id, PurposeId purpose, long carries, long cutsPerTick, long acceleration, long turnTicks,
+        long holdCapacity = 1_000_000, WeaponPart? weapon = null, long? strength = null)
+    {
+        // Two fittings of a kilogram each in the space the load leaves, and three kilograms in all for the force to move.
+        Item(id, holdCapacity, bot: true,
+            frame: Frame(char.ToUpperInvariant(id.Value[0]), volume: carries + 2_000, mass: 1_000));
+        Fitting(Tool(LaserOf(id), purpose) with { Tool = new ToolPart(purpose, cutsPerTick, weapon), Strength = strength });
+        Fitting(Thruster(ThrusterOf(id), force: acceleration * 3, turnTicks) with { Strength = strength });
+    }
+
     /// <summary>What a bot of <see cref="Miner"/>'s is fitted with.</summary>
     public static BotBuild MinerBuild(ItemId id) => BotBuilds.Empty(id, Frame('A')).With("tool", LaserOf(id)).With("thruster", ThrusterOf(id));
+
+    /// <summary>
+    /// A bot for a field with a swarm: a miner's numbers and a gun for a laser, of the purpose <c>combat</c>, which targets
+    /// rocks and scrap too, so that one bot can be asked to do all three. One that <paramref name="carries"/> nothing has no
+    /// hold at all. Its gun and its thruster each take <paramref name="strength"/>.
+    /// </summary>
+    public WorldBuilder Fighter(
+        ItemId id, long acceleration, WeaponPart weapon, long strength, long carries = 0, long cutsPerTick = 0)
+    {
+        var purpose = new PurposeId("combat");
+        Flier(id, purpose, carries, cutsPerTick, acceleration, turnTicks: 1, weapon: weapon, strength: strength);
+        return Purpose(new PurposeDefinition(
+            purpose, "Fighting", 'F', new[] { new TargetKindId("enemy"), new TargetKindId("rock"), new TargetKindId("scrap") },
+            new[] { MinerBuild(id) }));
+    }
+
+    /// <summary>A program beside the shipped ones, for a purpose none of those is for: a bot keeps one from the start.</summary>
+    public WorldBuilder Program(FacilityProgram program)
+    {
+        _ownPrograms.Add(program);
+        return this;
+    }
+
+    /// <summary>A program for a swarm to run, in the list the player reads nothing of.</summary>
+    public WorldBuilder SwarmProgram(FacilityProgram program)
+    {
+        _swarmPrograms.Add(program);
+        return this;
+    }
 
     private static FittingId LaserOf(ItemId id) => new($"{id.Value}_laser");
 
@@ -161,9 +220,9 @@ internal sealed class WorldBuilder
     /// the Hauler's, so shipped-sized fittings go in it.
     /// </summary>
     public static FrameDefinition Frame(
-        char letter, long volume = 2_400_000, long mass = 1_400_000, long power = 0, long work = 100, long energy = 0,
+        char letter, long volume = 2_400_000, long mass = 1_400_000, long power = 0, long energy = 0,
         params ItemAmount[] cost) =>
-        new(letter, volume, mass, power, cost, new WorkAmount(work), new EnergyAmount(energy), new[]
+        new(letter, volume, mass, power, cost, new EnergyAmount(energy), new[]
         {
             new SocketDefinition("tool", SocketKind.Tool),
             new SocketDefinition("thruster", SocketKind.Thruster),
@@ -187,8 +246,15 @@ internal sealed class WorldBuilder
         FittingId id, long power, long volume = 1000, long mass = 1000, params ItemAmount[] cost) =>
         Fitted(id, SocketKind.Power, volume, mass, power, cost);
 
+    /// <summary>
+    /// Armour that weighs nothing and takes no room, so that a bot with it flies and carries as one without and only the
+    /// damage differs.
+    /// </summary>
+    public static FittingDefinition Armour(FittingId id, long strength) =>
+        Fitted(id, SocketKind.Defense, 0, 0, 0, Array.Empty<ItemAmount>()) with { Strength = strength };
+
     private static FittingDefinition Fitted(FittingId id, SocketKind kind, long volume, long mass, long power, ItemAmount[] cost) =>
-        new(id, id.Value, kind, volume, mass, power, cost, new WorkAmount(100), new EnergyAmount(0), null, null);
+        new(id, id.Value, kind, volume, mass, power, cost, new EnergyAmount(0), null, null);
 
     public WorldBuilder Fitting(FittingDefinition fitting)
     {
@@ -222,7 +288,6 @@ internal sealed class WorldBuilder
         SchematicId id,
         ItemAmount output,
         FacilityType facility,
-        long effort = 100,
         long energy = 0,
         bool unlocked = true,
         bool byRequestOnly = false,
@@ -233,8 +298,7 @@ internal sealed class WorldBuilder
             Id = id,
             Output = output,
             Inputs = inputs,
-            EffortPerRun = new WorkAmount(effort),
-            EnergyPerRun = new EnergyAmount(energy),
+            Energy = new EnergyAmount(energy),
             RequiredFacilityType = facility,
             ByRequestOnly = byRequestOnly,
         });
@@ -247,11 +311,17 @@ internal sealed class WorldBuilder
         return this;
     }
 
+    /// <summary>
+    /// A machine. A run takes a tick unless a test says otherwise, and delivers what its dearest recipe takes, so that a test
+    /// about something else has runs of one lot and of the length it wrote. A test about how much a run makes gives
+    /// <paramref name="runEnergy"/>.
+    /// </summary>
     public WorldBuilder Producer(
         ExecutorId id,
         FacilityType type,
         SchematicId? initialSchematic,
-        long workRate = 100,
+        long runTicks = 1,
+        long? runEnergy = null,
         long standingDraw = 0,
         long switchOverTicks = 0,
         StorageId? storage = null,
@@ -261,7 +331,9 @@ internal sealed class WorldBuilder
         string purpose = "Test facility.",
         long? craftHold = null,
         StorageId? hangar = null,
-        int? craftBays = null)
+        int? craftBays = null,
+        long coresStanding = 0,
+        long coresWorking = 0)
     {
         var archetype = new FacilityArchetypeId($"{id.Value}_kind");
         if (constructionUnit is { } built)
@@ -270,10 +342,14 @@ internal sealed class WorldBuilder
         }
 
         _facilityArchetypes.Add(new FacilityArchetype(
-            archetype, id.Value, type, workRate, standingDraw, switchOverTicks,
+            archetype, id.Value, type, type == FacilityType.MissionDock ? null : new MachineRun(runTicks, runEnergy ?? DearestRecipe), standingDraw, switchOverTicks,
             BufferPermille: StorageArchetype.FullHold, commandable, constructionUnit, purpose, craftHold,
             // A dock authors its bays, as the loader requires, so a test-built one is no exception.
-            craftBays ?? (type == FacilityType.MissionDock ? 2 : null)));
+            craftBays ?? (type == FacilityType.MissionDock ? 2 : null))
+        {
+            CoresStanding = coresStanding,
+            CoresWorking = coresWorking,
+        });
 
         _facilities.Add(new ScenarioFacility(
             id, archetype, null, storage ?? Hold, initialSchematic, builtAtStart, Cell())
@@ -350,6 +426,9 @@ internal sealed class WorldBuilder
         return this;
     }
 
+    private long Dearest(FacilityType type) =>
+        Math.Max(1, _schematics.Where(s => s.RequiredFacilityType == type).Select(s => s.Energy.Value).DefaultIfEmpty().Max());
+
     public ContentCatalog Catalog() =>
         new(
             "test",
@@ -358,16 +437,19 @@ internal sealed class WorldBuilder
                 ? item with { Unit = ItemUnit.Count }
                 : item).ToList(),
             _storageArchetypes,
-            _facilityArchetypes,
+            _facilityArchetypes.Select(f => f.Run is { Energy: DearestRecipe } run ? f with { Run = run with { Energy = Dearest(f.Type) } } : f).ToList(),
             _transportArchetypes,
             _sinks,
             Array.Empty<ReactorArchetype>(),
             _strata,
-            Programs())
+            Programs().Concat(_ownPrograms).ToList())
         {
             TargetKinds = _targetKinds,
             Fittings = _fittings,
             Purposes = _purposes,
+            SwarmPrograms = _swarmPrograms,
+            Computers = _computer is null ? Array.Empty<ComputerDefinition>() : new[] { _computer },
+            Scrap = _scrap,
         };
 
     /// <summary>
@@ -386,7 +468,7 @@ internal sealed class WorldBuilder
             (after, item) => SpecPrograms.If(
                 SpecPrograms.Needed(item), new RuleStep[] { new SetJob(item, SpecPrograms.UpToNeed(10)) }, after is null ? null : new RuleStep[] { after }));
         var job = SpecPrograms.If(
-            new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(SpecPrograms.Batches(10)) },
+            new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(SpecPrograms.FullRuns(10)) },
             needs is null ? null : new RuleStep[] { needs });
         Branch? source = null;
         foreach (var item in recipes.Where(r => r.Inputs.Count > 0).Select(r => r.Inputs[0].Item).Distinct().Reverse())
@@ -434,6 +516,7 @@ internal sealed class WorldBuilder
         {
             StoryLocks = _storyLocks,
             Unfinished = _unfinished,
+            Computing = _computer is null ? null : new ScenarioComputing(new NodePlacement(-2, 0, "C"), _computer.Id),
             Bots = _storages.SelectMany(s => s.Initial.SelectMany(i =>
                 Enumerable.Repeat(i.Item, (int)WholeBots(s, i)).Select(kind => new ScenarioBot(s.Id, Simulation.Roster.Usual(Catalog(), kind))))).ToList(),
         };

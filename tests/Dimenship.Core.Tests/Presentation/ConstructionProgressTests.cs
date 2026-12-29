@@ -83,6 +83,30 @@ public class ConstructionProgressTests
             Is.EqualTo((ConstructionPhase.Blocked, (PostponeReason?)PostponeReason.InsufficientEnergy, (OrderId?)order)));
     }
 
+    /// <summary>A computer with room for one room at a time, and the reactor is that one: the factory with the unit's job waits its turn.</summary>
+    [Test]
+    public void ASlotWhoseUnitWaitsForMicroCores_IsStoppedForThat()
+    {
+        var catalog = Shipped.Catalog with { Computers = Shipped.Catalog.Computers.Select(c => c with { Capacity = 1_000 }).ToList() };
+        var engine = SimulationEngine.NewGame(catalog, Shipped.DefaultVessel);
+        OrderEngine.Deposit(engine, DefaultVessel.MatterMix, 30_000_000);
+        OrderEngine.Order(engine, DefaultVessel.BasicMetals, 3_000_000, DefaultVessel.SeparateBasic, DefaultVessel.ReactorA);
+        for (var tick = 0; tick < 100 && OrderEngine.Room(engine, DefaultVessel.ReactorA).Batch is not { StartedLots: > 0 }; tick++)
+        {
+            engine.Advance(1);
+        }
+
+        Build(engine, DefaultVessel.DockA);
+        for (var tick = 0; tick < 400 && OrderEngine.Room(engine, DefaultVessel.FactoryA).Wait != RoomWait.NoCores; tick++)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryA).Wait, Is.EqualTo(RoomWait.NoCores), "fixture: it is in line");
+        var progress = ConstructionProgress.For(engine.Snapshot, DefaultVessel.DockA);
+        Assert.That((progress.Phase, progress.BlockedReason), Is.EqualTo((ConstructionPhase.Blocked, (PostponeReason?)PostponeReason.ComputeDeferred)));
+    }
+
     /// <summary>
     /// The metal a reactor makes for it is no job of the order, so the card keeps the phase its factory's job
     /// gives it: queued until a kit is called, and never blocked while the metal is coming.

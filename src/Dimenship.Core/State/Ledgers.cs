@@ -254,7 +254,8 @@ public sealed class Mission
     /// <summary>
     /// Which bots fly, one per bay and in bay order beside <see cref="Bays"/> (bots are individuals spec, Decision 1).
     /// They stay named when the trip is over, so a finished trip can still say who flew it; where each one is now is
-    /// the bot's own to say (<see cref="Bot.Hangar"/>, <see cref="Bot.Mission"/>). Empty at a site that asks for no bot.
+    /// the bot's own to say (<see cref="Bot.Hangar"/>, <see cref="Bot.Mission"/>), and one that a trip has lost is on the roster no
+    /// more. Empty at a site that asks for no bot.
     /// </summary>
     public List<BotId> Bots { get; } = new();
 
@@ -265,6 +266,13 @@ public sealed class Mission
     /// what it could do is this one's. A site that is no field has it too, though nothing there reads it.
     /// </summary>
     public List<BotBuild> Builds { get; } = new();
+
+    /// <summary>
+    /// What each bot was called, one a bot and parallel to <see cref="Bots"/> (drone swarm spec, Decision 18), so that the report of a
+    /// trip that lost them can still say who did what. A bot renamed while it is away is renamed here too, since the name it is lost
+    /// under is the last it had. A bot still on the roster is called what the roster says (<see cref="Presentation.BotNames"/>).
+    /// </summary>
+    public List<string> Names { get; } = new();
 
     /// <summary>
     /// The pad's hold, where the yield lands. The bots land in the pad's hangar instead, found from
@@ -383,7 +391,8 @@ public sealed class Bot
 public sealed record Homebound(StorageId Hangar, ItemId Frame, BotDesign? Design, BotId? Bot);
 
 /// <summary>
-/// Every bot the vessel has, in the order they were enrolled, and the counters that mint their ids and serials.
+/// Every bot the vessel has, in the order they were enrolled, and the counters that mint their ids and serials. A bot leaves it one way
+/// only, lost with its trip (<see cref="MissionPhase.Lost"/>), and is then named by the missions it flew and nothing else that lasts.
 /// <para>
 /// The material stays in storage: a whole bot in a hangar is 1,000 milli-units of its item, as it was before bots had
 /// names, and this says who each of them is. The two hold one fact twice on purpose, because a hangar's volume, a line's
@@ -418,14 +427,15 @@ public sealed class BotRoster
     /// <summary>
     /// Names the next bot of these letters and puts it on the roster with its <paramref name="build"/>, standing in
     /// <paramref name="hangar"/>: the frame's letter, and the letter of what its tool is for, or null with no tool. The letters
-    /// and the program are the caller's to find (<see cref="WorldState.Enrol"/>), since they are the catalog's to say.
+    /// and the program are the caller's to find (<see cref="WorldState.Enrol"/>), since they are the catalog's to say, and so is
+    /// <paramref name="wasLost"/>: whether a bot that is gone went by a name, which none is then given, or its trips would read as the new one's.
     /// </summary>
-    internal Bot Enrol(BotBuild build, char frame, char? purpose, StorageId hangar, ProgramId? program)
+    internal Bot Enrol(BotBuild build, char frame, char? purpose, StorageId hangar, ProgramId? program, Func<string, bool> wasLost)
     {
         var letters = $"{frame}{purpose}";
         var serial = NextSerial.GetValueOrDefault(letters) + 1;
         NextSerial[letters] = serial;
-        var name = BotDesignation.For(frame, purpose, serial, candidate => Named(candidate) is not null);
+        var name = BotDesignation.For(frame, purpose, serial, candidate => Named(candidate) is not null || wasLost(candidate));
         var bot = new Bot
         {
             Id = new BotId(++NextBotId), Build = build, Letters = letters, Serial = serial, Name = name, Program = program, Hangar = hangar,

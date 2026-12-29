@@ -31,7 +31,7 @@ public class MaterialLedgerTests
         }
 
         var last = Order(engine, BasicMetals, 50_000, SeparateBasic, ReactorA);
-        Assert.That(engine.State.Tasks.Task(job)?.CompletedRuns, Is.Zero, "fixture: the book is full and still has the cancelled order");
+        Assert.That(engine.State.Tasks.Task(job)?.LotsDone, Is.Zero, "fixture: the book is full and still has the cancelled order");
 
         new MaterialLedger(engine).AdvanceUntil(() => last.IsFinished, 300, "the last order completes");
 

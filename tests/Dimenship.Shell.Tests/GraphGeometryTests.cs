@@ -32,25 +32,6 @@ public class GraphGeometryTests
     }
 
     [Test]
-    public void ContentSize_BoundsEveryCellFromTheOrigin()
-    {
-        var size = GraphGeometry.ContentSize(new[] { (1, 1), (2, 0) });
-
-        Assert.That(
-            size.W, Is.EqualTo(2 * StrideX + GraphGeometry.CellWidth),
-            "the widest cell is column 2, and its whole card must fit");
-        Assert.That(
-            size.H, Is.EqualTo(StrideY + GraphGeometry.CellHeight),
-            "the lowest cell is row 1");
-    }
-
-    [Test]
-    public void ContentSize_OfNothing_IsNothing()
-    {
-        Assert.That(GraphGeometry.ContentSize(Array.Empty<(int, int)>()), Is.EqualTo((0, 0)));
-    }
-
-    [Test]
     public void ALineAlongACardsEdge_DoesNotCrossIt()
     {
         var card = GraphGeometry.CellRect(1, 1);

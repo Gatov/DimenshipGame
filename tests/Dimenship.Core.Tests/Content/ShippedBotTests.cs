@@ -13,6 +13,7 @@ public class ShippedBotTests
 {
     private static readonly PurposeId Mining = new("mining");
     private static readonly PurposeId Evidence = new("evidence");
+    private static readonly PurposeId Fighting = new("combat");
     private static readonly ItemId BasicMetals = new("basic_metals");
     private static readonly ItemId TechnicalMaterials = new("technical_materials");
 
@@ -22,27 +23,27 @@ public class ShippedBotTests
         Catalog.Purpose(purpose)!.BasicSets.Single(s => s.Frame == frame);
 
     /// <summary>What the build takes, by its own sum: the frame's figures and every fitting's.</summary>
-    private static (Dictionary<ItemId, long> Cost, long Work, long Energy) Bill(BotBuild build)
+    private static (Dictionary<ItemId, long> Cost, long Energy) Bill(BotBuild build)
     {
         var frame = Catalog.Item(build.Frame)!.Frame!;
         var fittings = build.Sockets.Where(s => s.Fitting is not null).Select(s => Catalog.Fitting(s.Fitting!.Value)!).ToList();
         var cost = frame.Cost.Concat(fittings.SelectMany(f => f.Cost))
             .GroupBy(c => c.Item).ToDictionary(g => g.Key, g => g.Sum(c => c.Quantity));
-        return (cost, frame.Work.Value + fittings.Sum(f => f.Work.Value), frame.Energy.Value + fittings.Sum(f => f.Energy.Value));
+        return (cost, frame.Energy.Value + fittings.Sum(f => f.Energy.Value));
     }
 
-    private static void AssertCosts(BotBuild build, Dictionary<ItemId, long> cost, long work, long energy)
+    private static void AssertCosts(BotBuild build, Dictionary<ItemId, long> cost, long energy)
     {
         var bill = Bill(build);
         Assert.That(bill.Cost, Is.EquivalentTo(cost));
-        Assert.That((bill.Work, bill.Energy), Is.EqualTo((work, energy)));
+        Assert.That(bill.Energy, Is.EqualTo(energy));
     }
 
     [Test]
     public void TheHaulersMiningSet_CostsAndFliesAsTheExtractionBotDoes()
     {
         var build = BasicSet(Mining, DefaultVessel.Hauler);
-        AssertCosts(build, new() { [BasicMetals] = 300_000 }, 1600, 4800);
+        AssertCosts(build, new() { [BasicMetals] = 300_000 }, 4800);
 
         var reading = BotReading.Of(Catalog, build);
         Assert.That(
@@ -58,7 +59,7 @@ public class ShippedBotTests
 
         Assert.That(BasicSet(Evidence, DefaultVessel.Surveyor), Is.EqualTo(build));
         AssertCosts(
-            build, new() { [BasicMetals] = 65_000, [TechnicalMaterials] = 35_000 }, 2400, 7200);
+            build, new() { [BasicMetals] = 65_000, [TechnicalMaterials] = 35_000 }, 7200);
 
         var reading = BotReading.Of(Catalog, build);
         Assert.That(reading.Purpose, Is.EqualTo(Evidence));
@@ -77,6 +78,7 @@ public class ShippedBotTests
                 var reading = BotReading.Of(Catalog, set);
                 Assert.That(reading.Purpose, Is.EqualTo(purpose.Id), $"{purpose.Id} on {set.Frame}");
                 Assert.That(reading.Lack(atField: purpose.Id == Mining), Is.EqualTo(BotLack.None), $"{purpose.Id} on {set.Frame}");
+                Assert.That(reading.LackAtItsWork(Catalog), Is.EqualTo(BotLack.None), $"{purpose.Id} on {set.Frame}");
             }
         }
 
@@ -86,6 +88,7 @@ public class ShippedBotTests
             {
                 (Mining, DefaultVessel.Hauler), (Mining, DefaultVessel.Surveyor),
                 (Evidence, DefaultVessel.Hauler), (Evidence, DefaultVessel.Surveyor),
+                (Fighting, DefaultVessel.Hauler), (Fighting, DefaultVessel.Surveyor),
             }));
     }
 
@@ -103,8 +106,8 @@ public class ShippedBotTests
     }
 
     [Test]
-    public void ThePurposesLetters_AreMAndE() =>
-        Assert.That(Catalog.Purposes.Select(p => (p.Id, p.Letter)), Is.EqualTo(new[] { (Mining, 'M'), (Evidence, 'E') }));
+    public void ThePurposesLetters_AreM_E_AndF() =>
+        Assert.That(Catalog.Purposes.Select(p => (p.Id, p.Letter)), Is.EqualTo(new[] { (Mining, 'M'), (Evidence, 'E'), (Fighting, 'F') }));
 
     [Test]
     public void TheFramesLetters_AreHAndS() =>

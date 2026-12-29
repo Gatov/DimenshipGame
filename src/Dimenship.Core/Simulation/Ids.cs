@@ -290,7 +290,10 @@ public enum EventCode
     /// <summary>One execution finished and its output was deposited.</summary>
     RunCompleted,
 
-    /// <summary>Every requested run of a task is done.</summary>
+    /// <summary>
+    /// Every requested run of a task is done. Nothing writes it now: a standing order has no end, and a job's is
+    /// <see cref="JobFinished"/>. It keeps its place because the codes are appended to and never removed.
+    /// </summary>
     TaskCompleted,
 
     /// <summary>
@@ -390,7 +393,7 @@ public enum EventCode
     /// <summary>
     /// A room started the first run of an order's job (room programs spec, Decision 2). Category
     /// <see cref="EventCategory.Production"/>; the subject is the room, and it carries <c>task</c> and
-    /// <c>runs</c>. One event per job and not per run, nor per call or haul: a room calling kits all
+    /// <c>amount</c>. One event per job and not per run, nor per call or haul: a room calling kits all
     /// day would bury the log, and the room's own reading already says what it is doing every tick.
     /// </summary>
     JobStarted,
@@ -410,4 +413,11 @@ public enum EventCode
     /// campaign opens with, or one home from a trip, writes none.
     /// </summary>
     BotEnrolled,
+
+    /// <summary>
+    /// An expedition came back with every bot that had left it down (<see cref="State.MissionPhase.Lost"/>), so nothing landed but those
+    /// that had stayed aboard. Category <see cref="EventCategory.Logistics"/>; the subject is the pad, and it carries <c>mission</c>.
+    /// A code of its own and not an <see cref="ExpeditionReturned"/>, or the log would say the cargo is in.
+    /// </summary>
+    ExpeditionLost,
 }

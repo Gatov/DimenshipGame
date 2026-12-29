@@ -44,11 +44,13 @@ public class NamedRuleTests
 
         public int CargoPercentFull => 0;
 
-        public bool? StockCovers(ItemId item, int batches) => Covers;
+        public int ArmourPercent => 0;
+
+        public bool? StockCovers(ItemId item, int runs) => Covers;
     }
 
-    private static readonly SetJob Components = new(DefaultVessel.Component, SpecPrograms.Batches(1));
-    private static readonly SetJob Metals = new(DefaultVessel.BasicMetals, SpecPrograms.Batches(1));
+    private static readonly SetJob Components = new(DefaultVessel.Component, SpecPrograms.FullRuns(1));
+    private static readonly SetJob Metals = new(DefaultVessel.BasicMetals, SpecPrograms.FullRuns(1));
 
     private static FacilityProgram Factory(params ProgramRule[] rules) => new(new ProgramId("t"), "T", FacilityType.Factory, rules);
 
@@ -222,7 +224,9 @@ public class NamedRuleTests
 
         public int CargoPercentFull => _random.Next(101);
 
-        public bool? StockCovers(ItemId item, int batches) => _random.Next(2) == 0;
+        public int ArmourPercent => _random.Next(101);
+
+        public bool? StockCovers(ItemId item, int runs) => _random.Next(2) == 0;
     }
 
     /// <summary>A branch taken, one not taken, an else, an else if and an exit, with an action after the exit and a rule below it.</summary>

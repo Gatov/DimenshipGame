@@ -1,8 +1,8 @@
 using Dimenship.Core.Content;
-using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 
 namespace Dimenship.Core.Simulation;
 
@@ -151,7 +151,7 @@ public sealed partial class SimulationEngine
         // launch holoscreen asks it too, so the screen and the kernel cannot disagree.
         if (StoryLock.ClosedBy(stratum, State.StoryLocks, State.StoryFlags) is not null)
         {
-            throw new ArgumentException($"{stratum.Label} is closed until the story reaches it.");
+            throw new ArgumentException(StoryLock.Refusal(stratum.Label));
         }
 
         // Under way covers a craft preparing or unloading on the pad as well as one away from it:
@@ -177,9 +177,7 @@ public sealed partial class SimulationEngine
 
         var aboard = RequireBots(bots, hangar, stratum);
 
-        // GroupBy keeps first-seen order, so the frames stand in the order their first bots are named.
-        var needs = aboard.GroupBy(
-            b => b.Kind, (frame, crew) => new ItemAmount(frame, crew.Count() * Units.MilliPerUnit)).ToList();
+        var needs = StorageMath.UnitsOf(aboard.Select(b => b.Kind));
 
         foreach (var need in needs)
         {
@@ -278,7 +276,7 @@ public sealed partial class SimulationEngine
             _storage.Deposit(hangar, amount.Item, amount.Quantity);
         }
 
-        Disembark(cancelled, hangar);
+        Disembark(cancelled, hangar, run: null);
         cancelled.Phase = MissionPhase.Cancelled;
         Emit(EventCategory.Logistics, EventCode.ExpeditionCancelled, cancelled.Dock.Value,
             new Dictionary<string, long> { ["mission"] = cancelled.Id.Value });
@@ -305,7 +303,7 @@ public sealed partial class SimulationEngine
 
         // A launch is refused without a hangar, so a mission preparing always has one; the check is
         // the net under that, and under the room the hangar held for the bots since the launch.
-        if (_storage.HangarOf(mission) is not { } hangar || !_storage.Fits(hangar, _storage.ReturnedBots(mission)))
+        if (_storage.HangarOf(mission) is not { } hangar || !_storage.Fits(hangar, mission.Manifest))
         {
             var pad = _facilitiesById[mission.Dock];
             throw new ArgumentException($"'{WorldState.NameOf(Catalog, pad)}' has no room to take the bots back.");
@@ -369,7 +367,7 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Lands a docked craft's cargo, each part at its own destination: the bots that went out
+    /// Lands a docked craft's cargo, each part at its own destination: the bots that come home
     /// (<see cref="StorageMath.ReturnedBots"/>) in the pad's hangar, and what the site yields
     /// (<see cref="StorageMath.ReturnedYield"/>) in the pad's hold, <b>both or neither</b>. Each
     /// part is checked whole (<see cref="StorageMath.Fits"/>) against the storage's stock alone,
@@ -394,9 +392,17 @@ public sealed partial class SimulationEngine
     /// line, so <see cref="StorageMath.Fits"/>'s acceptance check is the one guard, and the hangar is
     /// the one place it lets a bot land.
     /// </para>
+    /// <para>
+    /// <b>What the trip did to its crew is applied here, in the step that lands it, and nowhere before</b> (drone swarm spec,
+    /// Decision 18): what broke goes onto the roster with the bot, and a crew that fell to the last bot is
+    /// <see cref="MissionPhase.Lost"/> and not <see cref="MissionPhase.Delivered"/>, with only those who never left the craft landed. The
+    /// room held for the whole crew is let go in the same step and no sooner, since a hangar place that came free while the craft was
+    /// still away would tell the player who is not coming back.
+    /// </para>
     /// </summary>
     private void Unload(Mission mission)
     {
+        var run = _resolve.RunOf(mission);
         var bots = _storage.ReturnedBots(mission);
         var yield = _storage.ReturnedYield(mission);
         var hangar = _storage.HangarOf(mission);
@@ -414,7 +420,7 @@ public sealed partial class SimulationEngine
 
         if (hangar is { } home)
         {
-            Disembark(mission, home);
+            Disembark(mission, home, run);
         }
 
         foreach (var landed in yield)
@@ -422,8 +428,9 @@ public sealed partial class SimulationEngine
             _storage.Deposit(mission.Destination, landed.Item, landed.Quantity);
         }
 
-        mission.Phase = MissionPhase.Delivered;
-        Emit(EventCategory.Logistics, EventCode.ExpeditionReturned, mission.Dock.Value,
+        var lost = run is { Lost: true };
+        mission.Phase = lost ? MissionPhase.Lost : MissionPhase.Delivered;
+        Emit(EventCategory.Logistics, lost ? EventCode.ExpeditionLost : EventCode.ExpeditionReturned, mission.Dock.Value,
             new Dictionary<string, long> { ["mission"] = mission.Id.Value });
     }
 }

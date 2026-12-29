@@ -4,6 +4,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 
@@ -17,9 +18,6 @@ namespace Dimenship.ShellModel.Tests;
 /// </summary>
 internal sealed class Vessel
 {
-    private static readonly ContentLoadResult Content =
-        new JsonContentSource(new DirectoryContentFileSystem(Path.Combine(AppContext.BaseDirectory, "content"))).Load();
-
     /// <summary>
     /// A new game of the default vessel, as Sandbox opens it: Reactor Beta, two factories and Launch
     /// Pad 2 are bare hull.
@@ -34,30 +32,29 @@ internal sealed class Vessel
     /// </summary>
     public Vessel(Scenario opening)
     {
-        var catalog = Content.Catalog ?? throw new InvalidOperationException(string.Join("\n", Content.Errors));
-        Engine = SimulationEngine.NewGame(catalog, opening);
+        Engine = SimulationEngine.NewGame(Catalog, opening);
     }
 
     public SimulationEngine Engine { get; }
 
     /// <summary>The shipped catalog, for the orders a pad's panel drafts from it (a site, a facility).</summary>
-    public static ContentCatalog Catalog => Content.Catalog!;
+    public static ContentCatalog Catalog => Shipped.Catalog;
 
     /// <summary>The shipped vessel's scenario, for the unload's route and the pad's slot.</summary>
-    public static Scenario Scenario => Content.Scenarios.Single(s => s.Id == "default_vessel");
+    public static Scenario Scenario => Shipped.DefaultVessel;
 
     /// <summary>
     /// Campaign's scenario: the shipped vessel with the story's locks on, so the Native Strata
     /// a day behind waits for the lawyer's request. The demo's playthrough and checkpoints run on it,
     /// because Campaign is the demo.
     /// </summary>
-    public static Scenario Campaign => Content.Scenarios.Single(s => s.Id == "campaign");
+    public static Scenario Campaign => Shipped.Scenarios.Single(s => s.Id == "campaign");
 
     /// <summary>
     /// The default vessel with every slot's space ready (<see cref="Core.Content.Scenario.WithReadyHull"/>),
     /// for a test about a second pad or a second room of a kind.
     /// </summary>
-    public static Scenario ReadyHull => Scenario.WithReadyHull();
+    public static Scenario ReadyHull => Shipped.ReadyHull;
 
     /// <summary>Every order the book keeps, finished or not.</summary>
     public int OrderCount => Engine.Snapshot.Orders.Count;
@@ -143,7 +140,7 @@ internal sealed class Vessel
     /// <c>PlanOrder</c>, place with <c>PlaceOrder</c>, unless a test answers for either.
     /// </summary>
     public MakeHereModel MakeHere(Func<OrderRequest, OrderPlan>? planner = null, Func<OrderPlan, CommandResult>? placer = null) =>
-        new((snapshot, kind) => MakeTargets.For(Catalog, snapshot, kind, item => item.Value),
+        new((snapshot, machine) => MakeTargets.For(Catalog, snapshot, machine, item => item.Value),
             planner ?? Engine.PlanOrder,
             placer ?? (plan => Engine.Execute(new PlaceOrder(plan))));
 }

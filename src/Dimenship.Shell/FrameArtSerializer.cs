@@ -86,25 +86,12 @@ public static class FrameArtSerializer
             warnings.Add($"placement is for frame '{art.Frame}', not '{frameId}'");
         }
 
-        var placed = art.Sockets.Select(socket => socket.Id).ToHashSet();
-
-        foreach (var id in socketIds)
-        {
-            if (!placed.Contains(id))
-            {
-                warnings.Add($"socket '{id}' has no placement");
-            }
-        }
-
-        var known = socketIds.ToHashSet();
-
-        foreach (var socket in art.Sockets)
-        {
-            if (!known.Contains(socket.Id))
-            {
-                warnings.Add($"socket '{socket.Id}' is not on frame '{frameId}'");
-            }
-        }
+        warnings.AddRange(socketIds
+            .Where(id => art.Sockets.All(socket => socket.Id != id))
+            .Select(id => $"socket '{id}' has no placement"));
+        warnings.AddRange(art.Sockets
+            .Where(socket => !socketIds.Contains(socket.Id))
+            .Select(socket => $"socket '{socket.Id}' is not on frame '{frameId}'"));
 
         return warnings;
     }

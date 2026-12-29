@@ -5,6 +5,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Computing;
 using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
 using Godot;
@@ -287,7 +288,7 @@ public sealed partial class MissionReplayView : VBoxContainer
     private void Place()
     {
         var gap = GetThemeConstant("separation");
-        var high = ReplayLaneLayout.HeightIn((int)_body.Size.Y - gap, _lanes?.Bots.Count ?? 0);
+        var high = ReplayLaneLayout.HeightIn((int)_body.Size.Y - gap, _lanes?.All.Count ?? 0);
         var line = high > 0 ? ReplayLaneLayout.SentenceLine : 0;
 
         _lanesView.Visible = high > 0;
@@ -377,10 +378,16 @@ public sealed partial class MissionReplayView : VBoxContainer
         // not home until its end. A simulation's record is no trip of the vessel's, so it finds none.
         _again = simulation is null
             && snapshot.Missions.FirstOrDefault(m => m.Id == replay.Mission.Id) is { } trip
-            && TripLog.CanSimulate(trip, _context.Catalog)
+            && TripLog.CanSimulate(trip, snapshot, _context.Catalog)
                 ? trip.Id
                 : null;
         _simulate.Visible = _again is not null;
+
+        // Off while the computer has no room for one, with the reason. CHANGE CREW never is: its simulation is open already.
+        var hold = SimulationGate.Hold(snapshot);
+        _simulate.Disabled = hold is not null;
+        _simulate.TooltipText = hold?.Tip ?? "";
+        _simulate.FocusMode = hold is null ? FocusModeEnum.All : FocusModeEnum.None;
 
         var gifts = simulation is null ? Array.Empty<ProgramGift>() : ProgramGift.Of(simulation.Crew, snapshot);
         if (gifts.SequenceEqual(_offered))
@@ -443,7 +450,7 @@ public sealed partial class MissionReplayView : VBoxContainer
 
             // The report stands once the craft is home, as a trip's does, and is the lanes': the report's lines, each with
             // the moment it is about. A trip with no lanes has no run and so no report.
-            var report = replay.Mission.Phase == MissionPhase.Delivered && _lanes is { } lanes ? lanes.Report : Array.Empty<ReportLine>();
+            var report = MissionPhases.IsHome(replay.Mission.Phase) && _lanes is { } lanes ? lanes.Report : Array.Empty<ReportLine>();
             if (_simulation is not null)
             {
                 _feed.Show(

@@ -93,7 +93,7 @@ programs design, Decision 8). It was three steps, the metal formed into a Plate 
 reactor and finished; the four treatment lines went with the hardening, and with them their standing
 draw of 200 each: the vessel built out drew 9,000 where it had drawn 9,800, and the unfinished vessel's
 opening 5,950 where it had drawn 6,350. The line from the hangar to each factory, by which a bot goes to
-its refit, has since added 100 each: 9,300 built out, of 10,000, and 6,050 at the opening.
+its refit, has since added 100 each: 9,300 built out, and 6,050 at the opening, before the computer (below).
 
 ## Scrap
 
@@ -128,6 +128,47 @@ A bot has no price of its own. It costs what its frame and its fittings cost tog
 demo builds must go on adding up to the prices above, or the opening breaks
 (`DesignOrderTests.TheTwoDesignsTheDemoBuilds_TakeTheMaterialTimeAndPowerTheirRecipesDid`).
 
+## Energy and full runs
+
+A recipe says what one piece or kilogram costs in material and energy, and the most a run makes is worked out from it
+(`docs/superpowers/specs/2026-12-27-batch-size-from-energy-design.md`): **2,400 energy a run, in 8 seconds**, for a factory and a reactor. A run may make
+less, and takes as long. What moved when this was built is in `docs/reviews/2026-12-27-batch-size-measurements.md`.
+
+| | Energy each | Full run |
+|---|---|---|
+| Component | 150 | 16 |
+| Robot Module | 600 | 4 |
+| Robot Frame, Bulkhead | 2,400 | 1 |
+| Construction unit | 4,800 | 1, in 16 seconds |
+| Basic Metals from Matter Mix | 48 a kg | 50 kg |
+| Technical Materials | 1,920 a kg | 1.25 kg |
+| Basic Metals from Void Dust | 480 a kg | 5 kg |
+
+- **2,400 is what a run took before**, so all but Void Dust's are the runs the game had. Void Dust's was 20 kg in 16 seconds
+  at double the draw. It is half as fast now, at the ordinary draw. The owner wants no exception, and tunes later.
+- **Energy is the reason for a small run.** A tiny, delicate product gets a high energy, and its full run follows.
+- **There is no work beside energy.** It was a third of the energy everywhere but for Void Dust and its collector, so it said nothing of its own.
+
+## The computer
+
+Every figure is a placeholder (content 0.7.0, `docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md`). Only the reasons for them are settled.
+
+| | Micro-cores |
+|---|---:|
+| Factory, Matter Reactor | 1 standing, 4 more at work |
+| Launch Pad | 0.5 standing |
+| Emergency Dust Collector | 0.5 standing, 0.5 more at work, which is always |
+| A step of a facility's program | 0.05 |
+| A simulation | 8 |
+| Research, when there is some | 6 |
+| **The first computer has** | **23** |
+
+- **The capacity is worked out and not chosen.** Everything the demo leaves built, at work at once, uses 12.55. The larger of a simulation and research fits beside that with a
+  tenth to spare, and both together do not. That allows 22.605 to 23.604, and `ComputerSizeTests` fails when a change to any of these leaves it.
+- **It draws 0.3 MW to be on and 0.02 MW for each micro-core in use**, so 0.76 MW when full.
+- **The vessel has 11 MW, where it had 10**, to pay for the computer. At 10 MW a finished vessel would run one factory or reactor beside it at full load, where it ran three. At 11 MW it
+  runs three, and micro-cores are what stops the fourth.
+
 ## Upgrades (planned, not built)
 
 No upgrade exists in the game. These are targets for whoever builds the first ones. An upgrade costs
@@ -147,13 +188,13 @@ Until 2026-12-22 this was hydrogen and synthesis. The words changed and nothing 
 | | Value |
 |---|---|
 | Collector | 20 kg a minute, always on |
-| Emergency separation | 5 kg of void dust makes 1 kg of metal |
+| Emergency separation | 5 kg of void dust makes 1 kg of metal, 5 kg of metal a run: 300 kg is 480 ticks of a reactor's time, where rock's is 48 |
 | One miner, from nothing | 1,500 kg of void dust: 75 game minutes to gather, a few more to make the metal and the bot. With a pad and nothing else in the hold or the collector's buffer, one order for the miner finishes in 75 to 90 game minutes (`ShippedBalanceTests.WithAPadAndNothingElse_OneOrder_MakesAMiner_In75To90GameMinutes`) |
 | The same metal by mining | one trip, about 4.5 game minutes with one miner, with 1,300 kg of metal to spare |
 
 - **It is a way back to a bot, not to a pad.** A pad's metal would take about 25 game hours. With
   the whole opening hold pressed into components first, the reactor makes Pad 1's
-  metal from void dust by itself, and the pad is built at 91,124
+  metal from void dust by itself, and the pad is built at 91,111
   (`UnfinishedPlayTests.AVesselThatMisspentItsMetals_StillGetsAMiner`). A player who spends the opening
   metal before the first pad restarts: nothing but the opening minutes is lost. Cancelling an order
   before its metal is spent gives the unused material back, so a mistake caught early costs less.
@@ -187,6 +228,8 @@ A bot is a frame and what is fitted to it (`docs/superpowers/specs/2026-12-25-bo
 
 - **Thrust is force over mass**, the frame's and the fittings' and not the load's, so the same thruster flies the lighter Surveyor faster, and a
   heavy core slows any bot.
+- **The weapons, the armour, every fitting's strength and the lost ship's drones are placeholders** (content 0.6.0, `docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`).
+  No fight has been balanced or timed, so there is no reason to write here yet; the owner tunes them, and the reasons come with the numbers.
 - **The three power cores differ in what they cost the bot.** The Mk1 is the light, plain one, and runs any miner that can be built with one tool and
   one thruster. The Mk2 supplies the most and takes Technical Materials, which only mining makes. The Endurance Cell stands between them
   and needs none, and pays in mass. Nothing that ships needs more than the Mk1 yet: the other two are room for sensors and defense.
@@ -242,8 +285,8 @@ ticks; divide by 5 for seconds at the demo's ×5.
   of rock and changing over twice. A presenter skips the wait with F8, as today.
 - At 60, the second miner and the two-bot trip finish 102 ticks before Mara replies. At 120, the trip
   is still out when she does. Those are this measurement's, taken before the seeded field and on a shorter wait: today
-  the play-through's first two-bot trip is home at tick 1635 and its second, on the program that leaves small rocks, at
-  1799, 352 ticks before her reply (lead at tick 1221, reply 930 after it).
+  the play-through's first two-bot trip is home at tick 1640 and its second, on the program that leaves small rocks, at
+  1804, 347 ticks before her reply (lead at tick 1221, reply 930 after it).
 - A second pad, once its rock is in the hold, takes 1,059 ticks, nearly all of it refining. One
   reactor is the bottleneck by then, which is the reason to build a second.
 

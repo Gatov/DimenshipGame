@@ -24,6 +24,36 @@ public class FieldRulesTests
         });
     }
 
+    /// <summary>
+    /// Three thousand kilometres on each axis is the furthest two places can be and still have a distance: the square of
+    /// anything much longer is more than a <see cref="long"/> holds. Unchecked, the sum wraps, and the places a hair
+    /// further apart come out some four thousand kilometres nearer than they are.
+    /// </summary>
+    [Test]
+    public void ADistance_TooLongToReckon_IsRefused_AndNeverComesOutShort()
+    {
+        const long furthest = 2_147_483_647;
+        const long tooFar = 2_200_000_000;
+        Assert.Multiple(() =>
+        {
+            Assert.That(new FieldPoint(furthest, furthest).DistanceTo(Dock), Is.EqualTo(3_037_000_498));
+            Assert.Throws<OverflowException>(() => new FieldPoint(tooFar, tooFar).DistanceTo(Dock));
+            Assert.Throws<OverflowException>(() => new FieldPoint(long.MaxValue, 0).DistanceTo(new FieldPoint(-1, 0)));
+        });
+    }
+
+    [Test]
+    public void TheRootOfANegativeSquare_IsRefused_AndNeverSearchedFor()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(FieldPoint.Root(0), Is.Zero);
+            Assert.That(FieldPoint.Root(long.MaxValue), Is.EqualTo(3_037_000_499));
+            Assert.Throws<ArgumentOutOfRangeException>(() => FieldPoint.Root(-1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => FieldPoint.Root(long.MinValue));
+        });
+    }
+
     [Test]
     public void SeedSeven_GrowsThisField()
     {

@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Content;
@@ -20,8 +21,8 @@ public class FieldSiteLoaderTests
 
     private static MemoryContentFileSystem Broken(string find, string replace) => Valid().Edit(ContentTree.Strata, find, replace);
 
-    private static MemoryContentFileSystem WithCraftHold(MemoryContentFileSystem tree, long hold) => tree
-        .Edit(ContentTree.Facilities, "\"type\": \"extractor\",", $"\"type\": \"mission_dock\", \"craftHold\": {hold}, \"craftBays\": 2,");
+    private static MemoryContentFileSystem WithCraftHold(MemoryContentFileSystem tree, long hold) =>
+        ContentTree.WithDock(tree, $"\"craftHold\": {hold}, \"craftBays\": 2");
 
     private static string Messages(ContentLoadResult result) => string.Join("\n", result.Errors.Select(e => e.ToString()));
 
@@ -172,7 +173,7 @@ public class FieldSiteLoaderTests
         var rocks = rules.Grow(1);
 
         var run = FieldRun.Of(
-            rules, rocks, new ItemId("matter_mix"), rules.LeastTotal, Enumerable.Repeat(new CrewMember(WorldBuilder.MinerBuild(bot), flown), FieldRun.PlacesAtARock).ToList(), catalog);
+            rules, rocks, new ItemId("matter_mix"), rules.LeastTotal, Enumerable.Repeat(new CrewMember(WorldBuilder.MinerBuild(bot), flown), FieldRules.PlacesAtARock).ToList(), catalog);
 
         var left = Enumerable.Range(1, rocks.Count).Sum(rock => run.Left(rock, run.WorkTicks * 1000));
         Assert.That(rocks.Sum(r => r.Load), Is.EqualTo(rules.LeastTotal));

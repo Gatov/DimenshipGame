@@ -25,8 +25,7 @@ public class RecipeSupplyTests
         Id = new SchematicId("make_probe"),
         Inputs = new[] { new ItemAmount(Metal, 100), new ItemAmount(Wire, 10) },
         Output = new ItemAmount(new ItemId("probe"), 1),
-        EffortPerRun = new WorkAmount(1),
-        EnergyPerRun = new EnergyAmount(1),
+        Energy = new EnergyAmount(1),
         RequiredFacilityType = FacilityType.Factory,
     };
 

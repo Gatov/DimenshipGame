@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320" viewBox="0 0 480 320" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Rail Gun Mk1 on a bot: two long rails held apart by their clamps on a turning block, and the slug between them. Drawn as it
+       is mounted, facing right, with the centre of the frame's tool port at the middle of the canvas (240, 160);
+       MountedArt puts it there. Line art only: colour and glow are the shader's. -->
+  <path d="M256 150 H262 M256 170 H262"/>
+  <rect x="262" y="130" width="60" height="60" rx="6"/>
+  <circle cx="292" cy="160" r="18" stroke-width="1"/>
+  <path d="M272 140 H312 M272 180 H312" stroke-width="1"/>
+  <path d="M322 146 H456 M322 174 H456"/>
+  <path d="M346 140 V180 M382 140 V180 M418 140 V180" stroke-width="1.5"/>
+  <path d="M328 160 H366 L374 160" stroke-width="1"/>
+  <path d="M456 142 V150 M456 170 V178" stroke-width="1.5"/>
+</svg>

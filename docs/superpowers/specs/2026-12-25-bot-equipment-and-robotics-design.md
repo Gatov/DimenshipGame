@@ -282,6 +282,8 @@ a model in `Dimenship.ShellModel`, tested there; the Godot views draw what they 
   in: the stage, boxes and leader lines the mock and the launch screen draw with today, placed by the sidecar beside
   each frame's drawing. A box shows its socket's kind and its fitting, or `EMPTY`, or `NOTHING TO FIT YET` for a kind
   with no fitting. A box whose content differs from the bot's own is marked `PLANNED` (or `CHANGED` on a new bot).
+  **The drawing shows the tool that is in its box** (the owner, 2026-12-28): the collector's cone is part of the mining
+  laser and not of the Hauler, so a bot refitted with a gun is drawn with the gun. Other fittings show in their boxes only.
 - **Pressing a box** picks its socket. The side zone, lent as today, then lists the fittings that go there, and for the
   one highlighted what it would do to this bot: the readings below, now and with it. Taking one changes the draft and
   nothing in the world.

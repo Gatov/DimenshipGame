@@ -1,7 +1,9 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 
 namespace Dimenship.Core.Tests.Simulation;
 
@@ -26,7 +28,7 @@ internal static class FieldVessel
     private static readonly IReadOnlyDictionary<int, string> Crew = new Dictionary<int, string> { [1] = "HM-K8", [2] = "HM-B3", [3] = "HM-Q2" };
 
     /// <summary>A line of a report, flown by <see cref="Crew"/>.</summary>
-    public static string Text(RunNote note) => RunNote.Text(note, Crew);
+    public static string Text(RunNote note) => RunNoteText.Of(note, Crew);
 
     /// <summary>What a miner can do: 1,600 kg carried, 200 kg cut a tick, 10 m a tick every tick, 4 ticks of turning.</summary>
     public const long Carries = 1_600_000;

@@ -3,6 +3,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
@@ -51,7 +52,7 @@ public class DemoPlaythroughTests
         Assert.That(entered, Is.EqualTo(new[]
         {
             ("intro", 0L), ("build_pad", 0L), ("extraction_bot", 146L), ("rift", 265L), ("automate_pad", 548L), ("lawyer", 548L),
-            ("evidence_bot", 548L), ("watch", 971L), ("lead", 1221L), ("answer", 1221L), ("prepare", 1221L), ("tune_miners", 1635L), ("reply", 2151L),
+            ("evidence_bot", 548L), ("watch", 971L), ("lead", 1221L), ("answer", 1221L), ("prepare", 1221L), ("tune_miners", 1640L), ("reply", 2151L),
         }));
     }
 
@@ -432,7 +433,7 @@ public class DemoPlaythroughTests
         Assert.That(transitions[^1], Does.EndWith("reply -> share_field"));
     }
 
-    /// <summary>A replay and a simulation send no command, so the world's tick at every transition is the same with and without them.</summary>
+    /// <summary>A replay sends no command and a simulation opened and closed takes no tick, so the world's tick at every transition is the same with and without them.</summary>
     [Test]
     public void TheToolsChangeNoTick()
     {

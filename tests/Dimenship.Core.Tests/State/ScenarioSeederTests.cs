@@ -38,6 +38,15 @@ public class ScenarioSeederTests
     }
 
     [Test]
+    public void TheVesselsComputer_IsTheScenarios_WithNoSimulationOpen()
+    {
+        var computer = Shipped.State().Vessel.Computer!;
+
+        Assert.That((computer.Model, computer.SimulationOpen), Is.EqualTo((new ComputerId("central_computing_mk1"), false)));
+        Assert.That(ScenarioSeeder.Seed(Shipped.Catalog, Shipped.DefaultVessel with { Computing = null }).Vessel.Computer, Is.Null);
+    }
+
+    [Test]
     public void OpeningStock_IsCopiedIntoTheInstance_NotReadBackFromContent()
     {
         var state = Shipped.State();
@@ -64,7 +73,7 @@ public class ScenarioSeederTests
         var task = state.Tasks.Task(extractor.Queue.Single())!;
 
         Assert.That(JobRecipe.SetupOf(task.Job), Is.EqualTo(DefaultVessel.ExtractHydrogen));
-        Assert.That(task.Runs, Is.Null, "a standing order has no run count");
+        Assert.That(task.Lots, Is.Null, "a standing order has no run count");
     }
 
     [Test]
@@ -72,7 +81,7 @@ public class ScenarioSeederTests
     {
         var state = Shipped.State();
 
-        Assert.That(state.Tasks.All.Where(t => t.IsJob).All(t => t.Runs is null), Is.True);
+        Assert.That(state.Tasks.All.Where(t => t.IsJob).All(t => t.Lots is null), Is.True);
         Assert.That(state.Tasks.All.Where(t => t.IsTransfer).All(t => t.Transfer.Quantity is null), Is.True);
     }
 
@@ -87,16 +96,9 @@ public class ScenarioSeederTests
     }
 
     [Test]
-    public void EveryUpgradePermille_StartsAtOneThousand()
+    public void TheOpeningVessel_HasFiveSlotsUnbuilt()
     {
-        // Nothing moves these yet. They exist so that when something does, it moves one number on
-        // one instance and no schematic, task or run in flight is touched.
         var state = Shipped.State();
-
-        foreach (var facility in state.Vessel.Facilities)
-        {
-            Assert.That(facility.WorkRatePermille, Is.EqualTo(1000), facility.Id.Value);
-        }
 
         Assert.That(
             state.Vessel.Facilities.Count(f => !f.Built), Is.EqualTo(5),
@@ -148,13 +150,13 @@ public class ScenarioSeederTests
     }
 
     [Test]
-    public void TheShippedContent_HasAVersion_NoReactors_AndOnlyTheDemosTwoSites()
+    public void TheShippedContent_HasAVersion_NoReactors_AndThreeSites()
     {
         Assert.That(Shipped.Catalog.ContentVersion, Is.Not.Empty);
         Assert.That(Shipped.Catalog.Reactors, Is.Empty, "energy is still a constant");
         Assert.That(
-            Shipped.Catalog.Strata.Select(s => s.Id.Value), Is.EqualTo(new[] { "shallow_rift", "native_day_behind" }),
-            "the publisher demo's two sites, and no more: acquisition beyond them is not a system");
+            Shipped.Catalog.Strata.Select(s => s.Id.Value), Is.EqualTo(new[] { "shallow_rift", "native_day_behind", "lost_ship" }),
+            "the publisher demo's two sites and the first fight's, and no more: acquisition beyond them is not a system");
     }
 
     [Test]

@@ -80,8 +80,16 @@ change planned; the player's answer is given with each. The room programs' rando
   set aside, so the metal line finds neither, and the queue below it is not reached. Storage was nearly full of construction
   units, and the simulated player kept ejecting hydrogen, so no more came to help. Give the reactor a program that takes its
   queue first: every order was then finished about 4,600 ticks later.
-- **A nearly full storage makes the last orders very slow.** Unfinished seed 1855 (2026-12-26) finished by itself 545 ticks
-  after the 200,000 a random-play session is given, so the Slow test calls it a failure. Nothing in it stood still for good.
+- **A reactor on its shipped program loses a third of its time when Matter Mix comes late** (Unfinished seeds 1641 and 1855,
+  2026-12-28). Each time the mix runs out it changes over to Void Dust and back, 60 ticks each way, and in between makes only a
+  little metal. In these two sessions, whose orders take about 680 t of metal, that was more than 400 times, and they finished
+  5,199 and 17,087 ticks after the 200,000 a random-play session is given. Bring the mix before it runs out, or give the reactor
+  a program that loads Void Dust only when storage is nearly full. The simulated player does the second in these two sessions
+  (`RandomPlayer.PlayedOnOptimizedPrograms`), and both finish with more than 50,000 ticks to spare.
+- **A program that never loads Void Dust can go round and round beside a nearly full storage** (Unfinished seed 1855, 2026-12-28).
+  The collector fills the last of the room with dust. The simulated player threw out Technical Materials to make room, and a
+  reactor told to make those first spent nearly all its Matter Mix on making them again, for the last 110,000 ticks it was given.
+  Let the program burn Void Dust when storage is nearly full, or eject something no order needs.
 - **A program that keeps a stock takes material from the orders beside it** (Stocked seed 1849). **Closed 2026-12-25**: its
   task books after every order. It gets nothing while the orders above it lack the same material.
 - **An order for Scrap that nothing makes waits** (finding 5). Only a cancel makes Scrap. The plan says

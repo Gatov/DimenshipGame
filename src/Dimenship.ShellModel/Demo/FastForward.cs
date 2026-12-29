@@ -72,7 +72,7 @@ public static class FastForward
 
     /// <summary>
     /// Whether a wait that was on in <paramref name="before"/> has finished in <paramref name="now"/>:
-    /// a mission that was under way is Delivered or Cancelled, or an order that was under way is not,
+    /// a mission that was under way is not any more, or an order that was under way is not,
     /// or an unloading or other work that had an end has finished, and no craft is away.
     /// <para>
     /// An order finishing is ignored while any mission is under way in <paramref name="now"/>. A
@@ -93,7 +93,7 @@ public static class FastForward
                 continue;
 
             var after = now.Missions.FirstOrDefault(m => m.Id == mission.Id);
-            if (after is { Phase: MissionPhase.Delivered or MissionPhase.Cancelled })
+            if (after is not null && !MissionPhases.IsUnderWay(after.Phase))
                 return true;
         }
 

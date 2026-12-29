@@ -34,7 +34,7 @@ public static class BotOrder
     /// </summary>
     public static ProgramId? StartsOn(WorldSnapshot snapshot, ContentCatalog catalog, BotDesign design)
     {
-        var purpose = BotReading.Of(catalog, design.Build).Purpose;
+        var purpose = BotReading.PurposeOf(catalog, design.Build);
         return WorldState.ProgramToKeep(
             purpose,
             design.Program is { } wanted ? snapshot.Program(wanted) : null,
@@ -43,11 +43,20 @@ public static class BotOrder
 
     /// <summary>
     /// The bot an order refits, finished or not, or null for any other order and one the book has let go of. An order's goal is
-    /// a unit of the frame for a new bot and for a refit alike, so whoever words one by its goal says a bot was made that was not.
+    /// a unit of the frame for a new bot and for a refit alike, so whoever words one by its goal says a bot was made that was not. By its
+    /// id, because a trip may have lost the bot since: <see cref="BotNames"/> still has its name.
     /// </summary>
-    public static BotState? Refitted(WorldSnapshot snapshot, OrderId id) =>
-        snapshot.Order(id)?.Jobs.Select(job => job.Work).OfType<Refit>().FirstOrDefault() is { } refit
-            ? snapshot.Bots.FirstOrDefault(bot => bot.Id == refit.Bot)
+    public static BotId? Refitted(WorldSnapshot snapshot, OrderId id) =>
+        snapshot.Order(id)?.Jobs.Select(job => job.Work).OfType<Refit>().FirstOrDefault()?.Bot;
+
+    /// <summary>
+    /// The order that makes every broken fitting of <paramref name="bot"/> whole at once (drone swarm spec, Decision 7), or null where
+    /// nothing is broken, or there is no such bot. It is a refit like any other, planned, refused and paid for as one: a repair with rules of
+    /// its own would be a second way to change a bot.
+    /// </summary>
+    public static OrderRequest? Repair(WorldSnapshot snapshot, BotId bot) =>
+        snapshot.Bots.FirstOrDefault(b => b.Id == bot) is { } broken && broken.Build.IsBroken()
+            ? Refit(snapshot, bot, broken.Build.Repaired())
             : null;
 
     /// <summary>What a refit is called where an order's goods would be named, on its card and on its job's line.</summary>
@@ -55,7 +64,7 @@ public static class BotOrder
 
     /// <summary><c>HM-K8 · REFIT</c>, the name of a refit's order, or null for one that is named by its goal (<see cref="Refitted"/>).</summary>
     public static string? RefitTitle(WorldSnapshot snapshot, OrderId id) =>
-        Refitted(snapshot, id) is { } bot ? $"{bot.Name} · {RefitWord}" : null;
+        Refitted(snapshot, id) is { } bot && BotNames.Of(snapshot, bot) is { } name ? $"{name} · {RefitWord}" : null;
 
     /// <summary>The hangar every new and refitted bot is sent to, or null on a vessel with none.</summary>
     internal static StorageId? Hangar(WorldSnapshot snapshot) =>
@@ -68,7 +77,7 @@ public static class BotOrder
     /// </summary>
     public static bool UnderWay(WorldSnapshot snapshot, ContentCatalog catalog, PurposeId purpose) =>
         snapshot.Orders.Any(order => order.State == OrderState.Active
-            && order.Jobs.Any(job => job.Work is Assemble { Design.Build: var build } && BotReading.Of(catalog, build).Purpose == purpose));
+            && order.Jobs.Any(job => job.Work is Assemble { Design.Build: var build } && BotReading.PurposeOf(catalog, build) == purpose));
 
     /// <summary>
     /// How one bot's order stands, in the words the recipe's order has (<see cref="AssemblyProgress.Words"/>), or null once it

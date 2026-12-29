@@ -63,6 +63,9 @@ public static class OrderPlanner
     /// <summary>What a refit to another frame is refused with. A bot of another frame is another bot.</summary>
     public const string FrameIsFixed = "A bot's frame cannot be changed.";
 
+    /// <summary>What a bot or a refit designed with a part broken that is not broken now is refused with (<see cref="BotBuilds.BreaksAt"/>).</summary>
+    public const string NothingBrokenIsMade = "No factory makes a broken part.";
+
     /// <summary>
     /// What a refit is refused with when no factory has a built line from the bot's hangar and one back to it: the bot would
     /// wait for good, or be made over and never come home.
@@ -110,8 +113,19 @@ public static class OrderPlanner
             : bot.Hangar is null ? $"{bot.Name} is not in the hangar."
             : bot.RefitOrdered ? $"{bot.Name} already has a refit ordered."
             : bot.Build.Frame != refit.To.Frame ? FrameIsFixed
-            : world.FaultOf(refit.To) ?? (bot.Build == refit.To ? $"{bot.Name} is already built so." : null);
+            : world.FaultOf(refit.To) ?? BrokenFault(bot.Build, refit.To)
+                ?? (bot.Build == refit.To ? $"{bot.Name} is already built so." : null);
     }
+
+    /// <summary>
+    /// Why a new bot may not be built so, in the player's words, or null when it may. Asked by planning and placing alike, for the
+    /// reason <see cref="RefitFault"/> is.
+    /// </summary>
+    internal static string? DesignFault(IOrderWorld world, BotDesign design) =>
+        world.FaultOf(design.Build) ?? BrokenFault(null, design.Build);
+
+    /// <summary>Why a factory may not make <paramref name="to"/> of <paramref name="from"/> for a broken part in it (<see cref="BotBuilds.BreaksAt"/>), or null.</summary>
+    private static string? BrokenFault(BotBuild? from, BotBuild to) => BotBuilds.BreaksAt(from, to) is null ? null : NothingBrokenIsMade;
 
     /// <summary>
     /// Whether a bot can go from <paramref name="hangar"/> to a factory working out of <paramref name="buffer"/> and come back:
@@ -201,13 +215,13 @@ public static class OrderPlanner
                 return new OrderPlan(request, null, takes, WillOverfill(null, 0), 0, null);
             }
 
-            var runs = RunsFor(deficit, schematic!);
-            if (runs > int.MaxValue)
+            var lots = schematic!.LotsFor(deficit);
+            if (lots > int.MaxValue)
             {
-                return Refused($"{RecipeWords(schematic!)} would need more runs than one job can hold.");
+                return Refused($"{RecipeWords(schematic!)} is more than one job can hold.");
             }
 
-            return Made(schematic!, (int)runs, takes);
+            return Made(schematic!, (int)lots, takes);
         }
 
         /// <summary>The one job that builds a new bot, or why it may not be built.</summary>
@@ -223,7 +237,7 @@ public static class OrderPlanner
                 return Refused(ToHangarOnly);
             }
 
-            if (world.FaultOf(design.Build) is { } fault)
+            if (DesignFault(world, design) is { } fault)
             {
                 return Refused(fault);
             }
@@ -245,17 +259,17 @@ public static class OrderPlanner
             return Made(world.RecipeOf(new Refit(refit.Bot, bot.Build, refit.To)), 1, new List<Ingredient>()) with { From = bot.Build };
         }
 
-        /// <summary>The plan that runs this recipe so many times, in the room that suits it, beside what the order <paramref name="takes"/> already.</summary>
-        private OrderPlan Made(SchematicDefinition schematic, int runs, List<Ingredient> takes)
+        /// <summary>The plan that makes so many lots of this recipe, in the room that suits it, beside what the order <paramref name="takes"/> already.</summary>
+        private OrderPlan Made(SchematicDefinition schematic, int lots, List<Ingredient> takes)
         {
-            var job = Place(schematic, runs, out var refusal);
+            var job = Place(schematic, lots, out var refusal);
             foreach (var input in schematic.Inputs)
             {
-                var asked = input.Quantity * runs;
+                var asked = input.Quantity * lots;
                 takes.Add(Taken(input.Item, asked, Math.Min(asked, Math.Max(0, world.Unbooked(input.Item))), job?.Room));
             }
 
-            return new OrderPlan(request, job, takes, WillOverfill(schematic, runs), job?.EstimatedTicks ?? 0, refusal);
+            return new OrderPlan(request, job, takes, WillOverfill(schematic, lots), job?.EstimatedTicks ?? 0, refusal);
         }
 
         private Ingredient Taken(ItemId item, long asked, long inStorage, ExecutorId? room)
@@ -301,11 +315,11 @@ public static class OrderPlanner
 
         /// <summary>
         /// The recipe for a goal the request names none for, or null when nothing makes it (kilogram economy, Decision 5):
-        /// the first whose every input unbooked stock can pay for, for all the runs;
+        /// the first whose every input unbooked stock can pay for, for all of it;
         /// else, if the vessel cannot mine, the first fed only by passive sources; else the first.
         /// Without the second step a vessel with no miner and no Matter Mix would order Matter Mix
-        /// that can never arrive; cover counts every run and not one, or storage with rock
-        /// for one run of two would start separating and then wait on a trip.
+        /// that can never arrive; cover counts every lot and not one, or storage with rock
+        /// for half of it would start separating and then wait on a trip.
         /// </summary>
         private SchematicDefinition? ChooseRecipe(IReadOnlyList<SchematicDefinition> candidates, long quantity)
         {
@@ -316,10 +330,10 @@ public static class OrderPlanner
 
             foreach (var candidate in candidates)
             {
-                // A recipe that would need more runs than a job holds is refused whichever is chosen,
-                // and its runs times an input would overflow the cover sum, so it is never cover.
-                var runs = RunsFor(quantity, candidate);
-                if (runs <= int.MaxValue && candidate.Inputs.All(input => world.Unbooked(input.Item) >= input.Quantity * runs))
+                // A recipe that would need more lots than a job holds is refused whichever is chosen,
+                // and its lots times an input would overflow the cover sum, so it is never cover.
+                var lots = candidate.LotsFor(quantity);
+                if (lots <= int.MaxValue && candidate.Inputs.All(input => world.Unbooked(input.Item) >= input.Quantity * lots))
                 {
                     return candidate;
                 }
@@ -329,20 +343,8 @@ public static class OrderPlanner
                 ?? candidates[0];
         }
 
-        /// <summary>
-        /// The runs that make <paramref name="deficit"/>, rounded up, worked out by quotient and
-        /// remainder. <see cref="IntMath.CeilDiv"/> adds before it divides, which wraps a goal near
-        /// the largest long into negative runs: a job that would "make" a negative amount and take
-        /// negative inputs rather than being refused.
-        /// </summary>
-        private static long RunsFor(long deficit, SchematicDefinition schematic)
-        {
-            var per = schematic.Output.Quantity;
-            return deficit / per + (deficit % per == 0 ? 0 : 1);
-        }
-
         /// <summary>The job in its room: the player's pick, checked, or the room expected to finish it soonest; null and why when none can run it.</summary>
-        private PlannedJob? Place(SchematicDefinition schematic, int runs, out string? refusal)
+        private PlannedJob? Place(SchematicDefinition schematic, int lots, out string? refusal)
         {
             refusal = null;
             RoomView? chosen = null;
@@ -350,7 +352,7 @@ public static class OrderPlanner
             var picked = Picked(schematic);
             foreach (var room in world.Rooms)
             {
-                if ((picked is { } pick && room.Id != pick) || Finish(room, schematic, runs) is not { } at)
+                if ((picked is { } pick && room.Id != pick) || Finish(room, schematic, lots) is not { } at)
                 {
                     continue;
                 }
@@ -375,7 +377,7 @@ public static class OrderPlanner
                 return null;
             }
 
-            return new PlannedJob(schematic.Id, runs, chosen.Id, finish);
+            return new PlannedJob(schematic.Id, lots, chosen.Id, finish);
 
             string Doing() =>
                 request.Refit is not null ? "refit a bot" : request.Design is not null ? "build a bot" : $"run {RecipeWords(schematic)}";
@@ -385,7 +387,7 @@ public static class OrderPlanner
         /// When <paramref name="room"/> would finish the job, or null when it is not offered: of
         /// another type, or with no built line from storage or none home, or none for the bot of a refit to come by.
         /// </summary>
-        private long? Finish(RoomView room, SchematicDefinition schematic, long runs)
+        private long? Finish(RoomView room, SchematicDefinition schematic, long lots)
         {
             if (room.Type != schematic.RequiredFacilityType)
             {
@@ -413,14 +415,14 @@ public static class OrderPlanner
             var carriedIn = 0L;
             foreach (var input in schematic.Inputs)
             {
-                carriedIn += input.Quantity * runs;
+                carriedIn += input.Quantity * lots;
             }
 
             var paced = Math.Max(
-                runs * IntMath.CeilDiv(schematic.EffortPerRun.Value, Math.Max(1, room.WorkRatePerTick)),
+                room.Run.Of(schematic).TicksFor(lots),
                 Math.Max(
                     Math.Max(botIn, IntMath.CeilDiv(carriedIn, Math.Max(1, feed))),
-                    IntMath.CeilDiv(schematic.Output.Quantity * runs, Math.Max(1, home))));
+                    IntMath.CeilDiv(schematic.Output.Quantity * lots, Math.Max(1, home))));
             var changeover = room.LastRecipe is { } setUp && setUp != schematic.Id ? room.SwitchOverTicks : 0;
             return room.ListedTicks + changeover + paced;
         }
@@ -431,18 +433,18 @@ public static class OrderPlanner
         /// A goal delivered to a slot passes through storage and leaves it, so it is taken off again:
         /// counted as staying, 300 bulkheads bound for a slot would warn of an overfill that never comes.
         /// </summary>
-        private bool WillOverfill(SchematicDefinition? schematic, long runs)
+        private bool WillOverfill(SchematicDefinition? schematic, long lots)
         {
             var goal = request.Goal;
             var kept = 0L;
             if (world.HangarFor(goal.Item) is null)
             {
-                kept = (schematic is null ? 0 : schematic.Output.Quantity * runs) - (GoalLeavesStorage ? goal.Quantity : 0);
+                kept = (schematic is null ? 0 : schematic.Output.Quantity * lots) - (GoalLeavesStorage ? goal.Quantity : 0);
             }
 
             var takenOut = schematic is null
                 ? new List<ItemAmount>()
-                : schematic.Inputs.Select(input => new ItemAmount(input.Item, input.Quantity * runs)).ToList();
+                : schematic.Inputs.Select(input => new ItemAmount(input.Item, input.Quantity * lots)).ToList();
             var putIn = new List<ItemAmount>();
             if (kept != 0)
             {

@@ -11,7 +11,7 @@ namespace Dimenship.ShellModel.Robotics;
 /// <para>
 /// <b>A trip counts once its craft is home and unloaded.</b> Until the craft arrives the snapshot withholds what a field
 /// trip will bring, and from then on it has the whole of it, so a trip counted while the bots still fly would tell how it
-/// ends. One called back before it left was never flown.
+/// ends. One called back before it left was never flown. A trip that lost its crew counts for whoever stayed aboard, as any trip does.
 /// </para>
 /// </summary>
 public sealed record BotRecord(int Trips, long Landed)
@@ -26,7 +26,7 @@ public sealed record BotRecord(int Trips, long Landed)
         long landed = 0;
         foreach (var mission in snapshot.Missions)
         {
-            var place = mission.Phase == MissionPhase.Delivered ? mission.Bots.ToList().IndexOf(bot) : -1;
+            var place = MissionPhases.IsHome(mission.Phase) ? mission.Bots.ToList().IndexOf(bot) : -1;
             if (place < 0)
             {
                 continue;

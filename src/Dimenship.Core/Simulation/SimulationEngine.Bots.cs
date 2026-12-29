@@ -1,7 +1,9 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 
 namespace Dimenship.Core.Simulation;
 
@@ -33,9 +35,10 @@ public sealed partial class SimulationEngine
         }
 
         var given = RequireProgram(program);
-        if (PurposeOf(bot) is not { } purpose)
+        var can = BotReading.Of(Catalog, bot.Build);
+        if (can.Purpose is not { } purpose)
         {
-            throw new ArgumentException(NoTool(bot));
+            throw new ArgumentException(BotLackText.Refusal(bot.Name, BotLack.NoTool, can));
         }
 
         if (given.For != ProgramFor.OfPurpose(purpose))
@@ -67,30 +70,18 @@ public sealed partial class SimulationEngine
         }
 
         bot.Name = BotDesignation.Tidy(name);
+
+        // The trip keeps the name too, for when the bot is not there to say it, and must keep the one it is lost under.
+        if (State.Missions.Missions.Find(m => m.Id == bot.Mission) is { } trip)
+        {
+            trip.Names[trip.Bots.IndexOf(id)] = bot.Name;
+        }
+
         Snapshot = AfterCommand();
     }
 
     /// <summary><c>HM-K8 is not in the hangar.</c></summary>
     private static string NotHome(Bot bot) => $"{bot.Name} is not in the hangar.";
-
-    /// <summary><c>H-K8 has no tool.</c></summary>
-    private static string NoTool(Bot bot) => $"{bot.Name} has no tool.";
-
-    /// <summary>
-    /// <c>SE-K8 is short of power.</c> Why a site turned a bot of the right tool away, by what it lacks and not by what a timed
-    /// site can lack today, so a site that asks for more does not refuse a bot with the wrong reason.
-    /// </summary>
-    private static string CannotWork(Bot bot, BotReading can, BotLack lack) => lack switch
-    {
-        BotLack.NoTool => NoTool(bot),
-        BotLack.ShortOfPower => $"{bot.Name} is short of power.",
-        BotLack.CannotFly => can.HasThruster ? $"{bot.Name} is too heavy for its thruster." : $"{bot.Name} has no thruster.",
-        BotLack.NoHold => $"{bot.Name} has no room for cargo.",
-        _ => throw new InvalidOperationException($"A site refused bot {bot.Id}, which lacks nothing ({lack})."),
-    };
-
-    /// <summary>What a bot is for: its tool's purpose, or null with none in it. Its frame says nothing of it.</summary>
-    private PurposeId? PurposeOf(Bot bot) => BotReading.Of(Catalog, bot.Build).Purpose;
 
     /// <summary>
     /// The bots a launch names, in its order, each one the pad can send to <paramref name="site"/> from
@@ -119,21 +110,14 @@ public sealed partial class SimulationEngine
                 throw new ArgumentException($"{bot.Name} is waiting for its refit.");
             }
 
-            // A site that takes no bot turns away every one alike, so it is not the missing tool that is told there.
             var can = BotReading.Of(Catalog, bot.Build);
-            if (can.Purpose is null && site.Purpose is not null)
-            {
-                throw new ArgumentException(NoTool(bot));
-            }
-
-            if (site.Purpose is null || can.Purpose != site.Purpose)
-            {
-                throw new ArgumentException($"{bot.Name} is not what {site.Label} takes.");
-            }
-
             if (!SiteWork.Takes(site, can))
             {
-                throw new ArgumentException(CannotWork(bot, can, can.Lack(atField: site.Field is not null)));
+                // A site that takes no bot turns away every one alike, so it is not the missing tool that is told there.
+                var isForOtherWork = site.Purpose is null || (can.Purpose is { } purpose && purpose != site.Purpose);
+                throw new ArgumentException(isForOtherWork
+                    ? $"{bot.Name} is not what {site.Label} takes."
+                    : BotLackText.Refusal(bot.Name, SiteWork.Bars(site, can), can));
             }
 
             bots.Add(bot);
@@ -143,8 +127,8 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Puts bots aboard a trip, out of the hangar, in the bays' order, and writes down what each carries: a build is never
-    /// changed but replaced, so the mission's is the one that left whatever is fitted to the bot after.
+    /// Puts bots aboard a trip, out of the hangar, in the bays' order, and writes down what each carries and is called: a build is never
+    /// changed but replaced, so the mission's is the one that left whatever is fitted to the bot, or broken of it, after.
     /// </summary>
     private static void Board(Mission mission, IReadOnlyList<Bot> bots)
     {
@@ -154,18 +138,34 @@ public sealed partial class SimulationEngine
             bot.Mission = mission.Id;
             mission.Bots.Add(bot.Id);
             mission.Builds.Add(bot.Build);
+            mission.Names.Add(bot.Name);
         }
     }
 
     /// <summary>
     /// Brings a trip's bots home to the hangar their stock was put back in, the same bots with the names and programs they
-    /// left with. The mission keeps their ids, since a finished trip still says who flew it.
+    /// left with, and what the <paramref name="run"/> broke of each broken; null where there was none, at a timed site or for a launch
+    /// called back. One that does not come home (<see cref="FieldRun.ComesHome"/>) is gone from the roster for good (drone swarm spec,
+    /// Decision 6), and its unit with it, which <see cref="StorageMath.ReturnedBots"/> has left out. The mission keeps the ids, builds and names of them
+    /// all, since a finished trip still says who flew it.
     /// </summary>
-    private void Disembark(Mission mission, StorageId hangar)
+    private void Disembark(Mission mission, StorageId hangar, FieldRun? run)
     {
-        foreach (var id in mission.Bots)
+        for (var i = 0; i < mission.Bots.Count; i++)
         {
-            var bot = State.Bots.Find(id) ?? throw new InvalidOperationException($"Mission {mission.Id} carries no bot {id} of the roster's.");
+            var bot = State.Bots.Find(mission.Bots[i])
+                ?? throw new InvalidOperationException($"Mission {mission.Id} carries no bot {mission.Bots[i]} of the roster's.");
+            if (run?.ComesHome(i) == false)
+            {
+                State.Bots.Bots.Remove(bot);
+                continue;
+            }
+
+            foreach (var part in run?.Outcomes[i].Broken ?? Array.Empty<BrokenPart>())
+            {
+                bot.Build = bot.Build.WithBroken(part.Socket);
+            }
+
             bot.Mission = null;
             bot.Hangar = hangar;
         }

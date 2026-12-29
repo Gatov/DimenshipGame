@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Dimenship.Core.Content.Json;
-using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
@@ -46,6 +45,7 @@ public sealed partial class JsonContentSource : IContentSource
         "targets.json",
         "fittings.json",
         "purposes.json",
+        "computers.json",
     };
 
     private static readonly Regex IdPattern = new(ContentCatalog.IdPattern, RegexOptions.Compiled);
@@ -70,6 +70,7 @@ public sealed partial class JsonContentSource : IContentSource
             ["mining"] = MissionKind.Mining,
             ["scavenging"] = MissionKind.Scavenging,
             ["investigation"] = MissionKind.Investigation,
+            ["combat"] = MissionKind.Combat,
         };
 
     private readonly IContentFileSystem _files;
@@ -113,6 +114,7 @@ public sealed partial class JsonContentSource : IContentSource
         var targets = Parse(catalogFiles["targets.json"], ContentJsonContext.Default.TargetKindsFile, errors);
         var fittings = Parse(catalogFiles["fittings.json"], ContentJsonContext.Default.FittingsFile, errors);
         var purposes = Parse(catalogFiles["purposes.json"], ContentJsonContext.Default.PurposesFile, errors);
+        var computers = Parse(catalogFiles["computers.json"], ContentJsonContext.Default.ComputersFile, errors);
 
         var scenarioSources = new List<(string Path, ScenarioFile File)>();
         foreach (var relative in scenarioFiles)
@@ -132,7 +134,7 @@ public sealed partial class JsonContentSource : IContentSource
 
         var catalog = Link(
             version!, items!, schematics!, facilities!, transports!, storages!, sinks!, reactors!,
-            programs!, strata!, targets!, fittings!, purposes!, catalogFiles, errors);
+            programs!, strata!, targets!, fittings!, purposes!, computers!, catalogFiles, errors);
 
         var scenarios = LinkScenarios(catalog, scenarioSources, errors);
 
@@ -221,6 +223,7 @@ public sealed partial class JsonContentSource : IContentSource
         TargetKindsFile targets,
         FittingsFile fittings,
         PurposesFile purposes,
+        ComputersFile computers,
         IReadOnlyDictionary<string, string> paths,
         List<ContentError> errors)
     {
@@ -242,11 +245,17 @@ public sealed partial class JsonContentSource : IContentSource
         var storageList = LinkStorages(storages, paths["storages.json"], errors);
         var sinkList = LinkSinks(sinks, paths["sinks.json"], errors);
         var reactorList = LinkReactors(reactors, paths["reactors.json"], known, errors);
-        var stratumList = LinkStrata(strata, paths["strata.json"], known, purposeList, facilityList, kindList, errors);
+        var computerList = LinkComputers(computers, paths["computers.json"], errors);
+        var stratumList = LinkStrata(strata, paths["strata.json"], known, scrap, purposeList, facilityList, kindList, errors);
         CheckPieceWeights(itemList, schematicList, paths["items.json"], errors);
+        CheckLots(itemList, schematicList, paths["schematics.json"], errors);
         CheckBots(itemList, schematicList, facilityList, stratumList, paths, errors);
 
-        var programList = LinkPrograms(programs, paths["programs.json"], itemList, schematicList, facilityList, kindList, purposeList, errors);
+        var (programList, swarmList) = LinkPrograms(
+            programs, paths["programs.json"], itemList, schematicList, facilityList, kindList, purposeList, errors);
+        CheckUnlocks(stratumList, strata, purposeList, purposes, fittingList, fittings, paths, errors);
+        CheckFields(
+            strata, paths["strata.json"], stratumList, fittings, paths["fittings.json"], fittingList, programs, swarmList, errors);
 
         return new ContentCatalog(
             version,
@@ -264,6 +273,8 @@ public sealed partial class JsonContentSource : IContentSource
             TargetKinds = kindList,
             Fittings = fittingList,
             Purposes = purposeList,
+            SwarmPrograms = swarmList,
+            Computers = computerList,
         };
     }
 
@@ -397,39 +408,51 @@ public sealed partial class JsonContentSource : IContentSource
     /// kind of commandable facility needs one. The words are <see cref="ProgramJson"/>'s and what they may say is
     /// <see cref="ProgramCheck"/>'s, the same two a save and the player's draft go through, so a misspelled word
     /// or a factory told to unload is a collected error naming its path, never a step a facility silently skips.
+    /// <para>
+    /// The swarms' programs (drone swarm spec, Decision 10) are read by the same rules into a list of their own. No id is in
+    /// both, or a find that put one in the player's library would give the library two of a name.
+    /// </para>
     /// </summary>
-    private static IReadOnlyList<FacilityProgram> LinkPrograms(
+    private static (IReadOnlyList<FacilityProgram> Programs, IReadOnlyList<FacilityProgram> Swarm) LinkPrograms(
         ProgramsFile file, string path, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> schematics,
         IReadOnlyList<FacilityArchetype> facilities, IReadOnlyList<TargetKind> kinds, IReadOnlyList<PurposeDefinition> purposes,
         List<ContentError> errors)
     {
-        var result = new List<FacilityProgram>();
         var seen = new HashSet<string>();
         if (file.Programs is not { Count: > 0 })
         {
             errors.Add(new ContentError(
                 path, "programs", "declares no program; the first for a kind of facility is what that kind starts on."));
+            return (Array.Empty<FacilityProgram>(), Array.Empty<FacilityProgram>());
+        }
+
+        List<FacilityProgram> Read(IReadOnlyList<ProgramDto> written, string list)
+        {
+            var result = new List<FacilityProgram>();
+            for (var i = 0; i < written.Count; i++)
+            {
+                var dto = written[i];
+                var at = $"{list}[{i}]";
+                var before = errors.Count;
+                var id = Id(dto.Id, path, at, seen, errors);
+                var label = Required(dto.Label, path, $"{at}.label", errors);
+                var rules = ProgramJson.Read(dto.Rules, (where, message) => errors.Add(new ContentError(path, $"{at}.{where}", message)));
+                if (ProgramKindOf(dto.For, purposes, path, $"{at}.for", errors) is { } kind && rules is not null)
+                {
+                    errors.AddRange(ProgramCheck.Faults(kind, rules, items, schematics, kinds, purposes)
+                        .Select(f => new ContentError(path, $"{at}.{f.Path}", f.Message)));
+                    if (errors.Count == before)
+                    {
+                        result.Add(new FacilityProgram(new ProgramId(id!), label!, kind, rules));
+                    }
+                }
+            }
+
             return result;
         }
 
-        for (var i = 0; i < file.Programs.Count; i++)
-        {
-            var dto = file.Programs[i];
-            var at = $"programs[{i}]";
-            var before = errors.Count;
-            var id = Id(dto.Id, path, at, seen, errors);
-            var label = Required(dto.Label, path, $"{at}.label", errors);
-            var rules = ProgramJson.Read(dto.Rules, (where, message) => errors.Add(new ContentError(path, $"{at}.{where}", message)));
-            if (ProgramKindOf(dto.For, purposes, path, $"{at}.for", errors) is { } kind && rules is not null)
-            {
-                errors.AddRange(ProgramCheck.Faults(kind, rules, items, schematics, kinds, purposes)
-                    .Select(f => new ContentError(path, $"{at}.{f.Path}", f.Message)));
-                if (errors.Count == before)
-                {
-                    result.Add(new FacilityProgram(new ProgramId(id!), label!, kind, rules));
-                }
-            }
-        }
+        var programs = Read(file.Programs, "programs");
+        var swarm = Read(file.SwarmPrograms ?? Array.Empty<ProgramDto>(), "swarmPrograms");
 
         // Read off what the file says and not off what linked, so a kind whose one program was refused is
         // told about the program and not also that it has none.
@@ -443,7 +466,7 @@ public sealed partial class JsonContentSource : IContentSource
             }
         }
 
-        return result;
+        return (programs, swarm);
     }
 
     private static IReadOnlyList<ItemDefinition> LinkItems(
@@ -577,6 +600,24 @@ public sealed partial class JsonContentSource : IContentSource
     }
 
     /// <summary>
+    /// A product counted in pieces is made in whole pieces (batch size spec, Decision 2). A lot of half a piece would put half a
+    /// bulkhead in storage, which nothing can take, whenever a run was of an odd number of them.
+    /// </summary>
+    private static void CheckLots(
+        IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> schematics, string path, List<ContentError> errors)
+    {
+        for (var i = 0; i < schematics.Count; i++)
+        {
+            var made = schematics[i].Output;
+            if (made.Quantity % Units.MilliPerUnit != 0 && items.FirstOrDefault(i => i.Id == made.Item)?.Unit == ItemUnit.Count)
+            {
+                errors.Add(new ContentError(
+                    path, $"schematics[{i}].output.quantity", $"'{made.Item}' is counted in pieces, so it is made in whole ones, not {made.Quantity} milli-units."));
+            }
+        }
+    }
+
+    /// <summary>
     /// The catalog's bot rules. No schematic makes or takes a bot: one is built from a design, and a unit a recipe made would
     /// reach the hangar with nothing to say what it was fitted with. It is never a construction unit, which commissions a slot out of a facility's own
     /// buffer and so would never reach the hangar. And it is never a stratum yield, because a
@@ -648,8 +689,7 @@ public sealed partial class JsonContentSource : IContentSource
             var at = $"schematics[{i}]";
             var id = Id(dto.Id, path, at, seen, errors);
             var output = Amount(dto.Output, path, $"{at}.output", items, errors);
-            var effort = Positive(dto.EffortPerRun, path, $"{at}.effortPerRun", errors);
-            var energy = NonNegative(dto.EnergyPerRun, path, $"{at}.energyPerRun", errors);
+            var energy = Positive(dto.Energy, path, $"{at}.energy", errors);
             var type = FacilityTypeOf(dto.RequiredFacilityType, path, $"{at}.requiredFacilityType", errors);
 
             var inputs = new List<ItemAmount>();
@@ -677,7 +717,7 @@ public sealed partial class JsonContentSource : IContentSource
                 }
             }
 
-            if (id is null || output is null || effort is null || energy is null || type is null)
+            if (id is null || output is null || energy is null || type is null)
             {
                 continue;
             }
@@ -687,8 +727,7 @@ public sealed partial class JsonContentSource : IContentSource
                 Id = new SchematicId(id),
                 Output = output.Value,
                 Inputs = inputs,
-                EffortPerRun = new WorkAmount(effort.Value),
-                EnergyPerRun = new EnergyAmount(energy.Value),
+                Energy = new EnergyAmount(energy.Value),
                 RequiredFacilityType = type.Value,
                 ByRequestOnly = dto.ByRequestOnly ?? false,
             });
@@ -710,10 +749,11 @@ public sealed partial class JsonContentSource : IContentSource
             var id = Id(dto.Id, path, at, seen, errors);
             var label = Required(dto.Label, path, $"{at}.label", errors);
             var type = FacilityTypeOf(dto.Type, path, $"{at}.type", errors);
-            var rate = Positive(dto.WorkRatePerTick, path, $"{at}.workRatePerTick", errors);
             var draw = NonNegative(dto.StandingPowerDraw, path, $"{at}.standingPowerDraw", errors);
             var switchOver = NonNegative(dto.SwitchOverTicks, path, $"{at}.switchOverTicks", errors);
             var buffer = Positive(dto.BufferPermille, path, $"{at}.bufferPermille", errors);
+            var coresStanding = NonNegative(dto.CoresStanding, path, $"{at}.coresStanding", errors);
+            var coresWorking = CoresWorking(dto.CoresWorking, type, path, $"{at}.coresWorking", errors);
             var commandable = Flag(dto.Commandable, path, $"{at}.commandable", errors);
             var purpose = Required(dto.Purpose, path, $"{at}.purpose", errors);
 
@@ -729,6 +769,28 @@ public sealed partial class JsonContentSource : IContentSource
                 else
                 {
                     constructionUnit = item;
+                }
+            }
+
+            // A dock makes nothing, so it has no run, and a machine that makes anything has both numbers of one.
+            MachineRun? run = null;
+            if (type == FacilityType.MissionDock)
+            {
+                Refuse(dto.RunTicks, "runTicks");
+                Refuse(dto.RunEnergy, "runEnergy");
+            }
+            else
+            {
+                var ticks = Positive(dto.RunTicks, path, $"{at}.runTicks", errors);
+                var energy = Positive(dto.RunEnergy, path, $"{at}.runEnergy", errors);
+                run = ticks is { } takes && energy is { } delivers ? new MachineRun(takes, delivers) : null;
+            }
+
+            void Refuse(long? value, string field)
+            {
+                if (value is not null)
+                {
+                    errors.Add(new ContentError(path, $"{at}.{field}", "a mission_dock makes nothing, so it has no run."));
                 }
             }
 
@@ -756,16 +818,91 @@ public sealed partial class JsonContentSource : IContentSource
                 errors.Add(new ContentError(path, $"{at}.craftBays", "only a mission_dock has craft bays."));
             }
 
-            if (id is null || label is null || type is null || rate is null || draw is null
+            if (id is null || label is null || type is null || draw is null
                 || switchOver is null || buffer is null || commandable is null || purpose is null
+                || coresStanding is null || coresWorking is null
+                || (type != FacilityType.MissionDock && run is null)
                 || (type == FacilityType.MissionDock && (craftHold is null || craftBays is null)))
             {
                 continue;
             }
 
             result.Add(new FacilityArchetype(
-                new FacilityArchetypeId(id), label, type.Value, rate.Value, draw.Value,
-                switchOver.Value, buffer.Value, commandable.Value, constructionUnit, purpose, craftHold, craftBays));
+                new FacilityArchetypeId(id), label, type.Value, run, draw.Value,
+                switchOver.Value, buffer.Value, commandable.Value, constructionUnit, purpose, craftHold, craftBays)
+            {
+                CoresStanding = coresStanding.Value,
+                CoresWorking = coresWorking.Value,
+            });
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// What a facility uses of the computer while it works (micro-cores spec, Decision 2). A dock says 0, since it is never
+    /// working and any other number would be one nobody reads; every other type says more, since one that worked for nothing
+    /// would never wait and the computer's limit would not hold for it.
+    /// </summary>
+    private static long? CoresWorking(long? value, FacilityType? type, string path, string at, List<ContentError> errors)
+    {
+        if (type != FacilityType.MissionDock)
+        {
+            return Positive(value, path, at, errors);
+        }
+
+        if (value > 0)
+        {
+            errors.Add(new ContentError(path, at, $"is {value}; a mission_dock is never working, so it has to be 0."));
+            return null;
+        }
+
+        return NonNegative(value, path, at, errors);
+    }
+
+    /// <summary>
+    /// The computers in file order, which may be none: a vessel may have no computer. Neither service may need more than the
+    /// computer has, or its button would stay off for a reason no player could do anything about.
+    /// </summary>
+    private static IReadOnlyList<ComputerDefinition> LinkComputers(ComputersFile file, string path, List<ContentError> errors)
+    {
+        var result = new List<ComputerDefinition>();
+        var seen = new HashSet<string>();
+
+        for (var i = 0; i < (file.Computers?.Count ?? 0); i++)
+        {
+            var dto = file.Computers![i];
+            var at = $"computers[{i}]";
+            var id = Id(dto.Id, path, at, seen, errors);
+            var label = Required(dto.Label, path, $"{at}.label", errors);
+            var capacity = Positive(dto.Capacity, path, $"{at}.capacity", errors);
+            var draw = NonNegative(dto.PowerDraw, path, $"{at}.powerDraw", errors);
+            var perCore = NonNegative(dto.PowerPerCore, path, $"{at}.powerPerCore", errors);
+            var perStep = NonNegative(dto.PerProgramStep, path, $"{at}.perProgramStep", errors);
+            var simulation = Need(dto.Simulation, "simulation");
+            var research = Need(dto.Research, "research");
+
+            if (id is null || label is null || capacity is null || draw is null || perCore is null || perStep is null
+                || simulation is null || research is null)
+            {
+                continue;
+            }
+
+            result.Add(new ComputerDefinition(
+                new ComputerId(id), label, capacity.Value, draw.Value, perCore.Value, perStep.Value, simulation.Value, research.Value));
+
+            long? Need(long? value, string field)
+            {
+                var need = Positive(value, path, $"{at}.{field}", errors);
+                if (need > capacity)
+                {
+                    errors.Add(new ContentError(
+                        path, $"{at}.{field}", $"needs {need} and the computer has {capacity}, so it could never start."));
+                    return null;
+                }
+
+                return need;
+            }
         }
 
         return result;
@@ -880,7 +1017,7 @@ public sealed partial class JsonContentSource : IContentSource
     }
 
     private static IReadOnlyList<StratumDefinition> LinkStrata(
-        StrataFile file, string path, HashSet<ItemId> items, IReadOnlyList<PurposeDefinition> purposes,
+        StrataFile file, string path, HashSet<ItemId> items, ItemId? scrap, IReadOnlyList<PurposeDefinition> purposes,
         IReadOnlyList<FacilityArchetype> facilities, IReadOnlyList<TargetKind> kinds, List<ContentError> errors)
     {
         var result = new List<StratumDefinition>();
@@ -898,20 +1035,14 @@ public sealed partial class JsonContentSource : IContentSource
             var hazard = NonNegative(dto.HazardPermille, path, $"{at}.hazardPermille", errors);
             var kind = MissionKindOf(dto.Kind, path, $"{at}.kind", errors);
             var botLimit = Count(dto.BotLimit, path, $"{at}.botLimit", errors);
-            var unlockValid = true;
-            if (dto.Unlock is { } unlock && !IdPattern.IsMatch(unlock))
-            {
-                errors.Add(new ContentError(
-                    path, $"{at}.unlock", $"'{unlock}' does not match {ContentCatalog.IdPattern}; it names a story flag."));
-                unlockValid = false;
-            }
+            var unlockValid = Flag(dto.Unlock, path, $"{at}.unlock", errors);
 
             var purpose = SitePurpose(dto.Purpose, purposes, path, $"{at}.purpose", errors);
 
             var yields = new List<ItemAmount>();
             for (var j = 0; j < (dto.Yields?.Count ?? 0); j++)
             {
-                var yielded = Amount(dto.Yields![j], path, $"{at}.yields[{j}]", items, errors);
+                var yielded = Amount(dto.Yields![j], path, $"{at}.yields[{j}]", items, errors, dto.Field is { } authored && IsWithoutRocks(authored));
                 if (yielded is { } value)
                 {
                     yields.Add(value);
@@ -930,21 +1061,30 @@ public sealed partial class JsonContentSource : IContentSource
                 workValid = false;
             }
 
+            // One trip lands one item, and what a drone leaves is Scrap wherever it is.
+            if (field?.Swarm is { Drone.Scrap: > 0 } && yields.Count == 1 && yields[0].Item != scrap)
+            {
+                errors.Add(new ContentError(path, $"{at}.yields",
+                    $"'{yields[0].Item}' is not the vessel's scrap, which is what the drones there leave; a trip lands one item."));
+                workValid = false;
+            }
+
             // A trip lands what the least total and the craft's hold both allow. With no hold the smaller of the two, no
             // trip is ever stopped by a full craft, and a field richer than its least would leave rocks for no reason the
-            // report could give.
+            // report could give. Of the rocks alone, where a swarm leaves scrap too: a field is as rich as its seed makes it,
+            // and scrap is there only once it is fought for.
             var holds = facilities.Where(f => f.CraftHold is not null).Select(f => f.CraftHold!.Value).ToList();
-            if (field is not null && holds.Count > 0 && holds.All(hold => hold >= field.LeastTotal))
+            if (field is { HasRocks: true } && holds.Count > 0 && holds.All(hold => hold >= field.LeastTotal))
             {
                 errors.Add(new ContentError(path, $"{at}.field.leastTotal",
                     $"is {field.LeastTotal}; it has to be more than the smallest craft's hold, {holds.Min()}, or no trip fills one."));
                 workValid = false;
             }
 
-            if (field is not null && botLimit > FieldRun.PlacesAtARock)
+            if (field is not null && botLimit > FieldRules.PlacesAtARock)
             {
                 errors.Add(new ContentError(path, $"{at}.botLimit",
-                    $"is {botLimit}; bots work a rock from {FieldRun.PlacesAtARock} places round it, so no more go to a field."));
+                    $"is {botLimit}; bots work a rock from {FieldRules.PlacesAtARock} places round it, so no more go to a field."));
                 workValid = false;
             }
 
@@ -956,10 +1096,24 @@ public sealed partial class JsonContentSource : IContentSource
                 errors.Add(new ContentError(path, $"{at}.purpose", "is empty; a field site is worked by bots."));
                 workValid = false;
             }
-            else if (field is not null && purpose is { } sent && !sent.Targets.Contains(field.Kind))
+            else if (field is { HasRocks: true } && purpose is { } sent && !sent.Targets.Contains(field.Kind))
             {
                 errors.Add(new ContentError(path, $"{at}.purpose",
                     $"'{sent.Id}' does not target {field.Kind}; the purpose of a field site lists its kind in its targets."));
+                workValid = false;
+            }
+            else if (field?.Swarm is { } swarm && purpose is { } fights && !fights.Targets.Contains(swarm.Kind))
+            {
+                errors.Add(new ContentError(path, $"{at}.purpose",
+                    $"'{fights.Id}' does not target {swarm.Kind}; the purpose of a site with a swarm lists its kind in its targets."));
+                workValid = false;
+            }
+            else if (field?.Swarm is { Drone.Scrap: > 0 } leaves && purpose is { } hauls && !hauls.Targets.Contains(leaves.ScrapKind))
+            {
+                // Nobody could write a program that fetches it, the pad's hold would keep room for it all the same, and a crew
+                // that won would wait over it to the work limit.
+                errors.Add(new ContentError(path, $"{at}.purpose",
+                    $"'{hauls.Id}' does not target {leaves.ScrapKind}; the purpose of a site whose drones leave scrap lists its kind in its targets."));
                 workValid = false;
             }
 
@@ -1036,24 +1190,24 @@ public sealed partial class JsonContentSource : IContentSource
     /// The last is counted on a grid of <c>gap</c> cells, whose corners are places that far apart. The most any number may
     /// be (<see cref="FieldRules.LargestLoad"/> and those beside it) is what lets a launch grow a field and work its trip out
     /// for any seed, with no sum wrapping and no wait the player would notice.
+    /// <para>
+    /// A field with a swarm may leave its rocks out, all their numbers together (<see cref="IsWithoutRocks"/>).
+    /// </para>
     /// </summary>
     private static FieldRules? Field(RockFieldDto dto, string path, string at, IReadOnlyList<TargetKind> kinds, List<ContentError> errors)
     {
         var before = errors.Count;
-
-        // Its rocks are a kind of target, and carry only what a rock carries, or a program asking the kind for more
-        // would have no value to compare.
-        var kind = kinds.FirstOrDefault(k => k.Id.Value == dto.Kind);
-        if (kind is null)
+        var unload = Positive(dto.UnloadTicks, path, $"{at}.unloadTicks", errors);
+        AtMost(unload, FieldRules.LongestTicks, "ticks; an unloading lasts at most", path, $"{at}.unloadTicks", errors);
+        var limit = Positive(dto.WorkLimit, path, $"{at}.workLimit", errors);
+        AtMost(limit, FieldRules.LongestWork, "ticks; a field's work lasts at most", path, $"{at}.workLimit", errors);
+        if (IsWithoutRocks(dto))
         {
-            errors.Add(new ContentError(path, $"{at}.kind", dto.Kind is null ? "is required: the kind of target its rocks are." : $"'{dto.Kind}' is no kind of target in targets.json."));
-        }
-        else if (kind.Properties.FirstOrDefault(p => !FieldRock.Carried.Contains(p.Id)) is { } missing)
-        {
-            errors.Add(new ContentError(path, $"{at}.kind",
-                $"'{kind.Id}' declares '{missing.Id}', which a field's rocks do not carry; they carry {string.Join(", ", FieldRock.Carried)}."));
+            var alone = Swarm(dto.Swarm!, null, path, $"{at}.swarm", kinds, errors);
+            return errors.Count > before ? null : FieldRules.WithoutRocks(unload!.Value, limit!.Value, alone!);
         }
 
+        var kind = Kind(dto.Kind, FieldRock.Carried, "rocks", path, $"{at}.kind", kinds, errors);
         var sizes = Sizes(dto.Sizes, path, $"{at}.sizes", errors);
         var total = Positive(dto.LeastTotal, path, $"{at}.leastTotal", errors);
         if (total % Units.MilliPerUnit > 0)
@@ -1076,10 +1230,7 @@ public sealed partial class JsonContentSource : IContentSource
                 $"is {stand} mm; a bot stands {FieldRules.LeastStand} mm or more from a rock's centre, or the places round it run together."));
         }
 
-        var unload = Positive(dto.UnloadTicks, path, $"{at}.unloadTicks", errors);
-        AtMost(unload, FieldRules.LongestTicks, "ticks; an unloading lasts at most", path, $"{at}.unloadTicks", errors);
-        var limit = Positive(dto.WorkLimit, path, $"{at}.workLimit", errors);
-        AtMost(limit, FieldRules.LongestWork, "ticks; a field's work lasts at most", path, $"{at}.workLimit", errors);
+        var swarm = dto.Swarm is { } drones ? Swarm(drones, kind?.Id, path, $"{at}.swarm", kinds, errors) : null;
         if (errors.Count > before || total is not { } least || fewest is not { } few || most is not { } many
             || near is not { } from || far is not { } to || side is not { } half || gap is not { } apart
             || stand is not { } standing || unload is not { } unloading || limit is not { } worked)
@@ -1110,7 +1261,30 @@ public sealed partial class JsonContentSource : IContentSource
 
         return errors.Count > before
             ? null
-            : new FieldRules(kind!.Id, sizes, least, few, many, from, to, half, apart, standing, unloading, worked);
+            : new FieldRules(kind!.Id, sizes, least, few, many, from, to, half, apart, standing, unloading, worked, swarm);
+    }
+
+    /// <summary>
+    /// The kind of target a field's rocks or drones are. It may declare only what they carry, or a program asking the kind
+    /// for more would have no value to compare. The kind is answered even so, since what it is called is still known.
+    /// </summary>
+    private static TargetKind? Kind(
+        string? word, IReadOnlyList<string> carried, string things, string path, string at, IReadOnlyList<TargetKind> kinds, List<ContentError> errors)
+    {
+        var kind = kinds.FirstOrDefault(k => k.Id.Value == word);
+        if (kind is null)
+        {
+            errors.Add(new ContentError(path, at,
+                word is null ? $"is required: the kind of target its {things} are." : $"'{word}' is no kind of target in targets.json."));
+        }
+        else if (kind.Properties.FirstOrDefault(p => !carried.Contains(p.Id)) is { } missing)
+        {
+            var all = carried.Count == 0 ? "nothing" : string.Join(", ", carried);
+            errors.Add(new ContentError(path, at,
+                $"'{kind.Id}' declares '{missing.Id}', which a field's {things} do not carry; they carry {all}."));
+        }
+
+        return kind;
     }
 
     /// <summary>
@@ -1715,7 +1889,7 @@ public sealed partial class JsonContentSource : IContentSource
 
     /// <summary>
     /// The card a storage is drawn on, and whose it is: its own if it is placed, else the card of
-    /// the facility that works it, which is the rule <see cref="BaseGraphNodes"/> draws by. Null
+    /// the facility that works it, which is the rule <see cref="Presentation.BaseGraphNodes"/> draws by. Null
     /// for a storage nothing draws, which is reported where it is found and not again here.
     /// </summary>
     private static (string Owner, NodePlacement Cell)? Card(
@@ -1818,7 +1992,7 @@ public sealed partial class JsonContentSource : IContentSource
     }
 
     private static ItemAmount? Amount(
-        ItemAmountDto? dto, string path, string at, HashSet<ItemId>? items, List<ContentError> errors)
+        ItemAmountDto? dto, string path, string at, HashSet<ItemId>? items, List<ContentError> errors, bool mayBeNothing = false)
     {
         if (dto is null)
         {
@@ -1827,7 +2001,9 @@ public sealed partial class JsonContentSource : IContentSource
         }
 
         var item = Required(dto.Item, path, $"{at}.item", errors);
-        var quantity = Positive(dto.Quantity, path, $"{at}.quantity", errors);
+        var quantity = mayBeNothing
+            ? NonNegative(dto.Quantity, path, $"{at}.quantity", errors)
+            : Positive(dto.Quantity, path, $"{at}.quantity", errors);
 
         if (item is null || quantity is null)
         {

@@ -7,6 +7,7 @@ using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Programs;
 using Dimenship.Core.Tests.Simulation;
+using Dimenship.Core.Tests.Trips;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Orders;
@@ -60,19 +61,46 @@ public class RandomPlayTests
         Assert.That(moves.Keys, Is.SupersetOf(new[] { "sent out", "given at home", "refused while away", "kept, not deleted" }));
     }
 
+    /// <summary>The vessels whose bots nobody shoots at, so that none is ever lost.</summary>
+    private static readonly PlayedVessel[] Peaceful = { PlayedVessel.Stocked, PlayedVessel.Unfinished, PlayedVessel.TwoBotFactories };
+
     /// <summary>
     /// Five sessions that send the bots out on each vessel, the fifth saved and loaded at each stage of a refit, and a twin of the
     /// last that never is. Played once, side by side, for all the tests that ask about them: a set for each would cost four times this.
     /// </summary>
-    private static readonly Lazy<RandomPlayResult[]> Sessions = new(() =>
+    private static readonly Lazy<RandomPlayResult[]> Sessions = new(() => PlayWithBots(Peaceful));
+
+    /// <summary>
+    /// The same on the vessel that fights, the one saved and loaded in each phase of a trip to a swarm too. That one is seed 2's, which goes on
+    /// sending bots out: a session that sends none after <see cref="SavedFrom"/> is saved in no phase of a trip under way.
+    /// </summary>
+    private static readonly Lazy<RandomPlayResult[]> Fights = new(() => PlayWithBots(new[] { PlayedVessel.Fighting }, saved: 2));
+
+    /// <summary>
+    /// The same over the content that ships (the spec's Constraints: no fight strands a vessel): a retune can make its fights easy or hopeless, so
+    /// what is asked of it is only that the sums agree and every session goes on, and not how many were lost.
+    /// </summary>
+    [Test, Category("Medium")]
+    public void RandomPlay_AtTheLostShip_AgreesWithTheShots_AndGoesOn()
     {
-        var vessels = Enum.GetValues<PlayedVessel>();
+        var played = PlayWithBots(new[] { PlayedVessel.LostShip });
+
+        Assert.That(played.Select(p => p.Fault).OfType<string>(), Is.Empty);
+        TestContext.Out.WriteLine(string.Join("\n", played.Select(p => $"{p.Bots}, parts {p.Parts}, sent out {p.BotMoves.GetValueOrDefault("sent out")}")));
+        Assert.That(played.Take(Seeds).Select(p => p.Bots.Home + p.Bots.Lost), Is.EqualTo(played.Take(Seeds).Select(p => p.Bots.Ever)));
+        Assert.That(played.Select(p => p.BotMoves.GetValueOrDefault("sent out")), Has.All.Positive);
+        Assert.That(played[^2].PlayedSave, Is.EqualTo(played[^1].PlayedSave).And.Not.Null, $"saved and loaded from tick {SavedFrom} on");
+    }
+
+    /// <summary>Seeds 1 to <see cref="Seeds"/> on each vessel, in turn from the one after <paramref name="saved"/>, so that the saved one is a vessel's last.</summary>
+    private static RandomPlayResult[] PlayWithBots(PlayedVessel[] vessels, int saved = Seeds)
+    {
         var played = new RandomPlayResult[vessels.Length * Seeds + 1];
         Parallel.For(0, played.Length, i => played[i] = i == played.Length - 1
-            ? RandomPlayer.Play(vessels[^1], Seeds, finish: false, sendsBots: true)
-            : RandomPlayer.Play(vessels[i / Seeds], (i % Seeds) + 1, saveAt: i % Seeds == Seeds - 1 ? SavedFrom : null, finish: false, sendsBots: true));
+            ? RandomPlayer.Play(vessels[^1], saved, finish: false, sendsBots: true)
+            : RandomPlayer.Play(vessels[i / Seeds], ((i + saved) % Seeds) + 1, saveAt: i % Seeds == Seeds - 1 ? SavedFrom : null, finish: false, sendsBots: true));
         return played;
-    });
+    }
 
     private const int Seeds = 5;
     private const long SavedFrom = RandomPlayer.PlayTicks / 2;
@@ -90,7 +118,7 @@ public class RandomPlayTests
     [Test, Category("Medium")]
     public void RandomPlay_OrdersDesignsAndRefits_AndTheRosterStockAndLinesAgreeEveryTick() => Assert.Multiple(() =>
     {
-        foreach (var vessel in Enum.GetValues<PlayedVessel>())
+        foreach (var vessel in Peaceful)
         {
             Assert.That(WithBots(vessel).Select(p => p.Fault).OfType<string>(), Is.Empty, $"{vessel}");
             var moves = Moves(vessel);
@@ -107,7 +135,7 @@ public class RandomPlayTests
     [Test, Category("Medium")]
     public void RandomPlay_NeverMakesMaterial_OrLosesABot() => Assert.Multiple(() =>
     {
-        foreach (var vessel in Enum.GetValues<PlayedVessel>())
+        foreach (var vessel in Peaceful)
         {
             var played = WithBots(vessel);
             Assert.That(played.Select(p => p.Fault).OfType<string>(), Is.Empty, $"{vessel}");
@@ -121,10 +149,57 @@ public class RandomPlayTests
         Assert.That(stages, Is.SupersetOf(new[]
         {
             RefitStage.Leaving, RefitStage.OnTheWayThere, RefitStage.AtTheFactory, RefitStage.BeingRefitted, RefitStage.OnTheWayHome,
-        }.Select(RandomPlayer.SavedAt)));
+        }.Select(s => RandomPlayer.SavedAt(s))));
         Assert.That(twin.BotMoves.Keys.Where(k => k.StartsWith("saved ")), Is.Empty);
         Assert.That(saved.PlayedSave, Is.EqualTo(twin.PlayedSave).And.Not.Null, $"saved and loaded from tick {SavedFrom} on");
     });
+
+    /// <summary>
+    /// Fights break fittings, take crews and are flown again by bots still broken, and the player repairs and replaces (drone swarm spec,
+    /// Decisions 6, 7 and 18). After every tick the roster, the hangar's stock and the material agreed with what the shots come to by the
+    /// witnesses' own sum (<see cref="FightSums"/>), a loss, a break and a repair alike, and every session goes on after its losses. The
+    /// session saved and loaded in each phase of a trip, one that was lost among them, ends as its twin does.
+    /// </summary>
+    [Test, Category("Medium")]
+    public void RandomPlay_OnAVesselThatFights_LosesBreaksAndMendsWhatTheShotsSay()
+    {
+        var all = Fights.Value;
+        Assert.That(all.Select(p => p.Fault).OfType<string>(), Is.Empty);
+        var played = all.Take(Seeds).ToList();
+        TestContext.Out.WriteLine(string.Join("\n", played.Select(p => $"{p.Bots}, parts {p.Parts}, sent out {p.BotMoves.GetValueOrDefault("sent out")}")));
+
+        Assert.That(played.Select(p => p.Bots.Home + p.Bots.Lost), Is.EqualTo(played.Select(p => p.Bots.Ever)));
+        Assert.That(played.Select(p => p.Bots.Lost), Has.All.Positive);
+        Assert.That(played.Sum(p => p.Bots.Home), Is.Positive, "somebody was made or got away");
+        Assert.That(played.Sum(p => p.Parts.Broken), Is.GreaterThan(10));
+        Assert.That(played.Sum(p => p.Parts.Mended), Is.GreaterThan(5));
+        Assert.That(played.Sum(p => p.BotMoves.GetValueOrDefault("repair asked for")), Is.Positive);
+
+        var (saved, twin) = (all[^2], all[^1]);
+        Assert.That(saved.BotMoves.Keys, Is.SupersetOf(new[]
+        {
+            MissionPhase.Preparing, MissionPhase.Outbound, MissionPhase.Working, MissionPhase.Inbound, MissionPhase.Delivered, MissionPhase.Lost,
+        }.Select(s => RandomPlayer.SavedAt(s))));
+        Assert.That(saved.PlayedSave, Is.EqualTo(twin.PlayedSave).And.Not.Null, $"saved and loaded from tick {SavedFrom} on");
+    }
+
+    /// <summary>
+    /// The computer's limit in play (micro-cores spec, Decisions 4 and 6): after every tick <see cref="CoreWitness"/> found no batch started over it
+    /// beside another at work, nobody passed in the line and no wait while nobody works, and every simulation was opened or refused as
+    /// its own sum said. The sessions must have come to all of that between them, or a pass says nothing.
+    /// </summary>
+    [Test, Category("Medium")]
+    public void RandomPlay_HoldsTheComputerToItsLimit()
+    {
+        Assert.That(Sessions.Value.Select(p => p.Fault).OfType<string>(), Is.Empty);
+
+        var came = Sessions.Value.SelectMany(p => p.Computer).GroupBy(c => c.Key).ToDictionary(g => g.Key, g => g.Sum(c => c.Value));
+        TestContext.Out.WriteLine(string.Join(", ", came.OrderBy(c => c.Key).Select(c => $"{c.Key} {c.Value}")));
+        foreach (var what in new[] { "opened", "closed", "refused", "waited", "several" })
+        {
+            Assert.That(came.GetValueOrDefault(what), Is.Positive, what);
+        }
+    }
 
     /// <summary>
     /// A hold and a cancel of a refit, tried wherever its order can stand (Decision 9). Each answer was judged as it came by
@@ -163,10 +238,11 @@ public class RandomPlayTests
     /// only mining brings what its pad's program began to unload that same tick (issue #117), and 1966 (Stocked), a
     /// batch the check called one too many when a room asked later had stopped waiting for it (issue #119). And 1105
     /// (Unfinished), a reactor whose cancelled job's changeover covered that it lacked rock (issue #118). And
-    /// the twenty-six that never finished their orders because the player did not use the answers there are (issue #116).
+    /// the twenty-six that never finished their orders because the player did not use the answers there are (issue #116). And 879
+    /// (Stocked), a batch first in the line for micro-cores on material a cancel had left, which then went home (issue #141).
     /// </summary>
     public const string FailedAbove500 =
-        "502,526,543,565,584,605,606,678,693,722,730,741,816,822,835,836,872,911,924,966,984,1054,1060,1090,1105,1158,1174,1197,1273,1283,1306,1312,1330,1346,1352,1382,1466,1488,1517,1582,1589,1598,1661,1667,1680,1731,1741,1749,1773,1786,1793,1804,1849,1860,1884,1914,1944,1956,1966,1972";
+        "502,526,543,565,584,605,606,678,693,722,730,741,816,822,835,836,872,879,911,924,966,984,1054,1060,1090,1105,1158,1174,1197,1273,1283,1306,1312,1330,1346,1352,1382,1466,1488,1517,1582,1589,1598,1661,1667,1680,1731,1741,1749,1773,1786,1793,1804,1849,1860,1884,1914,1944,1956,1966,1972";
 
     /// <summary>
     /// The seeds of 500 and below that failed after Task 8's gate was set, so a run of the first thirty
@@ -295,6 +371,7 @@ public class RandomPlaySession
     [TestCase(PlayedVessel.Unfinished, "102,146,185,228,256,271,400,411,448,450,485,496,502,526,543,584,722,816,911,924,984,1054,1060,1273,1330,1382,1488,1598,1661,1680,1731,1741,1793,1914,1944")]
     [TestCase(PlayedVessel.Stocked, "45,117,348,381,389,395,615,647,791,888,1240,1257,1265,1466,1515,1551,1665,1740,1813")]
     [TestCase(PlayedVessel.Unfinished, "386,540,823,855,882,1185,1393,1428,1821,1855")]
+    [TestCase(PlayedVessel.Unfinished, "1641,1855")]
     public void PlayThese(PlayedVessel vessel, string seeds)
     {
         var results = new System.Collections.Concurrent.ConcurrentDictionary<int, RandomPlayResult>();
@@ -327,6 +404,23 @@ public class RandomPlayChecksTests
         hold.Stock[at] = hold.Stock[at] with { Amount = hold.Stock[at].Amount - 1_000 };
 
         Assert.That(ledger.StepAndCheck(), Does.Contain(hold.Stock[at].Item.Value));
+    }
+
+    /// <summary>The two faults of a run that lose no material, so only the ledger's look at the run in hand can see them.</summary>
+    [Test]
+    public void TheLedger_SaysSo_WhenARunIsLargerThanItsEnergy_OrShortBeforeTheLast()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 1_000_000));
+        OrderEngine.OrderedBatch(engine, DefaultVessel.FactoryA, 2);
+        var order = OrderEngine.Order(engine, DefaultVessel.Component, 32_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
+        var job = OrderEngine.Job(engine, order);
+        new MaterialLedger(engine).AdvanceUntil(() => job.RunActive, 200, "the first of two runs starts");
+
+        job.RunLots = 17;
+        Assert.That(new MaterialLedger(engine).StepAndCheck(), Does.Contain("factory_a makes 17 lots in a run that has energy for 16"));
+
+        job.RunLots = 15;
+        Assert.That(new MaterialLedger(engine).StepAndCheck(), Does.Contain("factory_a makes 15 lots of 16 with 16 more of its load to make"));
     }
 
     /// <summary>The roster's check fires on a bot whose stock is gone, on one with no program, and on one in two places.</summary>
@@ -404,10 +498,10 @@ public class RandomPlayChecksTests
         Assert.That(reactor.Batch, Is.Not.Null, "fixture: the reactor answers the factory's need");
         Assert.That(RandomPlayer.CheckBatches(engine), Is.Null, "fixture: with the batch the kernel called");
 
-        reactor.Batch!.Kits += 1;
+        reactor.Batch!.Lots += 1;
         Assert.That(RandomPlayer.CheckBatches(engine), Does.Contain("reactor_a called").And.Contain("for a need of"));
 
-        reactor.Batch.Kits = 99;
+        reactor.Batch.Lots = 501;
         Assert.That(RandomPlayer.CheckBatches(engine), Does.Contain("which no line of its program asks for"));
     }
 
@@ -425,8 +519,8 @@ public class RandomPlayChecksTests
         Assert.That(RandomPlayer.CheckBatchesOfATick(engine), Is.Null);
 
         var kits = new[] { DefaultVessel.FactoryA, DefaultVessel.FactoryB, DefaultVessel.FactoryC }
-            .Select(f => OrderEngine.Room(engine, f).Batch?.Kits);
-        Assert.That(kits, Is.EqualTo(new int?[] { 1, 1, 1 }), "fixture: Beta made for Gamma's need, and Gamma then loaded for one");
+            .Select(f => OrderEngine.Room(engine, f).Batch?.Lots);
+        Assert.That(kits, Is.EqualTo(new int?[] { 1, 4, 1 }), "fixture: Beta made for Gamma's need, and Gamma then loaded for one");
         Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Standing, Is.Empty, "fixture");
     }
 
@@ -436,8 +530,8 @@ public class RandomPlayChecksTests
     {
         var engine = LastPartsOfThree();
 
-        Assert.That(RandomPlayer.CheckBatchesOfATick(engine, () => OrderEngine.Room(engine, DefaultVessel.FactoryB).Batch!.Kits += 1),
-            Is.EqualTo("factory_b called 2 batches of component for a need of 4000"));
+        Assert.That(RandomPlayer.CheckBatchesOfATick(engine, () => OrderEngine.Room(engine, DefaultVessel.FactoryB).Batch!.Lots += 1),
+            Is.EqualTo("factory_b called 5 lots of component for a need of 4000"));
     }
 
     /// <summary>The tick before that one: eight Components, four of them for Alpha's order, and Gamma waiting for eight.</summary>
@@ -450,7 +544,7 @@ public class RandomPlayChecksTests
         var hold = engine.State.Vessel.Storages.Single(s => s.Id == DefaultVessel.ResourceStorage).Stock;
         hold.RemoveAll(s => s.Item == DefaultVessel.Component);
         OrderEngine.Run(engine, DefaultVessel.FactoryC, "Bulkheads",
-            SpecPrograms.Job(new SetJob(OrderEngine.Bulkhead, SpecPrograms.Batches(2))), SpecPrograms.LoadWhatJobNeeds);
+            SpecPrograms.Job(new SetJob(OrderEngine.Bulkhead, SpecPrograms.FullRuns(2))), SpecPrograms.LoadWhatJobNeeds);
         OrderEngine.Run(engine, DefaultVessel.FactoryB, "Nothing");
         engine.Advance(1);
         Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Standing,
@@ -582,7 +676,7 @@ public class RandomPlayChecksTests
     public void TheBotWitness_SaysSo_WhenABotIsLost_Rebuilt_Misplaced_OrOneTooMany() => Assert.Multiple(() =>
     {
         Assert.That(After(_ => { }), Is.Null, "fixture: nothing is wrong yet");
-        Assert.That(After(state => state.Bots.Bots.RemoveAt(0)), Does.StartWith("the roster has bots 2, and there have been 1, 2"));
+        Assert.That(After(state => state.Bots.Bots.RemoveAt(0)), Does.StartWith("the roster has bots 2, and there are 1, 2"));
         Assert.That(After(state => state.Bots.Bots[0].Build = state.Bots.Bots[0].Build.With("tool", null)), Does.StartWith("bot 1 is fitted"));
         Assert.That(After(state => state.Bots.Bots[0].Hangar = null), Does.EndWith("by what moved it is in the hangar"));
         Assert.That(After(state => Units(state, 1_000)), Does.Contain("that no factory made or refitted"));

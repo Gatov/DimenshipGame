@@ -42,32 +42,33 @@ scenes/Shell.tscn            The game shell; script is scripts/ui/ShellRoot.cs
 scripts/ShellContent.cs      Loads the catalog once per process out of res://content
 scripts/GodotContentFileSystem.cs   The one place in the repo that must name a Godot type to read content
 scripts/ui/                  Shell chrome: ShellRoot, Zone, Rail, StatusBar, ShellActions, panels
-scripts/ui/focus/            Centre views — BaseGraphFocus, cards, GraphCanvas, IconSlot
+scripts/ui/focus/            Centre views — BaseGraphFocus, cards, GraphCanvas
 scripts/ui/focus/programs/   The programming view: the facilities' programs, the miners', and the story missions' uploaded one
 scripts/ui/focus/robotics/   The Robotics screen: the roster, a bot's card with its sockets on its drawing, new bots and refits
-scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingPanel, StoryPlate, GlassSlab
-                             (the rising pane), ProjectorGlass (the glass and its emitter, drawn), PlateFrame (a plate's drawings and sentences, which the
-                             campaign intro draws with too), LaserArt (a drawing traced as a laser), DemoArtLibrary
-                             (the art a beat names), ObjectiveTracker, ObjectiveChecklist, DemoSession,
-                             DemoPorts, and PresenterKit (the presenter's four keys)
-scripts/ui/intro/            CampaignIntro: a scenario's intro, and the lawyer's plate, each a story plate on the demo's rising glass
+scripts/ui/widgets/          Controls more than one view draws with: IconSlot, SvgRaster, Ladder, BusyChartView, and the box, picker row,
+                             leader lines and thumbnail of a frame's drawing. Look here before writing one
+scripts/ui/glass/            The projector glass every plate stands on: GlassSlab (the rising pane), ProjectorGlass (the glass and its emitter,
+                             drawn), PlateFrame (a plate's drawings and sentences), LaserArt (a drawing traced as a laser), DemoArtLibrary
+                             (the art a beat names)
+scripts/ui/demo/             The publisher demo's screens: DemoOverlay, BriefingPanel, StoryPlate, ObjectiveTracker, ObjectiveChecklist,
+                             DemoSession, DemoPorts, and PresenterKit (the presenter's four keys)
+scripts/ui/intro/            CampaignIntro: a scenario's intro, and the lawyer's plate, each a story plate on the rising glass
 scripts/ui/launch/           The launch holoscreen: LaunchHoloscreen (a pad's LAUNCH, on the projector glass),
                              FlightPlanStage (the craft, its bays and the route to the site), CraftBayArt (the craft's
                              drawing and where its bays sit), BotPicture (a bot's frame and drawing), TripBar (the trip's phases, to
-                             scale), and the box, picker, leader lines and thumbnail it draws with
+                             scale), and FittingPicker (a bay's picker)
 scripts/ui/missions/         The mission animation and the Mission Monitor: MissionScene (a site's scene with its actors,
                              drawn whole or as a window), MissionMonitorPanel (the console's Missions panel), MissionFeedView (its featured feed), MissionReplayView (a past trip, played again),
-                             MissionCard (a feed as a square card), FieldBackdropLayer (a field's nebula, stars and dust), MissionArtLibrary (a site's scene and the glyphs)
-                             and SvgRaster
+                             MissionCard (a feed as a square card), FieldBackdropLayer (a field's nebula, stars and dust), and MissionArtLibrary (a site's scene and the glyphs)
 scripts/rehearsal/           The demo's autopilot (Plan 7): Autopilot, PresenterHands, RehearsalSession.
                              Present in every build, started only by `--rehearse`.
 demo/checkpoints/            The recorded checkpoints: a world save and a director record per beat visit
 export_presets.cfg           The Windows Desktop export preset (Dimenship.sln beside it is what the C# export requires)
 content/                     The JSON content tree: manifest.json, catalog/, scenarios/
 assets/icons/{facility,item,status,control}/   Flat SVG icons, tinted at runtime
-assets/loadouts/{frames,fittings}/   The bots' frames in line art + JSON sidecars that place their sockets, and a picture of each fitting that ships
+assets/loadouts/{frames,tools,fittings}/   The bots' frames in line art + JSON sidecars that place their sockets, each tool as it is mounted on one, and a picture of each fitting that ships
 assets/missions/scenes/      A site's scene line art + its JSON sidecar of named places, one pair per site
-assets/missions/glyphs/      The craft (hull and drive), miner and surveyor glyphs, and the evidence bot and the cleaner in jointed
+assets/missions/glyphs/      The craft (hull and drive), miner, surveyor, hauler, turret, fighter and drone glyphs, and the evidence bot and the cleaner in jointed
                              pieces with a file of joints each, that the mission animation stands on a scene
 assets/missions/rocks/       The five pebbles a trip's rocks are drawn as, in line art on a 32-unit square
 assets/demo/                 The demo's own line art (Plan 6, the intro redrawn to the story): four intro panels, the lawyer,
@@ -83,7 +84,7 @@ such as "the Gotchas" or "the content pipeline" means the section named here.
 
 | Notes | What they cover |
 | :--- | :--- |
-| `src/Dimenship.Core/CLAUDE.md` | The kernel's namespaces; **orders and rooms** (planning, the order book, a room's program and waits, hold / cancel / eject, deliveries); **bots** (the roster, builds, new bots and refits); the **projections**; the **determinism contract** in full (tick phases, conveyor belts, `Built` / `Commandable` gates); the **save format**; the **Gotchas** (recipe choice, a slot's surplus, standing orders, commands, expeditions, story locks); the **designed-but-not-built** salvage and facility upgrades (`module` and `slot` already mean something else); and the bot tier. |
+| `src/Dimenship.Core/CLAUDE.md` | The kernel's namespaces; **orders and rooms** (planning, the order book, a room's program and waits, hold / cancel / eject, deliveries); **bots** (the roster, builds, new bots and refits); the **projections**; the **determinism contract** in full (tick phases, conveyor belts, `Built` / `Commandable` gates); the **save format**; the **Gotchas** (recipe choice, a slot's surplus, standing orders, commands); **expeditions** (the launch and the landing, the story's locks, a trip to a rock field, the swarm); the **designed-but-not-built** salvage and facility upgrades (`module` and `slot` already mean something else); and the bot tier. |
 | `dimenship/content/CLAUDE.md` | The **content pipeline**: manifest, `basedOn`, story locks, sites and rock fields, frames, fittings and purposes, the hangar and bot tier, loader phases; route lengths; demo trip timing. |
 | `src/Dimenship.Shell/CLAUDE.md` | Engine-free shell rules: `BayLayout`, `SvgStrokes` / `StrokeTrace`, `GlassMotion`, `SvgSource.IsWellFormed` (Godot crashes on malformed SVG), `FrameClock.StepMs`. |
 | `src/Dimenship.ShellModel/CLAUDE.md` | `MakeHereModel`, the demo director and beats, presenter kit and rehearsal rules, mission animation timelines, `LaunchComposer`, `RoboticsScreen`, the chats with Mara and `LawyerRequest`. |
@@ -91,7 +92,8 @@ such as "the Gotchas" or "the content pipeline" means the section named here.
 | `dimenship/scripts/ui/CLAUDE.md` | The Godot shell's chrome: snapshot delivery, panel ids, `ShellActions`, settings, audio, palette and type roles, icons, start screen, `GO TO LAUNCH PAD`, conditions, status bar, inspector, and the facilities' queues and orders. |
 | `dimenship/scripts/ui/focus/CLAUDE.md` | The base graph: edge bands, belt cargo, camera, routing, unbuilt slots, hangar clamps and the selection halo. |
 | `dimenship/scripts/ui/focus/{programs,robotics}/CLAUDE.md` | Programs (the facilities' own, the miners', and the story missions' uploaded one) and the Robotics screen. |
-| `dimenship/scripts/ui/{intro,demo,launch,missions}/CLAUDE.md` | The campaign intro and lawyer's plate; the demo overlay, briefings, traceable SVG subset and presenter kit; the launch holoscreen; the Mission Monitor and its animation. |
+| `dimenship/scripts/ui/{intro,demo,launch,missions}/CLAUDE.md` | The campaign intro and lawyer's plate; the demo overlay, briefings and presenter kit; the launch holoscreen; the Mission Monitor and its animation. |
+| `dimenship/scripts/ui/{glass,widgets}/CLAUDE.md` | The projector glass, the laser trace and the traceable SVG subset; the controls more than one view draws with. |
 | `dimenship/scripts/rehearsal/CLAUDE.md` | The `--rehearse` autopilot. |
 
 Each `tests/*/CLAUDE.md` imports the notes of the project it tests.
@@ -105,8 +107,8 @@ more than a few sentences is a section of a spec. *Orders and rooms* in `src/Dim
 
 ## The rules that are enforced, not just agreed
 
-`tests/Dimenship.Core.Tests/Content/CoreAssemblyTests.cs` asserts two invariants by reflection.
-Breaking either fails the build's tests, and both fail quietly if left to discipline:
+`tests/Dimenship.Core.Tests/Content/CoreAssemblyTests.cs` asserts three invariants by reflection.
+Breaking any fails the build's tests, and all fail quietly if left to discipline:
 
 1. **`Dimenship.Core` references neither Godot nor `Dimenship.Shell`.** The kernel is replaceable-UI
    by construction. Anything that must touch Godot goes behind a seam — `IContentFileSystem` is the
@@ -115,6 +117,8 @@ Breaking either fails the build's tests, and both fail quietly if left to discip
 2. **No `float` or `double` anywhere in `Dimenship.Core`** — not in a field, property, parameter or
    return type. Two machines replaying the same tick must reach the same number, and floating point
    does not promise that.
+3. **Which part of the kernel may name which.** `Content` names nothing of `Trips`, and neither `Content` nor `Programs`
+   anything of `Presentation`. A constant leaves no trace in what is compiled, so one read across is the reviewer's to catch.
 
 Additional guards in the test suite: `NoStateType_HoldsAContentRecord` (state names content by id
 only), `EveryValueTheSnapshotShows_ComesFromTheCatalogAndTheState`, and
@@ -126,7 +130,7 @@ only), `EveryValueTheSnapshotShows_ComesFromTheCatalogAndTheState`, and
   remainder (R7). The reflection guard reads signatures, so a cast inside a method body is the
   reviewer's to catch. Quantities are **milli-units** (`3600000` = 3,600 units), work is
   in milli-work, energy in the same milli-watt units as capacity and draw.
-- **Ratios are permille**: `WorkRatePermille`, `CapacityPermille`, `ThroughputPermille`, all `1000` =
+- **Ratios are permille**: `CapacityPermille`, `ThroughputPermille`, all `1000` =
   100%. Divide by `1000` (or `StorageArchetype.FullHold`) at the point of use.
 - **One tick is one simulated second.** Scale through `Units.TicksPerMinute` / `TicksPerHour`; never
   hand-roll a `60`.
@@ -176,7 +180,7 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
 - **A tick advances expeditions, then the rooms' calls, then transport, then the enrolling of bots, then commissioning, then production, then sending home**, and
   `SimulationEngine.Tick` is the one place that order is written.
 - **`(catalog, state)` is sufficient**: advancing 500 ticks, saving, loading and advancing 500 more
-  equals advancing 1,000, byte for byte. Saves are version 17; versions 1 to 16 are refused and nothing upgrades them.
+  equals advancing 1,000, byte for byte. Saves are version 20; versions 1 to 19 are refused and nothing upgrades them.
 - **Anything outside the kernel changes the world through `SimulationEngine.Execute(Command)`**
   (the shell through `ShellActions.Execute`). Every command validates before it mutates, so a
   refusal changes nothing.
@@ -185,6 +189,8 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
   work orders have for it by rank, or a product of their own, which makes a task that lasts while the line is reached; its
   load lines load for the job that stands. Nothing reads a queue but a passive source (`commandable: false`), on its one
   standing order, and a scenario's standing hauls.
+- **A run takes its machine's time and makes up to a full run**, worked out from energy by `RunShape` and written nowhere. The kernel counts
+  **lots**, the least of a product made at once; the player reads pieces, kilograms and full runs, never lots.
 - **An order is one job in one facility and plans no parts.** A part is the player's to queue or a program's to make. The
   shipped factory programs make none, so a factory stops at a part nobody makes: chosen, not a fault.
 - **Every task books what it takes, from the top of the ranking down** (`Bookings`), and loads only what was set aside for it.
@@ -192,6 +198,8 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
   and never saved, so nothing has to be settled by a cancel, a hold, an eject or a load.
 - **A bot is an individual**: the roster (`WorldState.Bots`) says who each whole bot of a hangar's free stock is, what is fitted
   in its sockets and which program it keeps, and the two always agree. What a bot can do is read off its build and never stored. A launch names the bots that fly.
+- **The computer's micro-cores are a limit, counted live** (`CoreUse`): a room whose batch is ready waits in line for them, what has started is never stopped, and
+  one room may always work.
 - **The planner's supply is the main hold's free stock and nothing else** (present less what calls,
   deliveries and booked tasks have set aside). Do not reintroduce netting of buffers, belts or queued output.
 
@@ -220,8 +228,8 @@ dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship
 # (attentive and relaxed are the unfinished vessel's, below).
 dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship.Replay/scripts/e1-b-urgent.json replenishment
 
-# A refactor's behaviour check: every script under every policy, built at a base ref and in the
-# working tree, reports diffed. Exit 0 only if all are identical. About five minutes.
+# A refactor's behaviour check: every script under every policy, and every shipped field's trips and fights, built at a
+# base ref and in the working tree, reports diffed. Exit 0 only if all are identical. A few minutes.
 tools/replay-diff.sh master
 # Across a commit that adds a required content or script field, the base build refuses the working
 # tree's content, so every run fails. --base-content gives the base its own content and scripts; a
@@ -304,7 +312,7 @@ Notes:
 NUnit 4 (`Microsoft.NET.Test.Sdk` 18.8.1, `NUnit3TestAdapter` 6.2.0), mirroring the source folders.
 
 - Test names read as sentences with underscores between clauses:
-  `RunLasts_CeilingOfEffortOverWorkRate`, `EveryStorage_IsEitherPlaced_OrOneFacilitysBuffer`,
+  `ARun_LastsTheMachinesTime_AndItsOutputLandsAtTheEnd`, `EveryStorage_IsEitherPlaced_OrOneFacilitysBuffer`,
   `PartialExecution_ProducesWhatItCan_Postpones_ThenResumes`.
 - `WorldBuilder` builds a catalog and scenario for kernel tests without the JSON loader — loader
   rules are tested against the loader.

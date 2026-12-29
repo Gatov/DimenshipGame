@@ -69,6 +69,9 @@ internal static class RoomWaitTable
         [RoomWait.NoPower] = new(
             UtilizationCategory.Throttled, false, "NO POWER", ExecutorStanding.Throttled, PostponeReason.InsufficientEnergy),
 
+        [RoomWait.NoCores] = new(
+            UtilizationCategory.Throttled, false, "WAITING FOR MICRO-CORES", ExecutorStanding.Throttled, PostponeReason.ComputeDeferred),
+
         // Counted as waiting for delivery: its kit is in storage and comes once the room has made room, which is a
         // delivery on its way and not a storage at fault.
         [RoomWait.GoodsLeaving] = new(

@@ -22,6 +22,11 @@ public static class ReplayReport
         "Working", "Idle", "Waiting for delivery", "Missing material", "Storage full", "Throttled", "Switching", "Held",
     };
 
+    /// <summary>The columns of a demand and of a controller's order after the first, whose name says which it is.</summary>
+    private const string DemandColumns =
+        "| Item | Goal | At | Placed | Ready | Readiness | Delivered | Shortfall |\n" +
+        "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |";
+
     public static string Format(ReplayResult result)
     {
         var text = new StringBuilder();
@@ -36,7 +41,7 @@ public static class ReplayReport
         {
             // Only a script that sets the rooms has the line, so a report on the vessel's own reads
             // without it.
-            Line(text, $"- Every room: program {(result.Program is { } p ? $"{p} where it runs" : "its own")}{(result.Batch is { } b ? $", queued work {N(b)} at a time in a factory" : "")}");
+            Line(text, $"- Every room: program {(result.Program is { } p ? $"{p} where it runs" : "its own")}{(result.Batch is { } b ? $", queued work {N(b)} full {(b == 1 ? "run" : "runs")} at a time in a factory" : "")}");
         }
 
         if (result.Programs.Count > 0)
@@ -52,200 +57,92 @@ public static class ReplayReport
             Line(text, $"- Room picks that moved a job (counted in interventions): {N(result.Assignments)}");
         }
 
-        Line(text);
-
-        Line(text, "## Demands");
-        Line(text);
-        Line(text, "Quantities in milli-units. Readiness is ticks from placing the order to its completion. Shortfall is what the plan lacked and nobody was making.");
-        Line(text);
-        Line(text, "| Demand | Item | Goal | At | Placed | Ready | Readiness | Delivered | Shortfall |");
-        Line(text, "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
-        foreach (var d in result.Demands)
-        {
-            DemandRow(text, d);
-        }
+        Table(text, "Demands",
+            "Quantities in milli-units. Readiness is ticks from placing the order to its completion. Shortfall is what the plan lacked and nobody was making.",
+            $"| Demand {DemandColumns}",
+            result.Demands.Select(DemandRow));
 
         if (result.Built.Count > 0)
         {
             // Only a script with a build order has the table, so every report before the unfinished
             // vessel reads exactly as it did.
-            Line(text);
-            Line(text, "## Facilities finished");
-            Line(text);
-            Line(text, "The script's build order, and the tick each facility was built.");
-            Line(text);
-            Line(text, "| Facility | Finished |");
-            Line(text, "| :--- | ---: |");
-            foreach (var (facility, tick) in result.Built)
-            {
-                Line(text, $"| {facility} | {(tick is { } t ? N(t) : "not finished")} |");
-            }
+            Table(text, "Facilities finished",
+                "The script's build order, and the tick each facility was built.",
+                "| Facility | Finished |\n| :--- | ---: |",
+                result.Built.Select(b => $"| {b.Facility} | {(b.Tick is { } t ? N(t) : "not finished")} |"));
 
             // What finishing took, kept apart from what the run did after: a run goes on to its endTick
             // and the policy keeps mining and ejecting, so whole-run counts read as the cost of the
             // slots and are not (task 9 review, Important 1).
-            Line(text);
-            Line(text, "Ejects and mining, in milli-units, up to the last facility built and over the whole run.");
-            Line(text);
-            Line(text, "| Up to | Ejects | Ejected | Mined |");
-            Line(text, "| :--- | ---: | :--- | :--- |");
-            var built = result.Built.Where(b => b.Tick is not null).Select(b => b.Tick!.Value).ToList();
-            if (built.Count > 0)
+            var flows = new List<string>();
+            if (result.Built.Max(b => b.Tick) is { } last)
             {
-                var last = built.Max();
-                FlowRow(text, $"tick {N(last)}, the last facility built", result, last);
+                flows.Add(FlowRow($"tick {N(last)}, the last facility built", result, last));
             }
 
-            FlowRow(text, $"tick {N(result.EndTick)}, the whole run", result, result.EndTick);
+            flows.Add(FlowRow($"tick {N(result.EndTick)}, the whole run", result, result.EndTick));
+            Table(text, null,
+                "Ejects and mining, in milli-units, up to the last facility built and over the whole run.",
+                "| Up to | Ejects | Ejected | Mined |\n| :--- | ---: | :--- | :--- |",
+                flows);
         }
 
         if (result.Commands.Count > 0)
         {
-            Line(text);
-            Line(text, "## Commands");
-            Line(text);
-            Line(text, "Scripted commands, in script order. A refused command changed nothing and is not an intervention.");
-            Line(text);
-            Line(text, "| At | Command | Demand | Detail | Outcome |");
-            Line(text, "| ---: | :--- | :--- | :--- | :--- |");
-            foreach (var c in result.Commands)
-            {
-                var s = c.Command;
-                var detail = new List<string>();
-                if (s.Place is { } place)
-                {
-                    detail.Add($"to place {N(place)}");
-                }
-
-                if (s.Item is { } item)
-                {
-                    detail.Add($"{N(s.Quantity!.Value)} {item}");
-                }
-
-                if (s.Facility is { } facility)
-                {
-                    detail.Add($"{facility}: {s.Program}");
-                }
-
-                var outcome = c.Refusal is { } reason ? $"refused: {reason}" : "accepted";
-                Line(text,
-                    $"| {N(s.Tick)} | {s.Kind.ToString().ToLowerInvariant()} | {s.Demand ?? "—"} " +
-                    $"| {(detail.Count == 0 ? "—" : string.Join(", ", detail))} | {outcome} |");
-            }
+            Table(text, "Commands",
+                "Scripted commands, in script order. A refused command changed nothing and is not an intervention.",
+                "| At | Command | Demand | Detail | Outcome |\n| ---: | :--- | :--- | :--- | :--- |",
+                result.Commands.Select(CommandRow));
         }
 
         if (result.ControllerOrders.Count > 0)
         {
-            Line(text);
-            Line(text, "## Controller orders");
-            Line(text);
-            Line(text, "What the policy ordered on its own account, in the order placed.");
-            Line(text);
-            Line(text, "| Order | Item | Goal | At | Placed | Ready | Readiness | Delivered | Shortfall |");
-            Line(text, "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
-            foreach (var o in result.ControllerOrders)
-            {
-                DemandRow(text, o);
-            }
+            Table(text, "Controller orders",
+                "What the policy ordered on its own account, in the order placed.",
+                $"| Order {DemandColumns}",
+                result.ControllerOrders.Select(DemandRow));
         }
 
         if (result.ControllerCommands.Count > 0)
         {
-            Line(text);
-            Line(text, "## Controller commands");
-            Line(text);
-            Line(text, "What the policy commanded, by kind, in the order each kind was first used.");
-            Line(text);
-            Line(text, "| Command | Accepted | Refused |");
-            Line(text, "| :--- | ---: | ---: |");
-            foreach (var c in result.ControllerCommands)
-            {
-                Line(text, $"| {c.Kind} | {N(c.Accepted)} | {N(c.Refused)} |");
-            }
+            Table(text, "Controller commands",
+                "What the policy commanded, by kind, in the order each kind was first used.",
+                "| Command | Accepted | Refused |\n| :--- | ---: | ---: |",
+                result.ControllerCommands.Select(c => $"| {c.Kind} | {N(c.Accepted)} | {N(c.Refused)} |"));
         }
 
         if (result.Unfinished.Count > 0)
         {
-            Line(text);
-            Line(text, "## Unfinished work");
-            Line(text);
-            Line(text, "Every job with runs left, and every delivery not done, of a not-ready demand's order at the end, as its room or order last said.");
-            Line(text);
-            Line(text, "| Demand | Job | Room | Work | State |");
-            Line(text, "| :--- | ---: | :--- | :--- | :--- |");
-            foreach (var u in result.Unfinished)
-            {
-                Line(text,
-                    $"| {u.Demand} | {u.Job?.ToString() ?? "—"} | {u.Room?.ToString() ?? "—"} | {u.Work} | {u.State} |");
-            }
+            Table(text, "Unfinished work",
+                "Every job with runs left, and every delivery not done, of a not-ready demand's order at the end, as its room or order last said.",
+                "| Demand | Job | Room | Work | State |\n| :--- | ---: | :--- | :--- | :--- |",
+                result.Unfinished.Select(u => $"| {u.Demand} | {u.Job?.ToString() ?? "—"} | {u.Room?.ToString() ?? "—"} | {u.Work} | {u.State} |"));
         }
 
-        Line(text);
-        Line(text, "## Material tied up");
-        Line(text);
-        Line(text, "Inputs held by unfinished runs plus cargo on belts, per item, in milli-units, sampled every tick.");
-        Line(text);
-        if (result.MaterialTiedUp.Count == 0)
-        {
-            Line(text, "Nothing was ever in process.");
-        }
-        else
-        {
-            Line(text, "| Item | Mean | Peak |");
-            Line(text, "| :--- | ---: | ---: |");
-            foreach (var m in result.MaterialTiedUp)
-            {
-                Line(text, $"| {m.Subject} | {N(m.Mean)} | {N(m.Peak)} |");
-            }
-        }
+        Table(text, "Material tied up",
+            "Inputs held by unfinished runs plus cargo on belts, per item, in milli-units, sampled every tick.",
+            result.MaterialTiedUp.Count == 0 ? "Nothing was ever in process." : "| Item | Mean | Peak |\n| :--- | ---: | ---: |",
+            result.MaterialTiedUp.Select(ReadingRow));
 
-        Line(text);
-        Line(text, "## Space tied up");
-        Line(text);
-        Line(text, "Storage fill in permille of its shared volume, sampled every tick.");
-        Line(text);
-        Line(text, "| Storage | Mean | Peak |");
-        Line(text, "| :--- | ---: | ---: |");
-        foreach (var s in result.SpaceTiedUp)
-        {
-            Line(text, $"| {s.Subject} | {N(s.Mean)} | {N(s.Peak)} |");
-        }
+        Table(text, "Space tied up",
+            "Storage fill in permille of its shared volume, sampled every tick.",
+            "| Storage | Mean | Peak |\n| :--- | ---: | ---: |",
+            result.SpaceTiedUp.Select(ReadingRow));
 
-        Line(text);
-        Line(text, "## Stock at the end");
-        Line(text);
-        Line(text, "Every item a demand or an order asked for: what the vessel's storages hold of it when the run ends.");
-        Line(text);
-        Line(text, "| Item | Amount |");
-        Line(text, "| :--- | ---: |");
-        foreach (var e in result.EndStock)
-        {
-            Line(text, $"| {e.Item} | {N(e.Amount)} |");
-        }
+        Table(text, "Stock at the end",
+            "Every item a demand or an order asked for: what the vessel's storages hold of it when the run ends.",
+            "| Item | Amount |\n| :--- | ---: |",
+            result.EndStock.Select(e => $"| {e.Item} | {N(e.Amount)} |"));
 
-        Line(text);
-        Line(text, "## Changeovers");
-        Line(text);
-        Line(text, "A run of ticks spent changing over is one changeover.");
-        Line(text);
-        Line(text, "| Facility | Count | Ticks |");
-        Line(text, "| :--- | ---: | ---: |");
-        foreach (var c in result.Changeovers)
-        {
-            Line(text, $"| {c.Facility} | {N(c.Count)} | {N(c.Ticks)} |");
-        }
+        Table(text, "Changeovers",
+            "A run of ticks spent changing over is one changeover.",
+            "| Facility | Count | Ticks |\n| :--- | ---: | ---: |",
+            result.Changeovers.Select(c => $"| {c.Facility} | {N(c.Count)} | {N(c.Ticks)} |"));
 
-        Line(text);
-        Line(text, "## Facility time");
-        Line(text);
-        Line(text, "Ticks under each utilization category over the whole run, counted while built; a room's from its wait.");
-        Line(text);
-        Line(text, "| Facility | " + string.Join(" | ", CategoryHeadings) + " |");
-        Line(text, "| :--- |" + string.Concat(Enumerable.Repeat(" ---: |", CategoryHeadings.Length)));
-        foreach (var f in result.FacilityTime)
-        {
-            Line(text, $"| {f.Facility} | " + string.Join(" | ", f.TicksByCategory.Select(N)) + " |");
-        }
+        Table(text, "Facility time",
+            "Ticks under each utilization category over the whole run, counted while built; a room's from its wait.",
+            $"| Facility | {string.Join(" | ", CategoryHeadings)} |\n| :--- |{string.Concat(Enumerable.Repeat(" ---: |", CategoryHeadings.Length))}",
+            result.FacilityTime.Select(f => $"| {f.Facility} | {string.Join(" | ", f.TicksByCategory.Select(N))} |"));
 
         Line(text);
         Line(text, $"Final state SHA-256: `{result.FinalStateSha256}`");
@@ -253,45 +150,71 @@ public static class ReplayReport
         return text.ToString();
     }
 
-    private static void FlowRow(StringBuilder text, string upTo, ReplayResult result, long tick)
+    /// <summary>
+    /// A sentence and the table it introduces, under a heading, or for null under the table before it. The two lines of
+    /// <paramref name="columns"/> are joined by an escaped <c>\n</c>: a raw string would take the line ends of this file,
+    /// which are the checkout's.
+    /// </summary>
+    private static void Table(StringBuilder text, string? heading, string says, string columns, IEnumerable<string> rows)
+    {
+        if (heading is not null)
+        {
+            Line(text);
+            Line(text, $"## {heading}");
+        }
+
+        Line(text);
+        Line(text, says);
+        Line(text);
+        Line(text, columns);
+        foreach (var row in rows)
+        {
+            Line(text, row);
+        }
+    }
+
+    /// <summary>The kind of a command says which of its fields are given, and no kind has two details.</summary>
+    private static string CommandRow(CommandOutcome c)
+    {
+        var s = c.Command;
+        var detail = s switch
+        {
+            { Place: { } place } => $"to place {N(place)}",
+            { Item: { } item, Quantity: { } quantity } => new ItemAmount(item, quantity).ToString(),
+            { Facility: { } facility } => $"{facility}: {s.Program}",
+            _ => "—",
+        };
+        var outcome = c.Refusal is { } reason ? $"refused: {reason}" : "accepted";
+        return $"| {N(s.Tick)} | {s.Kind.ToString().ToLowerInvariant()} | {s.Demand ?? "—"} | {detail} | {outcome} |";
+    }
+
+    private static string ReadingRow(Reading r) => $"| {r.Subject} | {N(r.Mean)} | {N(r.Peak)} |";
+
+    private static string FlowRow(string upTo, ReplayResult result, long tick)
     {
         var ejected = result.Ejected.Where(f => f.Tick <= tick).ToList();
-        Line(text, $"| {upTo} | {N(ejected.Count)} | {Totals(ejected)} | {Totals(result.Mined.Where(f => f.Tick <= tick))} |");
+        return $"| {upTo} | {N(ejected.Count)} | {Totals(ejected)} | {Totals(result.Mined.Where(f => f.Tick <= tick))} |";
     }
 
     /// <summary>Each item's total, in the order its first amount came, or a dash for none.</summary>
     private static string Totals(IEnumerable<Flow> flows)
     {
-        var totals = new List<(ItemId Item, long Quantity)>();
-        foreach (var flow in flows)
-        {
-            var at = totals.FindIndex(t => t.Item == flow.Item);
-            if (at < 0)
-            {
-                totals.Add((flow.Item, flow.Quantity));
-            }
-            else
-            {
-                totals[at] = (flow.Item, totals[at].Quantity + flow.Quantity);
-            }
-        }
-
-        return totals.Count == 0 ? "—" : string.Join(", ", totals.Select(t => $"{N(t.Quantity)} {t.Item}"));
+        var totals = flows.GroupBy(f => f.Item).Select(g => new ItemAmount(g.Key, g.Sum(f => f.Quantity))).ToList();
+        return totals.Count == 0 ? "—" : string.Join(", ", totals);
     }
 
-    private static void DemandRow(StringBuilder text, DemandOutcome d)
+    private static string DemandRow(DemandOutcome d)
     {
         var placed = d.PlacedAtTick is { } c ? N(c) : $"refused: {d.Refusal}";
         var ready = d.ReadyAtTick is { } r ? N(r) : d.PlacedAtTick is null ? "—" : "not ready";
         var readiness = d.Readiness is { } t ? N(t) : "—";
-        Line(text,
-            $"| {d.Demand.Id} | {d.Demand.Goal.Item} | {N(d.Demand.Goal.Quantity)} | {N(d.Demand.Tick)} " +
-            $"| {placed} | {ready} | {readiness} | {N(d.Delivered)} | {N(d.Shortfall)} |");
+        return $"| {d.Demand.Id} | {d.Demand.Goal.Item} | {N(d.Demand.Goal.Quantity)} | {N(d.Demand.Tick)} " +
+            $"| {placed} | {ready} | {readiness} | {N(d.Delivered)} | {N(d.Shortfall)} |";
     }
 
-    private static string N(long value) => value.ToString(CultureInfo.InvariantCulture);
+    internal static string N(long value) => value.ToString(CultureInfo.InvariantCulture);
 
-    private static void Line(StringBuilder text, string line = "") => text.Append(line).Append('\n');
+    internal static void Line(StringBuilder text, string line = "") => text.Append(line).Append('\n');
 
     static ReplayReport()
     {

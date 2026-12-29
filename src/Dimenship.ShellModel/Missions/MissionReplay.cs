@@ -43,7 +43,7 @@ public sealed class MissionReplay
     {
         ArgumentNullException.ThrowIfNull(mission);
         ArgumentNullException.ThrowIfNull(site);
-        if (mission.Phase != MissionPhase.Delivered)
+        if (!MissionPhases.IsHome(mission.Phase))
         {
             throw new ArgumentException($"Mission {mission.Id} is {mission.Phase}; only a trip that is home can be replayed.", nameof(mission));
         }
@@ -59,7 +59,7 @@ public sealed class MissionReplay
 
     /// <summary>
     /// The mission as it stood at this moment: its phase and that phase's end, and at the end the trip
-    /// itself, delivered. The same record until the phase changes, so a view may tell a new standing from
+    /// itself, delivered or lost. The same record until the phase changes, so a view may tell a new standing from
     /// an old one by reference.
     /// <para>
     /// A phase ends on its last tick, not after it, as the kernel steps it (<c>AdvanceExpeditions</c>): at

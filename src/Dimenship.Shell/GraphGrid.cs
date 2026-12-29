@@ -33,15 +33,21 @@ public sealed class GraphGrid
     // The top of each row the cells reach, then one entry past the last: where the next row starts.
     private readonly int[] _tops;
 
-    private GraphGrid(int[] tops, (int W, int H) content)
+    private GraphGrid(int[] tops, List<(int Column, int Row, int Span)> cells)
     {
         _tops = tops;
-        ContentSize = content;
+
+        foreach (var (column, row, span) in cells)
+        {
+            var rect = Rect(column, row, span);
+            ContentSize = (Math.Max(ContentSize.W, rect.X + rect.W), Math.Max(ContentSize.H, rect.Y + rect.H));
+        }
     }
 
     /// <summary>
-    /// The size that holds every cell given, whole, measured from the origin as
-    /// <see cref="GraphGeometry.ContentSize"/> is.
+    /// The size that holds every cell given, whole. Measured from the origin rather than from the
+    /// topmost-leftmost cell, because cards stand at their absolute <see cref="Rect"/> and a canvas
+    /// smaller than that would clip them.
     /// </summary>
     public (int W, int H) ContentSize { get; }
 
@@ -64,18 +70,7 @@ public sealed class GraphGrid
             tops[row + 1] = tops[row] + (wide ? WideHeight : GraphGeometry.CellHeight) + GraphGeometry.GutterY;
         }
 
-        var grid = new GraphGrid(tops, (0, 0));
-        var width = 0;
-        var height = 0;
-
-        foreach (var (column, row, span) in all)
-        {
-            var rect = grid.Rect(column, row, span);
-            width = Math.Max(width, rect.X + rect.W);
-            height = Math.Max(height, rect.Y + rect.H);
-        }
-
-        return new GraphGrid(tops, (width, height));
+        return new GraphGrid(tops, all);
     }
 
     /// <summary>

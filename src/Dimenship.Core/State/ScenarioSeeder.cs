@@ -29,6 +29,7 @@ public static class ScenarioSeeder
         {
             Hold = scenario.Hold,
             Energy = new EnergyLedger { Capacity = scenario.EnergyCapacity },
+            Computer = scenario.Computing is { } computing ? new ComputerInstance { Model = computing.Model } : null,
 
             // Copied, as a dock's hangar is: the prices are indexed by starts the world has made, so
             // a list read back from content could re-price a campaign already under way.
@@ -165,7 +166,7 @@ public static class ScenarioSeeder
 
             if (facility.Configured is { } configured)
             {
-                Queue(state, configured, null, facility.Id);
+                Queue(state, configured, facility.Id);
             }
         }
 
@@ -204,13 +205,12 @@ public static class ScenarioSeeder
         return state;
     }
 
-    private static void Queue(
-        WorldState state, SchematicId schematic, int? runs, ExecutorId executor)
+    private static void Queue(WorldState state, SchematicId schematic, ExecutorId executor)
     {
         var task = new TaskInstance
         {
             Id = state.Tasks.Mint(),
-            Script = new TaskScript(new Produce(schematic, runs)),
+            Script = new TaskScript(new Produce(schematic, null)),
             ExecutorId = executor,
             EnqueuedAtTick = state.Clock.Tick,
         };

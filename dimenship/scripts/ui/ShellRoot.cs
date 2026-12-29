@@ -7,6 +7,7 @@ using Dimenship.Core.State;
 using Dimenship.Rehearsal;
 using Dimenship.Shell;
 using Dimenship.ShellModel;
+using Dimenship.ShellModel.Computing;
 using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
 using Dimenship.ShellModel.Story;
@@ -50,21 +51,19 @@ public sealed partial class ShellRoot : Control
 
     private SimulationDriver _driver = null!;
     private ShellContext _context = null!;
-    private Rail _rail = null!;
     private Zone _centre = null!;
     private Zone _inspector = null!;
 
-    /// <summary>The inspector zone's column, and the slot under the zone the demo's tracker stands in.</summary>
-    private VBoxContainer _side = null!;
+    /// <summary>The slot under the inspector zone that the demo's tracker stands in.</summary>
     private Control _trackerSlot = null!;
     private Zone _console = null!;
-    private HSplitContainer _inspectorSplit = null!;
     private VSplitContainer _consoleSplit = null!;
 
     private LayoutController _layout = null!;
     private WorldSnapshot? _lastSnapshot;
-    private Control? _backdropImage;
-    private Control? _backdropScrim;
+
+    /// <summary>The nebula and its scrim, which the Backdrop setting shows and hides. Empty when the texture is missing.</summary>
+    private Control[] _nebula = [];
 
     /// <summary>The demo, in a shell the start screen's Campaign opened, and null in any other.</summary>
     private DemoHost? _demo;
@@ -133,7 +132,7 @@ public sealed partial class ShellRoot : Control
         // last showing, which a playtest found to be Robotics, with the hint naming a view not on
         // screen.
         var ownLayout = !RehearsalSession.Active && !(demo && DemoHost.Presenting);
-        var opening = ownLayout ? LayoutStore.Load(_registry.Descriptors, LayoutController.Defaults).State : LayoutController.Defaults;
+        var opening = ownLayout ? LayoutStore.Load(_registry.Descriptors, LayoutController.Defaults) : LayoutController.Defaults;
         if (demo)
         {
             // The console opens on the Missions panel and not on whatever the player's file last held:
@@ -166,11 +165,22 @@ public sealed partial class ShellRoot : Control
         DeliverToZones(_driver.Snapshot);
         _actions.FocusRequested(OverviewId);
         ClearParkedSession();
+
+        // Once more, now that the old world's chart is gone: the graph's card was handed the new world while that chart was still
+        // parked, and a jump lands paused, so no tick would come to correct it.
+        DeliverToZones(_driver.Snapshot);
     }
 
     private void DeliverToZones(WorldSnapshot snapshot)
     {
         _lastSnapshot = snapshot;
+
+        // First, so the chart fills whatever is on screen, and a view that draws it draws it with this snapshot in it.
+        if (snapshot.Computer is { } computer)
+        {
+            _context.Parked.Get<BusyChart>().Observe(snapshot.Tick, computer.InUse, computer.Capacity);
+        }
+
         _centre.Deliver(snapshot);
         _inspector.Deliver(snapshot);
         _console.Deliver(snapshot);
@@ -230,6 +240,9 @@ public sealed partial class ShellRoot : Control
             OpenIntro(GlassPace.First);
         }
 
+        // Before the snapshot is read, so the frame that forgets a simulation already draws its micro-cores free.
+        CloseForgottenSimulation();
+
         // Snapshots are replaced wholesale rather than mutated, so reference inequality is an
         // exact change test — no dirty flags, no per-field comparison.
         var snapshot = _driver.Snapshot;
@@ -241,6 +254,22 @@ public sealed partial class ShellRoot : Control
         }
 
         OfferLawyerPlate();
+    }
+
+    /// <summary>
+    /// Tells the kernel that the open simulation is over once nothing of it is left (<see cref="SimulationGate.IsForgotten"/>), and the one
+    /// place that does. Asked every frame and not on a new snapshot, because a simulation is closed while the game is paused too.
+    /// What plays is the parked model's and not the panel's, which is freed when the console shows another.
+    /// </summary>
+    private void CloseForgottenSimulation()
+    {
+        if (SimulationGate.IsForgotten(
+                _driver.Snapshot,
+                setupOpen: _launch is { IsSimulation: true },
+                playing: _context.Parked.Find<MissionMonitorModel>()?.Simulation is not null))
+        {
+            _actions.Execute(new CloseSimulation());
+        }
     }
 
     /// <summary>
@@ -276,43 +305,26 @@ public sealed partial class ShellRoot : Control
         // The base graph is the centre view the vessel is read from, and it replaced the tile-and-
         // list overview rather than sitting beside it: two answers to "what is this vessel doing"
         // is one too many. Its identifier stays "overview" so a saved layout keeps working.
-        _registry.Register(
-            new PanelDescriptor(OverviewId, "Base Graph", ZoneKind.Focus),
-            () => new BaseGraphFocus());
+        _registry.Register(OverviewId, "Base Graph", ZoneKind.Focus, () => new BaseGraphFocus());
 
         // The vessel's bots, the one being designed and the refits planned. Its title is what puts it on Ctrl+3.
-        _registry.Register(
-            new PanelDescriptor(RoboticsId, "Robotics", ZoneKind.Focus),
-            () => new RoboticsFocus());
+        _registry.Register(RoboticsId, "Robotics", ZoneKind.Focus, () => new RoboticsFocus());
 
         // Its identifier stays "doctrine" so a saved layout keeps working, but its title
-        // does not, and because FocusOrder below sorts by title, that title is what fixes this
+        // does not, and because the registry sorts by title, that title is what fixes this
         // view's accelerator, Ctrl+2: "Programs" sorts after "Base Graph".
-        _registry.Register(
-            new PanelDescriptor(DoctrineId, "Programs", ZoneKind.Focus),
-            () => new ProgramsFocus());
+        _registry.Register(DoctrineId, "Programs", ZoneKind.Focus, () => new ProgramsFocus());
 
         // Panels.
-        _registry.Register(
-            new PanelDescriptor(EnergyBudgetId, "Energy Budget", ZoneKind.Panel),
-            () => new EnergyBudgetPanel());
-        _registry.Register(
-            new PanelDescriptor(EventLogId, "Event Log", ZoneKind.Panel),
-            () => new EventLogPanel());
-        _registry.Register(
-            new PanelDescriptor(FacilityInspectorId, "Facility Inspector", ZoneKind.Panel),
-            () => new FacilityInspectorPanel());
+        _registry.Register(EnergyBudgetId, "Energy Budget", ZoneKind.Panel, () => new EnergyBudgetPanel());
+        _registry.Register(EventLogId, "Event Log", ZoneKind.Panel, () => new EventLogPanel());
+        _registry.Register(FacilityInspectorId, "Facility Inspector", ZoneKind.Panel, () => new FacilityInspectorPanel());
 
         // The console's default (mission monitor spec, Decision 1). The event log stays registered
         // beside it, so a saved layout that chose the log keeps it and nothing rewrites that file.
-        _registry.Register(
-            new PanelDescriptor(MissionMonitorId, "Missions", ZoneKind.Panel),
-            () => new MissionMonitorPanel());
+        _registry.Register(MissionMonitorId, "Missions", ZoneKind.Panel, () => new MissionMonitorPanel());
 
-        _actions.FocusOrder = _registry.OfKind(ZoneKind.Focus)
-            .OrderBy(d => d.Title)
-            .Select(d => d.Id)
-            .ToList();
+        _actions.FocusOrder = _registry.OfKind(ZoneKind.Focus).Select(d => d.Id).ToList();
     }
 
     /// <summary>
@@ -407,6 +419,21 @@ public sealed partial class ShellRoot : Control
         LaunchRequested = OpenLaunch,
         SimulationRequested = OpenSimulation,
 
+        // It ends what is on screen and sends nothing: the kernel is told where every other way out is.
+        SimulationClosed = () =>
+        {
+            if (_launch is { IsSimulation: true } setup)
+            {
+                setup.Close();
+            }
+
+            // Only a simulation's: the replay of a real trip stands in the same place and is none of the computer's.
+            if (_context.Parked.Find<MissionMonitorModel>() is { Simulation: not null } monitor)
+            {
+                monitor.CloseReplay();
+            }
+        },
+
         MissionRequested = mission =>
         {
             _layout.OpenConsoleOn(MissionMonitorId);
@@ -445,17 +472,17 @@ public sealed partial class ShellRoot : Control
 
         column.AddChild(BuildMenuBar());
 
-        _rail = new Rail(_registry, _actions) { Name = "Rail" };
-        column.AddChild(_rail);
+        var rail = new Rail(_registry, _actions) { Name = "Rail" };
+        column.AddChild(rail);
 
         var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         body.AddThemeConstantOverride("separation", 0);
         column.AddChild(body);
 
-        _inspectorSplit = new HSplitContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        body.AddChild(_inspectorSplit);
+        var inspectorSplit = new HSplitContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        body.AddChild(inspectorSplit);
 
-        // Horizontal ExpandFill here is load-bearing: within _inspectorSplit, whichever child
+        // Horizontal ExpandFill here is load-bearing: within inspectorSplit, whichever child
         // carries the expand flag is the one that absorbs surplus window width. This is the
         // first child, so it (centre + console, stacked inside it) grows and the inspector does
         // not — see the SizeFlagsHorizontal reset below.
@@ -464,7 +491,7 @@ public sealed partial class ShellRoot : Control
             SizeFlagsVertical = SizeFlags.ExpandFill,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
-        _inspectorSplit.AddChild(_consoleSplit);
+        inspectorSplit.AddChild(_consoleSplit);
 
         _centre = new Zone(ZoneKind.Focus, _registry, _context, showPicker: false) { Name = "CentreZone" };
         _consoleSplit.AddChild(_centre);
@@ -478,26 +505,26 @@ public sealed partial class ShellRoot : Control
         // outside a demo, so the column is then the inspector zone exactly. The tracker stood over
         // the centre view's top-right corner before, which is the base graph's empty corner but
         // Robotics' header and the Programs screen's first controls.
-        _side = new VBoxContainer { Name = "SideColumn" };
-        _side.AddThemeConstantOverride("separation", 0);
-        _side.CustomMinimumSize = new Vector2(InspectorWidth, 0);
-        _inspectorSplit.AddChild(_side);
+        var side = new VBoxContainer { Name = "SideColumn" };
+        side.AddThemeConstantOverride("separation", 0);
+        side.CustomMinimumSize = new Vector2(InspectorWidth, 0);
+        inspectorSplit.AddChild(side);
 
         // The column keeps a fixed minimum instead of competing for surplus width: within the split
         // the centre takes the rest. The zone inside it claims ExpandFill on both axes in its
         // _Ready, which is right here: it fills the column above the slot.
-        _side.SizeFlagsHorizontal = SizeFlags.Fill;
+        side.SizeFlagsHorizontal = SizeFlags.Fill;
 
         _inspector = new Zone(ZoneKind.Panel, _registry, _context) { Name = "InspectorZone" };
-        _side.AddChild(_inspector);
+        side.AddChild(_inspector);
 
         _trackerSlot = new Control { Name = "TrackerSlot", MouseFilter = MouseFilterEnum.Ignore };
-        _side.AddChild(_trackerSlot);
+        side.AddChild(_trackerSlot);
 
         column.AddChild(new StatusBar(_driver, _actions, () => _context.Verbose) { Name = "StatusBar" });
 
         _layout = new LayoutController(
-            opening, ownLayout, _rail, _centre, _inspector, _console, _side, _inspectorSplit, _consoleSplit);
+            opening, ownLayout, rail, _centre, _inspector, _console, side, inspectorSplit, _consoleSplit);
     }
 
     /// <summary>
@@ -507,12 +534,8 @@ public sealed partial class ShellRoot : Control
     /// </summary>
     private Control BuildBackdrop()
     {
-        var backdrop = new Control { Name = "Backdrop", MouseFilter = MouseFilterEnum.Ignore };
-        backdrop.SetAnchorsPreset(LayoutPreset.FullRect);
-
-        var floor = new ColorRect { Color = ShellPalette.BgBase, MouseFilter = MouseFilterEnum.Ignore };
-        floor.SetAnchorsPreset(LayoutPreset.FullRect);
-        backdrop.AddChild(floor);
+        var backdrop = Layer(new Control { Name = "Backdrop" });
+        backdrop.AddChild(Layer(new ColorRect { Color = ShellPalette.BgBase }));
 
         if (ShellBackdrop.Texture is not { } texture)
         {
@@ -522,43 +545,41 @@ public sealed partial class ShellRoot : Control
         // KeepAspectCovered crops instead of letterboxing, so the image fills every window aspect.
         // IgnoreSize stops the 2516x1664 source from claiming a minimum size larger than the window.
         // FrostPane's shader reproduces this same fit, so the two must change together.
-        var image = new TextureRect
+        var image = Layer(new TextureRect
         {
             Texture = texture,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        image.SetAnchorsPreset(LayoutPreset.FullRect);
+        });
         backdrop.AddChild(image);
 
-        var scrim = new ColorRect { Color = ShellPalette.BgScrim, MouseFilter = MouseFilterEnum.Ignore };
-        scrim.SetAnchorsPreset(LayoutPreset.FullRect);
+        var scrim = Layer(new ColorRect { Color = ShellPalette.BgScrim });
         backdrop.AddChild(scrim);
 
         // Kept rather than rebuilt, so the setting is a visibility flip and not a reload of a
         // 2516x1664 texture every time the player tries it. The floor beneath them is what the
         // shell falls back to, which is the same thing a missing image already falls back to.
-        _backdropImage = image;
-        _backdropScrim = scrim;
+        _nebula = [image, scrim];
         ApplyBackdropVisibility();
 
         return backdrop;
+    }
+
+    /// <summary>A layer of the backdrop: as large as what it stands in, and no stop to the mouse.</summary>
+    private static T Layer<T>(T layer) where T : Control
+    {
+        layer.MouseFilter = MouseFilterEnum.Ignore;
+        layer.SetAnchorsPreset(LayoutPreset.FullRect);
+        return layer;
     }
 
     private void OnSettingsChanged(SettingsState state) => ApplyBackdropVisibility();
 
     private void ApplyBackdropVisibility()
     {
-        var showing = Settings.Current.Graphics.Backdrop;
-        if (_backdropImage is not null)
+        foreach (var layer in _nebula)
         {
-            _backdropImage.Visible = showing;
-        }
-
-        if (_backdropScrim is not null)
-        {
-            _backdropScrim.Visible = showing;
+            layer.Visible = Settings.Current.Graphics.Backdrop;
         }
     }
 
@@ -669,9 +690,14 @@ public sealed partial class ShellRoot : Control
             return;
         }
 
+        ShowLaunch(new LaunchComposer(_context.Catalog, snapshot, pad), snapshot);
+    }
+
+    /// <summary>Puts the launch holoscreen up over <paramref name="setup"/>, with the accelerators held until it closes.</summary>
+    private LaunchHoloscreen ShowLaunch(ILaunchSetup setup, WorldSnapshot snapshot)
+    {
         var keys = _actions.Modals.Open(ModalLayer.Launch);
-        var screen = new LaunchHoloscreen(
-            _context, new LaunchComposer(_context.Catalog, snapshot, pad), _consoleSplit, Settings.Current.Graphics.ReduceMotion);
+        var screen = new LaunchHoloscreen(_context, setup, _consoleSplit, Settings.Current.Graphics.ReduceMotion);
         screen.Closed += () =>
         {
             _launch = null;
@@ -680,6 +706,7 @@ public sealed partial class ShellRoot : Control
         _launch = screen;
         AddChild(screen);
         screen.Deliver(snapshot);
+        return screen;
     }
 
     /// <summary>
@@ -694,7 +721,11 @@ public sealed partial class ShellRoot : Control
     /// </para>
     /// <para>
     /// RUN SIMULATION closes it and plays the trip in the Missions panel, opening the console on that panel as a trip's
-    /// link in the log does. No command is sent on the way.
+    /// link in the log does.
+    /// </para>
+    /// <para>
+    /// The kernel is told that a simulation is open unless one already is (micro-cores spec, Decision 6), and nothing opens when it
+    /// refuses. The buttons are off while it would, so a refusal is a link pressed in the frame its micro-cores went.
     /// </para>
     /// </summary>
     private void OpenSimulation(MissionId? trip)
@@ -710,26 +741,20 @@ public sealed partial class ShellRoot : Control
             return;
         }
 
-        var keys = _actions.Modals.Open(ModalLayer.Launch);
-        var screen = new LaunchHoloscreen(
-            _context,
-            new SimulationComposer(catalog, snapshot, _context.Parked.Get<SimulationSetup>(), trip),
-            _consoleSplit,
-            Settings.Current.Graphics.ReduceMotion);
-        screen.Closed += () =>
+        // Asked of the driver and not of the snapshot last delivered, which a command this frame may have left behind.
+        if (_driver.Snapshot.Computer is not { SimulationOpen: true } && _actions.Execute(new OpenSimulation()) is CommandRefused)
         {
-            _launch = null;
-            keys.Dispose();
-        };
+            return;
+        }
+
+        var screen = ShowLaunch(
+            new SimulationComposer(catalog, snapshot, _context.Parked.Get<SimulationSetup>(), trip), snapshot);
         screen.Simulated += flown =>
         {
             screen.Close();
             _layout.OpenConsoleOn(MissionMonitorId);
             (_console.Current as MissionMonitorPanel)?.OpenSimulation(flown);
         };
-        _launch = screen;
-        AddChild(screen);
-        screen.Deliver(snapshot);
     }
 
     private Control BuildMenuBar()
@@ -743,13 +768,8 @@ public sealed partial class ShellRoot : Control
         brand.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
         bar.AddChild(brand);
 
-        // The chevron marks the two menu-bar buttons as the things that open a menu, which is what
-        // separates them from the focus buttons on the rail beneath.
-        var vessel = new MenuButton
-        {
-            Text = "Vessel",
-            Icon = IconSlot.Load("control", "chevron_down"),
-        };
+        var vessel = Menu("Vessel");
+
         // Built afresh each time the menu opens, because an entry can appear mid-campaign: the
         // lawyer's request is offered once the world holds its flag, which a menu built once with
         // the shell would never show.
@@ -805,11 +825,7 @@ public sealed partial class ShellRoot : Control
 
         if (OS.IsDebugBuild())
         {
-            var debug = new MenuButton
-            {
-                Text = "Debug",
-                Icon = IconSlot.Load("control", "chevron_down"),
-            };
+            var debug = Menu("Debug");
             debug.GetPopup().AddItem("Advance 1 hour", 0);
             debug.GetPopup().AddItem("Go to launch pad", 1);
 
@@ -831,4 +847,11 @@ public sealed partial class ShellRoot : Control
 
         return bar;
     }
+
+    /// <summary>
+    /// A button of the menu bar. The chevron marks it as a thing that opens a menu, which is what separates it from the
+    /// focus buttons on the rail beneath.
+    /// </summary>
+    private static MenuButton Menu(string text) =>
+        new() { Text = text, Icon = IconSlot.Load("control", "chevron_down") };
 }

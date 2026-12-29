@@ -5,12 +5,12 @@ using Dimenship.Core.State;
 namespace Dimenship.Core.Simulation;
 
 /// <summary>
-/// One task as the hand-out met it (tasks book their material spec, Decision 2): the runs nothing has been called for
+/// One task as the hand-out met it (tasks book their material spec, Decision 2): the lots nothing has been called for
 /// yet, and what was set aside for them, an entry an input of the recipe in the recipe's order.
 /// <paramref name="Order"/> and <paramref name="Job"/> are null for a task a facility's program made.
 /// </summary>
 internal sealed record TaskBooking(
-    ExecutorId Room, SchematicDefinition Recipe, long Runs, Order? Order, TaskInstance? Job, IReadOnlyList<ItemAmount> Inputs)
+    ExecutorId Room, SchematicDefinition Recipe, long Lots, Order? Order, TaskInstance? Job, IReadOnlyList<ItemAmount> Inputs)
 {
     public bool ByProgram => Order is null;
 
@@ -34,19 +34,19 @@ internal sealed record TaskBooking(
         {
             if (Recipe.Inputs[i].Item == item)
             {
-                lacks = Bookings.Sum(lacks, Bookings.Times(Runs, Recipe.Inputs[i].Quantity) - Inputs[i].Quantity);
+                lacks = Bookings.Sum(lacks, Bookings.Times(Lots, Recipe.Inputs[i].Quantity) - Inputs[i].Quantity);
             }
         }
 
         return lacks;
     }
 
-    /// <summary>The whole runs that what it was handed pays for: what a load may bring now.</summary>
-    public long RunsCovered
+    /// <summary>The lots that what it was handed pays for. How many of them a load brings is <see cref="RunShape.Load"/>'s.</summary>
+    public long LotsCovered
     {
         get
         {
-            var covered = Runs;
+            var covered = Lots;
             for (var i = 0; i < Recipe.Inputs.Count; i++)
             {
                 covered = Math.Min(covered, Inputs[i].Quantity / Recipe.Inputs[i].Quantity);
@@ -131,7 +131,7 @@ internal sealed class Handout(IReadOnlyList<TaskBooking> tasks, Func<ItemId, lon
 internal sealed class Bookings(ContentCatalog catalog, WorldState state, StorageMath storages)
 {
     /// <summary>A task that asks for material, before anything is handed to it.</summary>
-    private sealed record Asking(ExecutorId Room, SchematicDefinition Recipe, long Runs, Order? Order, TaskInstance? Job);
+    private sealed record Asking(ExecutorId Room, SchematicDefinition Recipe, long Lots, Order? Order, TaskInstance? Job);
 
     /// <summary>
     /// Hands the stock out. <paramref name="tally"/> is what the rooms and deliveries decided before this question would
@@ -154,10 +154,10 @@ internal sealed class Bookings(ContentCatalog catalog, WorldState state, Storage
 
             foreach (var job in RoomList.UnfinishedJobs(state, order))
             {
-                var runs = NotCalled(job, tally);
-                if (runs > 0)
+                var lots = NotCalled(job, tally);
+                if (lots > 0)
                 {
-                    Visit(new Asking(job.ExecutorId, JobRecipe.Of(catalog, job.Job), runs, order, job));
+                    Visit(new Asking(job.ExecutorId, JobRecipe.Of(catalog, job.Job), lots, order, job));
                 }
             }
         }
@@ -198,19 +198,19 @@ internal sealed class Bookings(ContentCatalog catalog, WorldState state, Storage
             {
                 var input = task.Recipe.Inputs[i];
                 var left = Left(input.Item);
-                var gets = Math.Min(Times(task.Runs, input.Quantity), left);
+                var gets = Math.Min(Times(task.Lots, input.Quantity), left);
                 handed[i] = new ItemAmount(input.Item, gets);
                 stock[input.Item] = left - gets;
             }
 
-            tasks.Add(new TaskBooking(task.Room, task.Recipe, task.Runs, task.Order, task.Job, handed));
+            tasks.Add(new TaskBooking(task.Room, task.Recipe, task.Lots, task.Order, task.Job, handed));
         }
 
         int? MakerOfWhatItLacks(Asking task)
         {
             foreach (var input in task.Recipe.Inputs)
             {
-                if (Times(task.Runs, input.Quantity) <= Left(input.Item))
+                if (Times(task.Lots, input.Quantity) <= Left(input.Item))
                 {
                     continue;
                 }
@@ -241,7 +241,7 @@ internal sealed class Bookings(ContentCatalog catalog, WorldState state, Storage
 
             foreach (var task in StandingOf(room, tally, standing))
             {
-                made.Add(new Asking(room.Id, catalog.Schematics.Get(task.Recipe), task.Batches, null, null));
+                made.Add(new Asking(room.Id, catalog.Schematics.Get(task.Recipe), task.Lots, null, null));
             }
         }
 
@@ -254,21 +254,21 @@ internal sealed class Bookings(ContentCatalog catalog, WorldState state, Storage
         standing is { } kept && kept.Room == room.Id ? kept.Tasks : tally?.StandingOf(room.Id) ?? room.Standing;
 
     /// <summary>
-    /// An order's runs no kit has been called for. A called kit is out of storage's free stock already, so asking for its
-    /// run here would need it twice, and so is one <paramref name="tally"/> says is about to be called.
+    /// An order's lots nothing has been called for. What was called is out of storage's free stock already, so asking for its
+    /// lots here would need it twice, and so is what <paramref name="tally"/> says is about to be called.
     /// </summary>
     private long NotCalled(TaskInstance job, CallTally? tally) =>
-        RoomList.RunsLeft(job) - (job.RunActive || job.RunAwaitingDeposit ? 1 : 0)
-        - RoomList.KitsCalledNotStarted(state, job)
-        - (tally?.Of(job.ExecutorId) is { } decided && decided.Ordered == job ? decided.Batches : 0);
+        RoomList.LotsLeft(job) - job.RunLots
+        - RoomList.LotsCalledNotStarted(state, job)
+        - (tally?.Of(job.ExecutorId) is { } decided && decided.Ordered == job ? decided.Lots : 0);
 
     /// <summary>
-    /// Runs times a quantity, capped at the largest amount there is. An order may be for any number of runs, and a product
+    /// Lots times a quantity, capped at the largest amount there is. An order may be for any number of lots, and a product
     /// that wrapped would ask for less than nothing and hand the task stock it never gives back.
     /// </summary>
-    public static long Times(long runs, long quantity)
+    public static long Times(long lots, long quantity)
     {
-        var asked = (Int128)runs * quantity;
+        var asked = (Int128)lots * quantity;
         return asked > long.MaxValue ? long.MaxValue : (long)asked;
     }
 

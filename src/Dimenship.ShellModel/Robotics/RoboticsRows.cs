@@ -11,9 +11,10 @@ namespace Dimenship.ShellModel.Robotics;
 /// <summary>
 /// One line of the roster: a bot by name, an order for a new one (<paramref name="Order"/>), or the draft, which is neither.
 /// <paramref name="Where"/> is where it is in words, <paramref name="Progress"/> an order's own progress, and
-/// <paramref name="Frame"/> what its glyph is drawn from. Only a bot and the draft can be picked: an ordered bot is nobody yet.
+/// <paramref name="Frame"/> and <paramref name="Glyph"/> what it is built on and its small picture (<see cref="BotArt.Glyph"/>). <paramref name="Damage"/> is how much of a bot is broken, or null: a crew comes home
+/// under its old names, and without a word here each would have to be opened to find the one to mend. Only a bot and the draft can be picked: an ordered bot is nobody yet.
 /// </summary>
-public sealed record RosterRow(BotId? Bot, OrderId? Order, ItemId Frame, string Name, string Where, string? Progress, bool Picked)
+public sealed record RosterRow(BotId? Bot, OrderId? Order, ItemId Frame, string Glyph, string Name, string Where, string? Progress, bool Picked, string? Damage = null)
 {
     public bool IsDraft => Bot is null && Order is null;
 }
@@ -49,7 +50,10 @@ public sealed record FigureChange(string Label, string Now, string With)
     public bool Changes => Now != With;
 }
 
-/// <summary>What a build comes to, in words, always the same readings in the same order so two builds can be set side by side.</summary>
+/// <summary>
+/// What a build comes to, in words, in one order, so two builds can be set side by side. What a bot fights with is read only of one that has a weapon or
+/// armour, and what it cuts only of one with no weapon: a miner's card has no row of nothings about a fight.
+/// </summary>
 public static class BotFigures
 {
     /// <summary>
@@ -59,15 +63,38 @@ public static class BotFigures
     public static IReadOnlyList<BotFigure> Of(BotReading reading)
     {
         ArgumentNullException.ThrowIfNull(reading);
-        return new BotFigure[]
+        return Of(reading, cuts: Cuts(reading), fights: Fights(reading));
+    }
+
+    private static bool Cuts(BotReading reading) => reading.Weapon is null;
+
+    private static bool Fights(BotReading reading) => reading.Weapon is not null || reading.Armour > 0;
+
+    private static IReadOnlyList<BotFigure> Of(BotReading reading, bool cuts, bool fights)
+    {
+        var figures = new List<BotFigure>
         {
             new("SPACE", $"{ItemQuantity.Digits(reading.Used)} / {ItemQuantity.Digits(reading.Volume)}"),
             new("HOLD", ItemQuantity.Kilograms(reading.Hold)),
             new("POWER", (reading.Power > 0 ? "+" : string.Empty) + Units.FormatCompact(reading.Power)),
             new("MASS", ItemQuantity.Kilograms(reading.Mass)),
-            new("CUTS", $"{ItemQuantity.Kilograms(reading.CutsPerTick)}/s"),
-            new("ACCELERATION", $"{OneDecimal(reading.Acceleration)} m/s²"),
         };
+        if (cuts)
+        {
+            figures.Add(new("CUTS", $"{ItemQuantity.Kilograms(reading.CutsPerTick)}/s"));
+        }
+
+        figures.Add(new("ACCELERATION", $"{OneDecimal(reading.Acceleration)} m/s²"));
+        if (fights)
+        {
+            // A broken weapon keeps its range, at which its bot still circles, and fires nothing.
+            var gun = reading.Weapon;
+            figures.Add(new("DAMAGE", gun is null || reading.ToolIsBroken ? "0" : $"{gun.Damage} EVERY {gun.FireTicks} s"));
+            figures.Add(new("RANGE", gun is null ? "0 m" : $"{Metres(gun.BestRange)} TO {Metres(gun.FarRange)} m"));
+            figures.Add(new("ARMOUR", ItemQuantity.Digits(reading.Armour * 1000)));
+        }
+
+        return figures;
     }
 
     /// <summary>
@@ -80,8 +107,14 @@ public static class BotFigures
         return tenths % 10 == 0 ? $"{tenths / 10}" : $"{tenths / 10}.{tenths % 10}";
     }
 
-    public static IReadOnlyList<FigureChange> Between(BotReading now, BotReading with) =>
-        Of(now).Zip(Of(with), (a, b) => new FigureChange(a.Label, a.Value, b.Value)).ToList();
+    private static string Metres(long millimetres) => OneDecimal(millimetres);
+
+    /// <summary>The same rows of both, those of either: a laser taken out for a gun is read by what it cut and by what the gun does.</summary>
+    public static IReadOnlyList<FigureChange> Between(BotReading now, BotReading with)
+    {
+        var (cuts, fights) = (Cuts(now) || Cuts(with), Fights(now) || Fights(with));
+        return Of(now, cuts, fights).Zip(Of(with, cuts, fights), (a, b) => new FigureChange(a.Label, a.Value, b.Value)).ToList();
+    }
 
     /// <summary>Why a bot read so cannot do its work, in words, or null when it can.</summary>
     public static string? Lack(BotReading reading, ContentCatalog catalog) =>
@@ -91,7 +124,8 @@ public static class BotFigures
 /// <summary>
 /// One thing the picked socket could hold, a null <paramref name="Fitting"/> being nothing at all. <paramref name="InBox"/> is the
 /// one the box beside the drawing shows, which on a bot with a refit planned is not the one it carries, and
-/// <paramref name="Mark"/> says which of the two it is (<see cref="FittingWords.MarkOf"/>). <paramref name="Figures"/> and <paramref name="LackWith"/> are what the bot would be with it, so a view
+/// <paramref name="Mark"/> says which of the two it is (<see cref="FittingWords.MarkOf"/>). A broken part in the box is not that part in the box: the row
+/// is a new one to put in its place, which is how one socket is mended by itself. <paramref name="Figures"/> and <paramref name="LackWith"/> are what the bot would be with it, so a view
 /// highlights a choice without asking the model for anything. <paramref name="Refusal"/> is why it may not go in, and
 /// <see cref="RoboticsScreen.Take"/> will not take it then.
 /// </summary>
@@ -111,8 +145,10 @@ public static class FittingWords
     /// <see cref="SocketBoxes.Planned"/> on what a refit is still to bring. A draft has what is in its boxes. An empty socket is
     /// no part and is never fitted, but it can be planned.
     /// </summary>
-    public static string? MarkOf(FittingId? fitting, bool inBox, bool carried) =>
-        inBox && !carried ? SocketBoxes.Planned
+    /// <param name="broken">The box holds this very fitting, broken.</param>
+    public static string? MarkOf(FittingId? fitting, bool inBox, bool carried, bool broken = false) =>
+        broken ? SocketBoxes.IsBroken
+        : inBox && !carried ? SocketBoxes.Planned
         : carried && fitting is not null ? Fitted
         : null;
 
@@ -141,6 +177,7 @@ public static class FittingWords
     /// <summary>The command that takes a choice. The part the bot has is kept and not fitted: taking it drops the plan for its socket.</summary>
     public static string Command(FittingChoice choice) =>
         choice.Fitting is null ? "EMPTY THE SOCKET"
+        : choice.Mark == SocketBoxes.IsBroken ? "REPLACE THE BROKEN ONE"
         : $"{(choice.Mark == Fitted ? "KEEP" : "FIT")} {choice.Label.ToUpperInvariant()}";
 
     /// <summary>
@@ -162,6 +199,19 @@ public static class CardWords
     public const string AutoFit = "AUTO FIT";
     public const string Frame = "FRAME";
     public const string CopyOf = "COPY OF";
+    public const string Repair = "REPAIR";
+
+    /// <summary><c>1 BROKEN PART</c>, or null for a bot with none.</summary>
+    public static string? Damage(BotBuild build)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+        return build.Sockets.Count(s => s.Broken) switch
+        {
+            0 => null,
+            1 => "1 BROKEN PART",
+            var parts => $"{parts} BROKEN PARTS",
+        };
+    }
 }
 
 /// <summary>One program the bot on the card could keep.</summary>
@@ -205,10 +255,13 @@ public sealed record OrderButton(string Text, string Confirm, bool Enabled, bool
 /// <paramref name="Warnings"/> what may go wrong, the kernel's of its plan (<see cref="WaitText.Warnings"/>). Apart, because a warning is drawn in the colour it has at MAKE HERE and a note is not: in
 /// one list, a factory that will never start the bot read as an aside about scrap.
 /// </para>
+/// <para>
+/// <paramref name="CanRepair"/> is whether the build shown still has something broken that <see cref="RoboticsScreen.Repair"/> would plan whole.
+/// </para>
 /// </summary>
 public sealed record CardStrip(
     string Headline, IReadOnlyList<SupplyLine> Takes, IReadOnlyList<string> Notes, IReadOnlyList<string> Warnings, string? Refusal,
-    OrderButton? Button, OrderRow? Order, bool CanClear);
+    OrderButton? Button, OrderRow? Order, bool CanClear, bool CanRepair = false);
 
 /// <summary>
 /// Everything the card shows, of a bot or of the draft (<paramref name="Bot"/> null). The boxes, the figures and

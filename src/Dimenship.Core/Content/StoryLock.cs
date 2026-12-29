@@ -1,11 +1,14 @@
+using Dimenship.Core.Programs;
+
 namespace Dimenship.Core.Content;
 
 /// <summary>
-/// Whether a site is closed to launches by the story (launch holoscreen spec, step C): the one
-/// question over a site's <see cref="StratumDefinition.Unlock"/>, a scenario's
-/// <see cref="Scenario.StoryLocks"/> and the story flags a world has recorded.
+/// Whether something is closed to the player by the story (launch holoscreen spec, step C, for a site;
+/// <c>docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md</c>, Decision 20, for what bots are made for and
+/// of): the one question over the flag it names in content, a scenario's <see cref="Scenario.StoryLocks"/> and the story flags
+/// a world has recorded.
 /// <para>
-/// A site is closed only when all three say so: the campaign honours locks, the site names a flag,
+/// A thing is closed only when all three say so: the campaign honours locks, content names a flag for it,
 /// and that flag has not been recorded. It answers the <b>flag a site waits for</b> and not just a
 /// bool, because the launch's refusal and the holoscreen's locked reason are worded from it and
 /// neither should read the site's field a second way. It is pure and holds nothing, so the engine's
@@ -16,6 +19,11 @@ namespace Dimenship.Core.Content;
 /// The kernel never decides when a story beat happens. Nothing here reads a clock or a tick; the
 /// flags are whatever the shell has told the world.
 /// </para>
+/// <para>
+/// A site, a purpose and a fitting that is no tool name their own flag. <b>A tool is closed with the purpose it is for, and a program
+/// with the purpose it is written for</b>, and neither has a flag in content: two flags for one trade would one day open a weapon nobody
+/// can launch with, or a program for a bot nobody can build.
+/// </para>
 /// </summary>
 public static class StoryLock
 {
@@ -24,17 +32,38 @@ public static class StoryLock
     /// <paramref name="storyLocks"/> is false, when the site has no <see cref="StratumDefinition.Unlock"/>,
     /// or when <paramref name="flags"/> holds it.
     /// </summary>
-    public static string? ClosedBy(StratumDefinition site, bool storyLocks, IReadOnlyCollection<string> flags)
-    {
-        if (!storyLocks || site.Unlock is not { } flag)
-        {
-            return null;
-        }
+    public static string? ClosedBy(StratumDefinition site, bool storyLocks, IReadOnlyCollection<string> flags) =>
+        Waits(site.Unlock, storyLocks, flags);
 
-        return flags.Contains(flag) ? null : flag;
-    }
+    /// <summary>The flag a purpose waits for, or null when it is open.</summary>
+    public static string? ClosedBy(PurposeDefinition purpose, bool storyLocks, IReadOnlyCollection<string> flags) =>
+        Waits(purpose.Unlock, storyLocks, flags);
 
-    /// <summary>The same test as <see cref="ClosedBy"/>, as a bool: true when the site is open.</summary>
+    /// <summary>The flag a fitting waits for, or null when it is open: a tool's is its purpose's.</summary>
+    public static string? ClosedBy(FittingDefinition fitting, ContentCatalog catalog, bool storyLocks, IReadOnlyCollection<string> flags) =>
+        fitting.Tool is { } tool
+            ? catalog.Purpose(tool.Purpose) is { } purpose ? ClosedBy(purpose, storyLocks, flags) : null
+            : Waits(fitting.Unlock, storyLocks, flags);
+
+    /// <summary>The flag a program of this kind waits for, or null when it is open: its purpose's, and none for a facility's.</summary>
+    public static string? ClosedBy(ProgramFor program, ContentCatalog catalog, bool storyLocks, IReadOnlyCollection<string> flags) =>
+        program.Purpose is { } work && catalog.Purpose(work) is { } purpose ? ClosedBy(purpose, storyLocks, flags) : null;
+
+    /// <summary>
+    /// The first fitting of a build the story keeps back, in socket order, or null when it may be ordered. The refusal names it, so a
+    /// player told of one is not left to guess which of five.
+    /// </summary>
+    public static FittingDefinition? FirstClosed(BotBuild build, ContentCatalog catalog, bool storyLocks, IReadOnlyCollection<string> flags) =>
+        build.Sockets.Select(s => s.Fitting is { } id ? catalog.Fitting(id) : null)
+            .FirstOrDefault(f => f is not null && ClosedBy(f, catalog, storyLocks, flags) is not null);
+
+    /// <summary>What a command that names something closed is refused with, a site, a part or a purpose alike.</summary>
+    public static string Refusal(string label) => $"{label} is closed until the story reaches it.";
+
+    private static string? Waits(string? unlock, bool storyLocks, IReadOnlyCollection<string> flags) =>
+        storyLocks && unlock is { } flag && !flags.Contains(flag) ? flag : null;
+
+    /// <summary>The same test as <see cref="ClosedBy(StratumDefinition, bool, IReadOnlyCollection{string})"/>, as a bool: true when the site is open.</summary>
     public static bool IsOpen(StratumDefinition site, bool storyLocks, IReadOnlyCollection<string> flags) =>
         ClosedBy(site, storyLocks, flags) is null;
 }

@@ -33,7 +33,7 @@ public class ReplayTests
     }
 
     private static ReplayResult Run(ReplayScript script) =>
-        Replay.Run(Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script);
+        Replay.Run(Catalog, script);
 
     private static ReplayScript Smoke() =>
         Script(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scripts", "smoke.json")));
@@ -104,7 +104,7 @@ public class ReplayTests
             """));
 
         Assert.That(result.Interventions, Is.EqualTo(1), "the demand alone");
-        Assert.That(ReplayReport.Format(result), Does.Contain("- Every room: program full_load where it runs, queued work 5 at a time in a factory"));
+        Assert.That(ReplayReport.Format(result), Does.Contain("- Every room: program full_load where it runs, queued work 5 full runs at a time in a factory"));
     }
 
     [Test]
@@ -123,8 +123,8 @@ public class ReplayTests
         Assert.That(Ready(5), Is.LessThan(Ready(1)), "five loads at once are waited for twice, and one at a time ten times");
     }
 
-    [TestCase("""{ "scenario": "default_vessel", "endTick": 2, "batch": 0, "demands": [] }""", "batch: a batch is 1 to 99 runs, not 0.")]
-    [TestCase("""{ "scenario": "default_vessel", "endTick": 2, "batch": 100, "demands": [] }""", "batch: a batch is 1 to 99 runs, not 100.")]
+    [TestCase("""{ "scenario": "default_vessel", "endTick": 2, "batch": 0, "demands": [] }""", "batch: a batch is 1 to 99 full runs, not 0.")]
+    [TestCase("""{ "scenario": "default_vessel", "endTick": 2, "batch": 100, "demands": [] }""", "batch: a batch is 1 to 99 full runs, not 100.")]
     [TestCase("""{ "scenario": "default_vessel", "endTick": 2, "program": "fastest", "demands": [] }""", "program: no program 'fastest' in the catalog.")]
     public void ARoomSettingTheVesselCannotRun_IsAParseError(string json, string error)
     {
@@ -212,15 +212,15 @@ public class ReplayTests
             "QUEUE",
             "if this has no job",
             "if this has queued work",
-            "job = next queued work, 1",
+            "job = next queued work, 1 full run",
             "MODULES",
             "if job lacks material",
             "if need Robot Modules > 0",
-            "job = Robot Modules, min(need, 5)",
+            "job = Robot Modules, min(need, 5 full runs)",
             "COMPONENTS",
             "if job lacks material",
             "if need Components > 0",
-            "job = Components, min(need, 5)",
+            "job = Components, min(need, 5 full runs)",
             "LOAD FOR IT",
             "if job needs material",
             "load what job needs",
@@ -230,21 +230,21 @@ public class ReplayTests
             "QUEUE",
             "if this has no job",
             "if this has queued work",
-            "job = next queued work, 1",
+            "job = next queued work, 1 full run",
             "MODULES",
             "if job lacks material",
             "if need Robot Modules > 0",
-            "job = Robot Modules, min(need, 5)",
+            "job = Robot Modules, min(need, 5 full runs)",
             "if this has no job",
             "if need Robot Modules > 0",
-            "job = Robot Modules, min(need, 5)",
+            "job = Robot Modules, min(need, 5 full runs)",
             "COMPONENTS",
             "if job lacks material",
             "if need Components > 0",
-            "job = Components, min(need, 5)",
+            "job = Components, min(need, 5 full runs)",
             "if this has no job",
             "if need Components > 0",
-            "job = Components, min(need, 5)",
+            "job = Components, min(need, 5 full runs)",
             "LOAD FOR IT",
             "if job needs material",
             "load what job needs",
@@ -304,7 +304,7 @@ public class ReplayTests
     public void EveryChangeover_LastsTheRoomsWholeSwitchOverTime()
     {
         var result = Run(Smoke());
-        var scenario = Content.Scenarios.Single(s => s.Id == Smoke().Scenario);
+        var scenario = Smoke().Scenario;
 
         Assert.That(result.Changeovers.Any(c => c.Count > 0), Is.True, "fixture: nothing changed over");
         foreach (var changeover in result.Changeovers)
@@ -652,7 +652,7 @@ public class ReplayTests
     {
         var script = Script(OneBot("""{ "frame": "hauler", "purpose": "mining" }"""));
 
-        var result = Replay.Run(Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script, Policies.Create("replenishment"));
+        var result = Replay.Run(Catalog, script, Policies.Create("replenishment"));
 
         Assert.That(result.ControllerOrders, Is.Empty);
     }

@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 
 namespace Dimenship.ShellModel.Missions;
 
@@ -64,7 +65,7 @@ public static class MissionLog
         ArgumentNullException.ThrowIfNull(now);
         var tick = mission.DepartedAtTick;
         var log = new List<MissionLogEntry> { new(tick, MissionLogStep.Launched) };
-        if (mission.Phase is MissionPhase.Cancelled or MissionPhase.Lost)
+        if (mission.Phase == MissionPhase.Cancelled)
         {
             return log;
         }

@@ -1,6 +1,6 @@
 # The campaign intro and the lawyer's chat
 
-Loaded when working under `dimenship/scripts/ui/intro/`. It draws with the demo's glass (`dimenship/scripts/ui/demo/CLAUDE.md`).
+Loaded when working under `dimenship/scripts/ui/intro/`. It draws on the projector glass (`dimenship/scripts/ui/glass/CLAUDE.md`), as the demo's briefings do (`dimenship/scripts/ui/demo/CLAUDE.md`).
 
 These notes were moved out of the root `CLAUDE.md` to keep it small; a reference to another section ("the Gotchas", "the content pipeline", "the Godot shell", "above", "below") points to the nested file the root's *Where the detailed notes live* table names for it.
 
@@ -9,8 +9,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   whose Part 1 projection panel this replaced and was never built). No shipped scenario has one
   since the Introduction was removed, so it shows only for content that adds one. The start screen
   offers Campaign, then Sandbox, then Settings and Quit, and records the
-  press in `ShellLaunch` across `ChangeSceneToFile`, as `DemoSession` does; the driver starts from
-  `ShellContent.NewGame(ShellLaunch.Scenario)`, and `ShellLaunch.TakeIntro()` answers true once
+  press in `ShellLaunch` across `ChangeSceneToFile`, as `DemoSession` does; the driver starts a new game of
+  `ShellLaunch.Playing`, and `ShellLaunch.TakeIntro()` answers true once
   per new game, so nothing records that the intro was seen. Campaign records the `campaign` scenario,
   which has no intro. The intro is the demo's glass and the demo's plate, not a copy of either: the
   scrim with its frost, a `GlassSlab`, `ProjectorGlass` under an empty `Projector` box, and a `PlateFrame` timed by

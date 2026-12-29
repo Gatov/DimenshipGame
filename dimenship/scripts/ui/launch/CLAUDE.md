@@ -11,7 +11,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   The player picks the mission type, then the site, sees the craft with its bays (placed by `BayLayout`),
   the hangar's bots on a rail (two cards whole and the rest scrolled to: the glass grows with what it holds, and a card a bot
   would push CONFIRM LAUNCH off a small screen) and the trip as a bar (`TripBar`, drawn from the kernel's own phase lengths,
-  so a timed site's bar and its trip cannot disagree; a rock field's is the middle sample's), and presses CONFIRM LAUNCH, which issues the composer's `LaunchExpedition`
+  so a timed site's bar and its trip cannot disagree; a rock field's is the middle sample's, and a fight's the site's limit; `TripWords` words all three), and presses CONFIRM LAUNCH, which issues the composer's `LaunchExpedition`
   through `ShellActions.Execute` and closes on an accepted launch; a refusal stays on the screen in the
   kernel's words. `ShellRoot.OpenLaunch` is `ShellActions.LaunchRequested`, from the pad's LAUNCH and from
   a double-click on a built pad's card, and opens it only for a built pad with no craft under way. The

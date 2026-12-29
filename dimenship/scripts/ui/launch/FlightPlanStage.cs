@@ -245,9 +245,7 @@ public sealed partial class FlightPlanStage : Control
             _out.Text = $"OUT {TripClock.Text(estimate.Out)}";
             _back.Text = $"BACK {TripClock.Text(estimate.Back)}";
             // A field's work that is not a sample is a field already seen, whose work is known to the second.
-            _work.Text = estimate.Sampled ? $"WORK TYPICALLY {TripClock.Text(estimate.Work)}"
-                : site.Field is not null ? $"WORK {TripClock.Text(estimate.Work)}"
-                : $"ON SITE {TripClock.Text(estimate.Work)}";
+            _work.Text = site.Field is not null ? TripWords.Work(estimate) : $"ON SITE {TripClock.Text(estimate.Work)}";
             relayout = true;
         }
 

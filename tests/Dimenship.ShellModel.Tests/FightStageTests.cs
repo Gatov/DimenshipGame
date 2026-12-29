@@ -1,0 +1,264 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Trips;
+using Dimenship.ShellModel.Demo;
+using Dimenship.ShellModel.Missions;
+using NUnit.Framework;
+
+namespace Dimenship.ShellModel.Tests;
+
+/// <summary>
+/// A fight as the stage draws it (drone swarm spec, Decision 16), held to the run at every half tick: a drawing that worked anything out for
+/// itself would one day show a hit that did not happen.
+/// </summary>
+[TestFixture]
+public sealed class FightStageTests
+{
+    private static readonly (int X, int Y) Dock = SceneArtTests.Scene("lost_ship").Places["dock"];
+
+    private static StagePoint On(FieldPoint at) => new((Dock.X * 1000L) + at.X, (Dock.Y * 1000L) + at.Y);
+
+    private static FightStage Stage(FieldRun run) => DemoTimelines.For(Fights.LostShip, run)!.Fight!;
+
+    /// <summary>Every run with something of <paramref name="kind"/> in its report, which there must be, or the test asks nothing.</summary>
+    private static IEnumerable<(FieldRun Run, RunNote Note)> Lines(params RunNoteKind[] kinds)
+    {
+        var found = Fights.Trips.SelectMany(t => t.Run.Report.Where(n => kinds.Contains(n.Kind)).Select(n => (t.Run, n))).ToList();
+        Assert.That(found, Is.Not.Empty, $"fixture: no fight has a line of {string.Join(" or ", kinds)}");
+        return found;
+    }
+
+    [Test]
+    public void EveryPlace_IsTheRunsOwn()
+    {
+        foreach (var (run, _, seed) in Fights.Trips)
+        {
+            var stage = Stage(run);
+            for (long at = 0; at < run.WorkTicks * 1000; at += 500)
+            {
+                var pose = stage.At(at);
+                Assert.That(pose.Bots.Select(b => b.At), Is.EqualTo(run.Bots.Select((_, bot) => On(run.Place(bot, at)))), $"seed {seed}, {at}");
+                Assert.That(pose.Drones.Select(d => d.At), Is.EqualTo(run.Drones.Select((_, drone) => On(run.DronePlace(drone, at)))), $"seed {seed}, {at}");
+            }
+        }
+    }
+
+    [Test]
+    public void TheShipAndItsRing_AreTheSites_AndTheDrawingHasTheShipThere()
+    {
+        var stage = Stage(Fights.Trips[0].Run);
+        var ship = SceneArtTests.Scene("lost_ship").Places["ship"];
+
+        Assert.That(stage.Ship, Is.EqualTo(new StagePoint(ship.X * 1000L, ship.Y * 1000L)));
+        Assert.That(stage.Ring, Is.EqualTo(Fights.Site.Field!.Swarm!.Ring));
+    }
+
+    [Test]
+    public void AShot_IsSeenInItsTick_AndInNoOther()
+    {
+        foreach (var (run, _, _) in Fights.Trips)
+        {
+            var stage = Stage(run);
+            for (long tick = 0; tick < run.WorkTicks; tick++)
+            {
+                var at = (tick * 1000) + 250;
+                Assert.That(stage.At(at).Shots, Is.EqualTo(run.Shots.Where(s => s.At == tick).Select(s => new ShotPose(
+                    On(s.ByDrone ? run.DronePlace(s.Shooter - 1, at) : run.Place(s.Shooter - 1, at)),
+                    On(s.ByDrone ? run.Place(s.Target - 1, at) : run.DronePlace(s.Target - 1, at)),
+                    s.ByDrone, s.Damage > 0, 250))));
+            }
+        }
+
+        Assert.That(Fights.Trips.Sum(t => t.Run.Shots.Count), Is.GreaterThan(0), "fixture: nobody shot");
+    }
+
+    [Test]
+    public void ABreak_IsDrawnAtTheTickOfItsLine_WhereItsBotIs()
+    {
+        foreach (var (run, note) in Lines(RunNoteKind.ArmourLost, RunNoteKind.PartBroken))
+        {
+            var bot = run.Bays.ToList().IndexOf(note.Bay);
+            var flash = new FlashPose(On(run.Place(bot, note.At!.Value * 1000)), FlashKind.Broken, 0);
+
+            Assert.That(Stage(run).At(note.At.Value * 1000).Flashes, Does.Contain(flash));
+            Assert.That(Stage(run).At((note.At.Value * 1000) - 1).Flashes, Does.Not.Contain(flash with { AgePermille = 0 }));
+        }
+    }
+
+    [Test]
+    public void AFall_IsDrawnAtTheTickOfItsLine_AndTheFlierIsDownFromThen()
+    {
+        foreach (var (run, note) in Lines(RunNoteKind.BotDown))
+        {
+            var bot = run.Bays.ToList().IndexOf(note.Bay);
+            var pose = Stage(run).At(note.At!.Value * 1000);
+            Assert.That(pose.Flashes, Does.Contain(new FlashPose(On(run.Place(bot, note.At.Value * 1000)), FlashKind.BotDown, 0)));
+            Assert.That(pose.Bots[bot].Doing, Is.EqualTo(FlierDoing.Down));
+            Assert.That(Stage(run).At((note.At.Value * 1000) - 1).Bots[bot].Doing, Is.Not.EqualTo(FlierDoing.Down));
+        }
+
+        foreach (var (run, note) in Lines(RunNoteKind.DroneDown))
+        {
+            var pose = Stage(run).At(note.At!.Value * 1000);
+            Assert.That(pose.Flashes, Does.Contain(new FlashPose(On(run.DronePlace(note.Drone - 1, note.At.Value * 1000)), FlashKind.DroneDown, 0)));
+            Assert.That(pose.Drones[note.Drone - 1].Doing, Is.EqualTo(FlierDoing.Down));
+        }
+    }
+
+    /// <summary>The last fall of a trip ends its work, so its ring is seen only if the stage goes on past it.</summary>
+    [Test]
+    public void AFlash_LastsItsTicks_PastTheEndOfTheWork()
+    {
+        var (run, note) = Lines(RunNoteKind.BotDown).First(line => line.Note.At == line.Run.WorkTicks);
+        var last = (note.At!.Value + FightStage.FlashTicks) * 1000;
+
+        Assert.That(Stage(run).At(last - 1).Flashes, Is.Not.Empty);
+        Assert.That(Stage(run).At(last - 1500).Flashes.Single(f => f.Kind == FlashKind.BotDown).AgePermille, Is.EqualTo(500), "half way through its ticks");
+        Assert.That(Stage(run).At(last).Flashes, Is.Empty);
+    }
+
+    [Test]
+    public void AfterTheWork_ACrewIsAboard_AndALostOneLiesWhereItFell()
+    {
+        Assert.That(Fights.Trips.Any(t => t.Run.Lost), Is.True, "fixture: no crew was lost");
+        Assert.That(Fights.Trips.Any(t => !t.Run.Lost), Is.True, "fixture: every crew was lost");
+
+        foreach (var (run, _, _) in Fights.Trips)
+        {
+            var pose = Stage(run).At((run.WorkTicks * 1000) + 700);
+            for (var bot = 0; bot < run.Bots.Count; bot++)
+            {
+                Assert.That(pose.Bots[bot].Doing, Is.EqualTo(run.ComesHome(bot) ? FlierDoing.Aboard : FlierDoing.Down));
+                Assert.That(pose.Bots[bot].At, Is.EqualTo(On(run.Place(bot, run.WorkTicks * 1000))));
+            }
+
+            Assert.That(pose.Shots, Is.Empty);
+            Assert.That(pose.Drones.Select(d => d.Doing), Is.EqualTo(
+                run.Drones.Select((_, drone) => run.DroneDownAt(drone) is null ? FlierDoing.Out : FlierDoing.Down)), "the craft left them there");
+        }
+    }
+
+    /// <summary>
+    /// A flier is turned the way its thruster pushes, and its gun the way of its enemy. Turned to the enemy whole, as it once was, a flier circles
+    /// side first, which no thruster could make it do.
+    /// </summary>
+    [Test]
+    public void AFlierIsTurnedByItsThrust_AndItsGunByItsEnemy()
+    {
+        var (aimed, sideways) = (0, 0);
+        foreach (var (run, _, _) in Fights.Trips)
+        {
+            var stage = Stage(run);
+            for (var tick = 0; tick < run.WorkTicks; tick++)
+            {
+                var at = (tick * 1000L) + 250;
+                var pose = stage.At(at);
+                for (var bot = 0; bot < run.Bots.Count; bot++)
+                {
+                    var (flier, leg, thrust) = (pose.Bots[bot], run.LegAt(bot, at), run.BotThrust(bot, tick));
+                    Assert.That(flier.Aim is not null, Is.EqualTo(leg.Kind == LegKind.Engage || leg.Kind == LegKind.Down && LastBefore(run, bot) == LegKind.Engage));
+                    if (leg.Kind != LegKind.Engage)
+                    {
+                        continue;
+                    }
+
+                    var enemy = pose.Drones[leg.Rock - 1].At;
+                    aimed++;
+                    Assert.That(flier.Aim, Is.EqualTo(new StagePoint(enemy.X - flier.At.X, enemy.Y - flier.At.Y)));
+                    Assert.That((flier.Nose.From, flier.Nose.Permille), Is.EqualTo((new StagePoint(thrust.X, thrust.Y), 250)));
+                    var (x, y) = (enemy.X - flier.At.X, enemy.Y - flier.At.Y);
+                    sideways += Math.Abs((thrust.X * y) - (thrust.Y * x)) > Math.Abs((thrust.X * x) + (thrust.Y * y)) ? 1 : 0;
+                }
+
+                for (var drone = 0; drone < run.Drones.Count; drone++)
+                {
+                    if (run.DroneLegAt(drone, at).Kind is LegKind.Engage or LegKind.Patrol)
+                    {
+                        var thrust = run.DroneThrust(drone, tick);
+                        Assert.That(pose.Drones[drone].Nose.From, Is.EqualTo(new StagePoint(thrust.X, thrust.Y)));
+                    }
+                }
+            }
+        }
+
+        Assert.That(aimed, Is.GreaterThan(0));
+        Assert.That(sideways, Is.GreaterThan(0), "fixture: nobody ever pushed more across the line to its enemy than along it");
+
+        static LegKind LastBefore(FieldRun run, int bot) => run.LegAt(bot, (run.Outcomes[bot].DownAt!.Value * 1000) - 1).Kind;
+    }
+
+    [Test]
+    public void NoFlierIsEverTurnedNowhere_AndOneThatIsDownKeepsTheWayItHad()
+    {
+        foreach (var (run, _, _) in Fights.Trips)
+        {
+            var stage = Stage(run);
+            for (long at = 0; at < (run.WorkTicks + 5) * 1000; at += 500)
+            {
+                var pose = stage.At(at);
+                var noses = pose.Bots.Concat(pose.Drones).Select(f => f.Nose).ToList();
+                Assert.That(noses.SelectMany(n => new[] { n.From, n.To }), Has.None.EqualTo(default(StagePoint)));
+                Assert.That(noses.Select(n => n.Permille), Is.All.InRange(0, 999));
+            }
+
+            for (var drone = 0; drone < run.Drones.Count; drone++)
+            {
+                if (run.DroneDownAt(drone) is { } fell)
+                {
+                    Assert.That(stage.At((run.WorkTicks + 3) * 1000).Drones[drone].Nose, Is.EqualTo(stage.At(fell * 1000).Drones[drone].Nose));
+                }
+            }
+        }
+    }
+
+    [Test]
+    public void AHeap_ShowsTheScrapStillInIt()
+    {
+        foreach (var (run, note) in Lines(RunNoteKind.DroneDown))
+        {
+            var stage = Stage(run);
+            Assert.That(stage.At(note.At!.Value * 1000).Drones[note.Drone - 1].FullPermille, Is.EqualTo(1000));
+            Assert.That(stage.At((run.WorkTicks + 1) * 1000).Drones[note.Drone - 1].FullPermille,
+                Is.EqualTo((int)(run.ScrapLeft(note.Drone - 1, run.WorkTicks * 1000) * 1000 / run.Swarm!.Drone.Scrap)));
+        }
+    }
+
+    [Test]
+    public void AViewer_FollowsThePickedLane_ADronesToo_ElseTheFirstBotStillFlying()
+    {
+        var (run, _, _) = Fights.Trips.First(t => t.Run.Bots.Count == 2 && t.Run.Outcomes[0].DownAt is { } first && t.Run.Outcomes[1].DownAt is var second && (second is null || second > first + 1));
+        var stage = Stage(run);
+        var after = run.Outcomes[0].DownAt!.Value * 1000;
+
+        Assert.That(stage.LaneOn(null, after - 1), Is.EqualTo(0));
+        Assert.That(stage.LaneOn(null, after), Is.EqualTo(1), "one that is down has nothing more to show");
+        Assert.That(stage.LaneOn(0, after), Is.EqualTo(0), "but a pick stands");
+        Assert.That(stage.LaneOn(2, after), Is.EqualTo(2));
+        Assert.That(stage.PlaceOn(2, after), Is.EqualTo(On(run.DronePlace(0, after))));
+        Assert.That(stage.LaneOn(2 + run.Drones.Count, after), Is.EqualTo(1), "a lane the trip has not is no pick");
+    }
+
+    [Test]
+    public void ACrewAboard_LeavesAViewerOnTheCraft()
+    {
+        var run = Fights.Trips.First(t => !t.Run.Lost).Run;
+
+        Assert.That(Stage(run).PlaceOn(0, run.WorkTicks * 1000), Is.Null);
+    }
+
+    [Test]
+    public void ARunWithNoSwarm_HasNoFightToStage()
+    {
+        Assert.That(() => new FightStage(Runs.Of(1), Dock), Throws.ArgumentException);
+        Assert.That(DemoTimelines.Rift(Runs.Of(1)).Fight, Is.Null);
+    }
+
+    /// <summary>Until the craft arrives nothing is said of a swarm, as nothing is of a field's rocks.</summary>
+    [Test]
+    public void ATripWhoseRunIsWithheld_IsTheCraftsFlight()
+    {
+        var unseen = DemoTimelines.For(Fights.LostShip, null)!;
+
+        Assert.That(unseen.Fight, Is.Null);
+        Assert.That(unseen.Lanes.SelectMany(lane => lane), Is.Empty);
+    }
+}

@@ -22,7 +22,7 @@ public sealed partial class SimulationDriver : Node
     /// alternative, editing a live engine's state into another, is how a restored world would end
     /// up holding an index built from the one before it.
     /// </summary>
-    private SimulationEngine _engine = ShellContent.NewGame(ShellLaunch.Scenario);
+    private SimulationEngine _engine = SimulationEngine.NewGame(ShellContent.Catalog, ShellLaunch.Playing);
 
     private double _accumulator;
 
@@ -282,20 +282,13 @@ public sealed partial class SimulationDriver : Node
     private void CheckOrderCompleted()
     {
         var snapshot = _engine.Snapshot;
-        var newCount = snapshot.TotalEventsEmitted - _lastCheckedEventTotal;
+        var events = snapshot.RecentEvents;
+        var unseen = Math.Min(snapshot.TotalEventsEmitted - _lastCheckedEventTotal, events.Count);
         _lastCheckedEventTotal = snapshot.TotalEventsEmitted;
 
-        if (newCount <= 0)
+        for (var back = 1; back <= unseen; back++)
         {
-            return;
-        }
-
-        var events = snapshot.RecentEvents;
-        var start = Math.Max(0, events.Count - (int)Math.Min(newCount, events.Count));
-
-        for (var i = start; i < events.Count; i++)
-        {
-            if (events[i].Code == EventCode.OrderCompleted)
+            if (events[^back].Code == EventCode.OrderCompleted)
             {
                 ResetToNormalSpeed();
                 return;

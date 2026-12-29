@@ -25,6 +25,9 @@ namespace Dimenship.Core.State.Save;
 /// </summary>
 internal sealed class SaveFields(List<SaveError> errors)
 {
+    /// <summary>Where every gap is reported, for a reader that finds a fault in a field that is there.</summary>
+    public List<SaveError> Errors { get; } = errors;
+
     /// <summary>A required number or flag.</summary>
     public T Value<T>(T? value, string path) where T : struct
     {
@@ -61,6 +64,10 @@ internal sealed class SaveFields(List<SaveError> errors)
         return Array.Empty<T>();
     }
 
+    /// <summary>The same, each entry with the path it is at, so that no reader counts for itself and names another's.</summary>
+    public IEnumerable<(T Entry, string At)> Each<T>(IReadOnlyList<T>? value, string path) =>
+        WorldSave.Entries(List(value, path), path);
+
     /// <summary>A required branch of the tree: an object every save writes.</summary>
     public T? Branch<T>(T? value, string path) where T : class
     {
@@ -95,24 +102,16 @@ internal sealed class SaveFields(List<SaveError> errors)
         name is null ? null : Named<TEnum>(name, path);
 
     /// <summary>The member an exact declared name names, or null after reporting it.</summary>
-    public TEnum? Named<TEnum>(string name, string path) where TEnum : struct, Enum
+    private TEnum? Named<TEnum>(string name, string path) where TEnum : struct, Enum
     {
         if (System.Enum.IsDefined(typeof(TEnum), name) && System.Enum.TryParse<TEnum>(name, out var member))
         {
             return member;
         }
 
-        errors.Add(new SaveError(path, $"'{name}' is not a {typeof(TEnum).Name}."));
+        Errors.Add(path, $"'{name}' is not a {typeof(TEnum).Name}.");
         return null;
     }
 
-    /// <summary>Reports an array whose length disagrees with the one it runs beside.</summary>
-    public void Mismatch(string path, int length, int expected) =>
-        errors.Add(new SaveError(path, $"has {length} entries where {expected} are needed."));
-
-    /// <summary>Reports an index outside the array it points into.</summary>
-    public void OutOfRange(string path, long index, int length) =>
-        errors.Add(new SaveError(path, $"is {index}, outside the {length} entries it indexes."));
-
-    private void Missing(string path) => errors.Add(new SaveError(path, "is required."));
+    private void Missing(string path) => Errors.Add(path, "is required.");
 }

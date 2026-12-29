@@ -76,6 +76,8 @@ public sealed partial class BotCardView : VBoxContainer
 
     public required Action PlanCleared { get; init; }
 
+    public required Action RepairPlanned { get; init; }
+
     public BotStage Stage { get; private set; } = null!;
 
     public override void _Ready()
@@ -121,7 +123,7 @@ public sealed partial class BotCardView : VBoxContainer
         _foot.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         under.AddChild(_foot);
         _foot.AddChild(ShellTheme.Divider());
-        _strip = new CardStripView(_context) { Pressed = Order, BackPressed = BackPressed, Cleared = PlanCleared };
+        _strip = new CardStripView(_context) { Pressed = Order, BackPressed = BackPressed, Cleared = PlanCleared, Repaired = RepairPlanned };
         _foot.AddChild(_strip);
     }
 

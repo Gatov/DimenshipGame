@@ -81,7 +81,7 @@ public class LaunchProgramTests
         Assert.That(Refusal("evidence", "nearest_rock"), Is.EqualTo("No program is for story missions."));
         Assert.That(Refusal("hauler", "nearest_rock"), Is.EqualTo("There is no purpose 'hauler'."), "a frame is no purpose");
         Assert.That(Refusal("mining", "basic"), Is.EqualTo("'Basic' is no program for mining rocks."));
-        Assert.That(engine.Snapshot.NewBotPrograms.Keys, Is.EqualTo(new[] { Mining }));
+        Assert.That(engine.Snapshot.NewBotPrograms.Keys, Is.EqualTo(new[] { Mining, new PurposeId("combat") }));
     }
 
 

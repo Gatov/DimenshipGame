@@ -19,10 +19,13 @@ public class UnfinishedLoaderTests
           "id": "works",
           "label": "Works",
           "type": "factory",
-          "workRatePerTick": 100,
+          "runTicks": 16,
+          "runEnergy": 200,
           "standingPowerDraw": 150,
           "switchOverTicks": 30,
           "bufferPermille": 25,
+          "coresStanding": 100,
+          "coresWorking": 400,
           "commandable": true,
           "constructionUnit": "alloy",
           "purpose": "Test facility built in a slot that opens bare."
@@ -95,8 +98,8 @@ public class UnfinishedLoaderTests
             .Write(ContentTree.Schematics, """
                 {
                   "schematics": [
-                    { "id": "smelt", "output": { "item": "alloy", "quantity": 100 }, "inputs": [ { "item": "ore", "quantity": 400 } ], "effortPerRun": 1600, "energyPerRun": 200, "requiredFacilityType": "matter_reactor" },
-                    { "id": "finish", "output": { "item": "plate", "quantity": 100 }, "inputs": [ { "item": "ore", "quantity": 100 } ], "effortPerRun": 100, "energyPerRun": 0, "requiredFacilityType": "matter_reactor" }
+                    { "id": "smelt", "output": { "item": "alloy", "quantity": 100 }, "inputs": [ { "item": "ore", "quantity": 400 } ], "energy": 200, "requiredFacilityType": "matter_reactor" },
+                    { "id": "finish", "output": { "item": "plate", "quantity": 100 }, "inputs": [ { "item": "ore", "quantity": 100 } ], "energy": 1, "requiredFacilityType": "matter_reactor" }
                   ]
                 }
                 """)

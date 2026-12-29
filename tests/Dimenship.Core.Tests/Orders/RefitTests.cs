@@ -51,14 +51,8 @@ public class RefitTests
             : request);
     }
 
-    private static Order Refitted(SimulationEngine engine, Bot bot, BotBuild to, ExecutorId? factory = null)
-    {
-        var plan = PlanRefit(engine, bot.Id, to, factory);
-        Assert.That(plan.Refusal, Is.Null, "fixture: the plan is refused");
-        var result = engine.Execute(new PlaceOrder(plan));
-        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-        return engine.State.Orders.Find(((CommandAccepted)result).Order!.Value)!;
-    }
+    private static Order Refitted(SimulationEngine engine, Bot bot, BotBuild to, ExecutorId? factory = null) =>
+        Place(engine, PlanRefit(engine, bot.Id, to, factory));
 
     private static CommandResult Launch(SimulationEngine engine, Bot bot) =>
         engine.Execute(new LaunchExpedition(DockA, ShallowRift, new[] { bot.Id }));
@@ -77,19 +71,6 @@ public class RefitTests
         var result = engine.Execute(new AddProgram(ProgramFor.OfPurpose(Mining), name, FieldVessel.SpreadOut));
         Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
         return ((CommandAccepted)result).Program!.Value;
-    }
-
-    /// <summary>Plays until <paramref name="reached"/>, holding the roster and the vessel's material to their rules after every tick.</summary>
-    private static void Until(SimulationEngine engine, Func<bool> reached, Action? eachTick = null)
-    {
-        var ledger = new MaterialLedger(engine);
-        for (var tick = 0; !reached(); tick++)
-        {
-            Assert.That(tick, Is.LessThan(5_000), $"fixture: never reached; Factory Alpha says {WaitLine(engine, FactoryA)}");
-            ledger.Advance(1);
-            Roster.AssertHolds(engine);
-            eachTick?.Invoke();
-        }
     }
 
     [Test]
@@ -194,7 +175,7 @@ public class RefitTests
     }
 
     [Test]
-    public void ARefitThatOnlyTakesAPartOut_TakesOneTick_AndComesHome()
+    public void ARefitThatOnlyTakesAPartOut_TakesAFactorysRun_AndComesHome()
     {
         var engine = Vessel(metal: 0);
         var bot = Put(engine, Miner);
@@ -202,7 +183,7 @@ public class RefitTests
         var job = Job(engine, order);
 
         Until(engine, () => job.IsFinished);
-        Assert.That(job.CompletedAtTick, Is.EqualTo(job.FirstStartedAtTick), "the visit is all it costs");
+        Assert.That(job.CompletedAtTick, Is.EqualTo(job.FirstStartedAtTick + 7), "eight ticks, however little is done in them");
 
         Until(engine, () => order.IsFinished);
         Assert.That((bot.Build.Sockets.Single(s => s.Socket == "tool").Fitting, bot.Program, bot.Hangar),
@@ -498,7 +479,7 @@ public class RefitTests
         var recipe = JobRecipe.Of(engine.Catalog, new Refit(bot.Id, Miner, Miner.With("tool", null)));
         var room = Room(engine, FactoryA);
         var storages = Collaborators.Over(engine.Catalog, engine.State).Storage;
-        bool Fits(ItemId? frame) => RoomFit.Fits(storages, room, recipe, 1, Array.Empty<ItemAmount>(), frame);
+        bool Fits(ItemId? frame) => RoomFit.Fits(storages, room, recipe, new RunShape(recipe.Energy.Value, 8, 2_400), 1, Array.Empty<ItemAmount>(), frame);
 
         var stock = engine.State.Vessel.Storages.Single(s => s.Id == room.LocalStorage).Stock;
         var places = storages.CapacityOf(room.LocalStorage, Hauler);
@@ -653,6 +634,7 @@ public class RefitTests
         {
             var engine = Vessel();
             Line(engine, FactoryAHangar).Belt.AddRange(new BeltSlot?[longer]);
+            Line(engine, FactoryAHangar).LengthTicks += longer;
             var bot = Put(engine, Miner);
             var made = Order(engine, Design("evidence", Hauler), FactoryB);
             Until(engine, () => engine.State.Clock.Tick >= wait);

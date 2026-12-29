@@ -1,10 +1,12 @@
-using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 
 namespace Dimenship.Core.Content;
 
-/// <summary>One socket of a build and what is in it, or null for nothing.</summary>
-public sealed record SocketFitting(string Socket, FittingId? Fitting);
+/// <summary>
+/// One socket of a build and what is in it, or null for nothing. A <see cref="Broken"/> fitting is still there (drone swarm
+/// spec, Decision 7): it fills its space and weighs what it did, and does nothing until a refit puts a whole one in its place.
+/// </summary>
+public sealed record SocketFitting(string Socket, FittingId? Fitting, bool Broken = false);
 
 /// <summary>
 /// A frame and what is fitted in it (bot equipment spec, Decision 2): <b>every</b> socket the frame declares, in the frame's
@@ -12,7 +14,7 @@ public sealed record SocketFitting(string Socket, FittingId? Fitting);
 /// <para>
 /// Ids and nothing else. What the build costs, holds or can do is worked out from the catalog each time it is asked
 /// (<see cref="BotReading"/>), so a retune reaches a bot that is already built. Two builds are equal when they hold the same
-/// parts, which the list's own equality would not say.
+/// parts, broken or whole alike, which the list's own equality would not say.
 /// </para>
 /// </summary>
 public sealed record BotBuild(ItemId Frame, IReadOnlyList<SocketFitting> Sockets)
@@ -42,17 +44,75 @@ public static class BotBuilds
             ? Empty(frame, definition)
             : throw new ArgumentException($"'{frame}' is no frame.", nameof(frame));
 
-    internal static BotBuild Empty(ItemId frame, FrameDefinition definition) =>
+    /// <summary>The same of a frame the catalog does not have yet, as one is while a catalog is being made.</summary>
+    public static BotBuild Empty(ItemId frame, FrameDefinition definition) =>
         new(frame, definition.Sockets.Select(s => new SocketFitting(s.Name, null)).ToList());
 
     /// <summary>
-    /// The build with one socket changed. It throws for a socket the build does not have, because a fitting put nowhere would
+    /// The build with one socket changed, to a whole fitting: what a factory puts in was made for it, so a break never carries over
+    /// to the next one in its socket. It throws for a socket the build does not have, because a fitting put nowhere would
     /// be dropped without a word. Whether the fitting may go there is <see cref="Fault"/>'s to say.
     /// </summary>
     public static BotBuild With(this BotBuild build, string socket, FittingId? fitting) =>
         build.Sockets.Any(s => s.Socket == socket)
-            ? build with { Sockets = build.Sockets.Select(s => s.Socket == socket ? s with { Fitting = fitting } : s).ToList() }
+            ? build with { Sockets = build.Sockets.Select(s => s.Socket == socket ? new SocketFitting(socket, fitting) : s).ToList() }
             : throw new ArgumentException($"There is no socket '{socket}' on '{build.Frame}'.", nameof(socket));
+
+    /// <summary>
+    /// The build with the fitting of one more socket broken. It throws where there is none to break: a break put nowhere would send the
+    /// bot home whole.
+    /// </summary>
+    public static BotBuild WithBroken(this BotBuild build, string socket) =>
+        build.Sockets.Any(s => s.Socket == socket && s.Fitting is not null)
+            ? build with { Sockets = build.Sockets.Select(s => s.Socket == socket ? s with { Broken = true } : s).ToList() }
+            : throw new ArgumentException($"There is nothing in a socket '{socket}' of '{build.Frame}' to break.", nameof(socket));
+
+    /// <summary>
+    /// The build with every broken fitting whole, which is what a repair makes of it (drone swarm spec, Decision 7). The same build
+    /// when nothing is broken, so whoever asks for a repair can tell that there is none.
+    /// </summary>
+    public static BotBuild Repaired(this BotBuild build) =>
+        build.IsBroken() ? build with { Sockets = build.Sockets.Select(s => s with { Broken = false }).ToList() } : build;
+
+    /// <summary>Whether anything fitted is broken.</summary>
+    public static bool IsBroken(this BotBuild build) => build.Sockets.Any(s => s.Broken);
+
+    /// <summary>
+    /// The place among <paramref name="to"/>'s sockets of the first broken fitting that is not in <paramref name="from"/>, broken, already,
+    /// or null for none; <paramref name="from"/> is null for a new bot. No factory makes a broken part, so whoever asks for one
+    /// would pay for a whole one and get nothing.
+    /// </summary>
+    internal static int? BreaksAt(BotBuild? from, BotBuild to)
+    {
+        for (var i = 0; i < to.Sockets.Count; i++)
+        {
+            if (to.Sockets[i] is { Broken: true, Fitting: not null } && from?.Sockets.Contains(to.Sockets[i]) != true)
+            {
+                return i;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The build's frame. Throws for one the catalog has lost.</summary>
+    internal static FrameDefinition FrameOf(ContentCatalog catalog, BotBuild build) =>
+        catalog.Item(build.Frame)?.Frame ?? throw new ArgumentException($"There is no frame '{build.Frame}'.", nameof(build));
+
+    /// <summary>
+    /// What is fitted and where, in the frame's order, the empty sockets left out. Throws for a fitting the catalog has lost: skipped,
+    /// it would make a lighter and roomier bot, or one with less to break.
+    /// </summary>
+    internal static IEnumerable<(string Socket, FittingDefinition Fitting, bool Broken)> Fitted(ContentCatalog catalog, BotBuild build)
+    {
+        foreach (var socket in build.Sockets)
+        {
+            if (socket.Fitting is { } id)
+            {
+                yield return (socket.Socket, catalog.Fitting(id) ?? throw new ArgumentException($"There is no fitting '{id}'.", nameof(build)), socket.Broken);
+            }
+        }
+    }
 
     /// <summary>
     /// Why the build may not be made, in the player's words, or null when it may. Only what cannot be fitted is a fault: a
@@ -77,28 +137,29 @@ public static class BotBuilds
         long used = 0;
         for (var i = 0; i < build.Sockets.Count; i++)
         {
-            if (build.Sockets[i].Fitting is not { } id)
+            var fitting = fittings.FirstOrDefault(f => f.Id == build.Sockets[i].Fitting);
+            if (SocketFault(fitting, frame.Sockets[i].Kind, build.Sockets[i]) is { } fault)
             {
-                continue;
+                return fault;
             }
 
-            if (fittings.FirstOrDefault(f => f.Id == id) is not { } fitting)
-            {
-                return $"There is no fitting '{id}'.";
-            }
-
-            if (fitting.Kind != frame.Sockets[i].Kind)
-            {
-                return $"{fitting.Label} does not go in a {Word(frame.Sockets[i].Kind)} socket.";
-            }
-
-            used += fitting.Volume;
+            used += fitting?.Volume ?? 0;
         }
 
         return used > frame.Volume
             ? $"{item.WithArticle(capital: true)} has {ItemQuantity.Kilograms(frame.Volume)} of space, and these fittings take {ItemQuantity.Kilograms(used)}."
             : null;
     }
+
+    /// <summary>
+    /// What is wrong in one socket of a kind, or null: <paramref name="fitting"/> is what <paramref name="held"/> names, null for one that is lost or
+    /// for none. By itself for the save, which says a fault at its own socket and would otherwise state each of these rules a second time.
+    /// </summary>
+    internal static string? SocketFault(FittingDefinition? fitting, SocketKind kind, SocketFitting held) =>
+        held.Fitting is not { } id ? held.Broken ? $"There is nothing in the {Word(kind)} socket to be broken." : null
+        : fitting is null ? $"There is no fitting '{id}'."
+        : fitting.Kind != kind ? $"{fitting.Label} does not go in a {Word(kind)} socket."
+        : null;
 
     private static string Word(SocketKind kind) => kind switch
     {

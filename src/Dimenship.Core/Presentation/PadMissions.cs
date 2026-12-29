@@ -13,7 +13,7 @@ namespace Dimenship.Core.Presentation;
 /// and a filter written in each view is written differently in each: the pad card, the pad's
 /// controls and the demo director would disagree about whether a called-back launch is still
 /// "the mission". It lives here once. A cancelled mission counts as finished beside a delivered
-/// one, because to the pad both mean the craft is home and the pad is free to launch again.
+/// one, and a lost one, whose craft came home empty, because to the pad each means the craft is home and the pad is free to launch again.
 /// </para>
 /// </summary>
 public sealed record PadMissions(MissionState? UnderWay, MissionState? LastFinished)
@@ -38,7 +38,7 @@ public sealed record PadMissions(MissionState? UnderWay, MissionState? LastFinis
             {
                 underWay = mission;
             }
-            else if (mission.Phase is MissionPhase.Delivered or MissionPhase.Cancelled)
+            else
             {
                 lastFinished = mission;
             }

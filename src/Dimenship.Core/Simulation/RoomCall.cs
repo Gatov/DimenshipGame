@@ -22,12 +22,12 @@ internal enum CallRefusal
     /// <summary><c>load what job needs</c> for a product made from several things, which names none of them.</summary>
     SourceNotNamed,
 
-    /// <summary>There is a job, and storage, the room or its line cannot take one batch of it now.</summary>
+    /// <summary>There is a job, and storage, the room or its line cannot take the first run of it now.</summary>
     CannotCall,
 }
 
 /// <summary>
-/// What a room's program came to: the product, the recipe and the batches to call, the ordered job when it is
+/// What a room's program came to: the product, the recipe and the lots to call for, the ordered job when it is
 /// one, and why nothing is called when nothing is.
 /// <para>
 /// <paramref name="Product"/> is null when no job was chosen, and <paramref name="Recipe"/> while the source is
@@ -36,12 +36,12 @@ internal enum CallRefusal
 /// <see cref="Made"/> has the one that is loaded for as well, which stands until then.
 /// <paramref name="Unmet"/> is what one load from each source the load lines looked for would take, in the order
 /// they looked, when none was found: any one would do. <paramref name="Missing"/> is the first input storage is
-/// short of, and by how much, for what is asked of the others: one batch of queued work, or all of a job the
+/// short of, and by how much, for what is asked of the others: the first run of queued work, or all of a job the
 /// program chose. Null when nothing is short.
 /// </para>
 /// </summary>
 internal sealed record RoomDecision(
-    ItemId? Product, SchematicDefinition? Recipe, int Batches, TaskInstance? Ordered,
+    ItemId? Product, SchematicDefinition? Recipe, int Lots, TaskInstance? Ordered,
     IReadOnlyList<ProgramTask> Standing, IReadOnlyList<ItemAmount> Unmet, CallRefusal Refusal,
     ItemAmount? Missing = null)
 {
@@ -96,17 +96,17 @@ internal sealed class CallTally
     public void Call(FacilityInstance room, RoomDecision decision)
     {
         _decided[room.Id] = decision;
-        if (decision is { Batches: > 0 and var batches, Recipe: { } recipe })
+        if (decision is { Lots: > 0 and var lots, Recipe: { } recipe })
         {
             foreach (var input in recipe.Inputs)
             {
-                Send(room.LocalStorage, input.Item, (long)batches * input.Quantity);
+                Send(room.LocalStorage, input.Item, (long)lots * input.Quantity);
             }
 
             // It comes out of the hangar and not out of the hold, so it takes nothing another room could be handed.
             if (decision.Ordered is { } ordered && JobRecipe.Bot(ordered.Job) is { } bot)
             {
-                Bind(room.LocalStorage, bot, batches * Units.MilliPerUnit);
+                Bind(room.LocalStorage, bot, lots * Units.MilliPerUnit);
             }
         }
     }
@@ -135,11 +135,11 @@ internal sealed class CallTally
 /// take the same answers, so the room a player reads while paused is the one the next tick runs.
 /// <para>
 /// Nothing about priority, amount or source is decided here: each is a line of the program, which is the point
-/// of the design. What is here is the kernel's own two limits, which no line can lift: whole batches storage
-/// can pay for, and never more than fit.
+/// of the design. What is here is the kernel's own two limits, which no line can lift: never a run shorter than
+/// was asked for (<see cref="RunShape.Load"/>), and never more than fit.
 /// </para>
 /// </summary>
-internal sealed class RoomCall(ContentCatalog catalog, WorldState state, StorageMath storages, EngineOrderWorld orders, Needs needs, Bookings bookings)
+internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Resolver resolve, StorageMath storages, EngineOrderWorld orders, Needs needs, Bookings bookings)
 {
     /// <summary>
     /// What <paramref name="room"/> would call now. <paramref name="firstOrdered"/> is the first unfinished job
@@ -160,9 +160,8 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
         if (readings.Load is not { } loading)
         {
             var sources = end.Unmet
-                .Select(u => (u.Batches, Input: InputOf(RecipeTaking(job, u.Item), u.Item)))
-                .Where(u => u.Input is not null)
-                .Select(u => new ItemAmount(u.Input!.Value.Item, u.Batches * u.Input.Value.Quantity))
+                .Select(u => Covering(job, u.Item, u.Runs))
+                .OfType<ItemAmount>()
                 .ToList();
             return sources.Count == 0
                 ? Refuse(CallRefusal.NoLoadRule)
@@ -188,15 +187,17 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             return Refuse(CallRefusal.Locked);
         }
 
-        var batches = (long)job.Wanted(recipe);
+        var shape = ShapeOf(room, recipe);
+        var asked = job.Wanted(recipe, shape);
+        var covered = (long)asked;
         foreach (var input in recipe.Inputs)
         {
-            batches = Math.Min(batches, Math.Max(0, readings.Stock(input.Item)) / input.Quantity);
+            covered = Math.Min(covered, Math.Max(0, readings.Stock(input.Item)) / input.Quantity);
         }
 
         var reached = orders.FastestLine(state.Vessel.Hold, room.LocalStorage) is not null;
         var called = reached
-            ? RoomFit.MostThatFit(storages, room, recipe, (int)batches, tally.BoundFor(room.LocalStorage),
+            ? RoomFit.MostThatFit(storages, room, recipe, shape, shape.Load(asked, covered), tally.BoundFor(room.LocalStorage),
                 job.Ordered is { } ordered ? JobRecipe.Bot(ordered.Job) : null)
             : 0;
         return called == 0
@@ -211,12 +212,13 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
         // A room no built line reaches, which content gives no planned room, lacks all of its first input: none can arrive.
         ItemAmount? FirstShort(SchematicDefinition made)
         {
+            var firstRun = shape.NextRun(asked);
             foreach (var input in made.Inputs)
             {
                 var free = reached ? readings.Stock(input.Item) : 0;
-                if (free < input.Quantity)
+                if (free < firstRun * input.Quantity)
                 {
-                    return input with { Quantity = (job.Ordered is null ? job.Wanted(made) : 1L) * input.Quantity - free };
+                    return input with { Quantity = (job.Ordered is null ? asked : firstRun) * input.Quantity - free };
                 }
             }
 
@@ -303,12 +305,9 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
     private sealed record Chosen(
         ItemId Product, JobSize Size, long Need, TaskInstance? Ordered, SchematicDefinition? Recipe, FacilityInstance Room)
     {
-        /// <summary>The runs its line asks for, by one of the recipes that make it.</summary>
-        public int Wanted(SchematicDefinition made) => Size.Kind == SizeKind.UpToNeed
-            ? (int)Math.Min(Size.Batches, IntMath.CeilDiv(Need, made.Output.Quantity))
-            : Ordered is { } ordered
-                ? Size.OfOrdered(RoomList.RunsLeft(ordered))
-                : Size.Batches;
+        /// <summary>The lots its line asks for, by one of the recipes that make it on this machine.</summary>
+        public int Wanted(SchematicDefinition made, RunShape shape) =>
+            Size.Lots(made, shape, Need, Ordered is { } ordered ? RoomList.LotsLeft(ordered) : null);
     }
 
     /// <summary>
@@ -356,6 +355,18 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
         job.Ordered is not null
             ? InputOf(job.Recipe, item) is null ? null : job.Recipe
             : RecipesFor(job.Room, job.Product).FirstOrDefault(r => InputOf(r, item) is not null);
+
+    /// <summary>
+    /// What <c>storage has item for n runs</c> asks for: what so many full runs of the job take, or all of the job when it is
+    /// smaller (Decision 6). Asked for whole runs whatever the job, a need of 10 kg would not be met from a stock that makes
+    /// 50. Null when no recipe for the job takes the item.
+    /// </summary>
+    private ItemAmount? Covering(Chosen job, ItemId item, int runs) =>
+        RecipeTaking(job, item) is { } made && ShapeOf(job.Room, made) is var shape && InputOf(made, item) is { } input
+            ? input with { Quantity = Math.Min((long)runs * shape.FullRun, job.Wanted(made, shape)) * input.Quantity }
+            : null;
+
+    private RunShape ShapeOf(FacilityInstance room, SchematicDefinition recipe) => resolve.Run(room).Of(recipe);
 
     private static ItemAmount? InputOf(SchematicDefinition? recipe, ItemId item)
     {
@@ -412,7 +423,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
                     Job = call.Choose(room, action, this);
                     if (Job is { Ordered: null, Recipe: { } recipe })
                     {
-                        Keep(new ProgramTask(recipe.Id, Job.Wanted(recipe)));
+                        Keep(new ProgramTask(recipe.Id, Job.Wanted(recipe, call.ShapeOf(room, recipe))));
                     }
 
                     break;
@@ -449,7 +460,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             Fact.HasNoJob => room.Batch is null && room.PendingScrap == 0 && Job is null,
             Fact.HasOrderedWork => ordered is not null,
             Fact.JobNeedsMaterial => Job is not null,
-            Fact.JobLacksMaterial => OfJob is { RunsCovered: 0 },
+            Fact.JobLacksMaterial => OfJob is { } job && job.LotsCovered < call.ShapeOf(room, job.Recipe).NextRun(job.Lots),
             Fact.JobIsOrderedWork => Job?.Ordered is not null,
             Fact.CarriesCargo => call.CarriesCargo(room),
             _ => throw new ArgumentOutOfRangeException(nameof(fact), fact, "A fact no room answers."),
@@ -495,9 +506,11 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
 
         public int CargoPercentFull => 0;
 
-        public bool? StockCovers(ItemId item, int batches) =>
+        public int ArmourPercent => 0;
+
+        public bool? StockCovers(ItemId item, int runs) =>
             Job is not { } job ? null
-            : InputOf(call.RecipeTaking(job, item), item) is { } input && Stock(item) >= batches * input.Quantity;
+            : call.Covering(job, item, runs) is { } takes && Stock(item) >= takes.Quantity;
     }
 
     private long StillToMake(ItemId item, ExecutorId asking, CallTally tally, Handout handout) =>

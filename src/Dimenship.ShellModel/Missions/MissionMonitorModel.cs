@@ -80,7 +80,7 @@ public sealed class MissionMonitorModel : IParked
     public static ParkedLifetime Lifetime => ParkedLifetime.World;
 
     private readonly IReadOnlyList<ExecutorId> _pads;
-    private readonly Dictionary<ExecutorId, PadReading> _readings = new();
+    private readonly Dictionary<ExecutorId, PadMissions> _readings = new();
     private readonly HashSet<MissionId> _knownUnderWay = new();
     private readonly HashSet<MissionId> _seen = new();
     private readonly Dictionary<MissionId, long> _unloadingAt = new();
@@ -109,22 +109,22 @@ public sealed class MissionMonitorModel : IParked
 
     /// <summary>
     /// What a landed field trip says about itself (mining bot programs spec, Decision 6): the run's report, one line a
-    /// note in the report's order (<see cref="RunNote.Text"/>), such as <c>HM-K8 AND HM-B3 SPLIT ROCK 3: 350 KG
+    /// note in the report's order (<see cref="RunNoteText.Of"/>), such as <c>HM-K8 AND HM-B3 SPLIT ROCK 3: 350 KG
     /// EACH</c>. Empty until the craft is home and unloaded, because the lines explain a trip the player has watched end,
     /// and a line read while the bots still fly would answer a question nobody has asked yet; empty for a trip with no
-    /// run. The notes need no catalog: a field's rocks are weighed, and the bots' names are
+    /// run. A trip that lost its crew has one all the same, which is where the player reads who fell to what. The notes need no catalog: a field's rocks are weighed, and the bots' names are
     /// <paramref name="snapshot"/>'s, which is the vessel as it is now, for a replay too.
     /// </summary>
     public static IReadOnlyList<string> ReportOf(MissionState mission, WorldSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(mission);
-        if (mission.Phase != MissionPhase.Delivered || mission.Run is not { } run)
+        if (!MissionPhases.IsHome(mission.Phase) || mission.Run is not { } run)
         {
             return Array.Empty<string>();
         }
 
         var crew = CrewNames.Of(mission, snapshot);
-        return run.Report.Select(note => RunNote.Text(note, crew)).ToList();
+        return run.Report.Select(note => RunNoteText.Of(note, crew)).ToList();
     }
 
     /// <summary>
@@ -144,7 +144,7 @@ public sealed class MissionMonitorModel : IParked
     /// <summary>
     /// A landed trip's length beside the last trip's with as many bots to the same site (demo teaches the miners spec,
     /// Decision 4): <c>HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37</c>. Null until the craft is home, for a trip with no
-    /// field run, and when no such trip came before it.
+    /// field run, for one that lost its crew, whose length is not one to beat, and when no such trip came before it.
     /// <para>
     /// It says both numbers and passes no verdict: two trips fly two fields, so a better program can still meet a worse
     /// one, and a line that called it slower would blame the player's edit for the rocks. The same number of bots, since
@@ -307,7 +307,7 @@ public sealed class MissionMonitorModel : IParked
     /// </summary>
     public void PickLane(int lane)
     {
-        if (Lanes is { } lanes && lane >= 0 && lane < lanes.Bots.Count)
+        if (Lanes is { } lanes && lane >= 0 && lane < lanes.All.Count)
         {
             PickedLane = lane;
             AskedACrewWhy |= Simulation is null && lanes.Bots.Count >= 2;
@@ -393,11 +393,11 @@ public sealed class MissionMonitorModel : IParked
 
     /// <summary>
     /// The reasons of a flown trip, traced from the crew the mission kept: its bots' builds and programs as they left
-    /// (<see cref="SimulatedTrip.AsFlown"/>), on the field it found. None for a trip that offers no field, the corridor's
-    /// among them, which runs no program.
+    /// (<see cref="SimulatedTrip.AsFlown"/>), on the field it found. None for a trip that found none, the corridor's among them, which runs no
+    /// program. Asked of the field found and not of the fields on offer, or a fight, which nobody may simulate, would have no reasons.
     /// </summary>
     private static ReplayReasons? ReasonsOf(MissionState mission, ReplayLanes? lanes, WorldSnapshot snapshot, ContentCatalog catalog) =>
-        lanes is not null && mission.Run is { } run && PastFields.Of(mission.Id, snapshot, catalog) is { } field
+        lanes is not null && mission.Run is { } run && PastFields.FoundBy(mission, snapshot, catalog) is { } field
             ? ReplayReasons.Of(lanes, run, field.Site, field.Dock, SimulatedTrip.Members(SimulatedTrip.AsFlown(field)), catalog, field.Seed)
             : null;
 
@@ -454,7 +454,7 @@ public sealed class MissionMonitorModel : IParked
                 if (_readings.TryGetValue(pad, out var reading) && Exists(pad, reading))
                 {
                     var key = new FeedKey(pad);
-                    feeds.Add(new MonitorFeed(key, reading.UnderWay ?? reading.Finished, AttentionOf(key, reading)));
+                    feeds.Add(new MonitorFeed(key, reading.UnderWay ?? reading.LastFinished, AttentionOf(key, reading)));
                 }
             }
 
@@ -484,11 +484,11 @@ public sealed class MissionMonitorModel : IParked
         var launched = new List<(FeedKey Key, MissionId Id)>();
         foreach (var pad in ready)
         {
-            var reading = Read(snapshot, pad);
+            var reading = PadMissions.For(snapshot, pad);
             _readings[pad] = reading;
 
             // A mission already finished when the monitor first looks is old news, not news.
-            if (first && reading.Finished is { } finished)
+            if (first && reading.LastFinished is { } finished)
             {
                 _seen.Add(finished.Id);
             }
@@ -624,7 +624,7 @@ public sealed class MissionMonitorModel : IParked
             _unwatched.Remove(underWay.Id);
         }
 
-        if (reading.Finished is { } finished)
+        if (reading.LastFinished is { } finished)
         {
             _seen.Add(finished.Id);
         }
@@ -637,14 +637,14 @@ public sealed class MissionMonitorModel : IParked
     /// is featured with a finished mission to show: the landing stays on the main space until the
     /// player moves away from it.
     /// </summary>
-    private bool Exists(ExecutorId pad, PadReading reading)
+    private bool Exists(ExecutorId pad, PadMissions reading)
     {
         if (reading.UnderWay is not null)
         {
             return true;
         }
 
-        if (reading.Finished is not { } finished)
+        if (reading.LastFinished is not { } finished)
         {
             return false;
         }
@@ -652,7 +652,7 @@ public sealed class MissionMonitorModel : IParked
         return !_seen.Contains(finished.Id) || Featured == new FeedKey(pad);
     }
 
-    private FeedAttention AttentionOf(FeedKey key, PadReading reading)
+    private FeedAttention AttentionOf(FeedKey key, PadMissions reading)
     {
         if (key == OnScreen)
         {
@@ -666,7 +666,7 @@ public sealed class MissionMonitorModel : IParked
                 : FeedAttention.None;
         }
 
-        if (reading.Finished is { } finished && !_seen.Contains(finished.Id))
+        if (reading.LastFinished is { } finished && !_seen.Contains(finished.Id))
         {
             return finished.Phase == MissionPhase.Lost ? FeedAttention.Trouble : FeedAttention.News;
         }
@@ -704,44 +704,6 @@ public sealed class MissionMonitorModel : IParked
             _waiting.Remove(id);
         }
     }
-
-    /// <summary>
-    /// A pad's mission under way and the one it finished last. <see cref="PadMissions"/> is the
-    /// one filter for both; a lost craft is the only finish it does not list, so a later one
-    /// counts as the finished mission here and the pad's card can say Trouble. The kernel declares
-    /// <see cref="MissionPhase.Lost"/> and nothing yet reaches it.
-    /// </summary>
-    private static PadReading Read(WorldSnapshot snapshot, ExecutorId pad)
-    {
-        var missions = PadMissions.For(snapshot, pad);
-        var finished = missions.LastFinished;
-        var finishedAt = finished is null ? -1 : IndexOf(snapshot, finished);
-        for (var i = snapshot.Missions.Count - 1; i > finishedAt; i--)
-        {
-            if (snapshot.Missions[i].Dock == pad && snapshot.Missions[i].Phase == MissionPhase.Lost)
-            {
-                finished = snapshot.Missions[i];
-                break;
-            }
-        }
-
-        return new PadReading(missions.UnderWay, finished);
-    }
-
-    private static int IndexOf(WorldSnapshot snapshot, MissionState mission)
-    {
-        for (var i = 0; i < snapshot.Missions.Count; i++)
-        {
-            if (snapshot.Missions[i].Id == mission.Id)
-            {
-                return i;
-            }
-        }
-
-        return -1;
-    }
-
-    private sealed record PadReading(MissionState? UnderWay, MissionState? Finished);
 }
 
 /// <summary>

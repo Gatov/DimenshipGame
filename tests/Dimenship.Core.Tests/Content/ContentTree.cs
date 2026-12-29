@@ -71,6 +71,7 @@ internal static class ContentTree
     public const string Targets = "catalog/targets.json";
     public const string Fittings = "catalog/fittings.json";
     public const string Purposes = "catalog/purposes.json";
+    public const string Computers = "catalog/computers.json";
     public const string Scenario = "scenarios/vessel.json";
 
     /// <summary>The tree's second item whole, for a test that declares another after it.</summary>
@@ -81,7 +82,7 @@ internal static class ContentTree
     /// bots need two letters.
     /// </summary>
     public static string Frame(char letter = 'A') =>
-        $"\"frame\": {{ \"letter\": \"{letter}\", \"volume\": 1000, \"mass\": 1000, \"power\": 0, \"cost\": [], \"work\": 1, \"energy\": 0, " +
+        $"\"frame\": {{ \"letter\": \"{letter}\", \"volume\": 1000, \"mass\": 1000, \"power\": 0, \"cost\": [], \"energy\": 1, " +
         "\"sockets\": [ { \"name\": \"tool\", \"kind\": \"tool\" } ] }";
 
     /// <summary>
@@ -109,7 +110,7 @@ internal static class ContentTree
         .Write(Fittings, """
             { "fittings": [
                 { "id": "drill", "label": "Drill", "kind": "tool", "volume": 100, "mass": 100, "power": 0, "cost": [],
-                  "work": 1, "energy": 0, "tool": { "purpose": "mining", "cutsPerTick": 250 } }
+                  "energy": 1, "tool": { "purpose": "mining", "cutsPerTick": 250 } }
             ] }
             """)
         .Write(Purposes, """
@@ -119,6 +120,77 @@ internal static class ContentTree
             ] }
             """);
 
+    /// <summary>
+    /// A strata file of one site with a swarm and no rocks, worked by <see cref="WithFighters"/>'s bots: three to five drones
+    /// round a ship 250 m out, which guard a ring of 120 m.
+    /// </summary>
+    public const string SwarmSite = """
+        { "strata": [ {
+            "id": "wreck", "label": "Wreck", "kind": "scavenging",
+            "purpose": "combat",
+            "yields": [ { "item": "ore", "quantity": 0 } ],
+            "transitTicks": 5,
+            "field": { "unloadTicks": 2, "workLimit": 600,
+                       "swarm": { "kind": "enemy", "program": "guard", "distance": 250000, "ring": 120000, "fewest": 3, "most": 5,
+                                  "near": 20000, "far": 40000, "sprintTicks": 3, "scrapKind": "scrap", "loadsPerTick": 100000,
+                                  "drone": { "acceleration": 8000, "strength": 1000000, "scrap": 200000, "weapon": { "bestRange": 40000, "farRange": 80000, "damage": 1, "fireTicks": 4, "turnSpeed": 200000 } } } },
+            "botLimit": 2, "energyCost": 0, "hazardPermille": 0 } ] }
+        """;
+
+    /// <summary>
+    /// <see cref="WithMiners"/> with a purpose for fighting beside the mining one: the kinds <c>enemy</c> and <c>scrap</c>, a gun
+    /// that is a digger's tool, a plate of armour, and the two programs the spec writes out: the swarm's, Guard, and a fighter's.
+    /// </summary>
+    public static MemoryContentFileSystem WithFighters() => WithMiners()
+        .Edit(Targets, "\"targetKinds\": [", "\"targetKinds\": [ { \"id\": \"enemy\", \"label\": \"Enemy\", \"properties\": [ { \"id\": \"strength\", \"label\": \"strength\", \"type\": \"number\", \"unit\": \"count\" } ] }, "
+            + "{ \"id\": \"scrap\", \"label\": \"Scrap\", \"properties\": [ { \"id\": \"load\", \"label\": \"load\", \"type\": \"number\", \"unit\": \"kg\" } ] },")
+        .Edit(Fittings, "\"fittings\": [", """
+            "fittings": [
+                { "id": "gun", "label": "Gun", "kind": "tool", "volume": 100, "mass": 100, "power": 0, "cost": [],
+                  "energy": 1, "strength": 1000000, "tool": { "purpose": "combat", "cutsPerTick": 0, "weapon": { "bestRange": 60000, "farRange": 120000, "damage": 1, "fireTicks": 4, "turnSpeed": 200000 } } },
+                { "id": "plate", "label": "Plate", "kind": "defense", "volume": 100, "mass": 100, "power": 0, "cost": [],
+                  "energy": 1, "strength": 1000000 },
+            """)
+        .Edit(Purposes, "\"purposes\": [", """
+            "purposes": [
+                { "id": "combat", "label": "Fighting", "letter": "F", "targets": [ "enemy", "scrap" ],
+                  "basicSets": [ { "frame": "digger", "fittings": [ { "socket": "tool", "fitting": "gun" } ] } ] },
+            """)
+        .Edit(Programs, "\"programs\": [", """
+            "swarmPrograms": [
+                { "id": "guard", "label": "Guard", "for": "combat", "rules": [
+                  { "name": "Guard", "body": [
+                    { "if": "no_target", "then": [ { "target": "enemy", "stages": [
+                        { "sort": "strength", "order": "low" }, { "sort": "distance", "order": "low" } ] } ] } ] },
+                  { "name": "Home", "body": [
+                    { "if": "no_target", "then": [ { "return": "craft" } ] } ] } ] } ],
+              "programs": [
+                { "id": "fighter", "label": "Fighter", "for": "combat", "rules": [
+                  { "name": "Go home", "body": [
+                    { "if": "armour", "compare": "<", "percent": 30, "then": [ { "return": "craft" }, { "exit": "here" } ] },
+                    { "if": "cannot_fire", "then": [ { "return": "craft" }, { "exit": "here" } ] } ] },
+                  { "name": "Fight", "body": [
+                    { "if": "no_target", "then": [ { "target": "enemy", "stages": [ { "sort": "distance", "order": "low" } ] } ] } ] },
+                  { "name": "Gather", "body": [
+                    { "if": "no_target", "then": [ { "target": "scrap", "stages": [ { "sort": "distance", "order": "low" } ] } ] },
+                    { "if": "cargo_fill", "compare": ">=", "percent": 100, "then": [ { "return": "craft" } ] } ] } ] },
+            """);
+
+    /// <summary>
+    /// <paramref name="tree"/> with its collector made a dock whose craft is <paramref name="craft"/>, the JSON fields of one. The
+    /// lines a dock may not keep go with it: it has no run and is never working.
+    /// </summary>
+    public static MemoryContentFileSystem WithDock(MemoryContentFileSystem tree, string craft) => tree
+        .Edit(Facilities, "\"type\": \"extractor\",\n      \"runTicks\": 16,\n      \"runEnergy\": 200,", $"\"type\": \"mission_dock\", {craft},")
+        .Edit(Facilities, "\"coresWorking\": 40,", "\"coresWorking\": 0,");
+
+    /// <summary>The tree with one computer, <c>thinker</c>, that no scenario names. Every figure differs, so none can stand in for another.</summary>
+    public static MemoryContentFileSystem WithComputer() => Valid().Write(Computers, """
+        { "computers": [
+            { "id": "thinker", "label": "Thinker", "capacity": 8000, "powerDraw": 250, "powerPerCore": 30,
+              "perProgramStep": 40, "simulation": 3000, "research": 2000 } ] }
+        """);
+
     public static MemoryContentFileSystem Valid() =>
         new MemoryContentFileSystem()
             .Write(Manifest, """
@@ -127,7 +199,7 @@ internal static class ContentTree
                   "catalog": [
                     "items.json", "schematics.json", "facilities.json", "transports.json",
                     "storages.json", "sinks.json", "reactors.json", "programs.json", "strata.json",
-                    "targets.json", "fittings.json", "purposes.json"
+                    "targets.json", "fittings.json", "purposes.json", "computers.json"
                   ],
                   "scenarios": [ "vessel.json" ]
                 }
@@ -147,8 +219,7 @@ internal static class ContentTree
                       "id": "smelt",
                       "output": { "item": "alloy", "quantity": 100 },
                       "inputs": [ { "item": "ore", "quantity": 400 } ],
-                      "effortPerRun": 1600,
-                      "energyPerRun": 200,
+                      "energy": 200,
                       "requiredFacilityType": "matter_reactor"
                     }
                   ]
@@ -161,10 +232,13 @@ internal static class ContentTree
                       "id": "refinery",
                       "label": "Refinery",
                       "type": "matter_reactor",
-                      "workRatePerTick": 100,
+                      "runTicks": 16,
+                      "runEnergy": 200,
                       "standingPowerDraw": 150,
                       "switchOverTicks": 30,
                       "bufferPermille": 25,
+                      "coresStanding": 100,
+                      "coresWorking": 400,
                       "commandable": true,
                       "constructionUnit": null,
                       "purpose": "Test facility."
@@ -173,10 +247,13 @@ internal static class ContentTree
                       "id": "collector",
                       "label": "Passive Collector",
                       "type": "extractor",
-                      "workRatePerTick": 100,
+                      "runTicks": 16,
+                      "runEnergy": 200,
                       "standingPowerDraw": 150,
                       "switchOverTicks": 30,
                       "bufferPermille": 25,
+                      "coresStanding": 10,
+                      "coresWorking": 40,
                       "commandable": false,
                       "constructionUnit": null,
                       "purpose": "Test facility."
@@ -212,7 +289,7 @@ internal static class ContentTree
                   "programs": [
                     { "id": "basic", "label": "Basic", "for": "factory", "rules": [
                       { "name": "Choose a job", "body": [
-                        { "if": "no_job", "then": [ { "job": "ordered_work", "size": "batches", "batches": 1 } ] } ] },
+                        { "if": "no_job", "then": [ { "job": "ordered_work", "size": "exactly", "fullRuns": 1 } ] } ] },
                       { "name": "Load for it", "body": [
                         { "if": "job_needs_material", "then": [ { "load": "job_needs" } ] } ] } ] },
                     { "id": "full_load", "label": "Full Load", "for": "factory", "rules": [
@@ -223,7 +300,7 @@ internal static class ContentTree
                     { "id": "basic_reactor", "label": "Basic Reactor", "for": "matter_reactor", "rules": [
                       { "name": "Choose a job", "body": [
                         { "if": "no_job", "then": [
-                          { "if": "ordered_work", "then": [ { "job": "ordered_work", "size": "batches", "batches": 10 } ] } ] } ] },
+                          { "if": "ordered_work", "then": [ { "job": "ordered_work", "size": "exactly", "fullRuns": 10 } ] } ] } ] },
                       { "name": "Load for it", "body": [
                         { "if": "job_needs_material", "then": [ { "load": "job_needs" } ] } ] } ] },
                     { "id": "empty", "label": "Empty", "for": "mission_dock", "rules": [] }
@@ -237,6 +314,7 @@ internal static class ContentTree
                 """)
             .Write(Fittings, """{ "fittings": [] }""")
             .Write(Purposes, """{ "purposes": [] }""")
+            .Write(Computers, """{ "computers": [] }""")
             .Write(Scenario, """
                 {
                   "id": "vessel",

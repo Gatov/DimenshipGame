@@ -3,6 +3,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Missions;
 using Dimenship.ShellModel.Programs;
@@ -471,12 +472,15 @@ public sealed class SimulationComposer : ILaunchSetup
     private string? LackOf(BotState bot)
     {
         var reading = BotReading.Of(_catalog, bot.Build);
-        var lack = reading.Lack(atField: Site.Field is not null);
+        var lack = SiteWork.LackAt(Site, reading);
         return lack == BotLack.None ? null : BotLackText.Of(lack, reading);
     }
 
     private HangarBot Row(BotState bot) => new(
-        bot.Id, bot.Name, bot.Kind, bot.Program, BayOf(bot.Id) is not null, LackOf(bot), Refused: false, Where: BotPlace.Of(bot, _snapshot));
+        bot.Id, bot.Name, bot.Kind, bot.Program, BayOf(bot.Id) is not null, LackOf(bot), Refused: false, Where: BotPlace.Of(bot, _snapshot))
+    {
+        Tool = BotArt.ToolOf(_catalog, bot.Build),
+    };
 
     /// <summary>The copies in the bays, in bay order, each as its bot is fitted now and on the program it flies now.</summary>
     private IReadOnlyList<CopyCrew> Copies()
@@ -494,13 +498,11 @@ public sealed class SimulationComposer : ILaunchSetup
     }
 
     /// <summary>
-    /// What decides a flight, as text: the field, and each copy's bay, bot, build and program, by its id and line by
-    /// line. A program is keyed by what it says and never by its object, which a snapshot makes anew; and by its id
-    /// too, because a trip names the programs it flew, and two that read alike are still two to give.
+    /// What decides a flight, as text: the field, and each copy by its bot, its program's id and
+    /// <see cref="TripSamples.KeyOf"/>. The id is in it beside what the program says, because a trip names the programs it flew, and two
+    /// that read alike are still two to give.
     /// </summary>
     private string KeyOf(IReadOnlyList<CopyCrew> crew) => string.Join('\n', crew
-        .Select(c =>
-            $"{c.Bay} {c.Bot} {c.Program.Id} {c.Build.Frame} {string.Join(' ', c.Build.Sockets.Select(s => $"{s.Socket}={s.Fitting}"))}\n"
-            + string.Join('\n', RuleText.Lines(c.Program, _catalog).Select(l => l.Text)))
+        .Zip(SimulatedTrip.Members(crew), (c, member) => $"{c.Bot} {c.Program.Id} {TripSamples.KeyOf(member, _catalog)}")
         .Prepend($"{Field.Trip.Id} {Field.Seed} {Site.Id} {Field.Trip.Dock}"));
 }

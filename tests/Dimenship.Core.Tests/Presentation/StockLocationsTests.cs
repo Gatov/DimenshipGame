@@ -29,9 +29,9 @@ public class StockLocationsTests
             .Transport(Line, Hold, Buffer, throughputPerTick: 10, lengthTicks: 4)
             .Transfer(Ore, 30, Hold, Buffer, Line)
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
-                effort: 300, inputs: new ItemAmount(Ore, 10))
+                inputs: new ItemAmount(Ore, 10))
             // Not a room: its standing order runs from the hold, which is the run this projection reads.
-            .Producer(Reactor, FacilityType.MatterReactor, Smelt, commandable: false)
+            .Producer(Reactor, FacilityType.MatterReactor, Smelt, runTicks: 3, commandable: false)
             .Engine();
 
     [Test]

@@ -22,8 +22,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   programming view is `"doctrine"` although it is titled Programs. (`"processes"` was the Operations view, gone since
   `2026-12-22-facility-queues-design.md`; a layout that names it opens the base graph.)
   Renaming either would silently reset every player's layout to gain nothing.
-- Focus views are ordered by **title** for the `Ctrl+1..9` accelerators, so retitling a view moves
-  its shortcut.
+- Focus views are ordered by **title** (`PanelRegistry.OfKind`) for the `Ctrl+1..9` accelerators, so retitling a view
+  moves its shortcut.
 - All commands route through `ShellActions`; accelerators and buttons never bind handlers directly.
   Every handler is a required init-only property, built once in `ShellRoot.WireActions`, so one
   left unwired is a compile error rather than a button that does nothing; `ShellContext.PlanOrder`
@@ -44,7 +44,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - **Settings are the second `user://` file**, `user://settings.json`, and follow the layout file's
   conventions exactly: `SettingsState` / `SettingsSerializer` in `Dimenship.Shell` (engine-free and
   unit-tested), `SettingsStore` in the Godot layer, degraded input producing warnings rather than an
-  exception, and a bad file quarantined to `.bad` rather than deleted. Every DTO field there is
+  exception, and a bad file quarantined to `.bad` rather than deleted. Both stores read, put aside and write
+  through `UserFile`, so a third file needs no conventions of its own. Every DTO field there is
   nullable, unlike the layout's — a missing volume must be reported, not deserialize to silence.
   `GraphicsSettings.ReduceMotion` turns decorative motion off (the campaign intro opens whole;
   the demo's glass ignores it, because a presenter shows that motion on purpose);
@@ -55,6 +56,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - `SettingsOverlay` is a `Control` over the running scene, never a `Window`: the frost shader
   samples `SCREEN_UV`, and a second viewport would sample nothing. It carries its own theme, so it
   never depends on the scene it opens over having one. Its Gameplay tab is a deliberate, labelled stub.
+  **An overlay that fills the window from its own `_Ready` sets anchors and offsets both** (`SetAnchorsAndOffsetsPreset`): it is in the tree
+  by then, and `SetAnchorsPreset` alone keeps its empty rect, so its scrim covers nothing and stops no click.
 - **The audio buses are `Master`, `Music` and `SFX`; only Music has a source.**
   `default_bus_layout.tres` and `AudioBuses` give the Sound settings somewhere real to land.
   `MusicPlayer` is a Godot **autoload** — the only one in the project — looping
@@ -171,21 +174,27 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   what is selected. A new row is a line in the model with a test in `InspectorModelTests`; a new control goes in a section.
   Rows are reused by position, so nothing in one can be pressed. The graph's card does not read this model: it shows a few of
   the same projections as icons, and both take their words from `StandingWords`.
-- **The computer's panel is `ComputingSection`, of the subject `Computing`, and has no rows**
-  (`docs/superpowers/specs/2026-12-26-central-computing-card-design.md`, Decisions 5 to 7): two tiles, a sentence and
-  a box a service, all from `InspectorView.Computing`. **A service's state is the report's on every refresh, and its
+- **The computer's panel is `ComputingSection`, of the subject `Computing`**
+  (`docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md`, Decision 9): two tiles, the chart, where the micro-cores go
+  (rows of the inspector's model), a sentence and a box a service, all from `InspectorView.Computing`. **A service's state is the report's on every refresh, and its
   button is wired in the change that gives it a press**: while `ComputingService.CanPress` is false, or the box has no
   handler, it is disabled with `Tip` as its tooltip (`Not installed yet.`, or a hold's reason such as
-  `Fly a trip to a rock field first.`) and out of the Tab order. SIMULATE is `ShellActions.SimulationRequested` of the report's `Field`, the latest;
-  RESEARCH has no handler. The graph's `ComputingCard` reads the report again on each snapshot for the service's line.
-- **A simulation is opened by `ShellActions.SimulationRequested` and sends no command**
+  `Fly a trip to a rock field first.`) and out of the Tab order. SIMULATE is `ShellActions.SimulationRequested` of the report's `Field`, the latest, and
+  while one is open the same button is CLOSE SIMULATION, `ShellActions.SimulationClosed`; RESEARCH has no handler.
+- **A simulation is opened by `ShellActions.SimulationRequested`**
   (`docs/superpowers/specs/2026-12-27-trip-simulation-and-analysis-design.md`, Decisions 7, 11 and 12): null opens the
   setup as the player left it (a simulation's CHANGE CREW), a trip's id opens it on that trip's field, filled as flown
   (a trip's SIMULATE, and the computer's, which names the latest). `ShellRoot.OpenSimulation` puts the launch holoscreen over a `SimulationComposer` on `ModalLayer.Launch`
   and holds it where a launch's screen is held, so whatever closes one with its world closes the other; what the player
   set is a parked `SimulationSetup`, the world's. RUN SIMULATION closes it and hands the trip to the Missions panel
   (`MissionMonitorPanel.OpenSimulation`). In the log's `missions` list a row whose `TripRow.Simulate` is true carries
-  `SIMULATE` after `REPLAY`, its target the trip's number after `simulate:`, which a replay's bare number never is.
+  `SIMULATE` after `REPLAY`, its target the trip's number after `simulate:`, which a replay's bare number never is;
+  while `TripRow.SimulateBusy` it is the faint `SIMULATE · COMPUTER BUSY`, with no numbers, because they would rewrite the log every few ticks.
+  The log compares `SimulationGate` too before it skips a snapshot, since micro-cores come and go with no event.
+- **`ShellRoot` tells the kernel when a simulation opens and closes** (`docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md`,
+  Decision 6). `OpenSimulation` executes the command first and shows nothing on a refusal; one already open is used again. **`CloseForgottenSimulation` is the only place
+  that closes one**: every frame, before the snapshot is read, it closes one that is neither being set up nor playing on the parked `MissionMonitorModel`.
+  So a new way out of a simulation has nothing to send, and must not send it: it only has to stop showing it.
 - **The inspector builds an unbuilt slot itself** (U4,
   `docs/superpowers/specs/2026-10-11-playable-inspector-and-move-control-design.md`, on orders). It plans `ConstructionOrder.Request` through `ShellContext.PlanOrder`, renders
   `BuildQuote.For(OrderPlan, ...)` (its `Notes` are `WaitText.Warnings`, its refusal the planner's), and on
@@ -200,7 +209,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   whoever it is for; the product alone while a reactor has found no source), under it what each run of the room's
   `Recipe` loses (`RecipeLoss.EachRun`: `EACH RUN 250 kg MATTER MIX → 50 kg · 200 kg LOST`, issue #98; hidden with no
   recipe, and for every factory recipe, which turns kilograms into pieces), WAIT in the colour of the STATUS row above it (`RoomControls.Refresh` is handed it and chooses none) with, under it, a button to what the wait names (`RoomReport.WaitSubject`, captioned by `Labels.WaitSubject`: `INSPECT {storage or facility}` selects it, `SHOW ORDERS` clears the selection to ORDERS, `GO TO LAUNCH PAD` is that command; hidden when the wait names nothing; issue #80), and between the two, in `StateWarn`, how to get a factory going that waits for a part nobody makes (`InspectorView.WayOut`), TIME shares (named by
-  `WaitText.Time`, so the share the wait line calls NO POWER is NO POWER too), NEEDED from `RoomReport.Needs` (always
+  `WaitText.Time`, so a share holds the words of the wait line, and the one that counts two waits names both: NO POWER OR MICRO-CORES), NEEDED from `RoomReport.Needs` (always
   for a reactor, for a factory only when something is needed of it), and
   LOCAL STORAGE under them. **A pad's MISSION line** ends in the feed's own countdown, `SITE IN 0:16` or `HOME IN 1:58`
   (`TripClock.Countdown`), and its graph card's line is `Labels.CardLine`, which drops the site and what is aboard while
@@ -225,7 +234,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `docs/reviews/2026-12-16-unfinished-vessel-first-choices.md`). A reactor has no EMERGENCY SYNTHESIS button
   (`2026-12-18-reactor-program-design.md`, Decision 3): a player with no metal and no miner orders
   a miner on Robotics, and the reactor makes its metal from void dust by itself. **The side zone is a fixed width**
-  (`ShellRoot.InspectorWidth`, 320, as its minimum; it is a column, `_side`, of the inspector zone over the demo tracker's slot, which has no height outside a demo), because it is as wide as its content's minimum
+  (`ShellRoot.InspectorWidth`, 320, as its minimum; it is a column, `SideColumn`, of the inspector zone over the demo tracker's slot, which has no height outside a demo), because it is as wide as its content's minimum
   and the inspector once set it: a pad with a craft away stood wider than a factory, so each
   selection moved the graph's edge. So nothing in the inspector may ask for width: a row's value
   takes the rest of the row and wraps, a row's name keeps its width up to `NameMaxWidth` and is then
@@ -260,7 +269,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   priority, amend, move or reassign control: the player cancels and orders again.
 - **The base graph's camera**
   is parked as a `GraphView` for a trip to another view and back, since
-  `Zone.Show` frees the panel on every view change — and `BaseGraphFocus.OnMount` restores the pair
+  `Zone.Show` frees the panel on every view change — and `BaseGraphFocus.OnMount` takes the parked one
   **and then calls `ApplyTransform()` again**, which is easy to leave out and is the only thing that
   writes the canvas's `Position` and `Scale`; `_Ready` has already run by then, with the resting
   camera. Session-lifetime state, deliberately not in `user://layout.json`. Alongside it,

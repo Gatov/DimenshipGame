@@ -160,7 +160,7 @@ public class BotPurposeTests
         engine.Advance(1);
 
         Assert.That(engine.Snapshot.Bots.Select(b => b.Program), Is.EqualTo(new ProgramId?[] { NearestRock, written.Program, written.Program }));
-        Assert.That(engine.Snapshot.NewBotPrograms, Is.EqualTo(new Dictionary<PurposeId, ProgramId> { [Mining] = written.Program.Value }),
+        Assert.That(engine.Snapshot.NewBotPrograms, Is.EqualTo(new Dictionary<PurposeId, ProgramId> { [Mining] = written.Program.Value, [new PurposeId("combat")] = new ProgramId("basic_fighter") }),
             "one entry a purpose with programs, and the camera's has none");
     }
 

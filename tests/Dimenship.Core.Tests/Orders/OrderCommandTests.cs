@@ -21,14 +21,7 @@ public class OrderCommandTests
     private static OrderRequest Press(int runs = 1) =>
         new(new ItemAmount(Component, 16_000L * runs), Recipe: PressComponents);
 
-    private static Order Place(SimulationEngine engine, OrderRequest request)
-    {
-        var plan = engine.PlanOrder(request);
-        Assert.That(plan.Refusal, Is.Null, "fixture: the plan is refused");
-        var result = engine.Execute(new PlaceOrder(plan));
-        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-        return engine.State.Orders.Find(((CommandAccepted)result).Order!.Value)!;
-    }
+    private static Order Place(SimulationEngine engine, OrderRequest request) => OrderEngine.Place(engine, engine.PlanOrder(request));
 
     private static OrderId[] Ranked(SimulationEngine engine) => engine.State.Orders.Ranked.Select(o => o.Id).ToArray();
 
@@ -85,7 +78,7 @@ public class OrderCommandTests
         Assert.That(third.Goal, Is.EqualTo(new ItemAmount(Component, 48_000)));
 
         var job = engine.State.Tasks.Task(third.Jobs.Single())!;
-        Assert.That(job.Job, Is.EqualTo(new Produce(PressComponents, 3)));
+        Assert.That(job.Job, Is.EqualTo(new Produce(PressComponents, 48)));
         Assert.That(job.ExecutorId, Is.EqualTo(FactoryA));
         Assert.That(engine.State.Orders.Owning(job.Id), Is.SameAs(third));
 
@@ -375,7 +368,7 @@ public class OrderCommandTests
 
         var plan = engine.PlanOrder(Press());
 
-        Assert.That((plan.Job!.Schematic, plan.Job.Runs), Is.EqualTo((PressComponents, 1)));
+        Assert.That((plan.Job!.Schematic, plan.Job.Lots), Is.EqualTo((PressComponents, 16)));
         Assert.That(plan.Takes, Is.EqualTo(new[] { new Ingredient(BasicMetals, 80_000, 0, true) }), "the reactor's program answers the need it will be");
     }
 

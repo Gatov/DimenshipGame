@@ -37,10 +37,11 @@ public sealed record ProgramFault(string Step, string? Field, string Message)
 /// </summary>
 public static class ProgramCheck
 {
-    public const int MostBatches = 99;
+    /// <summary>The most full runs a size or a question may name.</summary>
+    public const int MostRuns = 99;
     public const int MostPercent = 100;
 
-    /// <summary>The largest amount a condition compares with, in milli-units: a million units, past what any storage holds.</summary>
+    /// <summary>The largest amount a condition compares with or a job is for, in milli-units: a million units, past what any storage holds.</summary>
     public const long MostAmount = 1_000_000_000;
 
     public const int MostRules = 10;
@@ -69,12 +70,19 @@ public static class ProgramCheck
             : null;
     }
 
+    /// <summary>Everything wrong with the rules, in the order the program is written; empty for one that can run.</summary>
+    public static IReadOnlyList<ProgramFault> Faults(ProgramFor type, IReadOnlyList<ProgramRule> rules, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        return Faults(type, rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds, catalog.Purposes);
+    }
+
     /// <summary>
-    /// Everything wrong with the rules, in the order the program is written; empty for one that can run.
-    /// <paramref name="kinds"/> are the catalog's kinds of target, which a target and its stages are checked against, and
-    /// <paramref name="purposes"/> its purposes, which say which of the kinds a program for one may name.
+    /// The same over the lists the loader has before there is a catalog. <paramref name="kinds"/> are the kinds of target,
+    /// which a target and its stages are checked against, and <paramref name="purposes"/> say which of the kinds a program for
+    /// one may name.
     /// </summary>
-    public static IReadOnlyList<ProgramFault> Faults(
+    internal static IReadOnlyList<ProgramFault> Faults(
         ProgramFor type, IReadOnlyList<ProgramRule> rules, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes,
         IReadOnlyList<TargetKind> kinds, IReadOnlyList<PurposeDefinition> purposes)
     {
@@ -127,16 +135,11 @@ public static class ProgramCheck
     /// What a program for this sets (named rules spec, Decision 3): a factory's or a reactor's job and load, a launch
     /// pad's unloading, a bot's course. An action that sets anything else is no line of this program.
     /// </summary>
-    public static IReadOnlyList<Sets> SetsFor(ProgramFor type) =>
-        type.IsBot ? new[] { Programs.Sets.Course }
-        : type.Facility is { } facility ? SetsFor(facility)
-        : Array.Empty<Sets>();
-
-    /// <summary>What a program for a type of facility sets.</summary>
-    public static IReadOnlyList<Sets> SetsFor(FacilityType type) => type switch
+    private static IReadOnlyList<Sets> SetsFor(ProgramFor type) => type switch
     {
-        FacilityType.Factory or FacilityType.MatterReactor => new[] { Programs.Sets.Job, Programs.Sets.Load },
-        FacilityType.MissionDock => new[] { Programs.Sets.Unload },
+        { IsBot: true } => new[] { Sets.Course },
+        { Facility: FacilityType.Factory or FacilityType.MatterReactor } => new[] { Sets.Job, Sets.Load },
+        { Facility: FacilityType.MissionDock } => new[] { Sets.Unload },
         _ => Array.Empty<Sets>(),
     };
 
@@ -144,25 +147,26 @@ public static class ProgramCheck
     public static bool HasPrograms(FacilityType type) => SetsFor(type).Count > 0;
 
     /// <summary>What an action sets, or null for an <c>if</c> or an <c>exit</c>, which any program has.</summary>
-    public static Sets? SetsOf(RuleStep step) => step switch
+    private static Sets? SetsOf(RuleStep step) => step switch
     {
-        SetJob or TakeOrderedWork => Programs.Sets.Job,
-        LoadJob => Programs.Sets.Load,
-        UnloadThis => Programs.Sets.Unload,
-        SetTarget or TargetStage or ReturnToCraft => Programs.Sets.Course,
+        SetJob or TakeOrderedWork => Sets.Job,
+        LoadJob => Sets.Load,
+        UnloadThis => Sets.Unload,
+        SetTarget or TargetStage or ReturnToCraft => Sets.Course,
         Branch or ExitProgram => null,
         _ => throw new ArgumentOutOfRangeException(nameof(step), step, "A step no program takes."),
     };
 
     /// <summary>
-    /// Whether a program for this can ask a condition: a bot's facts and cargo in a bot's program only, a launch pad's
+    /// Whether a program for this can ask a condition: a bot's facts, cargo and armour in a bot's program only, a launch pad's
     /// storage and whether it carries cargo itself, and a room anything but a bot's. A pad asks its own cargo because
     /// <c>storage</c> is Resource Storage for every facility, so nothing else can ask whether there is anything to unload. What asks about the job is allowed anywhere in a room's: above every
     /// <c>job =</c> it reads false, which the text makes plain (named rules spec, Decision 5).
     /// </summary>
     public static bool Fits(RuleCondition condition, ProgramFor type)
     {
-        var bots = condition is FactHolds { Fact: Fact.HasNoTarget or Fact.CarriesCargo or Fact.AtCraft } or CargoFillIs;
+        var bots = condition is FactHolds { Fact: Fact.HasNoTarget or Fact.CarriesCargo or Fact.AtCraft or Fact.CannotFire }
+            or CargoFillIs or ArmourIs;
         return type.IsBot ? bots
             : type.Facility == FacilityType.MissionDock ? condition is StockIs or StorageFillIs or FactHolds { Fact: Fact.CarriesCargo }
             : !bots;
@@ -461,13 +465,16 @@ public static class ProgramCheck
                     break;
                 case StockCovers covers:
                     Input(covers.Item, at);
-                    Batches(covers.Batches, at);
+                    Runs(covers.Runs, "runs", at);
                     break;
                 case StorageFillIs fill:
                     Percent(fill.Percent, at);
                     break;
                 case CargoFillIs cargo:
                     Percent(cargo.Percent, at);
+                    break;
+                case ArmourIs armour:
+                    Percent(armour.Percent, at);
                     break;
             }
         }
@@ -482,21 +489,38 @@ public static class ProgramCheck
 
         private void Size(JobSize size, SizeKind other, string at, string words)
         {
-            if (size.Kind != SizeKind.Batches && size.Kind != other)
+            if (size.Kind != SizeKind.Exactly && size.Kind != other)
             {
                 Refuse(at, "size", words);
             }
-            else if (size.Kind != SizeKind.All)
+            else if (size.Kind == SizeKind.All)
             {
-                Batches(size.Batches, at);
+                return;
+            }
+            else if (size.Unit == SizeUnit.FullRuns)
+            {
+                Runs(size.Number, "fullRuns", at);
+            }
+            else if (other == SizeKind.All)
+            {
+                // The program does not know what the queue will hold, and "4" of a Bulkhead and of Basic Metals are different things.
+                Refuse(at, "amount", "Queued work is sized in full runs or all: what is queued may be pieces or kilograms.");
+            }
+            else if (size.Number < Units.MilliPerUnit)
+            {
+                Refuse(at, "amount", $"A job is for 1 to {MostAmount / Units.MilliPerUnit}.");
+            }
+            else
+            {
+                Amount(size.Number, at);
             }
         }
 
-        private void Batches(int batches, string at)
+        private void Runs(long runs, string field, string at)
         {
-            if (batches is < 1 or > MostBatches)
+            if (runs is < 1 or > MostRuns)
             {
-                Refuse(at, "batches", $"A number of batches is 1 to {MostBatches}, not {batches}.");
+                Refuse(at, field, $"A number of runs is 1 to {MostRuns}, not {runs}.");
             }
         }
 

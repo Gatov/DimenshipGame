@@ -112,14 +112,15 @@ public enum AlertCode
 }
 
 /// <summary>
-/// What a mission is for: the GDD's MVP set. A site declares its kind (<c>strata.json</c>); the
-/// publisher demo ships a mining site and an investigation site.
+/// What a mission is for: the GDD's MVP set, and combat (drone swarm spec, Decision 1), which is appended. A site declares its kind
+/// (<c>strata.json</c>).
 /// </summary>
 public enum MissionKind
 {
     Mining,
     Scavenging,
     Investigation,
+    Combat,
 }
 
 /// <summary>
@@ -158,7 +159,11 @@ public enum MissionPhase
     /// <summary>The cargo has landed: the bots in the pad's hangar and the yield in its hold.</summary>
     Delivered,
 
-    /// <summary>Declared and unreachable: P6 forbids a per-attempt loss roll.</summary>
+    /// <summary>
+    /// Every bot that left the craft went down, so it came home with nothing (drone swarm spec, Decision 6): no cargo, and of the crew
+    /// only who had stayed aboard. A finished state like <see cref="Delivered"/>, come to when the craft docks and not when the last bot falls.
+    /// Never by a roll: a fight has none.
+    /// </summary>
     Lost,
 
     /// <summary>
@@ -195,6 +200,15 @@ public static class MissionPhases
     /// withholds the field until then, and by the scene, which draws no rock before it even in a replay whose run is
     /// known. A cancelled trip never left the pad, so it is never true of one.
     /// </summary>
-    public static bool HasArrived(MissionPhase phase) => phase is MissionPhase.Working or MissionPhase.Inbound
-        or MissionPhase.Unloading or MissionPhase.Delivered;
+    public static bool HasArrived(MissionPhase phase) => phase is MissionPhase.Working or MissionPhase.Inbound || HasDocked(phase);
+
+    /// <summary>The craft is back at its pad, unloading or done with the trip. It is when <see cref="Mission.ArrivesAtTick"/> is the tick it came home.</summary>
+    public static bool HasDocked(MissionPhase phase) => phase == MissionPhase.Unloading || IsHome(phase);
+
+    /// <summary>
+    /// The trip was flown to its end and its craft is home, with its crew or without: <see cref="MissionPhase.Delivered"/> or
+    /// <see cref="MissionPhase.Lost"/>. It is when a trip has a report, a log and a replay to show, asked by every view of one: a view that
+    /// asked for a delivery would have nothing to say of the trip the player most wants explained.
+    /// </summary>
+    public static bool IsHome(MissionPhase phase) => phase is MissionPhase.Delivered or MissionPhase.Lost;
 }

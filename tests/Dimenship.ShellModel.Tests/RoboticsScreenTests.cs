@@ -171,7 +171,7 @@ public class RoboticsScreenTests
         Assert.That(Card.Boxes.Select(b => (b.Kind, b.Content, b.Mark)), Is.EqualTo(new[]
         {
             ("TOOL", "Mining Laser Mk1", (string?)null), ("THRUSTER", "Standard Thruster", null), ("POWER", "EMPTY", null),
-            ("SENSOR", "NOTHING TO FIT YET", null), ("DEFENSE", "NOTHING TO FIT YET", null),
+            ("SENSOR", "NOTHING TO FIT YET", null), ("DEFENSE", "EMPTY", null),
         }));
 
         Fit("power", CoreMk1);
@@ -372,7 +372,7 @@ public class RoboticsScreenTests
         Open();
         _screen.NewBot();
         Assert.That(_screen.Draft, Is.EqualTo(new BotDesign(Vessel.Bare(Hauler), null)));
-        Assert.That(_screen.AutoFits.Select(p => p.Label), Is.EqualTo(new[] { "Mining rocks", "Story missions" }));
+        Assert.That(_screen.AutoFits.Select(p => p.Label), Is.EqualTo(new[] { "Mining rocks", "Story missions", "Fighting drones" }));
 
         Assert.That(_screen.AutoFit(Runs.Mining), Is.True);
         Assert.That(_screen.Draft!.Build, Is.EqualTo(Runs.MinerBuild));
@@ -389,6 +389,130 @@ public class RoboticsScreenTests
         screen.NewBot();
         Assert.That(screen.AutoFits.Select(p => p.Id), Is.EqualTo(new[] { Runs.Mining }));
         Assert.That(screen.AutoFit(Runs.Evidence), Is.False);
+    }
+
+    private static readonly PurposeId Fighting = new("combat");
+    private static readonly FittingId Plate = new("armour_plate_mk1");
+    private static readonly FittingId Pulse = new("pulse_gun_mk1");
+    private static readonly BotBuild Fighter = Runs.Set(Fighting, Hauler);
+
+    /// <summary>A trip breaks parts by the hand of the kernel; here they are broken in place, which is all the screen can see of it.</summary>
+    private void Break(BotId bot, params string[] sockets)
+    {
+        var there = Engine.State.Bots.Bots.Single(b => b.Id == bot);
+        there.Build = sockets.Aggregate(there.Build, (build, socket) => build.WithBroken(socket));
+        Engine.Advance(1);
+        See();
+    }
+
+    [Test]
+    public void ABrokenBot_SaysSoOnTheRosterAndTheStrip_AndCanBeRepaired()
+    {
+        Open(Fighter, Runs.MinerBuild);
+        Assert.That((Card.Strip.CanRepair, _screen.Roster[0].Damage), Is.EqualTo((false, (string?)null)));
+        Assert.That(_screen.Repair(), Is.False, "nothing is broken");
+
+        Break(First, "defense", "tool");
+
+        Assert.That(_screen.Roster.Select(r => r.Damage), Is.EqualTo(new[] { "2 BROKEN PARTS", null }));
+        Assert.That((Card.Strip.Headline, Card.Strip.Notes, Card.Strip.CanRepair),
+            Is.EqualTo((RoboticsScreen.NothingPlanned, new[] { "2 BROKEN PARTS" }, true)).Using<IReadOnlyList<string>>((a, b) => a.SequenceEqual(b) ? 0 : 1));
+        Assert.That((Figure("DAMAGE"), Figure("ARMOUR")), Is.EqualTo(("0", "0")));
+    }
+
+    /// <summary>REPAIR is the kernel's own order for it and no other, sent by the button that sends every refit.</summary>
+    [Test]
+    public void Repair_PlansEveryBrokenSocketAtOnce_AndTheButtonSendsIt()
+    {
+        Open(Fighter);
+        Break(First, "defense", "tool");
+        var kernels = Engine.PlanOrder(BotOrder.Repair(Engine.Snapshot, First)!);
+
+        Assert.That(_screen.Repair(), Is.True);
+
+        Assert.That(Card.Boxes.Where(b => b.Mark == SocketBoxes.Planned).Select(b => b.Socket), Is.EquivalentTo(new[] { "defense", "tool" }));
+        Assert.That((Card.Strip.Headline, Card.Strip.CanRepair), Is.EqualTo(("PLANNED REFIT · 2 CHANGES", false)));
+        Order();
+        Assert.That(Engine.Snapshot.Orders.Single().Jobs.Single().Work, Is.EqualTo(kernels.Work));
+
+        Until(() => Bot(First) is { Hangar: not null, RefitOrder: null });
+        Assert.That(Bot(First).Build, Is.EqualTo(Fighter));
+    }
+
+    [Test]
+    public void Repair_KeepsWhatElseIsPlanned()
+    {
+        Open(Fighter);
+        Break(First, "defense");
+        Fit("thruster", Heavy);
+
+        Assert.That(Card.Strip.CanRepair, Is.True, "the plan still has the plate broken");
+        _screen.Repair();
+        Assert.That(Card.Boxes.Where(b => b.Mark == SocketBoxes.Planned).Select(b => b.Socket), Is.EquivalentTo(new[] { "thruster", "defense" }));
+    }
+
+    /// <summary>One socket mended by itself: the same part chosen again, which was not on offer while the box held it, broken or not.</summary>
+    [Test]
+    public void ABrokenPart_CanBeReplacedByAnotherOfItsMake_AndTheOtherStaysBroken()
+    {
+        Open(Fighter);
+        Break(First, "defense", "tool");
+        _screen.PickSocket("defense");
+        var row = _screen.Choices.Single(c => c.Fitting == Plate);
+
+        Assert.That((row.InBox, row.Mark, FittingWords.Standing(row), FittingWords.Command(row)),
+            Is.EqualTo((false, "BROKEN", (string?)null, "REPLACE THE BROKEN ONE")));
+        Assert.That(row.Figures.Single(f => f.Label == "ARMOUR").Changes, Is.True);
+
+        Assert.That(_screen.Take(Plate), Is.True);
+        Assert.That(Card.Boxes.Select(b => (b.Socket, b.Tag)).Where(b => b.Tag is not null),
+            Is.EqualTo(new[] { ("tool", "BROKEN"), ("defense", (string?)"PLANNED") }));
+        Assert.That(_screen.Choices.Single(c => c.Fitting == Plate) is { InBox: true, Mark: "PLANNED" }, Is.True);
+        Order();
+        Until(() => Bot(First) is { Hangar: not null, RefitOrder: null });
+        Assert.That(Bot(First).Build, Is.EqualTo(Fighter.WithBroken("tool")));
+    }
+
+    [Test]
+    public void AFightersReadings_SayWhatItShoots_AndAMinersStayAsTheyWere()
+    {
+        Open(Runs.MinerBuild, Fighter);
+        Assert.That(Card.Figures.Select(f => f.Label), Is.EqualTo(new[] { "SPACE", "HOLD", "POWER", "MASS", "CUTS", "ACCELERATION" }));
+
+        _screen.PickSocket("tool");
+        Assert.That(_screen.Choices.Single(c => c.Fitting == Pulse).Figures.Select(f => f.Label),
+            Is.EqualTo(new[] { "SPACE", "HOLD", "POWER", "MASS", "CUTS", "ACCELERATION", "DAMAGE", "RANGE", "ARMOUR" }), "a laser against a gun, by both");
+
+        _screen.Pick(Second);
+        Assert.That(Card.Figures.Select(f => f.Label),
+            Is.EqualTo(new[] { "SPACE", "HOLD", "POWER", "MASS", "ACCELERATION", "DAMAGE", "RANGE", "ARMOUR" }));
+        Assert.That((Figure("DAMAGE"), Figure("RANGE"), Figure("ARMOUR")), Is.EqualTo(("25 EVERY 2 s", "25 TO 50 m", "300")));
+    }
+
+    /// <summary>Drone swarm spec, Decision 20: in a campaign that has not come to the lost ship, no weapon, plate or purpose of a fight is named.</summary>
+    [Test]
+    public void WithStoryLocks_NothingOfAFightIsOffered_UntilTheStoryReachesIt()
+    {
+        _vessel = new Vessel(Vessel.Campaign);
+        _vessel.PutInHangar(Runs.MinerBuild);
+        Engine.Advance(1);
+        _screen = new RoboticsScreen(Vessel.Catalog, Engine.Execute, Engine.PlanOrder);
+        See();
+
+        Assert.That(_screen.AutoFits.Select(p => p.Id), Is.EqualTo(new[] { Runs.Mining, Runs.Evidence }));
+        Assert.That(_screen.AutoFit(Fighting), Is.False);
+        Assert.That((Box("defense").Content, Box("defense").Fits), Is.EqualTo((SocketBoxes.NothingToFit, false)));
+        _screen.PickSocket("defense");
+        Assert.That(_screen.Choices, Is.Empty);
+        _screen.PickSocket("tool");
+        Assert.That(_screen.Choices.Select(c => c.Fitting), Is.EquivalentTo(new FittingId?[] { null, Laser, Camera }));
+        Assert.That(_screen.Take(Pulse), Is.False);
+
+        Accept(new RecordStoryFlag("lost_ship"));
+
+        Assert.That(_screen.AutoFits.Select(p => p.Id), Has.One.EqualTo(Fighting));
+        Assert.That(Box("defense").Content, Is.EqualTo(SocketBoxes.Empty));
+        Assert.That(_screen.Choices.Select(c => c.Fitting), Has.One.EqualTo((FittingId?)Pulse));
     }
 
     [Test]

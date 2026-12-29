@@ -46,6 +46,12 @@ public readonly record struct CatalogWords(ContentCatalog Catalog)
             ? ItemQuantity.Format(definition, milliUnits)
             : Units.FormatCompact(milliUnits);
 
+    /// <summary>How much of an amount is made, the unit said once (<see cref="ItemQuantity.OutOf"/>).</summary>
+    public string OutOf(ItemId item, long made, long asked) =>
+        Catalog.Item(item) is { } definition
+            ? ItemQuantity.OutOf(definition, made, asked)
+            : $"{Units.FormatCompact(made)}/{Units.FormatCompact(asked)}";
+
     /// <summary>
     /// A count of a countable item and its upper-cased label, singular at exactly one and plural
     /// otherwise: <c>×6 BULKHEADS</c>, <c>×1 BULKHEAD</c>, <c>×2.5 BULKHEADS</c>. The number is

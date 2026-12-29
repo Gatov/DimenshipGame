@@ -33,16 +33,7 @@ public static class SelectionHalo
     /// </summary>
     public static int StrengthPermille(long sinceSelectedMs)
     {
-        if (sinceSelectedMs <= 0)
-        {
-            return 1000;
-        }
-
-        if (sinceSelectedMs >= PulseMs)
-        {
-            return SteadyPermille;
-        }
-
-        return (int)(1000 - ((1000 - SteadyPermille) * sinceSelectedMs / PulseMs));
+        var ms = Math.Clamp(sinceSelectedMs, 0, PulseMs);
+        return (int)(1000 - ((1000 - SteadyPermille) * ms / PulseMs));
     }
 }

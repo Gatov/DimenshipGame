@@ -153,7 +153,7 @@ public sealed partial class ReplayLanesView : Control
     {
         get
         {
-            return _lanes is { Bots.Count: > 0 } lanes ? Legend(lanes).Need : 0f;
+            return _lanes is { All.Count: > 0 } lanes ? Legend(lanes).Need : 0f;
         }
     }
 
@@ -168,7 +168,7 @@ public sealed partial class ReplayLanesView : Control
         var entries = lanes.Kinds.Select(kind => (ReplayWords.Of(kind), (LaneTone?)LaneLook.ToneOf(kind))).Append((ReplayWords.Mark, null)).ToArray();
         var widths = Array.ConvertAll(
             entries, entry => Swatch.X + ShellPalette.SpaceSm + font.GetStringSize(entry.Item1, HorizontalAlignment.Left, -1, ShellPalette.FontMicro).X);
-        var wide = ReplayLaneLayout.LegendWidth(widths, ReplayLaneLayout.LegendRows(lanes.Bots.Count));
+        var wide = ReplayLaneLayout.LegendWidth(widths, ReplayLaneLayout.LegendRows(lanes.All.Count));
         return _legend = new LegendOf(entries, widths, wide > 0f ? LegendLead + wide + LegendTrail : 0f);
     }
 
@@ -191,14 +191,14 @@ public sealed partial class ReplayLanesView : Control
         if (Shown is { } lanes)
         {
             _moment.Position = new Vector2(X(_tick + (_subTickPermille / 1000d)), 0f);
-            _moment.Size = new Vector2(1f, ReplayLaneLayout.Height(lanes.Bots.Count));
+            _moment.Size = new Vector2(1f, ReplayLaneLayout.Height(lanes.All.Count));
         }
     }
 
     private float X(double tick) => ReplayLaneLayout.X(tick, _lanes!.Length, _left, _right);
 
-    /// <summary>The lanes as drawn, or null where nothing is: with none, with no bot, or before the scrub's ends are known.</summary>
-    private ReplayLanes? Shown => _lanes is { Bots.Count: > 0 } && _right > _left ? _lanes : null;
+    /// <summary>The lanes as drawn, or null where nothing is: with none, with none in them, or before the scrub's ends are known.</summary>
+    private ReplayLanes? Shown => _lanes is { All.Count: > 0 } && _right > _left ? _lanes : null;
 
     /// <summary>Whether lanes are drawn. For the rehearsal, which waits for a replay's lanes before it presses one.</summary>
     public bool ShowsLanes => Shown is not null;
@@ -216,8 +216,8 @@ public sealed partial class ReplayLanesView : Control
     /// where a lane once stood.
     /// </summary>
     public Vector2? PlaceOfMark(int lane, int mark) =>
-        Shown is { } lanes && lane >= 0 && lane < lanes.Bots.Count && mark >= 0 && mark < lanes.Bots[lane].Marks.Count
-            ? Pip(lane, lanes.Bots[lane].Marks[mark].At, lanes.Bots.Count)
+        Shown is { } lanes && lane >= 0 && lane < lanes.All.Count && mark >= 0 && mark < lanes.All[lane].Marks.Count
+            ? Pip(lane, lanes.All[lane].Marks[mark].At, lanes.All.Count)
             : null;
 
     /// <summary>
@@ -234,9 +234,9 @@ public sealed partial class ReplayLanesView : Control
             return null;
         }
 
-        for (var tick = lanes.Bots[lane].Marks[mark].At - 1; tick >= lanes.WorkStart; tick--)
+        for (var tick = lanes.All[lane].Marks[mark].At - 1; tick >= lanes.WorkStart; tick--)
         {
-            var place = MidLane(lane, tick, lanes.Bots.Count);
+            var place = MidLane(lane, tick, lanes.All.Count);
             if (MarkAt(place) is null)
             {
                 return place;
@@ -254,6 +254,7 @@ public sealed partial class ReplayLanesView : Control
         LaneTone.Lost => ShellPalette.LaneLost,
         LaneTone.Burdened => ShellPalette.LaneBurdened,
         LaneTone.Quiet => ShellPalette.LaneQuiet,
+        LaneTone.Fallen => ShellPalette.LaneFallen,
         _ => throw new ArgumentOutOfRangeException(nameof(tone), tone, "A tone with no colour."),
     };
 
@@ -264,7 +265,7 @@ public sealed partial class ReplayLanesView : Control
             return;
         }
 
-        var count = lanes.Bots.Count;
+        var count = lanes.All.Count;
         var compact = ReplayLaneLayout.Compact(count);
         var high = ReplayLaneLayout.LaneHeight(count);
         var font = GetThemeDefaultFont();
@@ -275,7 +276,7 @@ public sealed partial class ReplayLanesView : Control
         var nameSize = compact ? ShellPalette.FontLaneCompact : ShellPalette.FontMicro;
         for (var i = 0; i < count; i++)
         {
-            var bot = lanes.Bots[i];
+            var bot = lanes.All[i];
             var top = ReplayLaneLayout.LaneTop(i, count);
             // The marked name stands right of its pointer, so the pointer never lies over a letter.
             var marked = i == _marked;
@@ -306,7 +307,7 @@ public sealed partial class ReplayLanesView : Control
         // Over every span, so a mark at the seam of two is not half under the later one.
         for (var i = 0; i < count; i++)
         {
-            foreach (var mark in lanes.Bots[i].Marks)
+            foreach (var mark in lanes.All[i].Marks)
             {
                 DrawPip(Pip(i, mark.At, count), compact);
             }
@@ -421,7 +422,7 @@ public sealed partial class ReplayLanesView : Control
 
     /// <summary>The lane whose name is under <paramref name="at"/>, left of the lanes themselves, or -1.</summary>
     private int NameAt(Vector2 at) =>
-        _lanes is { } lanes && at.X >= 0f && !OverLanes(at.X) && at.X < _left ? ReplayLaneLayout.LaneAt(at.Y, lanes.Bots.Count) : -1;
+        _lanes is { } lanes && at.X >= 0f && !OverLanes(at.X) && at.X < _left ? ReplayLaneLayout.LaneAt(at.Y, lanes.All.Count) : -1;
 
     /// <summary>The mark the pointer means at <paramref name="at"/>, with its lane's number, or null.</summary>
     private (int Lane, LaneMark Mark)? MarkAt(Vector2 at)
@@ -431,13 +432,13 @@ public sealed partial class ReplayLanesView : Control
             return null;
         }
 
-        var lane = ReplayLaneLayout.MarkLaneAt(at.Y, lanes.Bots.Count);
+        var lane = ReplayLaneLayout.MarkLaneAt(at.Y, lanes.All.Count);
         if (lane < 0)
         {
             return null;
         }
 
-        var marks = lanes.Bots[lane].Marks;
+        var marks = lanes.All[lane].Marks;
         var mark = ReplayLaneLayout.MarkAt(marks.Select(m => X(m.At)).ToList(), at.X);
         return mark < 0 ? null : (lane, marks[mark]);
     }
@@ -460,8 +461,8 @@ public sealed partial class ReplayLanesView : Control
         }
 
         var tick = ReplayLaneLayout.TickUnder(atPosition.X, lanes.Length, _left, _right);
-        return tick >= 0 && ReplayLaneLayout.InBand(atPosition.Y, lanes.Bots.Count)
-            ? lanes.Tip(ReplayLaneLayout.LaneAt(atPosition.Y, lanes.Bots.Count), tick)
+        return tick >= 0 && ReplayLaneLayout.InBand(atPosition.Y, lanes.All.Count)
+            ? lanes.Tip(ReplayLaneLayout.LaneAt(atPosition.Y, lanes.All.Count), tick)
             : "";
     }
 
@@ -488,7 +489,7 @@ public sealed partial class ReplayLanesView : Control
                 }
                 else
                 {
-                    if (ReplayLaneLayout.LaneAt(button.Position.Y, lanes.Bots.Count) is >= 0 and var lane)
+                    if (ReplayLaneLayout.LaneAt(button.Position.Y, lanes.All.Count) is >= 0 and var lane)
                     {
                         LanePicked?.Invoke(lane);
                     }

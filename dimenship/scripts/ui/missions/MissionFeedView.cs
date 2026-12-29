@@ -443,7 +443,7 @@ public sealed partial class MissionFeedView : Control
 
         if (TripClock.Of(_mission, _site, tick, subTickPermille) is not { } moment)
         {
-            // A trip with no moment (cancelled before it left, or lost) has no clock to read: the
+            // A trip with no moment (cancelled before it left) has no clock to read: the
             // scene keeps the last frame it drew, and the readings say how it ended rather than go on
             // counting down to a homecoming that will not happen.
             Ended(_mission, _site);
@@ -555,7 +555,7 @@ public sealed partial class MissionFeedView : Control
 
         Set(_title, title);
 
-        Set(_homeCaption, left is { } counting ? TripHeader.Caption(counting) : "LANDED");
+        Set(_homeCaption, left is { } counting ? TripHeader.Caption(counting) : TripHeader.Over(moment.Phase));
         Set(_home, left is { } until ? TripClock.Text(until.Ticks) : "");
 
         if (cargo)

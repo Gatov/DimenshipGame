@@ -89,7 +89,7 @@ public class BotReadingTests
         Assert.That((full.Used, full.Hold), Is.EqualTo((2_400_000L, 0L)));
         Assert.That(full.Lack(atField: true), Is.EqualTo(BotLack.NoHold));
         Assert.That(full.Lack(atField: false), Is.EqualTo(BotLack.None));
-        Assert.That((full with { Acceleration = 0 }).Lack(atField: true), Is.EqualTo(BotLack.CannotFly), "flight is said before the hold");
+        Assert.That((full with { Acceleration = 0, RepairedAcceleration = 0 }).Lack(atField: true), Is.EqualTo(BotLack.CannotFly), "flight is said before the hold");
     }
 
     [Test]
@@ -172,11 +172,100 @@ public class BotReadingTests
         Assert.That(Build(Laser), Is.Not.EqualTo(Build(Laser) with { Frame = new ItemId("barge") }));
     }
 
+    /// <summary>A bot with a hole where its core was is worth telling from a whole one everywhere a build is compared: a plan, a launch and a save.</summary>
+    [Test]
+    public void ABrokenBuild_IsNotTheWholeOne_AndTheBuildItCameFromIsUntouched()
+    {
+        var whole = Build(Laser, Thruster, Core);
+        var broken = whole.WithBroken("power");
+
+        Assert.That(broken, Is.Not.EqualTo(whole));
+        Assert.That(broken, Is.EqualTo(Build(Laser, Thruster, Core).WithBroken("power")));
+        Assert.That((whole.IsBroken(), broken.IsBroken()), Is.EqualTo((false, true)));
+        Assert.That(broken.Repaired(), Is.EqualTo(whole));
+        Assert.That(whole.Repaired(), Is.SameAs(whole));
+        Assert.That(broken.Sockets.Single(s => s.Broken), Is.EqualTo(new SocketFitting("power", Core, true)));
+    }
+
+    [Test]
+    public void AFittingPutIn_IsWhole_AndBreaksNoOther()
+    {
+        var broken = Build(Laser, Thruster, Core).WithBroken("power").WithBroken("tool");
+
+        Assert.That(broken.With("power", Core), Is.EqualTo(Build(Laser, Thruster, Core).WithBroken("tool")), "the same one, made again");
+        Assert.That(broken.With("power", null).Sockets.Single(s => s.Socket == "power"), Is.EqualTo(new SocketFitting("power", null)));
+    }
+
+    [Test]
+    public void AnEmptySocket_CannotBeBroken()
+    {
+        var empty = Build(Laser);
+
+        Assert.That(() => empty.WithBroken("power"), Throws.ArgumentException);
+        Assert.That(() => empty.WithBroken("cargo"), Throws.ArgumentException);
+        Assert.That(BotBuilds.Fault(Catalog, empty with { Sockets = empty.Sockets.Select(s => s with { Broken = true }).ToList() }),
+            Is.EqualTo("There is nothing in the thruster socket to be broken."));
+        Assert.That(BotBuilds.Fault(Catalog, Build(Laser, Thruster, Core).WithBroken("tool")), Is.Null, "a bot may be broken");
+    }
+
+    [Test]
+    public void ABrokenFitting_WeighsAndFillsAsItDid_AndDoesNothing()
+    {
+        var whole = Of(Laser, Thruster, Core);
+        BotReading Without(string socket) => BotReading.Of(Catalog, Build(Laser, Thruster, Core).WithBroken(socket));
+
+        foreach (var socket in new[] { "tool", "thruster", "power" })
+        {
+            var broken = Without(socket);
+            Assert.That((broken.Used, broken.Hold, broken.Mass, broken.Purpose), Is.EqualTo((whole.Used, whole.Hold, whole.Mass, whole.Purpose)), socket);
+            Assert.That((broken.RepairedPower, broken.RepairedAcceleration), Is.EqualTo((whole.Power, whole.Acceleration)), socket);
+        }
+
+        Assert.That((Without("tool").CutsPerTick, Without("tool").Power, Without("tool").ToolIsBroken), Is.EqualTo((0L, whole.Power + 220_000, true)));
+        Assert.That((Without("thruster").Acceleration, Without("thruster").Power, Without("thruster").HasThruster), Is.EqualTo((0L, whole.Power + 210_000, true)));
+        Assert.That((Without("power").Power, Without("power").IsFed, whole.IsFed), Is.EqualTo((whole.Power - 600_000, false, true)));
+        Assert.That((whole.RepairedPower, whole.RepairedAcceleration), Is.EqualTo((whole.Power, whole.Acceleration)));
+    }
+
+    /// <summary>A repair is offered for what is told as broken, so a part is told so only where a whole one would do.</summary>
+    [Test]
+    public void ABrokenPart_IsTheLack_OnlyWhereAWholeOneWouldDo()
+    {
+        BotLack Lack(BotBuild build, bool atField = true) => BotReading.Of(Catalog, build).Lack(atField);
+        var good = Build(Laser, Thruster, Core);
+
+        Assert.That(Lack(good.WithBroken("tool")), Is.EqualTo(BotLack.BrokenTool));
+        Assert.That(Lack(good.WithBroken("tool"), atField: false), Is.EqualTo(BotLack.BrokenTool), "it does its work nowhere");
+        Assert.That(Lack(good.WithBroken("power"), atField: false), Is.EqualTo(BotLack.BrokenPowerCore));
+        Assert.That(Lack(good.WithBroken("thruster")), Is.EqualTo(BotLack.BrokenThruster));
+        Assert.That(Lack(good.WithBroken("thruster"), atField: false), Is.EqualTo(BotLack.None), "a timed site needs no flight");
+
+        Assert.That(Lack(Build(Laser, WeakThruster, Core).WithBroken("thruster")), Is.EqualTo(BotLack.CannotFly), "a new one would be as weak");
+        Assert.That(Lack(Build(Laser, Thruster).WithBroken("tool")), Is.EqualTo(BotLack.ShortOfPower), "and a new laser as hungry");
+        Assert.That(Lack(Build(Laser, Thruster, FillingCore).WithBroken("thruster")), Is.EqualTo(BotLack.BrokenThruster), "before the hold, as flight is");
+    }
+
+    /// <summary>A broken thruster draws nothing, so what a whole one would draw keeps no bot from work that needs no thruster.</summary>
+    [Test]
+    public void ABotFedAsItStands_IsNotShortOfPower_ForWhatItsBrokenPartWouldDraw()
+    {
+        var whole = Build(Laser, Thruster);
+        var catalog = Catalog with
+        {
+            Items = Catalog.Items
+                .Select(i => i.Id == whole.Frame ? i with { Frame = i.Frame! with { Power = -Catalog.Fitting(Laser)!.Power } } : i).ToList(),
+        };
+
+        Assert.That(BotReading.Of(catalog, whole).Lack(atField: false), Is.EqualTo(BotLack.ShortOfPower), "fixture");
+        var damaged = BotReading.Of(catalog, whole.WithBroken("thruster"));
+        Assert.That((damaged.Power, damaged.Lack(atField: false)), Is.EqualTo((0L, BotLack.None)));
+    }
+
     /// <summary>With no site chosen the catalog's own say whether the work wants flight, or a camera bot would read as broken.</summary>
     [Test]
     public void WhatABotLacksAtItsWork_AsksForAThruster_OnlyWhereAFieldTakesItsPurpose()
     {
-        var field = Shipped.Catalog.Strata.Single(s => s.Field is not null) with { Purpose = Mining };
+        var field = Shipped.Catalog.Stratum(DefaultVessel.ShallowRift)!;
         var noThruster = Of(Laser, power: Core);
 
         Assert.That(noThruster.LackAtItsWork(Catalog with { Strata = new[] { field } }), Is.EqualTo(BotLack.CannotFly));

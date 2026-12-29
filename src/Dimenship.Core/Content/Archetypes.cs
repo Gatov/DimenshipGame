@@ -1,3 +1,4 @@
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
@@ -17,7 +18,7 @@ namespace Dimenship.Core.Content;
 /// </para>
 /// <para>
 /// <paramref name="Unit"/> is what the item is measured in, and how a quantity of it is written
-/// (<see cref="Presentation.ItemQuantity"/>). Every quantity stays in milli-units whatever the unit,
+/// (<see cref="ItemQuantity"/>). Every quantity stays in milli-units whatever the unit,
 /// so a count of bots and a mass of ore are the same arithmetic. It is required in <c>items.json</c>
 /// for the same reason as <paramref name="Bot"/>: a default would write a new item in a unit nobody
 /// chose, and a bot would read as <c>1 kg</c> until someone noticed.
@@ -111,11 +112,15 @@ public sealed record PowerSinkDefinition(PowerSinkId Id, string Label, long Powe
 /// row the player is left to wonder about.
 /// </para>
 /// <para>
+/// <see cref="Run"/> is how long a run of this machine takes and what it delivers in one, and null on a mission dock, which
+/// makes nothing (batch size spec, Decision 1). The loader requires it elsewhere and refuses it on a dock.
+/// </para>
+/// <para>
 /// <see cref="CraftHold"/> is a mission dock's, and only a dock's: the most its craft brings back
 /// from a rock field, in milli-units (the mining bot programs spec: a trip stops when it is full). It is the pad's rather than the
 /// site's because the craft is the pad's, as its preparation time is. The loader requires it on a
 /// dock and refuses it elsewhere; a test-built dock may leave it null, which
-/// <see cref="SiteWork"/> reads as uncapped.
+/// <see cref="Trips.SiteWork"/> reads as uncapped.
 /// </para>
 /// <para>
 /// <see cref="CraftBays"/> is a mission dock's as well: how many bays its craft has, each holding one
@@ -130,7 +135,7 @@ public sealed record FacilityArchetype(
     FacilityArchetypeId Id,
     string Label,
     FacilityType Type,
-    long WorkRatePerTick,
+    MachineRun? Run,
     long StandingPowerDraw,
     long SwitchOverTicks,
     long BufferPermille,
@@ -138,7 +143,21 @@ public sealed record FacilityArchetype(
     ItemId? ConstructionUnit,
     string Purpose,
     long? CraftHold = null,
-    int? CraftBays = null);
+    int? CraftBays = null)
+{
+    /// <summary>
+    /// The thousandths of a micro-core the facility uses from the moment it is built (micro-cores spec, Decision 2). The loader
+    /// requires both shares; they are init properties because a vessel with no computer reads neither, and a machine built in a
+    /// test would otherwise have to name them.
+    /// </summary>
+    public long CoresStanding { get; init; }
+
+    /// <summary>
+    /// What it uses beside that while it works. Zero on a mission dock, which is never working, and above zero on every other
+    /// type, so that no share is authored that nothing would read, and none that works uses nothing by an oversight.
+    /// </summary>
+    public long CoresWorking { get; init; }
+}
 
 /// <summary>
 /// What a class of transport line is. It has no configuration and so no switch-over: a line is
@@ -237,9 +256,9 @@ public sealed record ReactorArchetype(
 /// A site authors its work one of two ways, and exactly one. A <b>timed</b> site authors
 /// <see cref="WorkTicks"/>. A <b>rock field</b> authors <see cref="Field"/> instead, the rules each trip's rocks are grown
 /// by from its seed (seeded rock field spec): its crew fly the programs they launched with among them until the craft's
-/// hold is full, and the work is as long as that takes, which <see cref="FieldRun"/> works out. <see cref="WorkTicks"/> is null exactly when <see cref="Field"/>
+/// hold is full, and the work is as long as that takes, which <see cref="Trips.FieldRun"/> works out. <see cref="WorkTicks"/> is null exactly when <see cref="Field"/>
 /// is set, and it is nullable on purpose: a reader that took it as the work would be wrong for every field, so every
-/// reader goes through <see cref="SiteWork"/> instead, which the compiler insists on. A field trip was once authored as
+/// reader goes through <see cref="Trips.SiteWork"/> instead, which the compiler insists on. A field trip was once authored as
 /// sorties, even rounds of equal loads; the run replaced them.
 /// </para>
 /// <para>
@@ -264,4 +283,12 @@ public sealed record StratumDefinition(
     long HazardPermille,
     int BotLimit,
     string? Unlock = null,
-    FieldRules? Field = null);
+    FieldRules? Field = null)
+{
+    /// <summary>
+    /// The yields a trip goes there for. A site of a swarm and no rocks names an item and yields 0 of it, since a run has to
+    /// name one, so whoever asks where an item is to be had asks this: by <see cref="Yields"/> alone a fighter is a miner. The scrap a
+    /// won fight lands is not in it. What a trip did land is its run's to say, and the most one could, <see cref="Trips.FieldRun.MostLanded"/>'s.
+    /// </summary>
+    public IEnumerable<ItemAmount> Brings => Yields.Where(y => y.Quantity > 0);
+}

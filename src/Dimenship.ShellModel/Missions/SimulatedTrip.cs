@@ -1,7 +1,9 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 
 namespace Dimenship.ShellModel.Missions;
 
@@ -40,9 +42,10 @@ public sealed class SimulatedTrip
         Crew = crew;
         Run = run;
 
+        // Lost as a real trip would be, or a replay would show a crew all down over the word DELIVERED.
         var past = field.Trip;
         Mission = new MissionState(
-            Id, past.Site, past.Dock, past.Kind, MissionPhase.Delivered,
+            Id, past.Site, past.Dock, past.Kind, run.Lost ? MissionPhase.Lost : MissionPhase.Delivered,
             DepartedAtTick: 0,
             PhaseEndsAtTick: null,
             Manifest: crew.GroupBy(c => c.Build.Frame).Select(g => new ItemAmount(g.Key, g.Count() * Units.MilliPerUnit)).ToList(),
@@ -144,7 +147,7 @@ public sealed class SimulatedTrip
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var names = Names(snapshot);
-        return Run.Report.Select(note => RunNote.Text(note, names)).Prepend(Compared).ToList();
+        return Run.Report.Select(note => RunNoteText.Of(note, names)).Prepend(Compared).ToList();
     }
 
     /// <summary>
@@ -162,5 +165,5 @@ public sealed class SimulatedTrip
     /// <summary>Each bay's copy as the report and the lanes name it.</summary>
     private IReadOnlyDictionary<int, string> Names(WorldSnapshot snapshot) => Crew.ToDictionary(
         c => c.Bay,
-        c => SimulationWords.Copy(snapshot.Bots.FirstOrDefault(b => b.Id == c.Bot)?.Name ?? $"BAY {c.Bay}"));
+        c => SimulationWords.Copy(BotNames.Of(snapshot, c.Bot) ?? $"BAY {c.Bay}"));
 }

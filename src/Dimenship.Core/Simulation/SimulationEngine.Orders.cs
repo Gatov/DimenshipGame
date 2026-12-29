@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
@@ -173,7 +174,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     private void RequireBuildable(BotDesign design, OrderRequest request, PlannedJob? job)
     {
-        if (job is null || job.Runs != 1 || request.Goal != new ItemAmount(design.Build.Frame, Units.MilliPerUnit))
+        if (job is null || job.Lots != 1 || request.Goal != new ItemAmount(design.Build.Frame, Units.MilliPerUnit))
         {
             throw new ArgumentException(OrderPlanner.OneBotOnly);
         }
@@ -183,7 +184,7 @@ public sealed partial class SimulationEngine
             throw new ArgumentException(OrderPlanner.ToHangarOnly);
         }
 
-        if (_orders.FaultOf(design.Build) is { } fault)
+        if (OrderPlanner.DesignFault(_orders, design) is { } fault)
         {
             throw new ArgumentException(fault);
         }
@@ -207,7 +208,7 @@ public sealed partial class SimulationEngine
             throw new ArgumentException(fault);
         }
 
-        if (plan.Job is not { Runs: 1 } job)
+        if (plan.Job is not { Lots: 1 } job)
         {
             throw new ArgumentException(OrderPlanner.OneRefitOnly);
         }
@@ -215,7 +216,8 @@ public sealed partial class SimulationEngine
         var bot = State.Bots.Find(refit.Bot)!;
         if (plan.From != bot.Build)
         {
-            throw new ArgumentException($"{bot.Name} has been refitted since this was planned.");
+            var damaged = bot.Build.IsBroken() && bot.Build.Repaired() == plan.From?.Repaired();
+            throw new ArgumentException($"{bot.Name} has been {(damaged ? "damaged" : "refitted")} since this was planned.");
         }
 
         RequireRoom(job.Room, JobRecipe.MadeIn, "refit a bot");
@@ -244,9 +246,9 @@ public sealed partial class SimulationEngine
         }
 
         RequireRoom(job.Room, schematic.RequiredFacilityType, $"run {recipe}");
-        if (job.Runs <= 0)
+        if (job.Lots <= 0)
         {
-            throw new ArgumentException($"A job of {recipe} needs a run.");
+            throw new ArgumentException($"A job of {recipe} needs an amount.");
         }
     }
 
@@ -390,7 +392,7 @@ public sealed partial class SimulationEngine
         CutDeliveries(order.Id);
         foreach (var jobId in order.Jobs)
         {
-            if (State.Tasks.Task(jobId) is { IsFinished: false, RunActive: false, RunAwaitingDeposit: false } job)
+            if (State.Tasks.Task(jobId) is { IsFinished: false, RunActive: false } job)
             {
                 job.State = TaskState.Complete;
                 job.CompletedAtTick = State.Clock.Tick;
@@ -427,7 +429,7 @@ public sealed partial class SimulationEngine
         if (quantity > free)
         {
             throw new ArgumentException(
-                $"Only {Presentation.ItemQuantity.Short(definition, free)} {definition.Label} is free in storage; "
+                $"Only {ItemQuantity.Short(definition, free)} {definition.Label} is free in storage; "
                 + "the rest is called by rooms and not yet loaded.");
         }
 

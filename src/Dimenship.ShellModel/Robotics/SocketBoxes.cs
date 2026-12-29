@@ -6,15 +6,26 @@ namespace Dimenship.ShellModel.Robotics;
 /// <summary>
 /// One box beside the drawing, by the socket's name, which the drawing's sidecar places it by. <paramref name="Content"/> is
 /// the fitting's label or the words for none, and <paramref name="Mark"/> is set while the box holds something other than the
-/// bot does. <paramref name="Fits"/> is false for a kind of socket no fitting is made for.
+/// bot does. <paramref name="Fits"/> is false for a kind of socket there is nothing to fit in. <paramref name="Broken"/> is a fitting that is there and does
+/// nothing, which a view colours by: one that read the word off <paramref name="Content"/> would miss it in another wording.
 /// </summary>
-public sealed record SocketBox(string Socket, string Kind, FittingId? Fitting, string Content, string? Mark, bool Fits, bool Picked);
+public sealed record SocketBox(string Socket, string Kind, FittingId? Fitting, string Content, string? Mark, bool Fits, bool Picked, bool Broken = false)
+{
+    /// <summary>The one word beside the socket's kind, which a narrow box always has room for where it cuts a label's end off.</summary>
+    public string? Tag => Mark ?? (Broken ? SocketBoxes.IsBroken : null);
+}
 
 /// <summary>The boxes of a build, and what two builds have in the same socket.</summary>
 public static class SocketBoxes
 {
     public const string Empty = "EMPTY";
     public const string NothingToFit = "NOTHING TO FIT YET";
+
+    /// <summary>What is said of a fitting that is broken, which is the same fitting and does nothing.</summary>
+    public const string IsBroken = "BROKEN";
+
+    /// <summary>The same after its label.</summary>
+    public const string Broken = ", " + IsBroken;
 
     /// <summary>The mark of a box on a bot that exists, whose change is a refit still to be ordered.</summary>
     public const string Planned = "PLANNED";
@@ -24,17 +35,19 @@ public static class SocketBoxes
 
     /// <summary>
     /// The boxes of <paramref name="shown"/> in the frame's order, those that differ from <paramref name="own"/> marked with
-    /// <paramref name="mark"/>. The two may be on different frames, since a copy can be moved to another.
+    /// <paramref name="mark"/>. The two may be on different frames, since a copy can be moved to another. <paramref name="onOffer"/> is what there is to
+    /// fit: a kind the story still keeps back has nothing to fit yet, and a box that opened on an empty list would say that something is coming.
     /// </summary>
-    public static IReadOnlyList<SocketBox> Of(ContentCatalog catalog, BotBuild shown, BotBuild own, string mark, string? picked) =>
+    public static IReadOnlyList<SocketBox> Of(
+        ContentCatalog catalog, IReadOnlyList<FittingDefinition> onOffer, BotBuild shown, BotBuild own, string mark, string? picked) =>
         Sockets(catalog, shown).Select(socket =>
         {
-            var fitting = At(catalog, shown, socket);
-            var fits = catalog.Fittings.Any(f => f.Kind == socket.Kind);
+            var held = In(catalog, shown, socket);
+            var fits = onOffer.Any(f => f.Kind == socket.Kind);
             return new SocketBox(
-                socket.Name, socket.Kind.ToString().ToUpperInvariant(), fitting,
-                fitting is { } id ? catalog.Fitting(id)?.Label ?? id.Value : fits ? Empty : NothingToFit,
-                fitting != At(catalog, own, socket) ? mark : null, fits, socket.Name == picked);
+                socket.Name, socket.Kind.ToString().ToUpperInvariant(), held.Fitting,
+                held.Fitting is { } id ? (catalog.Fitting(id)?.Label ?? id.Value) + (held.Broken ? Broken : "") : fits ? Empty : NothingToFit,
+                held != In(catalog, own, socket) ? mark : null, fits, socket.Name == picked, held.Broken);
         }).ToList();
 
     /// <summary>
@@ -43,7 +56,7 @@ public static class SocketBoxes
     /// </summary>
     public static string? Changes(ContentCatalog catalog, BotBuild now, BotBuild then)
     {
-        var changes = Of(catalog, now, then, Planned, null).Zip(Of(catalog, then, now, Planned, null))
+        var changes = Of(catalog, catalog.Fittings, now, then, Planned, null).Zip(Of(catalog, catalog.Fittings, then, now, Planned, null))
             .Where(box => box.First.Mark is not null)
             .Select(box => $"{box.First.Kind}: {box.First.Content} → {box.Second.Content}".ToUpperInvariant())
             .ToList();
@@ -56,8 +69,11 @@ public static class SocketBoxes
     /// What <paramref name="build"/> has in the socket of this name <b>and</b> kind, or null for nothing and for a frame with no
     /// such socket. By the name alone, a frame that gave it another kind would be handed a fitting it cannot take.
     /// </summary>
-    public static FittingId? At(ContentCatalog catalog, BotBuild build, SocketDefinition socket) =>
-        Sockets(catalog, build).Contains(socket) ? build.Sockets.First(s => s.Socket == socket.Name).Fitting : null;
+    public static FittingId? At(ContentCatalog catalog, BotBuild build, SocketDefinition socket) => In(catalog, build, socket).Fitting;
+
+    /// <summary>The socket whole, broken or not, and an empty one for a frame with none such: two are compared as a refit is priced, by the record.</summary>
+    internal static SocketFitting In(ContentCatalog catalog, BotBuild build, SocketDefinition socket) =>
+        Sockets(catalog, build).Contains(socket) ? build.Sockets.First(s => s.Socket == socket.Name) : new SocketFitting(socket.Name, null);
 
     /// <summary>
     /// <paramref name="build"/> moved to another frame: each fitting whose socket the new frame has too stays in it, and the labels

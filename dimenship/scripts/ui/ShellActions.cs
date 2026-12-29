@@ -113,12 +113,19 @@ public sealed class ShellActions
     /// Open the simulation's setup (trip simulation spec, Decision 11): on the field of the trip given, filled as that
     /// trip flew, or with null on the setup the player last left. A simulation's CHANGE CREW sends null; a past trip's
     /// SIMULATE names the trip, and the computer's names the latest trip with a field. It does
-    /// nothing while another modal surface is up or while no trip has come home from a rock field, and it sends no
-    /// command: a simulation changes nothing.
+    /// nothing while another modal surface is up, while no trip has come home from a rock field, or while the computer has no
+    /// micro-cores for it. The first one opened is told to the kernel, which keeps them for it until the player has closed
+    /// it; nothing else aboard changes.
     /// </summary>
     public required Action<MissionId?> SimulationRequested { get; init; }
 
-    /// <summary>Focus views selectable by Ctrl+1..Ctrl+N, in registration order.</summary>
+    /// <summary>
+    /// The computer's CLOSE SIMULATION: whatever of the open simulation is up goes, its setup and its trip alike, and its
+    /// micro-cores with them. The replay's own CLOSE and the setup's do as much for what each of them shows.
+    /// </summary>
+    public required Action SimulationClosed { get; init; }
+
+    /// <summary>Focus views selectable by Ctrl+1..Ctrl+N, in the rail's order.</summary>
     public IReadOnlyList<PanelId> FocusOrder { get; set; } = Array.Empty<PanelId>();
 
     /// <summary>
@@ -148,9 +155,12 @@ public sealed class ShellActions
 
     public void Handle(InputEvent @event)
     {
-        if (@event is InputEventKey { Pressed: true, Echo: false } presenter
-            && !presenter.CtrlPressed && !presenter.ShiftPressed && !presenter.AltPressed
-            && PresenterCommandFor(presenter.Keycode) is { } command)
+        if (@event is not InputEventKey { Pressed: true, Echo: false } key)
+        {
+            return;
+        }
+
+        if (!key.CtrlPressed && !key.ShiftPressed && !key.AltPressed && PresenterCommandFor(key.Keycode) is { } command)
         {
             // Before the Suspended check, and deliberately: a briefing holds Suspended, and a
             // presenter resets most often while one is up. Behind the gate, the keys would work
@@ -160,11 +170,6 @@ public sealed class ShellActions
         }
 
         if (Suspended)
-        {
-            return;
-        }
-
-        if (@event is not InputEventKey { Pressed: true, Echo: false } key)
         {
             return;
         }

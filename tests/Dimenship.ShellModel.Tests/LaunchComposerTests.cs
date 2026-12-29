@@ -4,6 +4,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Simulation;
+using Dimenship.Core.Trips;
 using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
@@ -74,7 +75,7 @@ public class LaunchComposerTests
     [Test]
     public void TheTypes_AreTheKindsTheCatalogHasSitesFor()
     {
-        Assert.That(Composer(DockA).Kinds, Is.EqualTo(new[] { MissionKind.Mining, MissionKind.Investigation }));
+        Assert.That(Composer(DockA).Kinds, Is.EqualTo(new[] { MissionKind.Mining, MissionKind.Investigation, MissionKind.Combat }));
     }
 
     [Test]
@@ -344,9 +345,9 @@ public class LaunchComposerTests
 
         Assert.That(composer.Stock, Is.EqualTo(new[]
         {
-            new HangarBot(First, "HM-K8", Hauler, NearestRock, Aboard: true, Lack: null, Refused: false),
-            new HangarBot(Second, "SE-K8", Surveyor, null, Aboard: false, Lack: null, Refused: true),
-            new HangarBot(Third, "HM-B3", Hauler, NearestRock, Aboard: false, Lack: null, Refused: false),
+            new HangarBot(First, "HM-K8", Hauler, NearestRock, Aboard: true, Lack: null, Refused: false) { Tool = new("mining_laser_mk1") },
+            new HangarBot(Second, "SE-K8", Surveyor, null, Aboard: false, Lack: null, Refused: true) { Tool = new("high_res_evidence_camera") },
+            new HangarBot(Third, "HM-B3", Hauler, NearestRock, Aboard: false, Lack: null, Refused: false) { Tool = new("mining_laser_mk1") },
         }));
     }
 
@@ -820,6 +821,137 @@ public class LaunchComposerTests
         Assert.That(composer.Kind, Is.EqualTo(MissionKind.Mining));
         Assert.That(composer.Site.Id, Is.EqualTo(Rift));
         Assert.That(composer.Command, Is.EqualTo(RiftLaunch(First)));
+    }
+
+    /// <summary>The lost ship's bots cannot be built or named in a campaign that has not reached it, so its type of mission is not listed at all.</summary>
+    [Test]
+    public void WithStoryLocks_AFightIsNotListed_UntilTheStoryReachesIt()
+    {
+        var vessel = CampaignVessel();
+        Assert.That(new LaunchComposer(Vessel.Catalog, vessel.Engine.Snapshot, DockA).Kinds, Has.None.EqualTo(MissionKind.Combat));
+
+        Assert.That(vessel.Engine.Execute(new RecordStoryFlag("lost_ship")), Is.InstanceOf<CommandAccepted>());
+        var told = new LaunchComposer(Vessel.Catalog, vessel.Engine.Snapshot, DockA);
+
+        Assert.That(told.Kinds, Has.One.EqualTo(MissionKind.Combat));
+        Assert.That(told.KindLock(MissionKind.Combat), Is.Null);
+    }
+
+    private static readonly PurposeId Fighting = new("combat");
+
+    private static LaunchComposer AtTheLostShip(params BotBuild[] bots)
+    {
+        var composer = Composer(DockA, VesselOf(bots));
+        composer.ChooseKind(MissionKind.Combat);
+        return composer;
+    }
+
+    /// <summary>
+    /// A field's lengths are twenty sample trips, and twenty sample fights are twenty simulations behind the glass (drone swarm spec, Decision
+    /// 17): two crews with two estimates would tell which of them wins.
+    /// </summary>
+    [Test]
+    public void AFight_IsMeasuredByItsLimit_TheSameForEveryCrew()
+    {
+        var hauler = Runs.Set(Fighting, Hauler);
+        var one = AtTheLostShip(hauler);
+        var two = AtTheLostShip(hauler.With("tool", new FittingId("rail_gun_mk1")), Runs.Set(Fighting, Surveyor));
+        two.Fill(2, Second);
+        var limit = one.Site.Field!.WorkLimit;
+        var length = 50 + limit;
+
+        Assert.That(two.Crew, Is.EqualTo(2), "fixture");
+        Assert.That(one.Estimate, Is.EqualTo(new TripEstimate(10, 20, limit, 20, length, new TripRange(length, length, length), Sampled: false, ByLimit: true)));
+        Assert.That(two.Estimate, Is.EqualTo(one.Estimate));
+        Assert.That(two.Estimate.Saving, Is.Zero);
+    }
+
+    /// <summary>Of two alike the second makes the middle sample no shorter, which at a rock field is worth a note and here would say how the fight goes.</summary>
+    [Test]
+    public void NoFighter_IsSaidToSaveNoTime()
+    {
+        var alike = AtTheLostShip(Runs.Set(Fighting, Hauler), Runs.Set(Fighting, Hauler));
+        alike.Fill(2, Second);
+
+        Assert.That(alike.Crew, Is.EqualTo(2), "fixture");
+        Assert.That(alike.Bays.Select(b => b.Note), Is.All.Null);
+    }
+
+    /// <summary>
+    /// The limit is when the craft calls its bots back, and one that is far out flies home after it. A number called the most would be broken by
+    /// a trip, which the program here makes: it fights and gathers and never goes home of itself.
+    /// </summary>
+    [Test]
+    public void ATripToAFight_MayRunPastItsLimit_SoTheLimitIsNotCalledTheMost()
+    {
+        var stays = Fights.Fighter with
+        {
+            Id = new ProgramId("user:9"),
+            Label = "Stays",
+            Rules = new[]
+            {
+                Fights.Fighter.Rules.Single(r => r.Name == "Fight"),
+                new ProgramRule("Gather", new RuleStep[]
+                {
+                    new Branch(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(new TargetKindId("scrap"), Array.Empty<TargetStage>()) }, null),
+                }),
+            },
+        };
+        var crew = new[] { new CrewMember(Runs.Set(Fighting, Surveyor).With("tool", new FittingId("rail_gun_mk1")), stays, 1) };
+        var works = Enumerable.Range(1, 60).Select(seed => Fights.Fly((ulong)seed, crew).WorkTicks).ToList();
+
+        Assert.That(works.Max(), Is.GreaterThan(Fights.Site.Field!.WorkLimit));
+    }
+
+    [Test]
+    public void AFight_IsSaidToBeDangerous_AndNoNumberOfItsDronesOrScrapIsGiven()
+    {
+        var trip = AtTheLostShip(Runs.Set(Fighting, Hauler)).Estimate;
+
+        Assert.That(TripWords.Caption(trip), Is.EqualTo("RECALLED AFTER"));
+        Assert.That(TripWords.Length(trip), Is.EqualTo("10:00"));
+        Assert.That(TripWords.Work(trip), Is.EqualTo("RECALLED AT 10:00"));
+        Assert.That(TripWords.Fast(trip, 5), Is.EqualTo("2:00 AT ×5"));
+        Assert.That(TripWords.FightLine("1 BOT", trip, "SCRAP"), Is.EqualTo("1 BOT · DANGEROUS · RECALLED AFTER 10:00 · HAUL WHAT SCRAP IT CAN"));
+        Assert.That(TripWords.FightDetail("SCRAP"), Is.EqualTo("DANGEROUS\nHAULS SCRAP"));
+    }
+
+    [Test]
+    public void AFieldAndATimedSite_AreWordedAsTheyWere()
+    {
+        var composer = Composer(DockA);
+        Assert.That((TripWords.Caption(composer.Estimate), TripWords.Length(composer.Estimate), TripWords.Work(composer.Estimate)),
+            Is.EqualTo(("TYPICAL TRIP", "3:56 TO 5:17", "WORK TYPICALLY 3:31")));
+        Assert.That(TripWords.Fast(composer.Estimate, 5), Is.EqualTo("TYPICALLY 0:52 AT ×5"));
+
+        composer.ChooseKind(MissionKind.Investigation);
+        Assert.That((TripWords.Caption(composer.Estimate), TripWords.Length(composer.Estimate), TripWords.Work(composer.Estimate)),
+            Is.EqualTo(("TRIP AT ×1", "4:10", "WORK 3:20")));
+    }
+
+    /// <summary>
+    /// The kernel sends out a fighter whose weapon is broken, or that has no hold left (drone swarm spec, Decision 7), so a bay that said it
+    /// stays aboard would be believed and wrong. One that cannot fly does stay.
+    /// </summary>
+    [Test]
+    public void WhatKeepsAFighterAboard_IsWhatTheKernelAsks()
+    {
+        var whole = Runs.Set(Fighting, Hauler);
+        string? NoteOf(BotBuild build) => AtTheLostShip(build).Bays[0].Note;
+
+        Assert.That(NoteOf(whole.WithBroken("tool")), Is.Null);
+        Assert.That(NoteOf(whole.WithBroken("defense")), Is.Null);
+        Assert.That(NoteOf(whole.WithBroken("thruster")), Is.EqualTo("BROKEN THRUSTER"));
+        Assert.That(NoteOf(whole.With("thruster", null)), Is.EqualTo("NO THRUSTER"));
+    }
+
+    [Test]
+    public void OnlyABotWithAWeapon_IsTakenToAFight()
+    {
+        var composer = AtTheLostShip(Runs.MinerBuild, Runs.Set(Fighting, Hauler));
+
+        Assert.That(composer.BotsFor(1).Select(b => b.Id), Is.EqualTo(new[] { Second }));
+        Assert.That(composer.Command!.Bots, Is.EqualTo(new[] { Second }));
     }
 
     [Test]

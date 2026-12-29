@@ -2,6 +2,7 @@ using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Simulation;
+using Dimenship.Core.Trips;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
 
@@ -440,7 +441,7 @@ public class MissionMonitorModelTests
     private static MissionState RiftTrip(MissionPhase phase, int bots) =>
         new(new MissionId(1), Runs.RiftId, DockA, MissionKind.Mining, phase, 0, null,
             new[] { new ItemAmount(Runs.Miner, bots * 1_000L) }, Enumerable.Range(1, bots).ToList(), new StorageId("dock_a_hold"),
-            Dimenship.Core.Content.SiteWork.Of(Runs.Rift, Runs.Of(bots)), Runs.Of(bots))
+            SiteWork.Of(Runs.Rift, Runs.Of(bots)), Runs.Of(bots))
         {
             Bots = Enumerable.Range(1, bots).Select(id => new BotId(id)).ToList(),
         };
@@ -485,7 +486,7 @@ public class MissionMonitorModelTests
             RiftTrip(phase, bots) with
             {
                 Id = new MissionId(id), DepartedAtTick = departed, Run = Runs.Of(bots, seed: seed),
-                Work = Dimenship.Core.Content.SiteWork.Of(Runs.Rift, Runs.Of(bots, seed: seed)),
+                Work = SiteWork.Of(Runs.Rift, Runs.Of(bots, seed: seed)),
             };
         string Length(MissionState trip) => TripClock.Text(TripClock.TripLength(Runs.Rift, trip.Work!));
         var older = Trip(1, 100, 2, 3);

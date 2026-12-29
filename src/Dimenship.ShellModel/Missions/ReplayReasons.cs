@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
+using Dimenship.Core.Trips;
 using Dimenship.Shell;
 
 namespace Dimenship.ShellModel.Missions;
@@ -22,6 +23,10 @@ namespace Dimenship.ShellModel.Missions;
 /// run would explain a trip that did not happen. The programs read are the crew's, the copies the mission kept or the
 /// simulation flew, so a program edited or deleted since is still the one the words come from.
 /// </para>
+/// <para>
+/// <b>A drone's sentence says what it does and never why</b> (drone swarm spec, Decision 16): the swarm's program is a find of a later
+/// step, and a line of it printed here would give it away.
+/// </para>
 /// </summary>
 public sealed class ReplayReasons
 {
@@ -32,15 +37,15 @@ public sealed class ReplayReasons
     private readonly FieldTrace _trace;
     private readonly IReadOnlyList<CrewMember> _crew;
     private readonly ContentCatalog _catalog;
-    private readonly TargetKind? _kind;
+    private readonly SwarmRules? _swarm;
 
-    private ReplayReasons(ReplayLanes lanes, FieldTrace trace, IReadOnlyList<CrewMember> crew, ContentCatalog catalog, TargetKind? kind)
+    private ReplayReasons(ReplayLanes lanes, FieldTrace trace, IReadOnlyList<CrewMember> crew, ContentCatalog catalog, SwarmRules? swarm)
     {
         _lanes = lanes;
         _trace = trace;
         _crew = crew;
         _catalog = catalog;
-        _kind = kind;
+        _swarm = swarm;
     }
 
     /// <summary>
@@ -64,7 +69,7 @@ public sealed class ReplayReasons
         }
 
         var trace = FieldTrace.Of(site, dock, crew, catalog, seed);
-        return trace.Run.Equals(run) ? new ReplayReasons(lanes, trace, crew, catalog, catalog.TargetKind(field.Kind)) : null;
+        return trace.Run.Equals(run) ? new ReplayReasons(lanes, trace, crew, catalog, field.Swarm) : null;
     }
 
     /// <summary>
@@ -79,6 +84,11 @@ public sealed class ReplayReasons
         }
 
         var work = ticksFromLaunch - _lanes.WorkStart;
+        if (IsDrone(lane))
+        {
+            return ReasonWords.Told(_lanes.All[lane].Name, Doing(lane, ticksFromLaunch, work));
+        }
+
         return ReasonWords.Sentence(_lanes.Bots[lane].Name, Doing(lane, ticksFromLaunch, work), Cause(lane, _trace.At(lane, work)));
     }
 
@@ -105,7 +115,7 @@ public sealed class ReplayReasons
     public IReadOnlyList<ReasonRow> Listed(int lane, long ticksFromLaunch)
     {
         var rows = new List<ReasonRow>();
-        if (!InTheWork(lane, ticksFromLaunch))
+        if (!InTheWork(lane, ticksFromLaunch) || IsDrone(lane))
         {
             return rows;
         }
@@ -118,12 +128,18 @@ public sealed class ReplayReasons
             RowTone.Heading));
         if (pick.Weighed is { } weighed && Target(lane, pick) is { } target)
         {
+            var kind = _catalog.TargetKind(target.Kind);
+            var what = What(target.Kind);
             rows.AddRange(weighed.Candidates.Select(rock => new ReasonRow(
                 ReasonWords.Row(
                     rock.Number,
-                    Properties().Where(p => rock.Numbers.ContainsKey(p.Id)).Select(p => Reading(p, rock.Numbers[p.Id])),
-                    rock.RefusedBy is { } stage ? ReasonWords.RefusedBy(Words(target.Stages[stage])) : ReasonWords.Place(rock.Place!.Value)),
-                rock.RefusedBy is not null ? RowTone.Refused : rock.Place == 1 ? RowTone.Chosen : RowTone.Left)));
+                    Properties(kind).Where(p => rock.Numbers.ContainsKey(p.Id)).Select(p => Reading(kind, p, rock.Numbers[p.Id])),
+                    rock.RefusedBy is { } stage
+                        ? ReasonWords.RefusedBy(RuleText.Words(target.Stages[stage], kind))
+                        : ReasonWords.Place(rock.Place!.Value),
+                    what),
+                rock.RefusedBy is not null ? RowTone.Refused : rock.Place == 1 ? RowTone.Chosen : RowTone.Left,
+                what)));
         }
 
         return rows;
@@ -140,27 +156,37 @@ public sealed class ReplayReasons
         var cells = rows.Take(plan.Kept).ToList();
         if (plan.More > 0)
         {
-            cells.Add(new ReasonRow(ReasonWords.More(plan.More), RowTone.Heading));
+            cells.Add(new ReasonRow(ReasonWords.More(plan.More, rows[^1].What), RowTone.Heading));
         }
 
         return cells;
     }
 
     private bool InTheWork(int lane, long tick) =>
-        lane >= 0 && lane < _lanes.Bots.Count && tick >= _lanes.WorkStart && tick < _lanes.WorkEnd;
+        lane >= 0 && lane < _lanes.All.Count && tick >= _lanes.WorkStart && tick < _lanes.WorkEnd;
+
+    private bool IsDrone(int lane) => lane >= _lanes.Bots.Count;
 
     /// <summary>The lane's span under the tick, worded with where the run's leg there leads or stands.</summary>
     private string Doing(int lane, long tick, long work)
     {
         var kind = _lanes.SpanAt(lane, tick)!.Kind;
-        var rock = _trace.Run.LegAt(lane, work * MilliTick).Rock;
+        var drone = IsDrone(lane);
+        var leg = drone ? _trace.Run.DroneLegAt(lane - _lanes.Bots.Count, work * MilliTick) : _trace.Run.LegAt(lane, work * MilliTick);
+
+        // The number of an engaged flier's leg is the enemy's, which for a drone is a bot's place in the crew.
         return kind switch
         {
-            LaneKind.Flying => ReasonWords.Flying(rock),
-            LaneKind.Cutting => ReasonWords.Cutting(rock),
+            LaneKind.Flying => ReasonWords.Flying(leg.Rock, At(leg)),
+            LaneKind.Cutting => ReasonWords.Cutting(leg.Rock),
             LaneKind.Unloading => ReasonWords.Unloading,
-            _ => ReasonWords.Standing(kind, rock),
+            LaneKind.Fighting => ReasonWords.Fighting(drone ? _lanes.Bots[leg.Rock - 1].Name : ReasonWords.One(TargetNoun.Drone, leg.Rock)),
+            LaneKind.Loading => ReasonWords.Loading(leg.Rock),
+            LaneKind.Patrolling => ReasonWords.Patrolling,
+            _ => ReasonWords.Standing(kind, leg.Rock, At(leg), atHome: drone),
         };
+
+        static TargetNoun At(BotLeg leg) => leg.IsScrap ? TargetNoun.Scrap : TargetNoun.Rock;
     }
 
     private string Cause(int lane, TraceEntry entry)
@@ -173,7 +199,7 @@ public sealed class ReplayReasons
                 var chosen = Target(lane, pick)!;
                 var sort = chosen.Stages.OfType<SortBy>().FirstOrDefault();
                 return ReasonWords.Picked(
-                    RuleOf(rules, pick.Action!), sort is null ? RuleText.Words(chosen) : Words(sort),
+                    RuleOf(rules, pick.Action!), sort is null ? RuleText.Words(chosen) : Words(chosen, sort),
                     pick.Weighed!.Candidates.Count(rock => rock.RefusedBy is null));
             case TraceCause.FoundNothing:
                 var target = Target(lane, entry)!;
@@ -183,10 +209,16 @@ public sealed class ReplayReasons
                     return ReasonWords.MatchesNothing(rule, RuleText.Words(target));
                 }
 
+                var what = What(target.Kind);
+                if (weighed.Candidates.Count == 0)
+                {
+                    return ReasonWords.NoneLeft(rule, what);
+                }
+
                 var stages = weighed.Candidates.Select(rock => rock.RefusedBy).Distinct().ToList();
                 return stages is [{ } only]
-                    ? ReasonWords.Refused(rule, Words(target.Stages[only]), weighed.Candidates.Count)
-                    : ReasonWords.Filtered(rule, weighed.Candidates.Count);
+                    ? ReasonWords.Refused(rule, Words(target, target.Stages[only]), weighed.Candidates.Count, what)
+                    : ReasonWords.Filtered(rule, weighed.Candidates.Count, what);
             case TraceCause.Returned:
                 return Returned(rules, entry.Action!);
             case TraceCause.NoTargetLine:
@@ -195,6 +227,8 @@ public sealed class ReplayReasons
                 return ReasonWords.Recalled(entry.Recall!.Value);
             case TraceCause.CannotWork:
                 return ReasonWords.CannotWork(BotLackText.Of(entry.Lack, BotReading.Of(_catalog, _crew[lane].Build)));
+            case TraceCause.Down:
+                return ReasonWords.Down;
             default:
                 throw new ArgumentOutOfRangeException(nameof(entry), entry.Cause, "A cause with no words.");
         }
@@ -222,10 +256,16 @@ public sealed class ReplayReasons
 
     private static string RuleOf(IReadOnlyList<ProgramRule> rules, string action) => rules[ProgramPath.RuleOf(action)!.Value].Name;
 
-    private string Words(TargetStage stage) => RuleText.Words(stage, _kind);
+    /// <summary>A stage's line, read with the kind of the target it stands in: a field may hold more than one.</summary>
+    private string Words(SetTarget target, TargetStage stage) => RuleText.Words(stage, _catalog.TargetKind(target.Kind));
 
-    /// <summary>A rock's readings in the order the editor offers them: the engine's, then the kind's own.</summary>
-    private IEnumerable<TargetProperty> Properties() => TargetProperties.Derived.Concat(_kind?.Properties ?? Array.Empty<TargetProperty>());
+    /// <summary>What a target of this kind is in this field: the swarm's fliers, what they leave, or a rock.</summary>
+    private TargetNoun What(TargetKindId kind) =>
+        kind == _swarm?.Kind ? TargetNoun.Drone : kind == _swarm?.ScrapKind ? TargetNoun.Scrap : TargetNoun.Rock;
+
+    /// <summary>A target's readings in the order the editor offers them: the engine's, then the kind's own.</summary>
+    private static IEnumerable<TargetProperty> Properties(TargetKind? kind) =>
+        TargetProperties.Derived.Concat(kind?.Properties ?? Array.Empty<TargetProperty>());
 
     /// <summary>
     /// A number of a rock as the program's text writes one of that property, so <c>120 m</c> here is the <c>120 m</c> of
@@ -233,9 +273,9 @@ public sealed class ReplayReasons
     /// after its comparison: the kernel's text keeps its amounts to itself, and a formatter here would be a second one.
     /// A line with no comparison in it is refused, since a cut taken from wherever it fell would show as a reading.
     /// </summary>
-    private string Reading(TargetProperty property, long value)
+    private static string Reading(TargetKind? kind, TargetProperty property, long value)
     {
-        var line = Words(new WhereNumber(property.Id, Comparison.Equal, value));
+        var line = RuleText.Words(new WhereNumber(property.Id, Comparison.Equal, value), kind);
         var symbol = $" {RuleText.Symbol(Comparison.Equal)} ";
         var at = line.IndexOf(symbol, StringComparison.Ordinal);
         return at < 0
@@ -244,8 +284,11 @@ public sealed class ReplayReasons
     }
 }
 
-/// <summary>One of a replay's verbose rows (<see cref="ReplayReasons.Listed"/>): its words, and what it is.</summary>
-public readonly record struct ReasonRow(string Text, RowTone Tone);
+/// <summary>
+/// One of a replay's verbose rows (<see cref="ReplayReasons.Listed"/>): its words, what it is, and what sort of thing it is about, by which
+/// the cell that counts the rows left out names them.
+/// </summary>
+public readonly record struct ReasonRow(string Text, RowTone Tone, TargetNoun What = TargetNoun.Rock);
 
 /// <summary>
 /// What one of a replay's verbose rows is (<see cref="ReplayReasons.Tones"/>): the heading that gives the ticks, the

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Core.Content;
-using Dimenship.Core.Simulation;
 
 namespace Dimenship;
 
@@ -40,10 +39,6 @@ public static class ShellContent
     /// </summary>
     public static Scenario Campaign =>
         Scenarios.FirstOrDefault(s => s.Id == "campaign") ?? DefaultVessel;
-
-    /// <summary>A new game of <paramref name="scenario"/>, or of the default vessel when none is named.</summary>
-    public static SimulationEngine NewGame(Scenario? scenario = null) =>
-        SimulationEngine.NewGame(Catalog, scenario ?? DefaultVessel);
 
     private static ContentLoadResult Load()
     {
