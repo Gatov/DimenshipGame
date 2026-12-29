@@ -286,9 +286,7 @@ public partial class StartScreen : Control
     {
         var glass = GlassMotion.At(_pace, hasArt: false, _elapsedMs);
 
-        var target = _glass.GetGlobalRect();
-        target.Position -= _slab.GlobalPosition;
-        _slab.Place(target, 0, glass.RisePermille);
+        _slab.RiseOnto(_glass, glass.RisePermille);
         _glass.SelfModulate = glass.Stage == GlassStage.Rising ? Colors.Transparent : Colors.White;
 
         for (var row = 0; row < _rows.Length; row++)

@@ -67,8 +67,9 @@ public sealed partial class CampaignIntro : GlassScreen
     private readonly string _note;
 
     private PlateFrame _plate = null!;
-    private Button _begin = null!;
-    private Button? _command;
+
+    /// <summary>The footer's buttons, the command first when there is one.</summary>
+    private Button[] _buttons = null!;
 
     /// <summary>A scenario's intro: its paragraphs, BEGIN, and no command beside it.</summary>
     /// <param name="intro">What to tell.</param>
@@ -152,9 +153,8 @@ public sealed partial class CampaignIntro : GlassScreen
     protected override Control[][] Fill(VBoxContainer column)
     {
         // The kicker and title as a briefing's are, so the two projections read as one console.
-        var kicker = ShellTheme.Text(_kicker, ShellTheme.Caption);
+        var kicker = ShellTheme.Text(_kicker, ShellTheme.Strong);
         kicker.AddThemeColorOverride("font_color", ShellPalette.Projection);
-        kicker.AddThemeFontSizeOverride("font_size", ShellPalette.FontBody);
         column.AddChild(kicker);
 
         var title = ShellTheme.Text(_title, ShellTheme.Headline);
@@ -184,19 +184,21 @@ public sealed partial class CampaignIntro : GlassScreen
         // The command stands before the close, so the close is the last thing on the glass and the
         // button that has the focus, as BEGIN does: Enter on a whole plate continues and never
         // travels anywhere the player did not choose.
+        Button? command = null;
         if (_commandText is not null)
         {
-            _command = new Button { Text = _commandText };
-            ShellTheme.ApplyProjected(_command);
-            _command.Pressed += Command;
-            footer.AddChild(_command);
+            command = new Button { Text = _commandText };
+            ShellTheme.ApplyProjected(command);
+            command.Pressed += Command;
+            footer.AddChild(command);
         }
 
-        _begin = new Button { Text = _closeText };
-        ShellTheme.ApplyProjected(_begin);
-        _begin.Pressed += Close;
-        footer.AddChild(_begin);
-        _begin.CallDeferred(Control.MethodName.GrabFocus);
+        var begin = new Button { Text = _closeText };
+        ShellTheme.ApplyProjected(begin);
+        begin.Pressed += Close;
+        footer.AddChild(begin);
+        begin.CallDeferred(Control.MethodName.GrabFocus);
+        _buttons = command is null ? new[] { begin } : new[] { command, begin };
 
         // The rows the glass lights around the plate. The plate lights itself.
         return new[]
@@ -255,7 +257,7 @@ public sealed partial class CampaignIntro : GlassScreen
 
         // Transparent and letting clicks through until the story is told, but focused throughout,
         // so the key that presses it is the one already under the player's finger.
-        foreach (var button in Buttons)
+        foreach (var button in _buttons)
         {
             button.Modulate = moment.Done ? Colors.White : Colors.Transparent;
             button.MouseFilter = moment.Done ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
@@ -279,9 +281,6 @@ public sealed partial class CampaignIntro : GlassScreen
         _plate.ArtSize = new Vector2(art, art * 9f / 16f);
         return new Vector2(width, width * 9f / 16f);
     }
-
-    /// <summary>The footer's buttons, the command first when there is one.</summary>
-    private Button[] Buttons => _command is null ? new[] { _begin } : new[] { _command, _begin };
 
     private void Command()
     {

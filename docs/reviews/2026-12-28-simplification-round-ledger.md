@@ -195,14 +195,14 @@ Both were read in the code of the starting commit (`8b67ed4`) and not seen in th
 - **"Show this icon, or empty the slot for none" is written out four times in the inspector**: `FacilityInspectorPanel.cs:122`, `inspector/RowList.cs:128`,
   `RoomControls.cs:297` and `MakeControls.cs:251`. Fix: `IconSlot.SetIcon(StageIcon?)`, which is there since this pass. About six lines fewer in each. Not
   done: component 26.
-- **Six loops still empty a container by hand** where `ShellTheme.Clear` does it: `demo/BriefingPanel.cs:399`, `demo/ObjectiveChecklist.cs:69` and
-  `launch/LaunchHoloscreen.cs:875`, `1040`, `1133` and `1210`. Not done: components 22 and 25.
+- **Four loops still empty a container by hand** where `ShellTheme.Clear` does it: `launch/LaunchHoloscreen.cs:739`, `904`, `997` and `1074`. The demo's two, and a third in
+  `glass/PlateFrame.cs` that this list had missed, went with component 25. Not done: component 22.
 - **A dashed outline round a box is still worked out by hand in three places**: `widgets/FittingBox.cs:249` and `339` and `launch/LaunchHoloscreen.cs:1001`.
   `ShellTheme.DrawDashedBox` is there since component 20, which gave it the card's outline (an inset below zero) and the dashed chip's. The same numbers come
   out of it for the other three, compared mark by mark. The marked feed's was a fourth, and asks for it since component 24. Not done: component 22.
-- **A reading in a colour and a size of its own is put together by hand in ten places**: `ShellTheme.Value`, then the two overrides. At micro size `NodeCard.RowText`, `StatusBar.cs:328`,
-  `launch/FlightPlanStage.cs:571`, `launch/TripBar.cs:179`, `launch/LaunchHoloscreen.cs:608` and `panels/PadControls.cs:220`; at others `LaunchHoloscreen.cs:576` and `581`, `demo/BriefingPanel.cs:137` and
-  `panels/inspector/ComputingSection.cs:286`. Fix: `ShellTheme.Reading(Color colour, int size)`, two lines fewer at each. Not done with component 20: nothing in its files would call it. With component 22, which has five of them, and which then
+- **A reading in a colour and a size of its own is put together by hand in nine places**: `ShellTheme.Value`, then the two overrides. At micro size `NodeCard.RowText`, `StatusBar.cs:328`,
+  `launch/FlightPlanStage.cs:571`, `launch/TripBar.cs:179`, `launch/LaunchHoloscreen.cs:608` and `panels/PadControls.cs:220`; at others `LaunchHoloscreen.cs:576` and `581` and
+  `panels/inspector/ComputingSection.cs:286`. The briefing's clock was a tenth, and its size was the theme's own. Fix: `ShellTheme.Reading(Color colour, int size)`, two lines fewer at each. Not done with component 20: nothing in its files would call it. With component 22, which has five of them, and which then
   adds it to `ShellTheme`.
 - *Done with component 20:* `ShellTheme.Tint` made a `StringName` for each question it put to the label. It keeps the name, and a card's headline and `IconRow` no longer keep their last colour beside it.
 - **Two members of the graph's shell types are used by tests alone**: `GraphGeometry.CellRect` (`GraphGeometry.cs:30`) and `GraphGrid.ContentSize`
@@ -555,10 +555,10 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 
 ### Outside these files
 
-- *Done with X4:* four screens aimed the glass and lit its rows by the same lines. Three ask `GlassSlab.RiseOnto` and `GlassScreen.Light`. The start screen keeps its own, since its rows are single controls and its
-  buttons take the mouse only once they are lit.
-- **The glass is never dropped below its place.** `GlassSlab.Place` and `GlassMotion.Slab` (`GlassMotion.cs:100`) take a `drop`, and all four callers give 0. Fix: it goes from both, about six lines. Not done: `GlassMotionTests.cs:104` asserts that the bottom edge
-  starts below its place, which only a drop makes so, and the callers are components 22 and 25.
+- *Done with X4:* four screens aimed the glass and lit its rows by the same lines. Three ask `GlassSlab.RiseOnto` and `GlassScreen.Light`. The start screen keeps its own rows, since they are single controls and its
+  buttons take the mouse only once they are lit; it aims the glass by `RiseOnto` since component 25.
+- **The glass is never dropped below its place.** `GlassMotion.Slab` (`GlassMotion.cs:100`) takes a `drop`, and its one caller gives 0. `GlassSlab.Place`, which took one too, went with component 25: every screen now asks `GlassSlab.RiseOnto`. Fix: it goes from
+  `Slab` as well. Not done: `GlassMotionTests.cs:104` asserts that the bottom edge starts below its place, which only a drop makes so.
 - **"How far through its span is this, eased" is written in the covert stage too** (`CovertStage.cs:311`), as `CleanerErrand.Ease` has it. Fix: an overload of `HoverFlight.Ease` for the two. The stage also spells the foot of the wall, 224, which is `DoorLeaf`'s
   (`CovertStage.cs:459`). Component 23 looked at both and left them: `CleanerErrand.Ease` and `DoorLeaf.Foot` are private, so each would make a member of `Dimenship.Shell` public to save no line.
 - **While the camera moves, the covert stage poses everybody twice a frame.** `MissionScene` stands the actors again when only the window's corner has moved, and `CovertStage.Show` works the bot, the cleaner and her errand out afresh for the same moment. Read in the code, and nobody
@@ -656,8 +656,7 @@ Both were read in the code of the starting commit (`a0ff4ca`) and not seen in th
 
 - *Done with X4:* the frost was hung behind a whole window by hand in three places, eleven lines each. It is `GlassScreen.Scrim`. Two more hang it behind a panel (`PanelBase.cs:38`, `demo/ObjectiveTracker.cs:30`) and stay: four lines each, at another
   radius and strength, and a helper for them with its comment would be as long.
-- **`LaserArt` writes `ProjectionGlow.Tint` out twice** (`glass/LaserArt.cs:383` and `478`): through the material's tint, or with no shader as the modulate. Fix: both ask `ProjectionGlow.Tint`, and `RasterAlpha` and `LaserArt.Tint` become one. About 20 lines fewer. Not done:
-  component 25.
+- *Done with component 25:* `LaserArt` wrote `ProjectionGlow.Tint` out twice, through the material's tint or with no shader as the modulate. `RasterAlpha` and `LaserArt.Tint` are one and ask it.
 - **Fourteen labels are given a colour of their own in the line after `ShellTheme.Text`**, the readings above not counted. Fix: an overload that takes the colour. Not done: a line saved at each, and four of them here would not pay for it.
 
 ### Inside them, and left
@@ -689,12 +688,12 @@ block, from `BlockView._CanDropData` or `BlockDropStrip._CanDropData`.
 ### Outside these files
 
 - **A label that wraps is set up by hand in some thirty places** in 15 files of components 5, 20, 22, 25 and 26, half of them under `panels/`. Fix: `ShellTheme.Wrapped`, which this pass made of the three copies in
-  its own files. A line saved at each. The feed's went with component 24. Not done: those components.
+  its own files. A line saved at each. The feed's went with component 24, and the demo's and the plate's with component 25. Not done: the others.
 - **A refusal is put on its line by hand in three more places**: `panels/EjectControls.cs:153`, `panels/OrderCards.cs:480` and `panels/inspector/Sections.cs:146`. Fix: `ShellTheme.Say`, the same two lines. Not done: component 26.
 - **A frame's entry carries its drawing's source, and nobody reads it for a frame.** `FrameArtLibrary.Read` puts the text in `FrameArtEntry.Svg` (`widgets/FrameArtEntry.cs:10`), and the card draws `BotArt.Picture` through `DemoArtLibrary`, the frame with its tool on
   it. Only the craft's entry is asked for it (`launch/FlightPlanStage.cs:426`). Fix: the field goes to the craft's library. Not done: the record is component 22's.
 - **The space between a row's or a column's controls is set by its theme name in some 155 places.** Fix: two factories on `ShellTheme` that take the space, `FacilityEditor.Line` and `BotCardView.Line` being two already. Not done: it touches every screen, and is a step of its own if it is one.
-  **Some forty of them say what the theme says already** (`SpaceMd` in an `HBoxContainer`, `SpaceSm` in a `VBoxContainer`, `ShellTheme.cs:280`), and there the line only goes, as it did at four rows of component 24's.
+  **Some forty of them say what the theme says already** (`SpaceMd` in an `HBoxContainer`, `SpaceSm` in a `VBoxContainer`, `ShellTheme.cs:280`), and there the line only goes, as it did at four rows of component 24's and three of component 25's.
 - **An item's row, an icon beside words that wrap, is made in `robotics/CardStripView.cs:110` and in `panels/MakeControls.cs:239`.** The two differ in where the icon stands. Not done: component 26, and which of the two is meant changes what is drawn.
 
 ### Inside them, and left
@@ -767,6 +766,39 @@ No fault was found in these files. Everything here was read in the code of the s
 - **The panel asks whether a pad is ready, and so does the model** (`MissionMonitorPanel.OnSelectionChanged`, `MissionMonitorModel.Choose`). Without the panel's question a click on any other facility would draw the panel once more. Not done.
 - **The replay keeps the simulation it plays beside the model that has it** (`MissionReplayView._simulation`). It looks like the lanes, which are now read off the model. But CLOSE SIMULATION clears the model and leaves the view up until the
   shell's next step, and a simulation shown in between without its chip would pass for a trip that was flown. Nothing draws in between today. The field says so whatever the order of a frame's steps, so it stays.
+
+## 25. The demo's glass and the intro
+
+### Faults, which a pass may not mend
+
+It was read in the code of the starting commit (`eb69aca`) and not seen in the running game.
+
+- **A second wide drawing in a row stands under its orders.** `BriefingPanel.PlaceArtFrame` (`demo/BriefingPanel.cs:358`) puts the frame of a wide drawing where the orders' row stands, `MoveChild(_artFrame, _columns.GetIndex())`. That is above the orders when the frame has just come into the column
+  behind them. When the frame stands there already, taking it out moves the orders up by one, and the same index is the place after them: the drawing goes to the foot of the glass, below the orders and ACKNOWLEDGE. It needs two briefings running with a wide drawing. DIRECTIVES 8 and 9 of the Campaign (`tune_miners`
+  and `share_field`) are the only ones, both with `shallow_rift.svg` and only a chat between them, which is a plate and leaves the panel alone. The publisher's demo ends at that chat, so neither the meeting nor a rehearsal reaches it, and a presenter's jump builds a new panel and is right. Fix: place the frame only when it has changed its parent. Not done: what is drawn would change.
+
+### Comments
+
+None of these is beside a line the pass changed.
+
+- **The tracker is said to stay up "in the centre view's corner"** (`demo/DemoOverlay.cs:43`). It stands under the inspector, in the slot of the side zone (`PlaceTracker`).
+- **The briefing is said to be frosted** (`demo/DemoOverlay.cs:18`). The scrim behind it and the tracker are; the briefing is projector glass, which never is.
+- **`ShellRoot` is said to build the presenter's kit and to own the restart** (`demo/PresenterKit.cs:13` and `27`). `DemoHost` does both.
+
+### Outside these files
+
+- **The shell's facts are worked out on every frame of every beat.** `DemoOverlay._Process` compares `DemoHost.Facts` with the last it handed over, and `PublisherDemo.Facts` (`PublisherDemo.cs:344`) reads every bot's build twice, for a camera and for camouflage. Only DIRECTIVES 5 and 8 ask for a fact. Fix: a beat says
+  whether it reads them. Not done: `PublisherDemo.cs` is being changed on another branch, and nobody has measured the work.
+- **The faint line under a glass's title is made by hand in three places**: `demo/BriefingPanel.cs:143`, `StartScreen.cs:203` and `launch/LaunchHoloscreen.cs:315`. Fix: `ShellTheme.Divider` takes the colour, five lines fewer at each. Not done: with component 22, which has the third.
+
+### Inside them, and left
+
+- **`BriefingPanel`'s constructor is some 120 lines**, which is what this component was listed for. It is one flat list of controls in the order they stand on the glass, with no branch in it. Cut into methods it would be the same lines with their names between them, and every field it sets could no longer be `readonly`.
+- **A message's name stands alone in a row made for two** (`glass/PlateFrame.cs:259`): the time at home once stood at the row's other end. Fix: the name goes straight into the message's column, three lines fewer. By reading, nothing would be drawn differently. Not done: a control fewer in every chat, which no
+  test and only a picture could vouch for, to save three lines.
+- **The briefing's checklist asks for hints it never shows** (`ObjectiveChecklist.ShowHint`): the model makes a small list on every snapshot, and with `hints: false` there is no line to show it on. Fix: leave early. Not done: a branch more, for work nobody has measured.
+- **The largest 16:9 pane that fits a frame is worked out in two places**, with the same margins and the same room for the emitter: `BriefingPanel.Fit` (`demo/BriefingPanel.cs:244`), and `GlassScreen.Place` with `CampaignIntro.Fit`. Fix: the overlay hands its briefing the room `GlassScreen` takes off. Not done: each is two
+  expressions, and a name for the room with its comment would be as long.
 
 ## The moves X1 to X3
 

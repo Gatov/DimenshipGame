@@ -207,7 +207,7 @@ part that puts the screen up, which that plan leaves alone.
 | [ ] | 19 | **The demo and its autopilot** | 3,900 | G | `DemoPlaythrough.Run` is one method of 286 lines and 51 branches, the largest in the code |
 | [ ] | 22 | **The launch screen** (Godot) | 3,800 | G | After X4. B7: `LaunchHoloscreen`, 59 fields; four loops that empty a container by hand |
 | [x] | 24 | **The Mission Monitor** (Godot) | 2,673 | G | `MissionFeedView`, 40 fields; the feed and the card bind a timeline the same way |
-| [ ] | 25 | **The demo's glass and the intro** (Godot) | 3,988 | G | After X4; `BriefingPanel`'s constructor is 112 lines |
+| [x] | 25 | **The demo's glass and the intro** (Godot) | 3,988 | G | After X4; `BriefingPanel`'s constructor is 112 lines |
 | [ ] | 26 | **Panels and inspector** (Godot) | 3,387 | G | `OrderCards.Redraw` 90 lines and `Fill` with 20 branches |
 
 ### After the components

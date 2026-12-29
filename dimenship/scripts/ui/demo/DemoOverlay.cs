@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
@@ -78,8 +76,6 @@ public sealed partial class DemoOverlay : Control
 
     /// <summary>This overlay's hold on the shell's keys while a panel or a plate is up, null while tracking.</summary>
     private IDisposable? _keys;
-
-    private bool _finished;
 
     /// <summary>Whether the tracker was last placed with the Programs screen up, which is where its corner moves.</summary>
     private bool _placedOverPrograms;
@@ -237,7 +233,7 @@ public sealed partial class DemoOverlay : Control
     /// </summary>
     public void Deliver(WorldSnapshot snapshot)
     {
-        if (_finished)
+        if (_director.Stage == DirectorStage.Finished)
         {
             return;
         }
@@ -281,26 +277,23 @@ public sealed partial class DemoOverlay : Control
     /// </summary>
     public override void _Input(InputEvent @event)
     {
-        if (_revealing && GlassScreen.Skips(@event))
-        {
-            GetViewport().SetInputAsHandled();
-            FinishReveal();
-
-            if (IsPlainSpace(@event))
-            {
-                _actions.PauseToggled();
-            }
-
-            return;
-        }
-
-        if (!HoldsInput || !IsPlainSpace(@event))
+        var skips = _revealing && GlassScreen.Skips(@event);
+        var pauses = HoldsInput && IsPlainSpace(@event);
+        if (!skips && !pauses)
         {
             return;
         }
 
         GetViewport().SetInputAsHandled();
-        _actions.PauseToggled();
+        if (skips)
+        {
+            FinishReveal();
+        }
+
+        if (pauses)
+        {
+            _actions.PauseToggled();
+        }
     }
 
     private static bool IsPlainSpace(InputEvent @event) =>
@@ -335,7 +328,7 @@ public sealed partial class DemoOverlay : Control
     /// <summary>Drives a reveal while one plays, by frame time (<see cref="FrameClock"/>).</summary>
     public override void _Process(double delta)
     {
-        if (_finished)
+        if (_director.Stage == DirectorStage.Finished)
         {
             return;
         }
@@ -372,7 +365,7 @@ public sealed partial class DemoOverlay : Control
     {
         _revealMs = 0;
         _revealing = view is View.Briefing or View.Plate;
-        SetShown(_slab, false);
+        _slab.Visible = false;
 
         if (view == View.Briefing)
         {
@@ -405,9 +398,6 @@ public sealed partial class DemoOverlay : Control
             case View.Plate:
                 _plate.Advance(_revealMs);
                 _revealing = !_plate.Done;
-                break;
-            default:
-                _revealing = false;
                 break;
         }
     }
@@ -490,20 +480,6 @@ public sealed partial class DemoOverlay : Control
         _tracker.Position = corner - GlobalPosition;
     }
 
-    /// <summary>
-    /// Shows <paramref name="node"/> or hides it, and leaves it alone when it already is. Setting
-    /// <c>Visible</c> to what it already is emits nothing today, but every view here is shown from
-    /// a path that runs per snapshot, and the rule this keeps is that nothing on screen is touched
-    /// by a snapshot that changed nothing about it.
-    /// </summary>
-    internal static void SetShown(CanvasItem node, bool visible)
-    {
-        if (node.Visible != visible)
-        {
-            node.Visible = visible;
-        }
-    }
-
     private void OnHint()
     {
         _director.ShowHint();
@@ -560,11 +536,6 @@ public sealed partial class DemoOverlay : Control
 
     private void Present()
     {
-        if (_finished)
-        {
-            return;
-        }
-
         if (_director.Stage == DirectorStage.Finished)
         {
             Finish();
@@ -598,7 +569,7 @@ public sealed partial class DemoOverlay : Control
     private void FollowTrip()
     {
         if (_raised && _bound is { } raised && _snapshot is { } now
-            && !now.Missions.Any(m => m.Id == raised && MissionPhases.IsUnderWay(m.Phase)))
+            && !(now.Mission(raised) is { } trip && MissionPhases.IsUnderWay(trip.Phase)))
         {
             LowerConsole();
         }
@@ -654,10 +625,10 @@ public sealed partial class DemoOverlay : Control
                 break;
         }
 
-        SetShown(_scrim, view == View.Briefing);
-        SetShown(_panel, view == View.Briefing);
-        SetShown(_plate, view == View.Plate);
-        SetShown(_tracker, view == View.Tracker);
+        _scrim.Visible = view == View.Briefing;
+        _panel.Visible = view == View.Briefing;
+        _plate.Visible = view == View.Plate;
+        _tracker.Visible = view == View.Tracker;
         Suspend(view != View.Tracker);
 
         if (view == View.Briefing)
@@ -677,10 +648,10 @@ public sealed partial class DemoOverlay : Control
         switch (_view)
         {
             case View.Briefing:
-                _panel.Refresh(_director.Ticks, _director.HintShown, beat.Hint is not null, _snapshot?.Tick);
+                _panel.Refresh(beat, _director.Ticks, _director.HintShown, _snapshot?.Tick);
                 break;
             case View.Tracker:
-                _tracker.Refresh(_director.Ticks);
+                _tracker.Refresh(beat, _director.Ticks);
                 break;
         }
     }
@@ -691,10 +662,9 @@ public sealed partial class DemoOverlay : Control
     /// </summary>
     private void Finish()
     {
-        _finished = true;
         _revealing = false;
         Suspend(false);
-        SetShown(_slab, false);
+        _slab.Visible = false;
         LowerConsole();
         QueueFree();
     }

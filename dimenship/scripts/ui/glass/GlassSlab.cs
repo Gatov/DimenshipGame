@@ -38,26 +38,20 @@ public sealed partial class GlassSlab : Control
     public override void _Ready() => SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
     /// <summary>
-    /// Places the glass rising onto <paramref name="panel"/>. Its rect is read at each call and not once at the start: a
-    /// panel is laid out the frame after it is filled and a window can be resized mid-rise, so the glass lands where the
-    /// panel is and not where it was.
+    /// Places the glass rising onto <paramref name="panel"/>, <paramref name="risePermille"/> of the way up. The panel's
+    /// rect is read at each call and not once at the start: a panel is laid out the frame after it is filled and a window
+    /// can be resized mid-rise, so the glass lands where the panel is and not where it was.
+    /// <para>
+    /// Hidden at 1000, which is every stage after the rise, and while the panel has no size yet: a panel bound this frame
+    /// is laid out next frame, and a trapezoid of no area is a polygon Godot refuses to triangulate, with an error in the
+    /// log for every frame it is asked.
+    /// </para>
     /// </summary>
     public void RiseOnto(Control panel, int risePermille)
     {
         var target = panel.GetGlobalRect();
         target.Position -= GlobalPosition;
-        Place(target, 0, risePermille);
-    }
 
-    /// <summary>
-    /// Places the glass rising onto <paramref name="target"/> (in this control's space), its bottom
-    /// edge starting <paramref name="drop"/> below its place, <paramref name="risePermille"/> of the
-    /// way up. Hidden at 1000, which is every stage after the rise, and while the target has no
-    /// size yet: a panel bound this frame is laid out next frame, and a trapezoid of no area is a
-    /// polygon Godot refuses to triangulate, with an error in the log for every frame it is asked.
-    /// </summary>
-    public void Place(Rect2 target, float drop, int risePermille)
-    {
         var shown = risePermille < 1000 && target.Size.X > 1f && target.Size.Y > 1f;
         Visible = shown;
 
@@ -67,7 +61,7 @@ public sealed partial class GlassSlab : Control
         }
 
         var corners = GlassMotion.Slab(
-            (target.Position.X, target.Position.Y, target.Size.X, target.Size.Y), drop, risePermille);
+            (target.Position.X, target.Position.Y, target.Size.X, target.Size.Y), drop: 0, risePermille);
 
         for (var i = 0; i < _corners.Length; i++)
         {

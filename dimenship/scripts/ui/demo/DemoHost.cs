@@ -115,7 +115,7 @@ public sealed class DemoHost
             _presenter = new PresenterKit(
                 _driver,
                 () => _director,
-                () => _overlay is { } overlay && GodotObject.IsInstanceValid(overlay) && overlay.HoldsInput,
+                () => _overlay is { HoldsInput: true },
                 Facts,
                 Restart);
         }
@@ -128,20 +128,13 @@ public sealed class DemoHost
 
     private void AddOverlay()
     {
-        var overlay = new DemoOverlay(_context.Actions, _director, _centre, _trackerSlot, Ports());
+        _overlay = new DemoOverlay(_context.Actions, _director, _centre, _trackerSlot, Ports());
 
         // The overlay frees itself after the last beat. Dropping the reference as it leaves the
-        // tree is what keeps <see cref="Deliver"/> from delivering a snapshot to a freed node. Compared by
-        // reference, because a restart can replace the overlay before the old one has left.
-        overlay.TreeExiting += () =>
-        {
-            if (ReferenceEquals(_overlay, overlay))
-            {
-                _overlay = null;
-            }
-        };
-        _overlay = overlay;
-        _shell.AddChild(overlay);
+        // tree is what keeps <see cref="Deliver"/> from delivering a snapshot to a freed node. A restart takes
+        // the old one out of the tree before it adds the new, so what is dropped is never the new one.
+        _overlay.TreeExiting += () => _overlay = null;
+        _shell.AddChild(_overlay);
     }
 
     /// <summary>
@@ -170,7 +163,7 @@ public sealed class DemoHost
         _driver.Load(state);
         _worldReplaced();
 
-        if (_overlay is { } old && GodotObject.IsInstanceValid(old))
+        if (_overlay is { } old)
         {
             _shell.RemoveChild(old);
             old.QueueFree();

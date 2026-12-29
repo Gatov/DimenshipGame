@@ -47,7 +47,6 @@ public sealed partial class ObjectiveChecklist : VBoxContainer
     private readonly List<Label?> _hints = new();
 
     private readonly bool _showsHints;
-    private Beat? _bound;
 
     /// <summary>The rows' size, or null for the theme's own: the tracker's corner rows are body size, a briefing's are larger.</summary>
     private readonly int? _fontSize;
@@ -68,15 +67,7 @@ public sealed partial class ObjectiveChecklist : VBoxContainer
     /// <summary>Lays out one row per objective of <paramref name="beat"/>, every one open.</summary>
     public void Bind(Beat beat)
     {
-        foreach (var child in GetChildren())
-        {
-            // Removed before freeing: QueueFree is deferred, and a row left in place would be laid
-            // out for a frame beside the beat that replaced it.
-            RemoveChild(child);
-            child.QueueFree();
-        }
-
-        _bound = beat;
+        ShellTheme.Clear(this);
         _marks.Clear();
         _shown.Clear();
         _hints.Clear();
@@ -112,8 +103,7 @@ public sealed partial class ObjectiveChecklist : VBoxContainer
             Label? hint = null;
             if (_showsHints && objective.Hint is { } how)
             {
-                hint = ShellTheme.Text(how, ShellTheme.Prose);
-                hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                hint = ShellTheme.Wrapped(how, ShellTheme.Prose);
                 hint.AddThemeColorOverride("font_color", ShellPalette.Projection);
                 hint.Visible = false;
                 words.AddChild(hint);
@@ -130,15 +120,15 @@ public sealed partial class ObjectiveChecklist : VBoxContainer
             _hints.Add(hint);
         }
 
-        ShowHint(_shown);
+        ShowHint(beat, _shown);
     }
 
     /// <summary>
-    /// Marks each row from the director's latch. A tick is drawn in <see cref="ShellPalette.StateOk"/>
-    /// and an open one in <see cref="ShellPalette.TextFaint"/>; the glyph says it as well, so the
-    /// checklist never carries its state by colour alone.
+    /// Marks each row from the director's latch on <paramref name="beat"/>, the one bound. A tick is
+    /// drawn in <see cref="ShellPalette.StateOk"/> and an open one in <see cref="ShellPalette.TextFaint"/>;
+    /// the glyph says it as well, so the checklist never carries its state by colour alone.
     /// </summary>
-    public void Refresh(IReadOnlyList<bool> ticks)
+    public void Refresh(Beat beat, IReadOnlyList<bool> ticks)
     {
         for (var i = 0; i < _marks.Count && i < ticks.Count; i++)
         {
@@ -153,18 +143,17 @@ public sealed partial class ObjectiveChecklist : VBoxContainer
                 "font_color", ticks[i] ? ShellPalette.StateOk : ShellPalette.TextFaint);
         }
 
-        ShowHint(ticks);
+        ShowHint(beat, ticks);
     }
 
-    private void ShowHint(IReadOnlyList<bool> ticks)
+    private void ShowHint(Beat beat, IReadOnlyList<bool> ticks)
     {
-        var standing = _bound?.HintedObjectives(ticks);
+        var standing = beat.HintedObjectives(ticks);
         for (var i = 0; i < _hints.Count; i++)
         {
-            var stands = standing?.Contains(i) == true;
-            if (_hints[i] is { } hint && hint.Visible != stands)
+            if (_hints[i] is { } hint)
             {
-                hint.Visible = stands;
+                hint.Visible = standing.Contains(i);
             }
         }
     }

@@ -233,14 +233,13 @@ public sealed class PresenterKit
 
         var stem = target.Stem;
         var errors = new List<string>();
-        var loaded = Load(stem, errors);
-        if (loaded is null)
+        if (Load(stem, errors) is not { } loaded)
         {
-            Refuse(stem, errors);
+            GD.PushError($"Presenter kit: checkpoint {stem} refused, and nothing was changed:\n  " + string.Join("\n  ", errors));
             return;
         }
 
-        _restart(loaded.Value.World, loaded.Value.Checkpoint.Director);
+        _restart(loaded.World, loaded.Checkpoint.Director);
     }
 
     /// <summary>
@@ -290,7 +289,4 @@ public sealed class PresenterKit
 
         return file.GetAsText();
     }
-
-    private static void Refuse(string stem, IReadOnlyList<string> errors) =>
-        GD.PushError($"Presenter kit: checkpoint {stem} refused, and nothing was changed:\n  " + string.Join("\n  ", errors));
 }
