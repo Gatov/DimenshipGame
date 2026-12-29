@@ -598,6 +598,10 @@ public sealed partial class FlightPlanStage : Control
     /// <summary>
     /// The site's window: a hexagon that clips the scene inside it (<see cref="CanvasItem.ClipChildren"/>),
     /// so the drawing is seen through a port rather than as a strip with its corners cut off.
+    /// <para>
+    /// <b>Nothing it stands in may clip by its children too.</b> The engine runs one such clip at a time: inside another it
+    /// drops this one and draws its mask as a plain shape over the scene, a solid white hexagon.
+    /// </para>
     /// </summary>
     private sealed partial class HexWindow : Control
     {

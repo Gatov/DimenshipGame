@@ -61,9 +61,11 @@ namespace Dimenship.Ui;
 /// picker when one is open, and the screen otherwise, as CANCEL does.
 /// </para>
 /// <para>
-/// <b>The content stays hidden while the glass rises</b>, and not merely transparent: the craft, the
-/// thumbnails and the site are drawn through the projection shader, which writes its own colour and
-/// ignores a modulate, so a transparent panel would still show them floating on the rising slab.
+/// <b>The content stays hidden while the glass rises, and a row is then lit or fully transparent, never between</b>: the
+/// craft, the thumbnails and the site are drawn through the projection shader, which writes its own colour and ignores a
+/// modulate, so a row fading in would show them at full strength from its first frame. Fully transparent hides them,
+/// because the engine skips an item with no alpha left, and its children, before any shader runs. The row is never
+/// hidden by a clip (<see cref="CanvasItem.ClipChildren"/>), because the site's window is one and they do not nest.
 /// </para>
 /// <para>
 /// <b>A locked mission type or site is drawn, never hidden</b> (spec Decision 4,
@@ -133,7 +135,7 @@ public sealed partial class LaunchHoloscreen : Control
     private Label _headline = null!;
     private VBoxContainer _kindList = null!;
     private Label _siteCaption = null!;
-    private VeiledRow _middle = null!;
+    private HBoxContainer _middle = null!;
     private VBoxContainer _siteList = null!;
     private ScrollContainer _stockScroll = null!;
     private VBoxContainer _stockList = null!;
@@ -392,19 +394,13 @@ public sealed partial class LaunchHoloscreen : Control
         target.Position -= GlobalPosition;
         _slab.Place(target, 0, moment.RisePermille);
 
+        // Lit or fully transparent and nothing between: see the class's note on the projection shader.
         for (var row = 0; row < _rows.Length; row++)
         {
             var on = GlassMotion.FlickerOn(moment.FlickerPermille, row, _rows.Length);
             foreach (var control in _rows[row])
             {
                 control.Modulate = on ? Colors.White : Colors.Transparent;
-            }
-
-            // The projection-shaded art ignores the modulate that flickers the row's text, so the
-            // middle row is veiled as well, and shows its craft, site and pictures with its words.
-            if (_rows[row].Contains(_middle))
-            {
-                _middle.Veil(lit: on, settled: moment.Stage == GlassStage.Settled);
             }
         }
 
@@ -490,7 +486,7 @@ public sealed partial class LaunchHoloscreen : Control
 
     private Control BuildMiddle()
     {
-        _middle = new VeiledRow { SizeFlagsVertical = SizeFlags.ExpandFill };
+        _middle = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         _middle.AddThemeConstantOverride("separation", ShellPalette.Space2Xl);
         _column.AddChild(_middle);
         var middle = _middle;
@@ -1624,51 +1620,4 @@ public sealed partial class LaunchHoloscreen : Control
 
     private static Control Spacer() =>
         new() { CustomMinimumSize = new Vector2(0, ShellPalette.SpaceSm), MouseFilter = MouseFilterEnum.Ignore };
-
-    /// <summary>
-    /// The middle row, which carries the projection-shaded art: the craft, the site and the pictures.
-    /// That art ignores a modulate (the shader writes its own colour), so the row cannot be flickered on
-    /// by its modulate as the text rows are. While the screen reveals, the row clips its children to
-    /// what it draws itself (<see cref="CanvasItem.ClipChildren"/>), and draws nothing until its flicker
-    /// lights it, which hides the art without hiding the row, so nothing beside it moves. Once the
-    /// glass has settled the clip is switched off, because a clip renders the row through a canvas
-    /// group every frame for nothing.
-    /// </summary>
-    private sealed partial class VeiledRow : HBoxContainer
-    {
-        private bool _lit;
-        private bool _veiled = true;
-
-        public VeiledRow() => ClipChildren = ClipChildrenMode.Only;
-
-        public void Veil(bool lit, bool settled)
-        {
-            if (settled)
-            {
-                if (_veiled)
-                {
-                    _veiled = false;
-                    ClipChildren = ClipChildrenMode.Disabled;
-                    QueueRedraw();
-                }
-
-                return;
-            }
-
-            if (lit != _lit)
-            {
-                _lit = lit;
-                QueueRedraw();
-            }
-        }
-
-        public override void _Draw()
-        {
-            // The mask, and only while veiling: with the clip off this would be a white slab.
-            if (_veiled && _lit)
-            {
-                DrawRect(new Rect2(Vector2.Zero, Size), Colors.White);
-            }
-        }
-    }
 }
