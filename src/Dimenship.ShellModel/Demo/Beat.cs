@@ -4,14 +4,35 @@ using Dimenship.ShellModel.Story;
 namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
-/// What the director shows an objective: the snapshot, and the two things the kernel cannot say,
-/// when the lead went to Mara and whether the evidence bot has its camera, which may be only on the Robotics screen yet.
+/// What only the shell can say of the player's doings, read by the caller and handed to the director with the snapshot
+/// (demo shows why spec, Decision 3). No snapshot holds any of the three: a camera may be only in the draft on
+/// the Robotics screen, a replay changes nothing of the world, and of a simulation the kernel knows that one is open and not what it
+/// flew. <c>default</c> is nothing done.
+/// <para>
+/// One value and not a parameter a fact, so a caller that reads them hands all of them or none: the overlay, the
+/// fast-forward and the playthrough each ask the director, and one that forgot a flag would tick a line the others do not.
+/// Each must last once it holds, as any objective's reading must, which is the caller's to see to
+/// (<see cref="PublisherDemo.Facts"/>).
+/// </para>
+/// </summary>
+/// <param name="CameraFitted">Whether an evidence bot has its camera, drawn, ordered or made (<see cref="PublisherDemo.CameraFitted"/>).</param>
+/// <param name="AskedWhy">Whether a bot was picked on the replay of a trip a crew flew (<c>MissionMonitorModel.AskedACrewWhy</c>).</param>
+/// <param name="TriedLesson">Whether a simulation was run whose every copy flew the miners' lesson (<see cref="PublisherDemo.TriesTheLesson"/>).</param>
+public readonly record struct ShellFacts(bool CameraFitted = false, bool AskedWhy = false, bool TriedLesson = false);
+
+/// <summary>
+/// What the director shows an objective: the snapshot, and the things the kernel cannot say,
+/// when the lead went to Mara and what the shell alone knows the player did (<see cref="ShellFacts"/>).
 /// It once carried the program on screen and the trips a debrief had judged too. An evidence mission is uploaded with the bot now, so
 /// nothing else the player does outside the vessel decides a beat.
 /// </summary>
 /// <param name="LeadSubmittedAt">The tick the lead went to Mara (<see cref="Beat.SubmitsLead"/>), or null before it did. Her reply is timed from it.</param>
-/// <param name="CameraFitted">Whether an evidence bot has its camera, drawn, ordered or made (<see cref="PublisherDemo.CameraFitted"/>). The caller's to read, because no snapshot knows the draft.</param>
-public sealed record DemoState(WorldSnapshot Snapshot, long? LeadSubmittedAt = null, bool CameraFitted = false);
+/// <param name="Facts">The shell's facts. The caller's to read, because no snapshot knows them.</param>
+public sealed record DemoState(WorldSnapshot Snapshot, long? LeadSubmittedAt = null, ShellFacts Facts = default)
+{
+    /// <summary>Whether an evidence bot has its camera (<see cref="ShellFacts.CameraFitted"/>), so the evidence beat's line reads as it is said.</summary>
+    public bool CameraFitted => Facts.CameraFitted;
+}
 
 /// <summary>
 /// One thing the player is asked to do, and the reading that says it is done. The predicate takes
@@ -23,7 +44,8 @@ public sealed record DemoState(WorldSnapshot Snapshot, long? LeadSubmittedAt = n
 /// A <paramref name="Suggested"/> objective ticks like any other and never holds the beat back: the
 /// director moves on when every objective that is not suggested is ticked. It was how the wait for
 /// Mara's reply offered work worth doing (the 2026-12-14 demo design, Decision 6), until that work became the miners'
-/// lesson, which has to be done to be learnt. No beat has one now.
+/// lesson, which has to be done to be learnt. That lesson has the two there are: a tool it offers, the trip's replay or a
+/// simulation, is suggested, where the lesson itself is required.
 /// </para>
 /// <para>
 /// An <paramref name="Awaited"/> objective comes on the story's own clock and not from anything the player does: Mara's
@@ -32,7 +54,7 @@ public sealed record DemoState(WorldSnapshot Snapshot, long? LeadSubmittedAt = n
 /// </para>
 /// <para>
 /// <paramref name="Hint"/> says how the step is done, and stands under it while the player works
-/// (<see cref="Beat.HintedObjective"/>). <see cref="Beat.Hint"/> cannot do that: it is the briefing's, and goes
+/// (<see cref="Beat.HintedObjectives"/>). <see cref="Beat.Hint"/> cannot do that: it is the briefing's, and goes
 /// with it, so a player asked to write a program would have lost the words before the screen they speak of was open.
 /// </para>
 /// </summary>
@@ -101,20 +123,40 @@ public sealed record Beat(
         RecordsFlag is { } flag && !snapshot.StoryFlags.Contains(flag) ? flag : null;
 
     /// <summary>
-    /// The objective whose hint is shown while the beat is tracked: the first not ticked, if it has one. One at a
-    /// time, because the hints of later steps name controls that are not on screen yet, and never a later one in
-    /// place of a step that has none, which would send the player past the step they are on.
+    /// The objectives whose hints are shown while the beat is tracked, in the checklist's order: the first open step
+    /// that is not suggested, if it has a hint, and every open suggested step that stands straight before it with no
+    /// ticked step between (demo shows why spec, Decision 2). Empty once every step that must be done is ticked.
+    /// <para>
+    /// The step that must be done is one at a time, because the hints of later steps name controls that are not on
+    /// screen yet, and never a later one in place of a step that has none, which would send the player past the step
+    /// they are on. A suggested step never hides it: a tool is offered and the work is required, so a player who reads
+    /// only the first hint would not learn how to do what the beat waits for. And a suggested step left open behind a
+    /// ticked one has no hint, since the player has gone on without it and its words would send them back.
+    /// </para>
     /// </summary>
-    public int? HintedObjective(IReadOnlyList<bool> ticks)
+    public IReadOnlyList<int> HintedObjectives(IReadOnlyList<bool> ticks)
     {
+        var hinted = new List<int>();
         for (var i = 0; i < Objectives.Count && i < ticks.Count; i++)
         {
-            if (!ticks[i])
+            if (ticks[i])
             {
-                return Objectives[i].Hint is null ? null : i;
+                // The open suggestions gathered so far stand behind a ticked step.
+                hinted.Clear();
+                continue;
+            }
+
+            if (Objectives[i].Hint is not null)
+            {
+                hinted.Add(i);
+            }
+
+            if (!Objectives[i].Suggested)
+            {
+                return hinted;
             }
         }
 
-        return null;
+        return Array.Empty<int>();
     }
 }

@@ -41,7 +41,7 @@ public class RehearsalTests
             "Teach the miners", "Mara's reply",
         }));
         Assert.That(RehearsalTargets.D1.Select(t => t.TargetMs),
-            Is.EqualTo(new long[] { 45_000, 30_000, 45_000, 75_000, 45_000, 30_000, 30_000, 105_000, 75_000, 75_000, 45_000 }));
+            Is.EqualTo(new long[] { 30_000, 30_000, 45_000, 75_000, 45_000, 30_000, 30_000, 105_000, 75_000, 90_000, 45_000 }));
         Assert.That(RehearsalTargets.D1.Sum(t => t.TargetMs), Is.EqualTo(600_000));
         Assert.That(RehearsalTargets.D1.Select(t => t.BeatIds), Is.EqualTo(new[]
         {
@@ -154,7 +154,7 @@ public class RehearsalTests
     [Test]
     public void ACleanRun_ExitsZero_AndSaysClean()
     {
-        var report = Judge(Finished(("intro", 40_000), ("lawyer", 20_000)));
+        var report = Judge(Finished(("intro", 25_000), ("lawyer", 20_000)));
 
         Assert.That(report.Findings, Is.Empty);
         Assert.That(report.Incomplete, Is.Null);
@@ -366,7 +366,7 @@ public class RehearsalTests
         Assert.That(markdown, Does.StartWith("# Demo rehearsal\n"));
         Assert.That(markdown, Does.Contain("Window: 1920x1080 · Presenter pace: briefing 6.0 s, plate 5.0 s\n"));
         Assert.That(markdown, Does.Contain("| # | Beat | Target | Run | Waiting |\n"));
-        Assert.That(markdown, Does.Contain("| 0 | Intro | 0:45 | 0:02 | 0:01 |\n"));
+        Assert.That(markdown, Does.Contain("| 0 | Intro | 0:30 | 0:02 | 0:01 |\n"));
         Assert.That(markdown, Does.Contain("| | Total | 10:00 | 0:02 | |\n"));
         Assert.That(markdown, Does.Contain("## Findings\n- none\n"));
         Assert.That(markdown, Does.Contain("## Briefings\n1. 1.0 s\n"));

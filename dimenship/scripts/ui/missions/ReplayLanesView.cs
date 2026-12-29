@@ -187,16 +187,64 @@ public sealed partial class ReplayLanesView : Control
     /// <summary>Stands the moment's line where its tick does, as tall as the band, or hides it with nothing to stand on.</summary>
     private void PlaceMoment()
     {
-        var shown = _lanes is { All.Count: > 0 } && _right > _left;
-        _moment.Visible = shown;
-        if (shown)
+        _moment.Visible = Shown is not null;
+        if (Shown is { } lanes)
         {
             _moment.Position = new Vector2(X(_tick + (_subTickPermille / 1000d)), 0f);
-            _moment.Size = new Vector2(1f, ReplayLaneLayout.Height(_lanes!.All.Count));
+            _moment.Size = new Vector2(1f, ReplayLaneLayout.Height(lanes.All.Count));
         }
     }
 
     private float X(double tick) => ReplayLaneLayout.X(tick, _lanes!.Length, _left, _right);
+
+    /// <summary>The lanes as drawn, or null where nothing is: with none, with none in them, or before the scrub's ends are known.</summary>
+    private ReplayLanes? Shown => _lanes is { All.Count: > 0 } && _right > _left ? _lanes : null;
+
+    /// <summary>Whether lanes are drawn. For the rehearsal, which waits for a replay's lanes before it presses one.</summary>
+    public bool ShowsLanes => Shown is not null;
+
+    /// <summary>Where the pip of a mark at tick <paramref name="at"/> stands on lane <paramref name="lane"/> of <paramref name="count"/>: on the lane's top edge.</summary>
+    private Vector2 Pip(int lane, long at, int count) => new(X(at), ReplayLaneLayout.LaneTop(lane, count));
+
+    /// <summary>Where tick <paramref name="at"/> stands on the middle of the bar of lane <paramref name="lane"/> of <paramref name="count"/>: under its pip, half a lane down.</summary>
+    private Vector2 MidLane(int lane, long at, int count) => Pip(lane, at, count) + new Vector2(0f, ReplayLaneLayout.LaneHeight(count) / 2f);
+
+    /// <summary>
+    /// Where mark <paramref name="mark"/> of lane <paramref name="lane"/> stands, both from 0: on the lane's top edge,
+    /// where its pip is drawn. Null with no lanes shown, or for a lane or a mark they do not hold. For the rehearsal,
+    /// whose press on a lane is a real click at a place: one it worked out from numbers of its own would go on pressing
+    /// where a lane once stood.
+    /// </summary>
+    public Vector2? PlaceOfMark(int lane, int mark) =>
+        Shown is { } lanes && lane >= 0 && lane < lanes.All.Count && mark >= 0 && mark < lanes.All[lane].Marks.Count
+            ? Pip(lane, lanes.All[lane].Marks[mark].At, lanes.All.Count)
+            : null;
+
+    /// <summary>
+    /// The place on lane <paramref name="lane"/> nearest before its mark <paramref name="mark"/> that a press takes for
+    /// the lane and for no mark, by the test a press is put to (<see cref="MarkAt"/>), down to the start of the work.
+    /// Null where <see cref="PlaceOfMark"/> is, and with no such place. For the rehearsal's press on what the bot was
+    /// doing before it chose: a count of ticks is a few pixels in a narrow window, and a press that near is a second
+    /// press on the mark.
+    /// </summary>
+    public Vector2? PlaceBeforeMark(int lane, int mark)
+    {
+        if (Shown is not { } lanes || PlaceOfMark(lane, mark) is null)
+        {
+            return null;
+        }
+
+        for (var tick = lanes.All[lane].Marks[mark].At - 1; tick >= lanes.WorkStart; tick--)
+        {
+            var place = MidLane(lane, tick, lanes.All.Count);
+            if (MarkAt(place) is null)
+            {
+                return place;
+            }
+        }
+
+        return null;
+    }
 
     private static Color Colour(LaneTone tone) => tone switch
     {
@@ -212,7 +260,7 @@ public sealed partial class ReplayLanesView : Control
 
     public override void _Draw()
     {
-        if (_lanes is not { } lanes || lanes.All.Count == 0 || _right <= _left)
+        if (Shown is not { } lanes)
         {
             return;
         }
@@ -261,7 +309,7 @@ public sealed partial class ReplayLanesView : Control
         {
             foreach (var mark in lanes.All[i].Marks)
             {
-                DrawPip(new Vector2(X(mark.At), ReplayLaneLayout.LaneTop(i, count)), compact);
+                DrawPip(Pip(i, mark.At, count), compact);
             }
         }
 

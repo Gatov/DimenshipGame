@@ -145,17 +145,17 @@ public sealed class DemoDirector
     /// <summary>
     /// Latch every objective of the current beat the state shows done, and advance if the beat is
     /// being tracked and every one that is not suggested is now ticked. True only when this call
-    /// advanced a beat. <paramref name="cameraFitted"/> is <see cref="DemoState.CameraFitted"/>, which the caller reads
-    /// because no snapshot holds the draft it may be in.
+    /// advanced a beat. <paramref name="facts"/> are <see cref="DemoState.Facts"/>, which the caller reads because no
+    /// snapshot holds them.
     /// </summary>
-    public bool Observe(WorldSnapshot snapshot, bool cameraFitted = false)
+    public bool Observe(WorldSnapshot snapshot, ShellFacts facts = default)
     {
         if (Stage == DirectorStage.Finished)
             return false;
 
         _snapshot = snapshot;
 
-        var state = new DemoState(snapshot, LeadSubmittedAt, cameraFitted);
+        var state = new DemoState(snapshot, LeadSubmittedAt, facts);
         for (var i = 0; i < _ticks.Length; i++)
         {
             if (!_ticks[i] && Current.Objectives[i].Done(state))
@@ -176,12 +176,12 @@ public sealed class DemoDirector
     /// and the last observation is left alone. Fast-forward asks it once a tick, and a question that
     /// latched would tick a checklist the presenter has not been shown.
     /// </summary>
-    public bool WouldTick(WorldSnapshot snapshot, bool cameraFitted = false)
+    public bool WouldTick(WorldSnapshot snapshot, ShellFacts facts = default)
     {
         if (Stage != DirectorStage.Tracking)
             return false;
 
-        var state = new DemoState(snapshot, LeadSubmittedAt, cameraFitted);
+        var state = new DemoState(snapshot, LeadSubmittedAt, facts);
         for (var i = 0; i < _ticks.Length; i++)
         {
             if (!_ticks[i] && Current.Objectives[i].Done(state))

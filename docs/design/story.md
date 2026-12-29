@@ -107,7 +107,7 @@ ship: the seventy home minutes between her answer and her reply are a day and a 
 ship minutes. The words carry the clock instead. The times below are when each scene is meant to happen, for the writer,
 and are not shown.
 
-### Beat 0 — the intro (four sentences, four drawings, about 0:45)
+### Beat 0 — the intro (four sentences, four drawings, about 0:30)
 
 | # | Drawing (`dimenship/assets/demo/`) | Sentence |
 |---|---|---|
@@ -197,17 +197,21 @@ A directive then asks the player to build up while she checks (a second bot, a c
 
 ### Beat 9 — Teach the miners to leave small rocks (the briefing)
 
-*Two miners should have been quicker than that. They go for the nearest rock, however small, and fly home half empty. A bot
-carries 1,600 kg: teach them to leave any rock that holds less.*
+*Two miners should have been quicker than that. Play the trip again and ask a bot why it flew where it did. A bot carries
+1,600 kg: teach them to leave any rock that holds less, and try it on the same rocks before you send them.*
 
 | Step | Hint under it |
 |---|---|
+| See why the last trip was slow (suggested) | On EVENTS, press REPLAY on the trip's line. Then press a mark on a bot's lane, or the lane. |
 | Every miner keeps a program of yours | On Programs, pick Mining rocks under BOTS and change a block: that makes your copy, and the miners in the hangar keep it. |
 | It leaves rocks too small to fill a bot | Drag WHERE into the target above SORT BY, set it to load >= 1600 kg, then press APPLY. |
+| Try it on the same rocks (suggested) | Press SIMULATE, under the replay or on Central Computing, then RUN SIMULATION. Nothing is sent. |
 | Two miners fly it and come home | LAUNCH with two bots. Each flies the program it keeps. |
 
-The trip's report then compares: HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37. Mara's reply comes on her own clock, and the glass
-waits for the craft.
+The briefing no longer names the fault: the slow trip's replay does (HM-K8 AND HM-B3 SPLIT ROCK 1: 500 AND 200 KG), and the
+simulation's setup says what the change is worth on those rocks (THIS FIELD 2:50 · AS FLOWN 3:37). The two suggested steps
+never hold the beat. The trip's report then compares: HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37. Mara's reply comes on her own
+clock, and the glass waits for the craft.
 
 ### Beat 10 — Mara's reply (a chat; the demo ends on it)
 
@@ -511,3 +515,6 @@ these are the ones that would change the most if the owner answers differently:
   (`docs/superpowers/specs/2026-12-24-demo-teaches-the-miners-design.md`).
 - 2026-12-25: beat 6's briefing loses the gripper. A bot is built from a bare frame now, so it comes with nothing in its tool
   socket (`docs/superpowers/specs/2026-12-25-bot-equipment-and-robotics-design.md`, Decision 12).
+- 2026-12-27: beat 9's briefing stops naming the fault and asks the player to play the trip again and to try the change on
+  the same rocks, and its checklist gains two suggested steps with a hint each
+  (`docs/superpowers/specs/2026-12-27-demo-shows-why-and-tries-it-design.md`, Decisions 2 and 4).

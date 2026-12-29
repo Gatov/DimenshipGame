@@ -5,7 +5,9 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Simulation;
 using Dimenship.Core.Trips;
+using Dimenship.ShellModel.Computing;
 using Dimenship.ShellModel.Demo;
+using Dimenship.ShellModel.Missions;
 using Dimenship.ShellModel.Programs;
 using Dimenship.ShellModel.Robotics;
 using Dimenship.ShellModel.Story;
@@ -37,7 +39,7 @@ public class PublisherDemoTests
         Assert.That(beats.Where(b => b.Kind == BeatKind.Directive).Select(b => b.Kicker),
             Is.EqualTo(new[] { "DIRECTIVE 1", "DIRECTIVE 2", "DIRECTIVE 3", "DIRECTIVE 4", "DIRECTIVE 5", "DIRECTIVE 6", "DIRECTIVE 7", "DIRECTIVE 8", "DIRECTIVE 9" }));
         Assert.That(beats.Where(b => b.Kind != BeatKind.Directive).Select(b => b.Kicker), Is.All.Empty);
-        Assert.That(beats.Select(b => b.Objectives.Count), Is.EqualTo(new[] { 0, 1, 1, 4, 2, 0, 2, 3, 0, 0, 3, 4, 0, 3 }));
+        Assert.That(beats.Select(b => b.Objectives.Count), Is.EqualTo(new[] { 0, 1, 1, 4, 2, 0, 2, 3, 0, 0, 3, 6, 0, 3 }));
         Assert.That(PublisherDemo.DemoBeatCount, Is.EqualTo(13));
     }
 
@@ -121,12 +123,14 @@ public class PublisherDemoTests
         Assert.That((lesson.Kicker, lesson.Title), Is.EqualTo(("DIRECTIVE 8", "Teach the miners to leave small rocks")));
         Assert.That(lesson.Body, Is.EqualTo(new[]
         {
-            "Two miners should have been quicker than that. They go for the nearest rock, however small, and fly home half empty. A bot carries 1,600 kg: teach them to leave any rock that holds less.",
+            "Two miners should have been quicker than that. Play the trip again and ask a bot why it flew where it did. A bot carries 1,600 kg: teach them to leave any rock that holds less, and try it on the same rocks before you send them.",
         }));
         Assert.That(lesson.Objectives.Select(o => (o.Text, o.Hint, o.Awaited)), Is.EqualTo(new (string, string?, bool)[]
         {
+            ("See why the last trip was slow", "On EVENTS, press REPLAY on the trip's line. Then press a mark on a bot's lane, or the lane.", false),
             ("Every miner keeps a program of yours", "On Programs, pick Mining rocks under BOTS and change a block: that makes your copy, and the miners in the hangar keep it.", false),
             ("It leaves rocks too small to fill a bot", "Drag WHERE into the target above SORT BY, set it to load >= 1600 kg, then press APPLY.", false),
+            ("Try it on the same rocks", "Press SIMULATE, under the replay or on Central Computing, then RUN SIMULATION. Nothing is sent.", false),
             ("Two miners fly it and come home", "LAUNCH with two bots. Each flies the program it keeps.", false),
             ("Mara's reply arrives", null, true),
         }));
@@ -175,20 +179,15 @@ public class PublisherDemoTests
         vessel.PutInHangar(Runs.Miner);
         vessel.PutInHangar(Runs.Miner);
         vessel.Engine.Advance(1);
-        var rules = new[]
-        {
-            Vessel.Catalog.Program(new ProgramId("nearest_rock"))!.Rules[0],
-            Targeting(new WhereNumber("load", Comparison.GreaterOrEqual, PublisherDemo.BotLoad), new SortBy("distance", SortOrder.Low)).Rules[0],
-        };
-        return (vessel.Engine, ((CommandAccepted)vessel.Engine.Execute(new AddProgram(ProgramFor.OfPurpose(Runs.Mining), "Mine", rules))).Program!.Value);
+        return (vessel.Engine, ((CommandAccepted)vessel.Engine.Execute(new AddProgram(ProgramFor.OfPurpose(Runs.Mining), "Mine", TaughtRules))).Program!.Value);
     }
 
     private static void Give(SimulationEngine engine, long bot, ProgramId program) =>
         Assert.That(engine.Execute(new SetBotProgram(new BotId(bot), program)), Is.InstanceOf<CommandAccepted>());
 
-    /// <summary>The first three steps of the miners' lesson, as they stand on <paramref name="engine"/>'s vessel.</summary>
-    private static bool[] TheLesson(SimulationEngine engine) => PublisherDemo.Beats.Single(b => b.Id == "tune_miners").Objectives
-        .Take(3).Select(o => o.Done(new DemoState(engine.Snapshot))).ToArray();
+    /// <summary>The first three steps of the miners' lesson that must be done, as they stand on <paramref name="engine"/>'s vessel.</summary>
+    private static bool[] TheLesson(SimulationEngine engine) => BeatOf("tune_miners").Objectives
+        .Where(o => !o.Suggested).Take(3).Select(o => o.Done(new DemoState(engine.Snapshot))).ToArray();
 
     [Test]
     public void TheMinersLesson_IsDone_WhenEveryMinerAboardKeepsAProgramThePlayerWrote()
@@ -423,7 +422,8 @@ public class PublisherDemoTests
         {
             "A second extraction bot is assembled", "Two bots sent to the Shallow Rift", "The craft is home",
         }));
-        Assert.That(PublisherDemo.Beats.SelectMany(b => b.Objectives).Where(o => o.Suggested), Is.Empty);
+        Assert.That(PublisherDemo.Beats.Where(b => b.Objectives.Any(o => o.Suggested)).Select(b => b.Id), Is.EqualTo(new[] { "tune_miners" }),
+            "the miners' lesson alone offers tools; nothing here is suggested");
         Assert.That(PublisherDemo.Beats.SelectMany(b => b.Objectives).Where(o => o.Awaited).Select(o => o.Text), Is.EqualTo(new[] { "Mara's reply arrives" }));
     }
 
@@ -489,24 +489,22 @@ public class PublisherDemoTests
     [Test]
     public void TheBotBeatsAndTheWatch_SayWhatToPress()
     {
-        Beat Beat(string id) => PublisherDemo.Beats.Single(b => b.Id == id);
-
-        Assert.That(Beat("extraction_bot").Objectives.Single().Text, Is.EqualTo("An extraction bot is assembled"));
-        Assert.That(Beat("extraction_bot").Hint, Is.EqualTo(
+        Assert.That(BeatOf("extraction_bot").Objectives.Single().Text, Is.EqualTo("An extraction bot is assembled"));
+        Assert.That(BeatOf("extraction_bot").Hint, Is.EqualTo(
             "Open Robotics and press NEW BOT, then HAULER. Press AUTO FIT and choose Mining rocks, then press ASSEMBLE and CONFIRM ASSEMBLE."));
-        Assert.That(Beat("evidence_bot").Objectives.Select(o => o.Text), Is.EqualTo(new[] { "The camera is fitted", "An evidence bot is assembled" }));
-        Assert.That(Beat("evidence_bot").Hint, Is.EqualTo(
+        Assert.That(BeatOf("evidence_bot").Objectives.Select(o => o.Text), Is.EqualTo(new[] { "The camera is fitted", "An evidence bot is assembled" }));
+        Assert.That(BeatOf("evidence_bot").Hint, Is.EqualTo(
             "Open Robotics and press NEW BOT, then SURVEYOR. Press the TOOL box and fit the High-Res Evidence Camera, then press ASSEMBLE and CONFIRM ASSEMBLE."));
-        Assert.That(Beat("prepare").Hint, Is.EqualTo(
+        Assert.That(BeatOf("prepare").Hint, Is.EqualTo(
             "Open Robotics and press NEW BOT. Beside COPY OF, press your miner's name, then press ASSEMBLE and CONFIRM ASSEMBLE. Then LAUNCH on Launch Pad 1: MINING, the Shallow Rift, put a bot in bay 2, CONFIRM LAUNCH."));
-        Assert.That(Beat("watch").Body.Single(), Does.EndWith("The bot will hang there as one more ceiling light from 01:59 to 02:29."));
+        Assert.That(BeatOf("watch").Body.Single(), Does.EndWith("The bot will hang there as one more ceiling light from 01:59 to 02:29."));
 
-        Assert.That(Beat("watch").Objectives.Select(o => o.Text), Is.EqualTo(new[]
+        Assert.That(BeatOf("watch").Objectives.Select(o => o.Text), Is.EqualTo(new[]
         {
             "The evidence bot is in the hangar", "Launched to the Native Strata · a day behind", "The craft is home",
         }));
-        Assert.That(Beat("watch").Title, Is.EqualTo("Watch the night again"));
-        Assert.That(Beat("watch").Hint, Is.EqualTo(
+        Assert.That(BeatOf("watch").Title, Is.EqualTo("Watch the night again"));
+        Assert.That(BeatOf("watch").Hint, Is.EqualTo(
             "Select Launch Pad 1 and press LAUNCH. On the screen choose INVESTIGATION and NATIVE STRATA \u00b7 A DAY BEHIND, then CONFIRM LAUNCH."));
     }
 
@@ -522,17 +520,17 @@ public class PublisherDemoTests
         director.Restore(new DirectorMemory(PublisherDemo.Beats.ToList().FindIndex(b => b.Id == "evidence_bot"), null));
         director.Acknowledge();
 
-        Assert.That(director.Observe(vessel.Engine.Snapshot, cameraFitted: false), Is.False);
+        Assert.That(director.Observe(vessel.Engine.Snapshot, new ShellFacts(CameraFitted: false)), Is.False);
         Assert.That(director.Ticks, Is.EqualTo(new[] { false, false }));
-        Assert.That(director.WouldTick(vessel.Engine.Snapshot, cameraFitted: false), Is.False);
-        Assert.That(director.WouldTick(vessel.Engine.Snapshot, cameraFitted: true), Is.True);
+        Assert.That(director.WouldTick(vessel.Engine.Snapshot, new ShellFacts(CameraFitted: false)), Is.False);
+        Assert.That(director.WouldTick(vessel.Engine.Snapshot, new ShellFacts(CameraFitted: true)), Is.True);
 
-        Assert.That(director.Observe(vessel.Engine.Snapshot, cameraFitted: true), Is.False, "the bot is still to make");
+        Assert.That(director.Observe(vessel.Engine.Snapshot, new ShellFacts(CameraFitted: true)), Is.False, "the bot is still to make");
         Assert.That(director.Ticks, Is.EqualTo(new[] { true, false }));
 
         vessel.PutInHangar(new ItemId("surveyor"));
         vessel.Tick();
-        Assert.That(director.Observe(vessel.Engine.Snapshot, cameraFitted: true), Is.True);
+        Assert.That(director.Observe(vessel.Engine.Snapshot, new ShellFacts(CameraFitted: true)), Is.True);
         Assert.That(director.Current.Id, Is.EqualTo("watch"));
     }
 
@@ -557,8 +555,8 @@ public class PublisherDemoTests
     private static bool[] TheEvidenceBeat(Vessel vessel, RoboticsScreen robotics)
     {
         var snapshot = vessel.Engine.Snapshot;
-        var state = new DemoState(snapshot, CameraFitted: PublisherDemo.CameraFitted(Vessel.Catalog, snapshot, robotics.Draft));
-        return PublisherDemo.Beats.Single(b => b.Id == "evidence_bot").Objectives.Select(o => o.Done(state)).ToArray();
+        var state = new DemoState(snapshot, Facts: PublisherDemo.Facts(Vessel.Catalog, snapshot, robotics.Draft, null));
+        return BeatOf("evidence_bot").Objectives.Select(o => o.Done(state)).ToArray();
     }
 
     /// <summary>ASSEMBLE and CONFIRM ASSEMBLE, which leave an order and no draft.</summary>
@@ -723,9 +721,12 @@ public class PublisherDemoTests
             .SelectMany(type => ProgramBlocks.For(type, vessel.Engine.Snapshot, Vessel.Catalog)).Select(b => b.Keyword));
         shown.AddRange(new[] { "SORT BY", "WHERE" });
 
-        // Worded by the views alone: the rail's titles, the pad's and a slot's commands, the launch screen's button and the
-        // Programs screen's list and buttons.
-        shown.AddRange(new[] { "Robotics", "Programs", "BUILD", "LAUNCH", "CONFIRM LAUNCH", "UNLOAD TO HOLD", "PROGRAM: EMPTY", "BOTS", "+ ADD RULE", "APPLY" });
+        // The miners' two tools: the simulation's button and its setup's, and the card that offers one.
+        shown.AddRange(new[] { SimulationWords.Run, SimulationWords.Simulate, ComputingReport.Title });
+
+        // Worded by the views alone: the rail's titles, the pad's and a slot's commands, the launch screen's button, the
+        // Programs screen's list and buttons, and the Missions panel's log card and the link on a trip's line of it.
+        shown.AddRange(new[] { "Robotics", "Programs", "BUILD", "LAUNCH", "CONFIRM LAUNCH", "UNLOAD TO HOLD", "PROGRAM: EMPTY", "BOTS", "+ ADD RULE", "APPLY", "EVENTS", "REPLAY" });
 
         foreach (var beat in PublisherDemo.Beats)
         {
@@ -1016,5 +1017,126 @@ public class PublisherDemoTests
         director.Acknowledge();
         director.Observe(vessel.Engine.Snapshot);
         Assert.That(director.Current.Id, Is.EqualTo("lawyer"));
+    }
+
+    /// <summary>
+    /// The lesson offers two tools and requires neither (demo shows why spec, Decision 2): a step that held the beat
+    /// would turn one press that will not land into a demo standing still.
+    /// </summary>
+    [Test]
+    public void TuneMiners_HasSixSteps_TwoOfThemSuggested()
+    {
+        var lesson = BeatOf("tune_miners");
+        Assert.That(lesson.Objectives.Select(o => o.Suggested), Is.EqualTo(new[] { true, false, false, true, false, false }));
+
+        var snapshot = new Vessel().Engine.Snapshot;
+        bool Done(int step, ShellFacts facts) => lesson.Objectives[step].Done(new DemoState(snapshot, 0, facts));
+        Assert.That((Done(0, default), Done(0, new ShellFacts(AskedWhy: true)), Done(0, new ShellFacts(CameraFitted: true, TriedLesson: true))),
+            Is.EqualTo((false, true, false)));
+        Assert.That((Done(3, default), Done(3, new ShellFacts(TriedLesson: true)), Done(3, new ShellFacts(CameraFitted: true, AskedWhy: true))),
+            Is.EqualTo((false, true, false)));
+        Assert.That(lesson.HintedObjectives(new bool[6]), Is.EqualTo(new[] { 0, 1 }), "at the start the replay's hint and the program's");
+        Assert.That(lesson.HintedObjectives(new[] { false, true, true, false, false, false }), Is.EqualTo(new[] { 3, 4 }), "after the edit the simulation's and the launch's");
+        Assert.That(lesson.HintedObjectives(new[] { false, true, true, false, true, false }), Is.Empty, "her line has none, and nothing stands in for it");
+    }
+
+    [Test]
+    public void TheBriefingsHint_IsEveryStepsHint_InOrder()
+    {
+        foreach (var lesson in new[] { BeatOf("automate_pad"), BeatOf("tune_miners"), BeatOf("share_field") })
+        {
+            Assert.That(lesson.Hint, Is.EqualTo(string.Join(' ', lesson.Objectives.Select(o => o.Hint).OfType<string>())), lesson.Id);
+        }
+    }
+
+    private static Beat BeatOf(string id) => PublisherDemo.Beats.Single(b => b.Id == id);
+
+    /// <summary>A field two miners found on the shipped program, and the crew that flew it.</summary>
+    private static (Vessel Vessel, PastField Field, IReadOnlyList<CopyCrew> AsFlown) AFieldACrewFound()
+    {
+        var vessel = new Vessel();
+        var dock = new ExecutorId("dock_a");
+        vessel.Commission(dock);
+        vessel.PutInHangar(Runs.MinerBuild);
+        vessel.PutInHangar(Runs.MinerBuild);
+        vessel.Engine.Advance(1);
+        Launches.Send(vessel.Engine, dock, Runs.RiftId, 2);
+        Missions.AdvanceUntilAllHome(vessel.Engine);
+        var field = PastFields.Of(vessel.Engine.Snapshot, Vessel.Catalog)[0];
+        var flown = SimulatedTrip.AsFlown(field);
+        Assert.That(flown.Select(c => c.Program), Is.All.EqualTo(Runs.NearestRock), "fixture: both flew the shipped program");
+        return (vessel, field, flown);
+    }
+
+    /// <summary>The shipped program with the lesson's where in its target, as the hints lead to.</summary>
+    private static FacilityProgram Taught => Targeting() with { Rules = TaughtRules };
+
+    /// <summary>The shipped program's first rule, then a target that leaves rocks under a bot's load: the lesson's program.</summary>
+    private static ProgramRule[] TaughtRules => new[]
+    {
+        Runs.NearestRock.Rules[0],
+        Targeting(new WhereNumber("load", Comparison.GreaterOrEqual, PublisherDemo.BotLoad), new SortBy("distance", SortOrder.Low)).Rules[0],
+    };
+
+    /// <summary>
+    /// What a simulation tried is asked of the copies it flew (demo shows why spec, Decision 3), so it stays what it was
+    /// whatever the bots keep afterwards.
+    /// </summary>
+    [Test]
+    public void ASimulationOfTheTaughtCrew_TriesTheLesson()
+    {
+        var (_, field, flown) = AFieldACrewFound();
+        Assert.That(PublisherDemo.LeavesSmallRocks(Taught), Is.True, "fixture");
+
+        var trip = SimulatedTrip.Fly(field, flown.Select(c => c with { Program = Taught }).ToList(), Vessel.Catalog);
+
+        Assert.That(PublisherDemo.TriesTheLesson(trip), Is.True);
+        Assert.That(PublisherDemo.TriesTheLesson(SimulatedTrip.Fly(field, new[] { flown[0] with { Program = Taught } }, Vessel.Catalog)), Is.True,
+            "one copy is a crew to a simulation, and every one of it flew the lesson");
+    }
+
+    [Test]
+    public void ASimulationWithOneCopyOnTheShippedProgram_DoesNot()
+    {
+        var (_, field, flown) = AFieldACrewFound();
+
+        var mixed = SimulatedTrip.Fly(field, new[] { flown[0] with { Program = Taught }, flown[1] }, Vessel.Catalog);
+
+        Assert.That(PublisherDemo.TriesTheLesson(mixed), Is.False);
+    }
+
+    [Test]
+    public void ASimulationOfTheCrewAsFlown_DoesNot()
+    {
+        var (_, field, flown) = AFieldACrewFound();
+
+        Assert.That(PublisherDemo.TriesTheLesson(SimulatedTrip.Fly(field, flown, Vessel.Catalog)), Is.False);
+    }
+
+    /// <summary>
+    /// The shell's facts are read off the Missions model, which there is none of before its panel first opens, and both
+    /// last when the replay closes: a director shown them a frame after CLOSE still ticks.
+    /// </summary>
+    [Test]
+    public void TheShellsFacts_AreReadOffTheMissionsModel_AndLastWhenTheReplayCloses()
+    {
+        var (vessel, field, flown) = AFieldACrewFound();
+        var snapshot = vessel.Engine.Snapshot;
+        ShellFacts Facts(MissionMonitorModel? model) => PublisherDemo.Facts(Vessel.Catalog, snapshot, null, model);
+        Assert.That(Facts(null), Is.EqualTo(default(ShellFacts)), "no panel has opened yet");
+
+        var missions = new MissionMonitorModel(MissionMonitorModel.PadsOf(snapshot));
+        missions.Open(field.Trip, Vessel.Catalog, snapshot);
+        Assert.That(Facts(missions), Is.EqualTo(default(ShellFacts)), "a replay opened asks nobody");
+        missions.PickLane(1);
+        Assert.That(Facts(missions), Is.EqualTo(new ShellFacts(AskedWhy: true)));
+
+        missions.OpenSimulation(SimulatedTrip.Fly(field, flown, Vessel.Catalog), snapshot, Vessel.Catalog);
+        Assert.That(Facts(missions), Is.EqualTo(new ShellFacts(AskedWhy: true)), "the crew as flown tries nothing");
+        missions.OpenSimulation(SimulatedTrip.Fly(field, flown.Select(c => c with { Program = Taught }).ToList(), Vessel.Catalog), snapshot, Vessel.Catalog);
+        missions.OpenSimulation(SimulatedTrip.Fly(field, flown, Vessel.Catalog), snapshot, Vessel.Catalog);
+        missions.CloseReplay();
+
+        Assert.That(Facts(missions), Is.EqualTo(new ShellFacts(AskedWhy: true, TriedLesson: true)), "any one of the simulations run will do");
     }
 }
