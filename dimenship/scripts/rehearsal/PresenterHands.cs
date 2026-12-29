@@ -57,12 +57,23 @@ public sealed class PresenterHands
     public async Task Click(Control control)
     {
         await ScrollTo(control);
-        var viewport = control.GetViewport();
-        var at = Centre(control);
+        await ClickAt(control, control.Size / 2);
+    }
 
-        await Move(viewport, at, Vector2.Zero, 0);
-        await LeftButton(viewport, at, pressed: true);
-        await LeftButton(viewport, at, pressed: false);
+    /// <summary>
+    /// As <see cref="Click"/>, at <paramref name="at"/> in the control's own coordinates and not at its centre: for a
+    /// link in the log and a place on a replay's lanes, which are places on a control and no control themselves. The
+    /// place is the caller's to have asked of the control that draws it. Nothing is scrolled: a place asked for is one
+    /// already on screen.
+    /// </summary>
+    public async Task ClickAt(Control control, Vector2 at)
+    {
+        var viewport = control.GetViewport();
+        var onScreen = control.GetGlobalTransformWithCanvas() * at;
+
+        await Move(viewport, onScreen, Vector2.Zero, 0);
+        await LeftButton(viewport, onScreen, pressed: true);
+        await LeftButton(viewport, onScreen, pressed: false);
     }
 
     /// <summary>

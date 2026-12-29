@@ -34,11 +34,11 @@ Without `--presenter`, Campaign is the player's game: F5 to F8 do nothing, and i
 
 ## Beat by beat
 
-The **Beat** number is this sheet's and the rehearsal report's. **On screen** is what the glass says, which is what you will be looking at: the directives count 1 to 8 and skip the plates and chats, so from the lawyer on the two numbers differ. The targets add up to 10:00 and come from the autopilot's rehearsals. **Beats 2, 6 and 8 have new presses since 2026-12-25.** The autopilot played them twice on 2026-12-26, each beat inside its target, and nobody has yet played them by hand: play all three before you show the demo.
+The **Beat** number is this sheet's and the rehearsal report's. **On screen** is what the glass says, which is what you will be looking at: the directives count 1 to 8 and skip the plates and chats, so from the lawyer on the two numbers differ. The targets add up to 10:00 and come from the autopilot's rehearsals. **Beats 2, 6 and 8 have new presses since 2026-12-25, and beat 9 since 2026-12-27** (the replay, the lane and the simulation). The autopilot has played them, each beat inside its target, and nobody has yet played them by hand: play all four before you show the demo.
 
 | Beat | On screen | Target | What you do | Where F8 saves the wait |
 | --- | --- | --- | --- | --- |
-| 0 Intro | Plate, four drawings | 0:45 | Let the plate play its four drawings and sentences, then press Enter once | Nothing to wait for |
+| 0 Intro | Plate, four drawings | 0:30 | Let the plate play its four drawings and sentences, then press Enter once | Nothing to wait for |
 | 1 Build the first Launch Pad | DIRECTIVE 1 | 0:30 | Enter, Base Graph, click the dark Launch Pad 1 slot, BUILD, CONFIRM BUILD | Right after CONFIRM BUILD |
 | 2 Assemble the extraction bot | DIRECTIVE 2 | 0:45 | Enter, Robotics, NEW BOT, HAULER (beside FRAME), AUTO FIT, Mining rocks in its list, ASSEMBLE, CONFIRM ASSEMBLE | Right after CONFIRM ASSEMBLE |
 | 3 Extraction mission | DIRECTIVE 3 | 1:15 | Enter, Base Graph, Launch Pad 1, LAUNCH. On the launch screen MINING, SHALLOW RIFT, CONFIRM LAUNCH. While the bot is out, click the EVENTS card in the console, read a line or two, and click the trip's card to come back. When home, UNLOAD TO HOLD | After UNLOAD. During the trip only to skip it |
@@ -49,12 +49,12 @@ The **Beat** number is this sheet's and the rehearsal report's. **On screen** is
 | 7, the lead | Plate, the corridor | | The recording's plate. Its button reads SUBMIT TO MARA: press Enter | Nothing to wait for |
 | 7, her answer | Chat, Mara | | Two messages, then Enter. The game runs on under it | Nothing to wait for |
 | 8 While Mara checks | DIRECTIVE 7 | 1:15 | Enter. Robotics, NEW BOT, the first miner's name (HM-K8) beside COPY OF, ASSEMBLE, CONFIRM ASSEMBLE. Then Base Graph, Launch Pad 1, LAUNCH: MINING, SHALLOW RIFT, click bay 2's ADD A BOT, pick the other Hauler (HM-B3), CONFIRM LAUNCH. When home, the pad unloads the craft itself | After ASSEMBLE. During the trip only to skip it |
-| 9 Teach the miners | DIRECTIVE 8 | 1:15 | Enter. Programs, Mining rocks under BOTS. Drag WHERE onto the upper half of SORT BY, set it to load, type 1600, Enter, APPLY. Both miners now keep your copy: its row reads NEW BOTS, HM-K8, HM-B3. Then Base Graph, Launch Pad 1, LAUNCH: MINING, SHALLOW RIFT, both bots are already in, and the typical trip reads shorter than before. CONFIRM LAUNCH. When home, point at the report's first line: HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37 | Once the craft is home and the line is read, until her reply comes. During the trip only to skip it |
+| 9 Teach the miners | DIRECTIVE 8 | 1:30 | Enter. **Why:** click the EVENTS card in the console, then REPLAY on the line of the trip that has just come home. On the lanes under the picture press the first diamond of a lane, which stops the replay (its line, under the pointer, reads HM-K8 AND HM-B3 SPLIT ROCK 1: 500 AND 200 KG), then the lane just left of it: the sentence under the lanes reads CUTTING ROCK 1 · FIND: sort by distance low first, first of 12. **Change:** Programs, Mining rocks under BOTS. Drag WHERE onto the upper half of SORT BY, set it to load, type 1600, Enter, APPLY. Both miners now keep your copy: its row reads NEW BOTS, HM-K8, HM-B3. **Try:** SIMULATE in the replay's row. Nothing needs setting, and the setup reads THIS FIELD 2:50 AS FLOWN 3:37: read the two times here. RUN SIMULATION, and watch the copies for a few seconds, not to the end. **Fly:** Base Graph, Launch Pad 1, LAUNCH: MINING, SHALLOW RIFT, both bots are already in. CONFIRM LAUNCH, which takes the console from the simulation. When home, point at the report's first line: HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37 | Once the craft is home and the line is read, until her reply comes. During the trip only to skip it |
 | 10 Mara's reply | Chat, Mara | 0:45 | Let the three messages play, then Enter. The demo ends here | Nothing to wait for |
 
 Campaign continues with DIRECTIVE 9; the demo does not. After her reply the glass rises once more with *Teach the miners to share the field*: that is the campaign going on, and the place to stop presenting.
 
-Four trips fly, three to the Rift (53 s with one bot, 43 s with two, which go for the same rocks and split them, and 30 s with the same two once they leave the small rocks) and one to the corridor (50 s) at the demo's speed, and they are your time to talk. Mara replies on her own clock, 172 seconds of game time at the demo's speed after SUBMIT TO MARA, whatever you have done. The glass waits for both her reply and the miners' second trip, so a slow lesson costs nothing.
+Four trips fly, three to the Rift (53 s with one bot, 43 s with two, which go for the same rocks and split them, and 30 s with the same two once they leave the small rocks) and one to the corridor (50 s) at the demo's speed, and they are your time to talk. Mara replies on her own clock, 186 seconds of game time at the demo's speed after SUBMIT TO MARA, whatever you have done. The glass waits for both her reply and the miners' second trip, so a slow lesson costs nothing.
 
 The checklist for the directive you are on stands at the foot of the right-hand column, under the inspector, and ticks itself. The log in the console shows news in words; its VERBOSE button brings back every event in the kernel's terms, with the tick count on the status bar, if someone asks to see the simulation's own record.
 
@@ -78,15 +78,18 @@ A draft, to put into your own words. It is here because the demo leaves you minu
 
 **While Mara checks, and the two-bot trip (43 s).** "This is the rest of the game in small. Her answer takes an hour at home and more than a day here, and that time is mine: more bots, a crew of two brings the same load home in less time."
 
-**The miners' program (beat 9).** "Two bots, and it still took three and a half minutes. Look at why: they go for the nearest rock, even one that does not fill them. So I tell them: leave anything under 1,600 kilos. Nothing else changes: the same two bots, the same place." On the report: "Two and a half minutes. That is my doing, and it stays done for every trip after this one."
+**The miners' program (beat 9).** Before the replay, in the log: "Two bots, and it still took three and a half minutes. I do not have to guess why. Every trip in this log can be played again, and each bot says which rule sent it." On the mark and the sentence: "Both went for the nearest rock. It held 700 kilos, for two bots that carry 1,600 each." On the edit: "So I tell them: leave anything under 1,600 kilos." On the setup: "Before I spend a trip on it, the ship's computer flies it for me: the same rocks, the same two bots, only the program changed. Two fifty, against three thirty-seven." On the report: "A new field, so not the same number, but the same gain. That is my doing, and it stays done for every trip after this one."
+
+**The Central Computing card, in any beat it is asked about.** "That is the ship's computer. It runs the simulations. Research is not installed yet."
 
 **Mara's reply.** Let it play. The cleaner has a name, she is a witness, and Mara takes the case. The hearing is one day away, which is a month on the ship. End on her last message, not on yours.
 
-If you are asked what does not run yet: the programs of factories, reactors and launch pads run, and the player writes them in the Programs view. An evidence bot flies a mission made for it, which the game says in two places as MISSION IS UPLOADED; mining bots run programs too, which the player writes in the same Programs view.
+If you are asked what does not run yet: the programs of factories, reactors and launch pads run, and the player writes them in the Programs view. An evidence bot flies a mission made for it, which the game says in two places as MISSION IS UPLOADED; mining bots run programs too, which the player writes in the same Programs view. Research is a card with nothing behind it: Central Computing shows it as NOT INSTALLED, and only its simulations run.
 
 ## If something goes wrong
 
 - A stuck wait: **F8**. A clock reading PAUSED under a trip: **Space**.
 - A wrong turn: **F5**, then the beat again. A jump (F5, F6, F7) lands paused on the base graph: press **Space** to run.
+- Beat 9 running long: first do not watch the simulation (RUN SIMULATION, then straight to LAUNCH). If it is still long, leave the diamond out and press only a lane. Neither step holds the beat back: the checklist marks both *Suggested*.
 - Lost: **F7** to the next beat.
 - The build will not start: play `C:\rehearsal\dimenship-demo.avi`.

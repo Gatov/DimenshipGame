@@ -304,20 +304,141 @@ public class DemoDirectorTests
         Assert.That(director.ReplyPending, Is.False, "the reply has come, and the player's own step is nothing to run to");
     }
 
+    private static Objective Hinted(string? hint, bool suggested = false) => new("step", _ => false, suggested, hint);
+
+    private static Beat BeatOf(params Objective[] steps) => Tracked("b", steps);
+
+    /// <summary>
+    /// A suggested step never hides the hint of the step that must be done (demo shows why spec, Decision 2): a player
+    /// offered a tool still reads how to do the work the beat waits for.
+    /// </summary>
+    [Test]
+    public void ASuggestedStepBeforeARequiredOne_ShowsBothHints()
+    {
+        var beat = BeatOf(Hinted("why", suggested: true), Hinted("own"), Hinted("leaves"), Hinted("try", suggested: true), Hinted("fly"));
+
+        Assert.That(beat.HintedObjectives(new[] { false, false, false, false, false }), Is.EqualTo(new[] { 0, 1 }));
+        Assert.That(beat.HintedObjectives(new[] { true, false, false, false, false }), Is.EqualTo(new[] { 1 }), "the tool was used");
+        Assert.That(beat.HintedObjectives(new[] { true, true, true, false, false }), Is.EqualTo(new[] { 3, 4 }));
+        Assert.That(beat.HintedObjectives(new[] { true, true, true, true, false }), Is.EqualTo(new[] { 4 }));
+
+        var two = BeatOf(Hinted("a", suggested: true), Hinted("b", suggested: true), Hinted("c"));
+        Assert.That(two.HintedObjectives(new[] { false, false, false }), Is.EqualTo(new[] { 0, 1, 2 }), "every open suggested step before it, in the checklist's order");
+        Assert.That(BeatOf(Hinted(null, suggested: true), Hinted("b")).HintedObjectives(new[] { false, false }), Is.EqualTo(new[] { 1 }),
+            "a suggested step with no hint shows none");
+    }
+
+    /// <summary>The player went on without the tool. Its hint under a line they have passed would send them back.</summary>
+    [Test]
+    public void ASuggestedStepLeftOpenBehindATickedStep_ShowsNoHint()
+    {
+        var beat = BeatOf(Hinted("why", suggested: true), Hinted("own"), Hinted("leaves"), Hinted("try", suggested: true), Hinted("fly"));
+
+        Assert.That(beat.HintedObjectives(new[] { false, true, false, false, false }), Is.EqualTo(new[] { 2 }));
+        Assert.That(beat.HintedObjectives(new[] { false, true, true, false, false }), Is.EqualTo(new[] { 3, 4 }));
+        Assert.That(beat.HintedObjectives(new[] { false, true, true, false, true }), Is.Empty, "both tools skipped and the work done");
+
+        var behindASuggestion = BeatOf(Hinted("a", suggested: true), Hinted("b", suggested: true), Hinted("c"));
+        Assert.That(behindASuggestion.HintedObjectives(new[] { false, true, false }), Is.EqualTo(new[] { 2 }), "a ticked suggestion is a step passed too");
+    }
+
     /// <summary>A hint for a step further on would send the player past the one they are on.</summary>
     [Test]
-    public void OnlyTheFirstOpenStepsHint_IsShown()
+    public void ARequiredStepWithNoHint_ShowsNone_AndNoLaterHintStandsIn()
     {
-        Objective Step(string? hint) => new("step", _ => false, Hint: hint);
-        Beat Of(params Objective[] steps) =>
-            new("b", BeatKind.Directive, "K", "T", new[] { "a" }, steps, null, Array.Empty<string>());
+        Assert.That(BeatOf(Hinted(null), Hinted("two")).HintedObjectives(new[] { false, false }), Is.Empty, "the open step has no hint");
+        Assert.That(BeatOf(Hinted(null), Hinted("try", suggested: true), Hinted("fly")).HintedObjectives(new[] { false, false, false }), Is.Empty,
+            "nor does a suggestion after it");
+        Assert.That(BeatOf(Hinted("why", suggested: true), Hinted(null), Hinted("two")).HintedObjectives(new[] { false, false, false }),
+            Is.EqualTo(new[] { 0 }), "a suggestion before it keeps its own");
+    }
 
-        var both = Of(Step("one"), Step("two"));
-        Assert.That(both.HintedObjective(new[] { false, false }), Is.EqualTo(0));
-        Assert.That(both.HintedObjective(new[] { true, false }), Is.EqualTo(1));
-        Assert.That(both.HintedObjective(new[] { false, true }), Is.EqualTo(0));
-        Assert.That(both.HintedObjective(new[] { true, true }), Is.Null);
-        Assert.That(Of(Step(null), Step("two")).HintedObjective(new[] { false, false }), Is.Null, "the open step has no hint");
-        Assert.That(Of().HintedObjective(Array.Empty<bool>()), Is.Null);
+    /// <summary>
+    /// With no suggested step the rule is the one it was: one hint, under the first open step, if it has one. Asked of
+    /// every shipped beat that has none, at every reading of its checklist.
+    /// </summary>
+    [Test]
+    public void ABeatWithNoSuggestedStep_HintsItsFirstOpenStep()
+    {
+        var both = BeatOf(Hinted("one"), Hinted("two"));
+        Assert.That(both.HintedObjectives(new[] { false, false }), Is.EqualTo(new[] { 0 }));
+        Assert.That(both.HintedObjectives(new[] { true, false }), Is.EqualTo(new[] { 1 }));
+        Assert.That(both.HintedObjectives(new[] { false, true }), Is.EqualTo(new[] { 0 }));
+        Assert.That(BeatOf().HintedObjectives(Array.Empty<bool>()), Is.Empty);
+
+        var plain = PublisherDemo.Beats.Where(b => !b.Objectives.Any(o => o.Suggested)).ToList();
+        Assert.That(plain, Is.Not.Empty);
+        foreach (var beat in plain)
+        {
+            for (var reading = 0; reading < 1 << beat.Objectives.Count; reading++)
+            {
+                var ticks = beat.Objectives.Select((_, i) => (reading & (1 << i)) != 0).ToArray();
+                var open = Array.IndexOf(ticks, false);
+                var expected = open >= 0 && beat.Objectives[open].Hint is not null ? new[] { open } : Array.Empty<int>();
+
+                Assert.That(beat.HintedObjectives(ticks), Is.EqualTo(expected), $"{beat.Id}, reading {reading}");
+            }
+        }
+    }
+
+    [Test]
+    public void WithEveryRequiredStepTicked_NoHintStands()
+    {
+        var beat = BeatOf(Hinted("why", suggested: true), Hinted("own"), Hinted("try", suggested: true));
+
+        Assert.That(beat.HintedObjectives(new[] { false, true, false }), Is.Empty);
+        Assert.That(beat.HintedObjectives(new[] { true, true, true }), Is.Empty);
+        Assert.That(BeatOf(Hinted("only", suggested: true)).HintedObjectives(new[] { false }), Is.Empty, "nothing must be done, so nothing is hinted");
+    }
+
+    private static DemoDirector OnAFact(Func<DemoState, bool> fact) => new(new[]
+    {
+        Tracked("work", new Objective("the shell's", fact, Suggested: true), new Objective("the world's", _ => false)),
+    });
+
+    /// <summary>
+    /// What only the shell can say reaches an objective with the snapshot (demo shows why spec, Decision 3), and a tick
+    /// it made is kept when the fact is no longer handed, as every tick is.
+    /// </summary>
+    [Test]
+    public void AnObjectiveOnAShellFact_TicksWhenTheFactIsHanded_AndStaysTicked()
+    {
+        foreach (var (fact, facts) in new (Func<DemoState, bool>, ShellFacts)[]
+        {
+            (d => d.Facts.AskedWhy, new ShellFacts(AskedWhy: true)),
+            (d => d.Facts.TriedLesson, new ShellFacts(TriedLesson: true)),
+            (d => d.CameraFitted, new ShellFacts(CameraFitted: true)),
+        })
+        {
+            var director = OnAFact(fact);
+            director.Acknowledge();
+
+            director.Observe(Snapshot());
+            Assert.That(director.Ticks[0], Is.False, "default is nothing done");
+            director.Observe(Snapshot(), new ShellFacts(!facts.CameraFitted, !facts.AskedWhy, !facts.TriedLesson));
+            Assert.That(director.Ticks[0], Is.False, "the other two facts are not this one");
+
+            director.Observe(Snapshot(), facts);
+            Assert.That(director.Ticks[0], Is.True);
+
+            director.Observe(Snapshot());
+            Assert.That(director.Ticks[0], Is.True, "a tick latches");
+        }
+    }
+
+    [Test]
+    public void WouldTick_ReadsTheFacts_AndLatchesNothing()
+    {
+        var director = OnAFact(d => d.Facts.TriedLesson);
+        director.Acknowledge();
+        var tried = new ShellFacts(TriedLesson: true);
+
+        Assert.That(director.WouldTick(Snapshot()), Is.False);
+        Assert.That(director.WouldTick(Snapshot(), new ShellFacts(AskedWhy: true)), Is.False);
+        Assert.That(director.WouldTick(Snapshot(), tried), Is.True);
+        Assert.That(director.Ticks[0], Is.False, "asking latched nothing");
+
+        director.Observe(Snapshot(), tried);
+        Assert.That(director.WouldTick(Snapshot(), tried), Is.False, "it is ticked, so nothing would tick");
     }
 }

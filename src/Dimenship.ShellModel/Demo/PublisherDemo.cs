@@ -4,6 +4,7 @@ using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.ShellModel.Missions;
 using Dimenship.ShellModel.Robotics;
 using Dimenship.ShellModel.Story;
 
@@ -37,7 +38,11 @@ namespace Dimenship.ShellModel.Demo;
 /// <para>
 /// <c>tune_miners</c> teaches the second (<c>2026-12-24-demo-teaches-the-miners-design.md</c>, Decision 3): the crew that has
 /// just flown on the shipped program flies again on one that leaves the rocks too small to fill a bot, and the trip's
-/// report puts the two times side by side. The same crew both times, so the gain can only be the program's.
+/// report puts the two times side by side. The same crew both times, so the gain can only be the program's. It runs why,
+/// change, try, fly (<c>2026-12-27-demo-shows-why-and-tries-it-design.md</c>): the slow trip's replay says which rule sent
+/// both bots to one small rock, and a simulation flies the changed program over the same rocks before the trip is spent.
+/// Those two steps are suggested and never hold the beat, because a tool is offered and a lesson is required, and they
+/// tick on what only the shell knows (<see cref="Facts"/>).
 /// </para>
 /// <para>
 /// The path is a straight line. <c>watch</c> sends the evidence bot out with its uploaded mission, the
@@ -87,6 +92,11 @@ public static class PublisherDemo
     private const string LoadHint = "Drag WHERE into the target above SORT BY, set it to load >= 1600 kg, then press APPLY.";
     private const string LocksHint = "Drag SORT BY into the target above distance, set it to locks, low first, then press APPLY.";
     private const string TwoMinersHint = "LAUNCH with two bots. Each flies the program it keeps.";
+
+    // The demo's two tools (demo shows why spec, Decision 2). The second names Central Computing too, whose SIMULATE opens
+    // the setup on the latest field, so it is true with no replay open.
+    private const string AskWhyHint = "On EVENTS, press REPLAY on the trip's line. Then press a mark on a bot's lane, or the lane.";
+    private const string TryItHint = "Press SIMULATE, under the replay or on Central Computing, then RUN SIMULATION. Nothing is sent.";
 
     /// <summary>
     /// The last beat the publisher's demo shows: Mara's reply. The campaign goes on to <c>share_field</c>, the lesson
@@ -207,15 +217,17 @@ public static class PublisherDemo
             "demo/launch_pad.svg"),
 
         Directive(8, "tune_miners", "Teach the miners to leave small rocks",
-            new[] { "Two miners should have been quicker than that. They go for the nearest rock, however small, and fly home half empty. A bot carries 1,600 kg: teach them to leave any rock that holds less." },
+            new[] { "Two miners should have been quicker than that. Play the trip again and ask a bot why it flew where it did. A bot carries 1,600 kg: teach them to leave any rock that holds less, and try it on the same rocks before you send them." },
             new[]
             {
+                new Objective("See why the last trip was slow", d => d.Facts.AskedWhy, Suggested: true, Hint: AskWhyHint),
                 new Objective("Every miner keeps a program of yours", d => OwnMinerPrograms(d.Snapshot).Count > 0, Hint: OwnMinerHint),
                 new Objective("It leaves rocks too small to fill a bot", d => MinersTaught(d.Snapshot, LeavesSmallRocks), Hint: LoadHint),
+                new Objective("Try it on the same rocks", d => d.Facts.TriedLesson, Suggested: true, Hint: TryItHint),
                 new Objective("Two miners fly it and come home", d => FullLoadTrips(d.Snapshot).Any(m => m.Phase == MissionPhase.Delivered), Hint: TwoMinersHint),
                 new Objective("Mara's reply arrives", ReplyArrived, Awaited: true),
             },
-            $"{OwnMinerHint} {LoadHint} {TwoMinersHint}",
+            $"{AskWhyHint} {OwnMinerHint} {LoadHint} {TryItHint} {TwoMinersHint}",
             "missions/scenes/shallow_rift.svg"),
 
         Chat("reply", StoryChats.Reply),
@@ -242,26 +254,28 @@ public static class PublisherDemo
     /// <para>
     /// Measured on the playthrough (<see cref="DemoPlaythrough"/>): the lead goes in at tick 1221, the first two-bot trip is
     /// home at 1635 (a second bot assembled, then 217 ticks on Nearest Rock) and the taught crew's at 1799 (the pad's hold
-    /// emptied, then 149 ticks), 578 on. A presenter adds <see cref="PresenterTicks"/> (250), so 578 plus 250 plus 30 to
-    /// spare, rounded up to ten, is 860, which is 172 seconds at the demo's ×5 and nearly all of it fast-forwarded. A
+    /// emptied, then 149 ticks), 578 on. A presenter adds <see cref="PresenterTicks"/> (320), so 578 plus 320 plus 30 to
+    /// spare, rounded up to ten, is 930, which is 186 seconds at the demo's ×5 and nearly all of it fast-forwarded. A
     /// presenter who talks longer gets her reply during the trip: its line ticks, and the glass waits for the craft, since
     /// the trip is a step of the same beat. A content change that moves the gap moves this by hand, and
     /// <c>ThePlaythrough_BringsTheTaughtCrewHome_BeforeMarasReply</c> fails until it does.
     /// </para>
     /// </summary>
-    public const long ReplyLagTicks = 860;
+    public const long ReplyLagTicks = 930;
 
     /// <summary>
     /// The ticks a presenter spends between SUBMIT TO MARA and the taught crew's landing that the playthrough does not: 100
-    /// before the fast-forwarded ASSEMBLE, and 150 on the miners' lesson, which is its briefing, the edit and the launch
-    /// screen at <c>PresenterPace.Calm</c>, about 30 s. Of the first 100, first her answer, <see cref="StoryChats.Answer"/>, which takes 3 s to play and
+    /// before the fast-forwarded ASSEMBLE, and 220 on the miners' lesson. Of those, 150 are its briefing, the edit and the
+    /// launch screen at <c>PresenterPace.Calm</c>, about 30 s, and 70 are the trip's replay, the press on a lane and the
+    /// simulation, which the vessel's clock runs on under: the rehearsal's row for the lesson ran 13 s longer with them
+    /// (demo shows why design, Decision 6), which is 65 ticks at the demo's ×5, rounded up to ten. Of the first 100, first her answer, <see cref="StoryChats.Answer"/>, which takes 3 s to play and
     /// is then read for 5; then the wait's briefing rising and being read, then Robotics, NEW BOT,
     /// the copy, ASSEMBLE and CONFIRM ASSEMBLE, about 10 s more at <c>PresenterPace.Calm</c>, not measured since the copy added a press. The overlay does not
     /// pause the clock, which is still at the demo's ×5 from the corridor trip, so the 18 s are 90
     /// ticks, and ten are spare. The final review found the first tuning had left a presenter's own time out, so
     /// the rehearsal's crew landed a few seconds after Mara's reply.
     /// </summary>
-    public const long PresenterTicks = 250;
+    public const long PresenterTicks = 320;
 
     /// <summary>
     /// Whether Mara has answered: <see cref="ReplyLagTicks"/> have passed since the lead was submitted.
@@ -288,6 +302,38 @@ public static class PublisherDemo
         return (draft is not null && BotReading.PurposeOf(catalog, draft.Build) == Evidence)
             || BotOrder.UnderWay(snapshot, catalog, Evidence)
             || snapshot.Bots.Any(b => b.Purpose == Evidence);
+    }
+
+    /// <summary>
+    /// The shell's facts for the director (demo shows why spec, Decision 3), read off the Robotics draft and the Missions
+    /// model, which is null before its panel first opens: nothing was asked or tried on a screen nobody has seen. The
+    /// overlay, the fast-forward and the playthrough all read them here, so none can tick a line the others do not.
+    /// <para>
+    /// Each lasts once it holds, which the director requires of every step: the model remembers both for as long as its
+    /// world is open, and a jump, which opens another world with another model, forgets both. Whether a simulation
+    /// tried the lesson is asked of the trips that were run and never of what the bots keep now: a simulation of the
+    /// shipped crew, run before the edit, would otherwise tick the step as soon as the bots were taught.
+    /// </para>
+    /// </summary>
+    public static ShellFacts Facts(ContentCatalog catalog, WorldSnapshot snapshot, BotDesign? draft, MissionMonitorModel? missions) =>
+        new(CameraFitted(catalog, snapshot, draft), missions?.AskedACrewWhy == true, TriedTheLesson(missions));
+
+    /// <summary>
+    /// Whether any simulation run tried the lesson. The overlay asks on every frame of every beat, so with none run
+    /// nothing is made to ask it.
+    /// </summary>
+    private static bool TriedTheLesson(MissionMonitorModel? missions) =>
+        missions is { Simulated.Count: > 0 } && missions.Simulated.Any(TriesTheLesson);
+
+    /// <summary>
+    /// Whether a simulated trip tried the miners' lesson (demo shows why spec, Decision 2): it has a crew, and every copy
+    /// flew a program that <see cref="LeavesSmallRocks"/>. One copy on the shipped program beside a taught one is the
+    /// old fault half mended, and its time says nothing of the program the real crew is about to fly.
+    /// </summary>
+    public static bool TriesTheLesson(SimulatedTrip trip)
+    {
+        ArgumentNullException.ThrowIfNull(trip);
+        return trip.Crew.Count > 0 && trip.Crew.All(copy => LeavesSmallRocks(copy.Program));
     }
 
     private static Beat Plate(string id, string[] body, params string[] art) =>

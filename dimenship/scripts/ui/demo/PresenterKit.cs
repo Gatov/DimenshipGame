@@ -38,7 +38,7 @@ public sealed class PresenterKit
     private readonly SimulationDriver _driver;
     private readonly Func<DemoDirector> _director;
     private readonly Func<bool> _holdsInput;
-    private readonly Func<bool> _cameraFitted;
+    private readonly Func<ShellFacts> _facts;
     private readonly Action<WorldState, DirectorMemory> _restart;
     private readonly List<CheckpointEntry> _entries = new();
 
@@ -48,7 +48,7 @@ public sealed class PresenterKit
     /// one a previous jump retired.
     /// </param>
     /// <param name="holdsInput">Whether a briefing or plate is up, which makes fast-forward a no-op.</param>
-    /// <param name="cameraFitted">Whether the evidence bot has its camera (<see cref="DemoState.CameraFitted"/>), so fast-forward asks the director what the overlay does.</param>
+    /// <param name="facts">The shell's facts (<see cref="DemoState.Facts"/>), so fast-forward asks the director what the overlay does.</param>
     /// <param name="restart">
     /// Puts a checked world and director memory in play: the shell's whole restart.
     /// </param>
@@ -56,13 +56,13 @@ public sealed class PresenterKit
         SimulationDriver driver,
         Func<DemoDirector> director,
         Func<bool> holdsInput,
-        Func<bool> cameraFitted,
+        Func<ShellFacts> facts,
         Action<WorldState, DirectorMemory> restart)
     {
         _driver = driver;
         _director = director;
         _holdsInput = holdsInput;
-        _cameraFitted = cameraFitted;
+        _facts = facts;
         _restart = restart;
         Index();
     }
@@ -102,7 +102,7 @@ public sealed class PresenterKit
         FastForward.Run(
             () => _driver.Snapshot,
             () => _driver.AdvanceTicks(1),
-            snapshot => director.WouldTick(snapshot, _cameraFitted()),
+            snapshot => director.WouldTick(snapshot, _facts()),
             storyPending: director.ReplyPending);
     }
 

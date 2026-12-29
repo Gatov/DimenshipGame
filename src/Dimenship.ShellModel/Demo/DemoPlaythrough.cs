@@ -6,6 +6,7 @@ using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Launch;
+using Dimenship.ShellModel.Missions;
 using Dimenship.ShellModel.Programs;
 using Dimenship.ShellModel.Robotics;
 
@@ -84,6 +85,15 @@ public static class DemoPlaythrough
     /// its target given <c>where load &gt;= 1600 kg</c> and applied, and the same two bots launched on it.
     /// </para>
     /// <para>
+    /// Round that edit it uses the lesson's two tools (demo shows why spec, Decisions 1 and 7), each through the model
+    /// its screen stands on: before it, the two-bot trip's replay opened on the Missions model and a bot's lane picked;
+    /// after it, a simulation set up on that trip's field as the setup opens, run and handed to the Missions model.
+    /// Neither takes a tick, so every trip and transition is on the tick it was. A simulation does hold micro-cores while it is
+    /// open (micro-cores spec, Decision 6), so it is opened and closed by the kernel's commands as the shell does it, and a
+    /// demo whose computer has no room for one there fails here and not in front of the publisher. <paramref name="tools"/>
+    /// false leaves both out, which is how a test holds that the beat ends without them.
+    /// </para>
+    /// <para>
     /// The publisher's demo ends at Mara's reply (<see cref="PublisherDemo.DemoEnds"/>), so the run stops as the director
     /// leaves it, the next beat on its briefing and never entered, and the last line is <c>reply -&gt; share_field</c>:
     /// the checkpoints are the demo's thirteen and no more. <paramref name="campaign"/> true plays on to the campaign's
@@ -91,10 +101,11 @@ public static class DemoPlaythrough
     /// distance and applied, then two bots launched on it through the launch screen.
     /// </para>
     /// <para>
-    /// <paramref name="pressed"/> is called with the beat's id and each press the Robotics and the Programs screens took, in order.
+    /// <paramref name="pressed"/> is called with the beat's id and each press the Robotics and the Programs screens took, in
+    /// order, and with <c>REPLAY</c>, <c>PICK</c>, <c>SIMULATE</c> and <c>RUN SIMULATION</c> for the lesson's tools.
     /// </para>
     /// </summary>
-    /// <exception cref="InvalidOperationException">A command the presenter would press was refused; the message is the kernel's reason.</exception>
+    /// <exception cref="InvalidOperationException">A command the presenter would press was refused, or a screen's model would not take a press; the message is the reason.</exception>
     public static IReadOnlyList<string> Run(
         SimulationEngine engine,
         ContentCatalog catalog,
@@ -102,7 +113,8 @@ public static class DemoPlaythrough
         Action<BeatEntered>? entered = null,
         Action<DemoDirector, DemoState>? beforeObserve = null,
         bool campaign = false,
-        Action<string, string>? pressed = null)
+        Action<string, string>? pressed = null,
+        bool tools = true)
     {
         var rift = catalog.Stratum(Rift) ?? throw new ArgumentException($"The catalog has no site '{Rift}'.", nameof(catalog));
         var corridor = catalog.Stratum(DayBehind) ?? throw new ArgumentException($"The catalog has no site '{DayBehind}'.", nameof(catalog));
@@ -117,7 +129,13 @@ public static class DemoPlaythrough
 
         // The bot on the Robotics screen, which the shell reads off the screen it has parked.
         BotDesign? draft = null;
-        bool CameraFitted() => PublisherDemo.CameraFitted(catalog, engine.Snapshot, draft);
+
+        // The Missions panel's model, one for the run as the shell parks one for the world, over the vessel's pads as
+        // the panel makes it. It is asked what the overlay asks it: whether a crew was asked why, and what was simulated.
+        var missions = new MissionMonitorModel(MissionMonitorModel.PadsOf(engine.Snapshot));
+        ShellFacts Facts() => PublisherDemo.Facts(catalog, engine.Snapshot, draft, missions);
+
+        void Pressed(string step) => pressed?.Invoke(director.Current.Id, step);
 
         InvalidOperationException NotTaken(string screen, string step, string? why) =>
             new($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the {screen} screen would not {step}: {why ?? "it changed nothing"}");
@@ -145,9 +163,9 @@ public static class DemoPlaythrough
             do
             {
                 var before = (director.Index, director.Stage);
-                beforeObserve?.Invoke(director, new DemoState(engine.Snapshot, director.LeadSubmittedAt, CameraFitted()));
+                beforeObserve?.Invoke(director, new DemoState(engine.Snapshot, director.LeadSubmittedAt, Facts()));
 
-                Step(() => director.Observe(engine.Snapshot, CameraFitted()));
+                Step(() => director.Observe(engine.Snapshot, Facts()));
                 if (director.Stage == DirectorStage.Briefing)
                 {
                     // The acknowledge records the beat's story flag first, as the overlay's does, so
@@ -226,7 +244,7 @@ public static class DemoPlaythrough
             {
                 if (!done)
                     throw NotTaken("Programs", step, screen.Refused?.Reason);
-                pressed?.Invoke(director.Current.Id, step);
+                Pressed(step);
                 screen.See(engine.Snapshot);
             }
 
@@ -255,7 +273,7 @@ public static class DemoPlaythrough
                     throw NotTaken("Robotics", step, strip?.Refusal ?? (strip?.Button is { Enabled: false } off ? off.Text : null));
                 }
 
-                pressed?.Invoke(director.Current.Id, step);
+                Pressed(step);
                 draft = screen.Draft;
                 screen.See(engine.Snapshot);
                 Settle();
@@ -300,6 +318,46 @@ public static class DemoPlaythrough
             var above = ((SetTarget)target).Stages.TakeWhile(s => s is not SortBy).Count();
             e.Insert(ProgramPath.List(path, ProgramPath.Stages), above, stage);
         }));
+
+        // The trip the miners' lesson asks about and tries again: the crew's trip, home.
+        MissionState CrewHome(string step) =>
+            CrewTrip(engine.Snapshot) is { Phase: MissionPhase.Delivered } home
+                ? home
+                : throw NotTaken("Missions", step, "no crew is home from the Shallow Rift");
+
+        // Why: REPLAY on the trip's line of the log, then a press on a bot's lane. The model takes both or the run stops.
+        void AskWhy()
+        {
+            const string open = "open a crew's REPLAY";
+            missions.Open(CrewHome(open), catalog, engine.Snapshot);
+            if (missions.Replay is null || missions.Lanes is null)
+                throw NotTaken("Missions", open, "the trip has no replay with lanes");
+            Pressed("REPLAY");
+            Settle();
+
+            missions.PickLane(0);
+            if (missions.PickedLane != 0 || !missions.AskedACrewWhy)
+                throw NotTaken("Missions", "pick a bot on the replay's lanes", "the pick was not taken as asking a crew");
+            Pressed("PICK");
+            Settle();
+        }
+
+        // Try: SIMULATE on that trip opens the setup on its field with its bots in their bays, each copy on the program
+        // its bot keeps now, and RUN SIMULATION hands the trip to the Missions panel. Nothing is set on the setup. The
+        // kernel refuses it while the computer has no room, and the micro-cores go back once the presenter leaves the replay.
+        void TryIt()
+        {
+            Press(new OpenSimulation());
+            var setup = new SimulationComposer(catalog, engine.Snapshot, new SimulationSetup(), CrewHome("open SIMULATE").Id);
+            Pressed("SIMULATE");
+            if (setup.Trip is not { } trip)
+                throw NotTaken("simulation's setup", "RUN SIMULATION", setup.Words.NothingAboard);
+            missions.OpenSimulation(trip, engine.Snapshot, catalog);
+            Pressed("RUN SIMULATION");
+            Settle();
+            missions.CloseReplay();
+            Press(new CloseSimulation());
+        }
 
         // The pad is free for a crew: nothing of its own is under way, and its program has emptied its hold, which a launch
         // needs for what the next trip brings.
@@ -364,8 +422,14 @@ public static class DemoPlaythrough
                         Launch(rift, bots: 2);
                         break;
 
-                    case "tune_miners" when !director.Ticks[1]:
+                    // Why, change, try: one move of the run, since a replay and a simulation take no tick. The replay is
+                    // asked before the edit and the simulation run after it.
+                    case "tune_miners" when !director.Ticks[2]:
+                        if (tools)
+                            AskWhy();
                         TeachMiners("leave rocks under a bot's load", new WhereNumber("load", Comparison.GreaterOrEqual, PublisherDemo.BotLoad));
+                        if (tools)
+                            TryIt();
                         break;
 
                     // The same two bots, once the pad has unloaded what they brought and nothing else is under way from it.

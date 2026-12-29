@@ -116,7 +116,7 @@ public sealed class DemoHost
                 _driver,
                 () => _director,
                 () => _overlay is { } overlay && GodotObject.IsInstanceValid(overlay) && overlay.HoldsInput,
-                CameraFitted,
+                Facts,
                 Restart);
         }
     }
@@ -199,11 +199,18 @@ public sealed class DemoHost
             }
         },
         ProgramsShown: () => _centre.CurrentId == ShellRoot.DoctrineId,
-        CameraFitted: CameraFitted);
+        Facts: Facts);
 
-    /// <summary>The draft is read off the Robotics screen's parked model, which has it whether or not the screen is up.</summary>
-    private bool CameraFitted() =>
-        PublisherDemo.CameraFitted(_context.Catalog, _driver.Snapshot, _context.Parked.Find<RoboticsScreen>()?.Draft);
+    /// <summary>
+    /// The shell's facts for the director (demo shows why spec, Decision 3), read off the two parked models that hold
+    /// them: the Robotics screen's for the draft, and the Missions panel's for the crew asked why and the simulations
+    /// run. Both are there whether or not their screen is up, and both are the world's, so a jump forgets what they
+    /// say. Found and never made: asking must not park a Missions model before its panel opens, which would be made
+    /// over no pads the panel chose and would then be the panel's.
+    /// </summary>
+    private ShellFacts Facts() =>
+        PublisherDemo.Facts(
+            _context.Catalog, _driver.Snapshot, _context.Parked.Find<RoboticsScreen>()?.Draft, _context.Parked.Find<MissionMonitorModel>());
 
     /// <summary>
     /// Raises the console to <see cref="RaisedConsolePermille"/> of the window, or puts back the

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Dimenship.ShellModel.Demo;
 using Godot;
 
@@ -10,7 +11,7 @@ namespace Dimenship.Ui;
 /// copies so the two cannot word or mark one objective differently while the player looks from
 /// one to the other.
 /// <para>
-/// A suggested objective (<see cref="Objective.Suggested"/>; no beat has one now) is worded
+/// A suggested objective (<see cref="Objective.Suggested"/>; the miners' lesson has two) is worded
 /// <c>Suggested · </c> and drawn faint, ticked or not, so a presenter reads at a glance which line
 /// the beat waits for: the one in full strength. The mark is the same ○ and ✓ as any other's.
 /// </para>
@@ -26,8 +27,9 @@ namespace Dimenship.Ui;
 /// the click meant for the card beneath it.
 /// </para>
 /// <para>
-/// The tracker's shows the hint of the step the player is on, under it (<see cref="Beat.HintedObjective"/>). The
-/// briefing's does not: its HINT button gives the beat's, and a hint already standing there would leave the button nothing to reveal.
+/// The tracker's shows a hint under each step the model says has one standing (<see cref="Beat.HintedObjectives"/>):
+/// the step the player must do next, and an open suggested step before it. The briefing's does not: its HINT button
+/// gives the beat's, and a hint already standing there would leave the button nothing to reveal.
 /// </para>
 /// </summary>
 public sealed partial class ObjectiveChecklist : VBoxContainer
@@ -41,7 +43,7 @@ public sealed partial class ObjectiveChecklist : VBoxContainer
     private readonly List<Label> _marks = new();
     private readonly List<bool> _shown = new();
 
-    /// <summary>Each objective's hint, hidden until its step is the one the player is on; null for one with none.</summary>
+    /// <summary>Each objective's hint, hidden until the model says it stands; null for one with none.</summary>
     private readonly List<Label?> _hints = new();
 
     private readonly bool _showsHints;
@@ -55,7 +57,7 @@ public sealed partial class ObjectiveChecklist : VBoxContainer
     /// <see cref="ShellPalette.FontBriefing"/>, so its objectives sit beside a body at plate size
     /// without reading as its footnotes.
     /// </param>
-    /// <param name="hints">Whether the open step's hint is shown under it.</param>
+    /// <param name="hints">Whether the hints that stand are shown, each under its step.</param>
     public ObjectiveChecklist(int? fontSize = null, bool hints = false)
     {
         _fontSize = fontSize;
@@ -156,12 +158,13 @@ public sealed partial class ObjectiveChecklist : VBoxContainer
 
     private void ShowHint(IReadOnlyList<bool> ticks)
     {
-        var open = _bound?.HintedObjective(ticks);
+        var standing = _bound?.HintedObjectives(ticks);
         for (var i = 0; i < _hints.Count; i++)
         {
-            if (_hints[i] is { } hint && hint.Visible != (i == open))
+            var stands = standing?.Contains(i) == true;
+            if (_hints[i] is { } hint && hint.Visible != stands)
             {
-                hint.Visible = i == open;
+                hint.Visible = stands;
             }
         }
     }

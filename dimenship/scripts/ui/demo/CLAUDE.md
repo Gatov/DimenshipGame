@@ -35,15 +35,15 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   confirmed and never chosen), and acknowledging a `Beat.SubmitsLead` beat makes the director remember the
   tick (`DemoDirector.LeadSubmittedAt`, in `DirectorMemory` and the checkpoint file). DIRECTIVE 7
   (`prepare`) is the second bot and the crew's trip, and DIRECTIVE 8 (`tune_miners`) is the program every miner keeps, the same crew's
-  second trip and `PublisherDemo.ReplyArrived`, `ReplyLagTicks` (860: the playthrough's gap plus `PresenterTicks`, measured on the
+  second trip and `PublisherDemo.ReplyArrived`, `ReplyLagTicks` (930: the playthrough's gap plus `PresenterTicks`, measured on the
   playthrough) after the press. That line is the one **awaited** objective (`Objective.Awaited`): it is the clock's and not the
-  player's. No beat has a **suggested** objective now (`Objective.Suggested`, which the checklist draws faint and worded
+  player's. The miners' lesson has the two **suggested** objectives there are, the trip's replay asked why and a simulation of the lesson (`Objective.Suggested`, which the checklist draws faint and worded
   `Suggested · `, and which never holds a beat). The crew line counts only a Rift trip of two bots launched after the lead.
-  **The evidence bot's beat asks for a camera first** (`DemoPorts.CameraFitted`, answered by `PublisherDemo.CameraFitted` over the Robotics draft, the orders and the roster), and the overlay asks each frame whether that
-  has changed, because fitting the draft changes no snapshot and a paused vessel would leave the line unticked. It holds nothing back: ASSEMBLE works without the camera, and makes a bot that cannot fly the trip.
+  **Three of the demo's lines are ticked by what the shell alone knows** (`DemoPorts.Facts`, a `ShellFacts` answered by `PublisherDemo.Facts` over the Robotics draft and the parked `MissionMonitorModel`, which `DemoHost` asks for with `Find` and never `Get`, since asking must not make one; `docs/superpowers/specs/2026-12-27-demo-shows-why-and-tries-it-design.md`): the evidence bot's camera, a crew's replay asked why and a simulation that tries the lesson. The overlay asks each frame whether the facts
+  have changed and delivers the snapshot again when they have, because fitting a draft, pressing a lane and running a simulation change no snapshot and a paused vessel would leave the line unticked. The camera holds nothing back: ASSEMBLE works without it, and makes a bot that cannot fly the trip.
   F8 runs to her reply from DIRECTIVE 8 when nothing else is under way (`DemoDirector.ReplyPending`, `FastForward`'s
   `storyPending`), and the demo ends on her reply. Between the press and the wait she answers at once, in the
-  `answer` chat, which `PresenterTicks` (250) counts with the briefings and the program's edit. **A demo trip
+  `answer` chat, which `PresenterTicks` (320) counts with the briefings, the program's edit and the lesson's replay and simulation. **A demo trip
   plays in the console's Missions panel, as every launch in any campaign does** (mission monitor
   spec, Decisions 9 and 10); the demo's own centre panel (`MissionAnimation`) is gone, because two
   renderings of one trip would drift and the meeting would show a view the game does not have.
@@ -66,7 +66,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   **`TripFeatured`** is `MissionMonitorPanel.FeaturedTrip` on the mounted console panel (false
   while the console is collapsed or shows another panel), and it is what `DemoGlance.TripShown`
   reads, so the rehearsal's still-screen rule credits a trip only while the audience can see it.
-  **The tracker shows the open step's hint under it** (`ObjectiveChecklist(hints: true)`, the model's `Beat.HintedObjective`); the briefing's checklist does not, since its HINT button gives the beat's.
+  **The tracker shows the open step's hint under it** (`ObjectiveChecklist(hints: true)`, the model's `Beat.HintedObjectives`: the first step that must be done and each open suggested step straight before it, so the miners' lesson shows two); the briefing's checklist does not, since its HINT button gives the beat's.
   **The tracker stands at the foot of the side column, under the inspector, in a slot that holds exactly its height** (`DemoOverlay.PlaceTracker` sets the slot's minimum while the tracker shows and zero otherwise; `ShellRoot._trackerSlot`), beside the raised console and not under it, so "The craft is home" ticks in sight and the tracker covers nothing. It stood in the centre view's top-right corner, which is empty on the base graph but is Robotics' header and the first blocks of the Programs palette. With the inspector collapsed there is no slot on screen and it falls back to that corner, or on the Programs screen to the foot of that side (`DemoPorts.ProgramsShown`, read each frame because a paused vessel sends no snapshot), so it never stands on the block the pad's lesson asks for. The base graph fits again as the console rises and falls, while the
   camera is still the fit (`GraphView.Fitted`), so the Launch Pads stay in view through the
   trip; a camera the presenter moved is kept, and the pad's inspector stays up beside it. **The driver runs first in every frame** (`ProcessPriority = -1`),
