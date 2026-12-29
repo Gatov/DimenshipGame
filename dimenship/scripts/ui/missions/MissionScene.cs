@@ -484,6 +484,16 @@ public sealed partial class MissionScene : Control
         return PointOfInterest.Frame(canvas, Focus ?? (canvas.Width / 2, canvas.Height / 2), shape, _art?.ViewHeight);
     }
 
+    /// <summary>
+    /// The window of <paramref name="size"/>'s shape for a scene with nobody on it (<see cref="SceneArt.WindowAtRest"/>, which says what it is about);
+    /// null with no scene, or a size with no area. The launch screen's thumbnail and hexagon show a site through it.
+    /// </summary>
+    public (int X, int Y, int Width, int Height)? WindowAtRest(Vector2 size, (int X, int Y)? otherwise = null)
+    {
+        var shape = ((int)size.X, (int)size.Y);
+        return _art is not null && shape.Item1 > 0 && shape.Item2 > 0 ? _art.WindowAtRest(shape, otherwise) : null;
+    }
+
     private static (int X, int Y, int Width, int Height)? Usable((int X, int Y, int Width, int Height)? crop) =>
         crop is { Width: > 0, Height: > 0 } ? crop : null;
 

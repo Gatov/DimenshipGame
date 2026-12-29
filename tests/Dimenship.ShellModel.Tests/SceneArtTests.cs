@@ -190,6 +190,33 @@ public class SceneArtTests
         Assert.That(places["ship"].X - places["dock"].X, Is.GreaterThan(swarm.Ring / 1000));
     }
 
+    /// <summary>
+    /// The launch screen's two windows of a scene nobody is on (its thumbnail, and the flight plan's hexagon, which asks for the dock at a field):
+    /// the wreck stands well to the left of the middle of its drawing, and a window about the middle, or about the dock, is one of nothing.
+    /// </summary>
+    [TestCase(64, 52)]
+    [TestCase(240, 208)]
+    public void AWindowOfTheShipWreckAtRest_IsAboutTheShip(int width, int height)
+    {
+        var scene = Scene("ship_wreck");
+        var ship = PointOfInterest.Frame(scene.Canvas, scene.Places["ship"], (width, height));
+
+        Assert.That(scene.WindowAtRest((width, height)), Is.EqualTo(ship));
+        Assert.That(scene.WindowAtRest((width, height), scene.Places["dock"]), Is.EqualTo(ship));
+        Assert.That(ship.X + (ship.Width / 2), Is.EqualTo(480).Within(1), "clamped by neither end of the drawing");
+    }
+
+    /// <summary>A scene with no ship is seen where its viewer asks, and about its middle where the viewer asks for nothing.</summary>
+    [TestCase("shallow_rift")]
+    [TestCase("native_day_behind")]
+    public void AWindowOfASceneWithNoShip_IsAboutWhereItsViewerAsks_ElseItsMiddle(string name)
+    {
+        var scene = Scene(name);
+
+        Assert.That(scene.WindowAtRest((64, 52)), Is.EqualTo(PointOfInterest.Frame((1600, 300), (800, 150), (64, 52))));
+        Assert.That(scene.WindowAtRest((64, 52), (230, 150)), Is.EqualTo(PointOfInterest.Frame((1600, 300), (230, 150), (64, 52))));
+    }
+
     [TestCase("drone")]
     [TestCase("fighter")]
     [TestCase("hauler")]

@@ -548,10 +548,13 @@ public sealed class LaunchComposer : ILaunchSetup
     }
 
     /// <summary>
-    /// Reads the hangar off <paramref name="snapshot"/> and fills the bays again (Decision 9): every
-    /// bay the player filled and every bay up to the remembered crew the player has not
-    /// emptied keeps its bot while it is free, and else takes one while one is left. A bay with none left empties, and
-    /// fills again once one is free; a bay the player emptied is left as it is.
+    /// Reads the hangar off <paramref name="snapshot"/> and fills the bays again (Decision 9): a bay keeps its bot while it is
+    /// free, whoever put it there. One without takes a bot while one is left, if the player filled it or it is a bay of the
+    /// remembered crew the player has not emptied, and fills again later if none is; a bay the player emptied is left as it is.
+    /// <para>
+    /// The remembered crew only fills a bay and never empties one: the latest trip may be another pad's, sent while this screen stands
+    /// open, and one bot sent from there would else take the second out of the crew set up here.
+    /// </para>
     /// </summary>
     public void Refresh(WorldSnapshot snapshot)
     {
@@ -563,8 +566,9 @@ public sealed class LaunchComposer : ILaunchSetup
     {
         var free = Takeable().Select(b => b.Id).ToList();
         var auto = Math.Min(Remembered(), OpenBays);
+        bool Keeps(int i) => _aboard[i] is { } bot && free.Contains(bot);
         var wanted = Enumerable.Range(0, OpenBays)
-            .Where(i => _choices[i] == BayChoice.Filled || (_choices[i] == BayChoice.Auto && i < auto))
+            .Where(i => _choices[i] == BayChoice.Filled || (_choices[i] == BayChoice.Auto && (i < auto || Keeps(i))))
             .ToList();
         var before = _aboard.ToArray();
         Array.Fill(_aboard, null);

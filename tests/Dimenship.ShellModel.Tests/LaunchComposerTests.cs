@@ -596,6 +596,45 @@ public class LaunchComposerTests
         Assert.That(composer.Command!.Bots, Is.EqualTo(new[] { First }));
     }
 
+    /// <summary>
+    /// How many the latest trip took is for a screen that opens. On one already open a crew that shrank because the other pad sent one bot would
+    /// leave a craft half full under a player who touched nothing.
+    /// </summary>
+    [Test]
+    public void ACrewAlreadyAboard_StandsWhenTheOtherPadSendsASmallerOne()
+    {
+        var vessel = VesselWith(Hauler, Hauler, Hauler);
+        vessel.Commission(DockB);
+        vessel.Engine.Advance(1);
+        Assert.That(vessel.Engine.Execute(RiftLaunch(First, Second)), Is.InstanceOf<CommandAccepted>());
+        RunHome(vessel);
+        var composer = Composer(DockA, vessel);
+        Assert.That(composer.Command, Is.EqualTo(RiftLaunch(First, Second)), "fixture: two aboard, and the player filled neither bay");
+
+        Assert.That(vessel.Engine.Execute(new LaunchExpedition(DockB, Rift, new[] { Third })), Is.InstanceOf<CommandAccepted>());
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(composer.Command, Is.EqualTo(RiftLaunch(First, Second)));
+        Assert.That(Composer(DockA, vessel).Crew, Is.EqualTo(1), "a screen opened now goes by the latest crew");
+    }
+
+    /// <summary>What a bay keeps is its bot, not its place in the crew: with that bot gone it is filled as the latest crew says, which is one.</summary>
+    [Test]
+    public void ABayWhoseBotTheOtherPadSends_GoesByTheLatestCrewAgain()
+    {
+        var vessel = VesselWith(Hauler, Hauler, Hauler);
+        vessel.Commission(DockB);
+        vessel.Engine.Advance(1);
+        Assert.That(vessel.Engine.Execute(RiftLaunch(First, Second)), Is.InstanceOf<CommandAccepted>());
+        RunHome(vessel);
+        var composer = Composer(DockA, vessel);
+
+        Assert.That(vessel.Engine.Execute(new LaunchExpedition(DockB, Rift, new[] { Second })), Is.InstanceOf<CommandAccepted>());
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(composer.Bays.Select(b => b.Bot), Is.EqualTo(new BotId?[] { First, null }));
+    }
+
     /// <summary>A bot bay 2 remembers is not spent on bay 1, whose own is away.</summary>
     [Test]
     public void ABayWithNobodyRememberedHome_LeavesAnotherBaysBotToIt()
@@ -858,9 +897,9 @@ public class LaunchComposerTests
         return composer;
     }
 
-    private static readonly LaunchLock NotFound = new("NO COORDINATES", "Ship Wreck has not been found. Scan for it on Central Computing.");
-    private static readonly LaunchLock Obsolete = new("NO COORDINATES", "The coordinates of Ship Wreck are obsolete. Scan again.");
-    private static readonly LaunchLock Taken = new("NO COORDINATES", "A craft is already on its way to Ship Wreck.");
+    private static readonly LaunchLock NotFound = new("NO COORDINATES", "The Ship Wreck has not been found. Scan for it on Central Computing.");
+    private static readonly LaunchLock Obsolete = new("NO COORDINATES", "The coordinates of the Ship Wreck are obsolete. Scan again.");
+    private static readonly LaunchLock Taken = new("NO COORDINATES", "A craft is already on its way to the Ship Wreck.");
 
     /// <summary>Both pads built, three fighters in the hangar and the Ship Wreck found, with the screen open on Pad 1 and two of them aboard.</summary>
     private static (Vessel Vessel, LaunchComposer Composer) TwoFightersAboard()
@@ -952,11 +991,12 @@ public class LaunchComposerTests
         var vessel = VesselOf(Runs.Set(Fighting, Hauler));
         Scan(vessel);
         var composer = Composer(DockA, vessel);
+        var good = Vessel.Catalog.Stratum(ShipWreck)!.Scan!.GoodForTicks;
 
         Assert.That((composer.KindLock(MissionKind.Combat), composer.SiteLock(ShipWreck)), Is.EqualTo(((LaunchLock?)null, (LaunchLock?)null)));
         Assert.That(composer.ChooseKind(MissionKind.Combat), Is.True);
         Assert.That(composer.ChooseSite(ShipWreck), Is.True);
-        Assert.That(composer.ExpiresIn(ShipWreck), Is.EqualTo(14_400));
+        Assert.That(composer.ExpiresIn(ShipWreck), Is.EqualTo(good));
         Assert.That(composer.ExpiresIn(Rift), Is.Null, "a site that is always there");
         Assert.That(composer.Ready, Is.True);
 
@@ -964,7 +1004,7 @@ public class LaunchComposerTests
         composer.Refresh(vessel.Engine.Snapshot);
 
         var snapshot = vessel.Engine.Snapshot;
-        Assert.That(composer.ExpiresIn(ShipWreck), Is.EqualTo(14_350).And.EqualTo(snapshot.Location!.ExpiresAtTick - snapshot.Tick));
+        Assert.That(composer.ExpiresIn(ShipWreck), Is.EqualTo(good - 50).And.EqualTo(snapshot.Location!.ExpiresAtTick - snapshot.Tick));
     }
 
     /// <summary>A screen that let go of the site would throw away the crew the player was setting up, and put another trip under the same button.</summary>

@@ -30,7 +30,20 @@ public sealed record SceneArt(
     int? ViewHeight = null,
     bool Ghost = false,
     int? FocusY = null,
-    SceneLights? Lights = null);
+    SceneLights? Lights = null)
+{
+    /// <summary>
+    /// The window of <paramref name="shape"/> to show of the scene with nobody on it: about its <see cref="SceneArtSerializer.Ship"/> where it places
+    /// one, else about <paramref name="otherwise"/>, else about the middle of the drawing. The launch screen shows a site twice, small in its list
+    /// and large at the end of the flight plan, and asks here for both. A host that chose for itself would frame the middle, where a scene need not
+    /// have drawn anything: the wreck stands well to the left of it, and its window would be empty.
+    /// </summary>
+    public (int X, int Y, int Width, int Height) WindowAtRest((int Width, int Height) shape, (int X, int Y)? otherwise = null)
+    {
+        var about = Places.TryGetValue(SceneArtSerializer.Ship, out var ship) ? ship : otherwise ?? (Canvas.Width / 2, Canvas.Height / 2);
+        return PointOfInterest.Frame(Canvas, about, shape);
+    }
+}
 
 /// <summary>
 /// The scene's ceiling lights: domes (<see cref="DomeShape"/>) hung from the line at <see cref="Y"/>, one at each x of
@@ -67,6 +80,9 @@ public static class SceneArtSerializer
 {
     /// <summary>The place every scene's craft shifts in and holds station at, and every bot starts and ends at.</summary>
     public const string Landing = "landing";
+
+    /// <summary>The place of the ship a site is about, on a scene that has one. It is what such a site is looked at for (<see cref="SceneArt.WindowAtRest"/>).</summary>
+    public const string Ship = "ship";
 
     private const string Standing = "standing", Ghost = "ghost";
 

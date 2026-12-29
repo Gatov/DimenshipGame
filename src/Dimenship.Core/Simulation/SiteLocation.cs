@@ -15,7 +15,7 @@ public enum LocationStanding
     /// <summary>The trip it was good for is over, whether or not anybody came home.</summary>
     Used,
 
-    /// <summary>Its time ran out before any craft left for it.</summary>
+    /// <summary>Its time ran out and no craft has it.</summary>
     Obsolete,
 }
 
@@ -73,11 +73,11 @@ public static class SiteLocation
 
         return (location?.Site == site.Id ? location.Standing : (LocationStanding?)null) switch
         {
-            null => $"{site.Label} has not been found. Scan for it on Central Computing.",
+            null => $"The {site.Label} has not been found. Scan for it on Central Computing.",
             LocationStanding.Good => null,
-            LocationStanding.Taken => $"A craft is already on its way to {site.Label}.",
-            LocationStanding.Used => $"The coordinates of {site.Label} are used. Scan again.",
-            LocationStanding.Obsolete => $"The coordinates of {site.Label} are obsolete. Scan again.",
+            LocationStanding.Taken => $"A craft is already on its way to the {site.Label}.",
+            LocationStanding.Used => $"The coordinates of the {site.Label} are used. Scan again.",
+            LocationStanding.Obsolete => $"The coordinates of the {site.Label} are obsolete. Scan again.",
             _ => throw new ArgumentOutOfRangeException(nameof(location), location!.Standing, "No such standing."),
         };
     }

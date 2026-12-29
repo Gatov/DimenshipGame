@@ -18,10 +18,10 @@ public class SiteLocationTests
 {
     private const long ScanTicks = 5;
     private const long GoodFor = 100;
-    private const string NotFound = "Ship Wreck has not been found. Scan for it on Central Computing.";
-    private const string Taken = "A craft is already on its way to Ship Wreck.";
-    private const string Used = "The coordinates of Ship Wreck are used. Scan again.";
-    private const string Obsolete = "The coordinates of Ship Wreck are obsolete. Scan again.";
+    private const string NotFound = "The Ship Wreck has not been found. Scan for it on Central Computing.";
+    private const string Taken = "A craft is already on its way to the Ship Wreck.";
+    private const string Used = "The coordinates of the Ship Wreck are used. Scan again.";
+    private const string Obsolete = "The coordinates of the Ship Wreck are obsolete. Scan again.";
 
     private static readonly BotId First = new(1);
     private static readonly BotId Second = new(2);
@@ -231,6 +231,7 @@ public class SiteLocationTests
         Fly(used);
         used.Advance(20);
         Assert.That(used.State.Clock.Tick, Is.GreaterThan(used.Snapshot.Location!.ExpiresAtTick), "fixture");
+        Assert.That(Standing(used), Is.EqualTo(LocationStanding.Used));
         Assert.That(Said(used), Is.Empty);
     }
 

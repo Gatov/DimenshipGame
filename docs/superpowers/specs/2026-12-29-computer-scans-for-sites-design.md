@@ -146,10 +146,10 @@ The reason is told in World Rules, and in the game once it has a place for such 
 
 After the story's lock and before the pad is asked about, as a closed site is:
 
-- `Ship Wreck has not been found. Scan for it on Central Computing.`
-- `The coordinates of Ship Wreck are obsolete. Scan again.`
-- `The coordinates of Ship Wreck are used. Scan again.`
-- `A craft is already on its way to Ship Wreck.`
+- `The Ship Wreck has not been found. Scan for it on Central Computing.`
+- `The coordinates of the Ship Wreck are obsolete. Scan again.`
+- `The coordinates of the Ship Wreck are used. Scan again.`
+- `A craft is already on its way to the Ship Wreck.`
 
 The rule holds in every scenario, Sandbox included, where weapons stay open from the start. *My call, not objected to.*
 

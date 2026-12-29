@@ -976,15 +976,12 @@ public sealed partial class LaunchHoloscreen : Control
         button.AddChild(scene);
 
         // Bound once it is in the tree, as a card binds its scene: bound before, it drew nothing.
-        // The window is about the middle of the drawing, where both shipped scenes have their work,
-        // as the flight plan's hex frames it.
+        // The window is about the scene's ship, else about the middle of the drawing: a thumbnail of a field shows its far
+        // rocks, where the flight plan's hexagon, which has the room, shows the station and the near field.
         scene.Ready += () =>
         {
             scene.Bind(site, new MissionTimeline(Array.Empty<TimelineEvent>()), null);
-            var shape = ((int)SiteThumb.X, (int)SiteThumb.Y);
-            scene.SetShape(
-                SiteThumb,
-                scene.Canvas is { } canvas ? PointOfInterest.Frame(canvas, (canvas.Width / 2, canvas.Height / 2), shape) : null);
+            scene.SetShape(SiteThumb, scene.WindowAtRest(SiteThumb));
         };
 
         var detail = ShellTheme.Text(SiteDetail(site), ShellTheme.Note);

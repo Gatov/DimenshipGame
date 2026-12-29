@@ -198,7 +198,8 @@ are derived, so a rebuilt composer shows what a kept one would and a parked
 one would be a second copy of the hangar that could go stale. **The screen opens with the crew last
 sent** (Decision 9): one bot a bay (`MissionState.Bays`, which a trip called back keeps and its work never shows) of the latest mission of the chosen kind, from any pad and
 in any phase (a trip called back while preparing still says what the player meant to send), clipped to the
-hangar's free bots and both limits, and one the first time. The count is read off the snapshot's missions
+hangar's free bots and both limits, and one the first time. It fills bays and never empties one: a bot aboard stays while it is free, or one bot sent from
+the other pad would take the second out of a crew set up here. The count is read off the snapshot's missions
 and stored nowhere, because a count kept in the composer is lost on every opening and one kept in the world
 is the count stored a second way. Each bay carries a private `BayChoice` (`Auto`, `Filled`, `Emptied`)
 and **`Fill(int bay, BotId?)`** is per bay, refusing a closed bay and a bot the site refuses or the hangar does not have free, so the screen cannot show bays the launch would not fly. Bots go to
