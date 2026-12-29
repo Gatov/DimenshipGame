@@ -296,6 +296,14 @@ public static class ShellTheme
         text: ShellPalette.BgBase,
         lit: ShellPalette.BgBase);
 
+    /// <summary>A main command at the size of an empty view's only one (<see cref="EmptyPrompt"/>).</summary>
+    public static void ApplyPrimaryLarge(Button button)
+    {
+        ApplyPrimary(button);
+        button.CustomMinimumSize = new Vector2(ShellPalette.LargeButtonWidth, ShellPalette.LargeButtonHeight);
+        button.AddThemeFontSizeOverride("font_size", ShellPalette.FontPlate);
+    }
+
     /// <summary>
     /// The confirming press of something that cannot be got back (CONFIRM EJECT, CONFIRM DELETE), and
     /// nothing else: <see cref="ApplyPrimary"/>'s shape in the fault colour. Never a button at rest,

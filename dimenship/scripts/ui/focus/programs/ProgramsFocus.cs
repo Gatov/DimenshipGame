@@ -1,4 +1,5 @@
 using System.Linq;
+using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
@@ -35,8 +36,8 @@ public sealed partial class ProgramsFocus : PanelBase
     private WorldSnapshot? _drawn;
     private ProgramFor? _type;
 
-    /// <summary>The facility to open on, until the first snapshot: the screen can pick only what it has seen.</summary>
-    private ExecutorId? _wanted;
+    /// <summary>What to open on, until the first snapshot: the screen can pick only what it has seen.</summary>
+    private PendingProgram? _wanted;
 
     public override PanelId Id => ShellRoot.DoctrineId;
 
@@ -62,7 +63,7 @@ public sealed partial class ProgramsFocus : PanelBase
         _context = context;
         _screen = context.Parked.Get(() => new ProgramScreen(context.Catalog, context.Actions.Execute));
 
-        _wanted = context.Parked.Take<PendingProgram>()?.Facility;
+        _wanted = context.Parked.Take<PendingProgram>();
         _list = new TargetList
         {
             Picked = facility => Press(() => _screen.Pick(facility)),
@@ -84,7 +85,14 @@ public sealed partial class ProgramsFocus : PanelBase
         if (_wanted is { } wanted)
         {
             _wanted = null;
-            _screen.Pick(wanted);
+            if (wanted.Facility is { } facility)
+            {
+                _screen.Pick(facility);
+            }
+            else if (wanted.Purpose is { } purpose)
+            {
+                _screen.PickPurpose(purpose);
+            }
         }
 
         if (same)
@@ -193,10 +201,11 @@ public sealed partial class ProgramsFocus : PanelBase
 }
 
 /// <summary>
-/// The facility <see cref="ProgramsFocus"/> should open on, parked by <see cref="ShellActions.ProgramRequested"/> and read
+/// The facility, or the purpose of the bots, <see cref="ProgramsFocus"/> should open on, parked by
+/// <see cref="ShellActions.ProgramRequested"/> or <see cref="ShellActions.BotProgramRequested"/> and read
 /// once, because the view that reads it does not exist yet when the button is pressed.
 /// </summary>
-public sealed record PendingProgram(ExecutorId Facility) : IParked
+public sealed record PendingProgram(ExecutorId? Facility, PurposeId? Purpose) : IParked
 {
     public static ParkedLifetime Lifetime => ParkedLifetime.World;
 }

@@ -601,6 +601,35 @@ public class PublisherDemoTests
             Is.EqualTo(new[] { ("lawyer", (string?)LawyerRequest.Flag) }));
     }
 
+    /// <summary>Every step the player does names its screen; one with none is waited for.</summary>
+    [Test]
+    public void EveryStepThePlayerDoes_NamesItsScreen()
+    {
+        var none = PublisherDemo.Beats.SelectMany(b => b.Objectives.Where(o => o.Screen is null && !o.Suggested).Select(o => (b.Id, o.Text)));
+
+        Assert.That(none, Is.EqualTo(new[]
+        {
+            ("rift", "The craft is home"), ("watch", "The craft is home"), ("prepare", "The craft is home"), ("tune_miners", "Mara's reply arrives"),
+        }));
+        Assert.That(
+            PublisherDemo.Beats.SelectMany(b => b.Objectives).Select(o => o.Screen).OfType<StepScreen>().Where(s => s.Kind == StepScreenKind.Programs),
+            Is.All.Matches<StepScreen>(s => s.Facility is null != s.Purpose is null), "Programs opens on one thing");
+    }
+
+    /// <summary>
+    /// The first directive that asks for a kind of bot says which it is, by the frame and the purpose the Robotics screen
+    /// offers. The labels are the catalog's, so renaming one there fails here; the directives after it use the name alone.
+    /// </summary>
+    [TestCase("extraction_bot", "An extraction bot", "hauler", "mining")]
+    [TestCase("evidence_bot", "An evidence bot", "surveyor", "evidence")]
+    public void ABotsFirstDirective_SaysWhichItIs_InTheScreensWords(string beat, string name, string frame, string purpose)
+    {
+        var (f, p) = (Vessel.Catalog.Item(new ItemId(frame))!.Label, Vessel.Catalog.Purpose(new PurposeId(purpose))!.Label);
+
+        Assert.That(BeatOf(beat).Title, Is.EqualTo($"Assemble {name.ToLowerInvariant()} (a {f} for {p})"));
+        Assert.That(BeatOf(beat).Objectives[^1].Text, Is.EqualTo($"{name} is assembled"));
+    }
+
     [Test]
     public void TheBotBeatsAndTheWatch_SayWhatToPress()
     {

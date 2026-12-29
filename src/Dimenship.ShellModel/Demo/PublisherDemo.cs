@@ -116,6 +116,12 @@ public static class PublisherDemo
     private const string ArmHint = "On Robotics, press NEW BOT and fit a weapon.";
     private const string FightHint = "LAUNCH to COMBAT with both. If nobody comes home, build again and scan for another wreck.";
 
+    // Where the steps are done, for the button on the briefing and the tracker (Objective.Screen).
+    private static readonly StepScreen OnThePad = new(StepScreenKind.LaunchPad);
+    private static readonly StepScreen InRobotics = new(StepScreenKind.Robotics);
+    private static readonly StepScreen InThePadsProgram = new(StepScreenKind.Programs, Facility: new ExecutorId(Dock));
+    private static readonly StepScreen InTheMinersProgram = new(StepScreenKind.Programs, Purpose: Mining);
+
     /// <summary>
     /// The last beat the publisher's demo shows: Mara's reply. The campaign goes on to <c>share_field</c> and the lessons
     /// after it, but a presenter, the rehearsal's autopilot and the demo's checkpoints all stop here.
@@ -153,13 +159,13 @@ public static class PublisherDemo
                 "The Dimenship left unfinished. At home, gravity made every hull section a crane job, and each one took weeks. Out here they weigh nothing, and the machinery aboard can finish the work.",
                 "First the essentials: a Launch Pad, because nothing leaves without one.",
             },
-            new[] { new Objective("Launch Pad 1 is built", d => Built(d.Snapshot, Dock)) },
+            new[] { new Objective("Launch Pad 1 is built", d => Built(d.Snapshot, Dock), Screen: OnThePad) },
             "Select the dark Launch Pad 1 slot on the base graph and press BUILD in the inspector.",
             "demo/launch_pad.svg"),
 
-        Directive(2, "extraction_bot", "Assemble an extraction bot",
+        Directive(2, "extraction_bot", "Assemble an extraction bot (a Hauler for Mining rocks)",
             new[] { "A mining trip needs a bot to do the mining. Have the factory make an extraction bot." },
-            new[] { new Objective("An extraction bot is assembled", d => Assembled(d.Snapshot, Mining)) },
+            new[] { new Objective("An extraction bot is assembled", d => Assembled(d.Snapshot, Mining), Screen: InRobotics) },
             "Open Robotics and press NEW BOT, then HAULER. Press AUTO FIT and choose Mining rocks, then press ASSEMBLE and CONFIRM ASSEMBLE.",
             BotArt.Picture(new ItemId("hauler"), new FittingId("mining_laser_mk1"))),
 
@@ -171,10 +177,10 @@ public static class PublisherDemo
             },
             new[]
             {
-                new Objective("The bot is in the hangar", d => InHangar(d.Snapshot, Mining)),
-                new Objective("Launched to the Shallow Rift", d => d.Snapshot.Missions.Any(m => m.Site.Value == ShallowRift)),
+                new Objective("The bot is in the hangar", d => InHangar(d.Snapshot, Mining), Screen: OnThePad),
+                new Objective("Launched to the Shallow Rift", d => d.Snapshot.Missions.Any(m => m.Site.Value == ShallowRift), Screen: OnThePad),
                 new Objective("The craft is home", d => RiftDelivered(d.Snapshot)),
-                new Objective("The Matter Mix is in the hold", d => RiftDelivered(d.Snapshot) && Stock(d.Snapshot, DockHold, MatterMix) == 0),
+                new Objective("The Matter Mix is in the hold", d => RiftDelivered(d.Snapshot) && Stock(d.Snapshot, DockHold, MatterMix) == 0, Screen: OnThePad),
             },
             "Select Launch Pad 1 and press LAUNCH. On the screen choose MINING and the Shallow Rift, then CONFIRM LAUNCH. When the craft is home press UNLOAD TO HOLD.",
             "missions/scenes/shallow_rift.svg"),
@@ -183,15 +189,15 @@ public static class PublisherDemo
             new[] { "Do I have to do this every time? Maybe I should automate it. The pad can run a program." },
             new[]
             {
-                new Objective("Launch Pad 1 runs a program of yours", d => WrittenProgram(d.Snapshot, Dock) is not null, Hint: OwnProgramHint),
-                new Objective("It unloads the pad when there is cargo", d => UnloadsItself(d.Snapshot, Dock), Hint: UnloadHint),
+                new Objective("Launch Pad 1 runs a program of yours", d => WrittenProgram(d.Snapshot, Dock) is not null, Hint: OwnProgramHint, Screen: InThePadsProgram),
+                new Objective("It unloads the pad when there is cargo", d => UnloadsItself(d.Snapshot, Dock), Hint: UnloadHint, Screen: InThePadsProgram),
             },
             $"{OwnProgramHint} {UnloadHint}",
             "demo/launch_pad.svg"),
 
         Chat("lawyer", StoryChats.Lawyer) with { RecordsFlag = LawyerRequest.Flag },
 
-        Directive(5, "evidence_bot", "Assemble an evidence bot",
+        Directive(5, "evidence_bot", "Assemble an evidence bot (a Surveyor for Story missions)",
             new[]
             {
                 "She won't take my word. But one stratum runs a day behind home, and there that night hasn't happened yet. A machine of mine could be in that corridor at 02:14 and film who really walks it.",
@@ -199,9 +205,9 @@ public static class PublisherDemo
             },
             new[]
             {
-                new Objective("The camera is fitted", d => d.CameraFitted),
-                new Objective("The camouflage is fitted", d => d.Facts.CamouflageFitted),
-                new Objective("An evidence bot is assembled", d => Assembled(d.Snapshot, Evidence)),
+                new Objective("The camera is fitted", d => d.CameraFitted, Screen: InRobotics),
+                new Objective("The camouflage is fitted", d => d.Facts.CamouflageFitted, Screen: InRobotics),
+                new Objective("An evidence bot is assembled", d => Assembled(d.Snapshot, Evidence), Screen: InRobotics),
             },
             "Open Robotics and press NEW BOT, then SURVEYOR. Press the TOOL box and fit the High-Res Evidence Camera, then the DEFENSE box and fit the Camouflage. Then press ASSEMBLE and CONFIRM ASSEMBLE.",
             BotArt.Picture(new ItemId("surveyor"), new FittingId("high_res_evidence_camera"))),
@@ -210,8 +216,8 @@ public static class PublisherDemo
             new[] { "A stratum a day behind home still has the night Varn died to come. Send the evidence bot to watch the corridor outside his lab, and bring the craft home. The bot will hang there as one more ceiling light from 01:59 to 02:29." },
             new[]
             {
-                new Objective("The evidence bot is in the hangar", d => InHangar(d.Snapshot, Evidence)),
-                new Objective("Launched to the Native Strata · a day behind", d => CorridorTrips(d.Snapshot).Any()),
+                new Objective("The evidence bot is in the hangar", d => InHangar(d.Snapshot, Evidence), Screen: OnThePad),
+                new Objective("Launched to the Native Strata · a day behind", d => CorridorTrips(d.Snapshot).Any(), Screen: OnThePad),
                 new Objective("The craft is home", d => CorridorTrips(d.Snapshot).Any(m => m.Phase == MissionPhase.Delivered)),
             },
             "Select Launch Pad 1 and press LAUNCH. On the screen choose INVESTIGATION and NATIVE STRATA \u00b7 A DAY BEHIND, then CONFIRM LAUNCH.",
@@ -228,8 +234,8 @@ public static class PublisherDemo
             new[] { "Mara is putting the lead to the cleaner, at home. Her answer takes time there, and far more of it here. Build up while you wait: mine, and assemble bots. The pad unloads itself now." },
             new[]
             {
-                new Objective("A second extraction bot is assembled", d => Miners(d.Snapshot) >= 2),
-                new Objective("Two bots sent to the Shallow Rift", d => CrewTrips(d.Snapshot, d.LeadSubmittedAt).Any()),
+                new Objective("A second extraction bot is assembled", d => Miners(d.Snapshot) >= 2, Screen: InRobotics),
+                new Objective("Two bots sent to the Shallow Rift", d => CrewTrips(d.Snapshot, d.LeadSubmittedAt).Any(), Screen: OnThePad),
                 new Objective("The craft is home", d => CrewTrips(d.Snapshot, d.LeadSubmittedAt).Any(m => m.Phase == MissionPhase.Delivered)),
             },
             "Open Robotics and press NEW BOT. Beside COPY OF, press your miner's name, then press ASSEMBLE and CONFIRM ASSEMBLE. Then LAUNCH on Launch Pad 1: MINING, the Shallow Rift, put a bot in bay 2, CONFIRM LAUNCH.",
@@ -240,10 +246,10 @@ public static class PublisherDemo
             new[]
             {
                 new Objective("See why the last trip was slow", d => d.Facts.AskedWhy, Suggested: true, Hint: AskWhyHint),
-                new Objective("Every miner keeps a program of yours", d => OwnMinerPrograms(d.Snapshot).Count > 0, Hint: OwnMinerHint),
-                new Objective("It leaves rocks too small to fill a bot", d => MinersTaught(d.Snapshot, LeavesSmallRocks), Hint: LoadHint),
+                new Objective("Every miner keeps a program of yours", d => OwnMinerPrograms(d.Snapshot).Count > 0, Hint: OwnMinerHint, Screen: InTheMinersProgram),
+                new Objective("It leaves rocks too small to fill a bot", d => MinersTaught(d.Snapshot, LeavesSmallRocks), Hint: LoadHint, Screen: InTheMinersProgram),
                 new Objective("Try it on the same rocks", d => d.Facts.TriedLesson, Suggested: true, Hint: TryItHint),
-                new Objective("Two miners fly it and come home", d => FullLoadTrips(d.Snapshot).Any(m => m.Phase == MissionPhase.Delivered), Hint: TwoMinersHint),
+                new Objective("Two miners fly it and come home", d => FullLoadTrips(d.Snapshot).Any(m => m.Phase == MissionPhase.Delivered), Hint: TwoMinersHint, Screen: OnThePad),
                 new Objective("Mara's reply arrives", ReplyArrived, Awaited: true),
             },
             $"{AskWhyHint} {OwnMinerHint} {LoadHint} {TryItHint} {TwoMinersHint}",
@@ -256,9 +262,9 @@ public static class PublisherDemo
             new[] { "The miners leave the small rocks now, but both still go for the same one. When it runs out under them they split what is left, and each flies home part empty. One should look for a rock nobody has taken." },
             new[]
             {
-                new Objective("Every miner keeps a program of yours", d => OwnMinerPrograms(d.Snapshot).Count > 0, Hint: OwnMinerHint),
-                new Objective("It prefers a rock nobody has taken", d => MinersTaught(d.Snapshot, PrefersFreeRocks), Hint: LocksHint),
-                new Objective("Two miners fly it", d => SharedFieldTrips(d.Snapshot).Any(m => m.Phase == MissionPhase.Delivered), Hint: TwoMinersHint),
+                new Objective("Every miner keeps a program of yours", d => OwnMinerPrograms(d.Snapshot).Count > 0, Hint: OwnMinerHint, Screen: InTheMinersProgram),
+                new Objective("It prefers a rock nobody has taken", d => MinersTaught(d.Snapshot, PrefersFreeRocks), Hint: LocksHint, Screen: InTheMinersProgram),
+                new Objective("Two miners fly it", d => SharedFieldTrips(d.Snapshot).Any(m => m.Phase == MissionPhase.Delivered), Hint: TwoMinersHint, Screen: OnThePad),
             },
             $"{OwnMinerHint} {LocksHint} {TwoMinersHint}",
             "missions/scenes/shallow_rift.svg"),

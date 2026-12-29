@@ -199,7 +199,29 @@ public sealed class DemoHost
             }
         },
         ProgramsShown: () => _centre.CurrentId == ShellRoot.DoctrineId,
-        Facts: Facts);
+        Facts: Facts,
+        OpenScreen: OpenScreen);
+
+    private void OpenScreen(StepScreen screen)
+    {
+        switch (screen)
+        {
+            case { Kind: StepScreenKind.LaunchPad }:
+                _context.Actions.GoToLaunchPadRequested();
+                break;
+            case { Kind: StepScreenKind.Robotics }:
+                _context.Actions.FocusRequested(ShellRoot.RoboticsId);
+                break;
+            case { Kind: StepScreenKind.Programs, Facility: { } facility }:
+                _context.Actions.ProgramRequested(facility);
+                break;
+            case { Kind: StepScreenKind.Programs, Purpose: { } purpose }:
+                _context.Actions.BotProgramRequested(purpose);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(screen), screen, "A step names a screen the shell cannot open.");
+        }
+    }
 
     /// <summary>
     /// The shell's facts for the director (demo shows why spec, Decision 3), read off the two parked models that hold

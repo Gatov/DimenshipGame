@@ -62,6 +62,10 @@ namespace Dimenship.Ui;
 /// reading and not a snapshot's, because a draft, a pick on a replay and a simulation are the shell's and no world
 /// knows them.
 /// </param>
+/// <param name="OpenScreen">
+/// Takes the player to where a directive's step is done, by the commands every other way there uses. The overlay calls it only
+/// while the directive is tracked: under a briefing the shell's screens are not for use.
+/// </param>
 public sealed record DemoPorts(
     Action RunTrip,
     Func<bool> TripFeatured,
@@ -70,4 +74,5 @@ public sealed record DemoPorts(
     Action MakeWay,
     Action<string> RecordStoryFlag,
     Func<bool> ProgramsShown,
-    Func<ShellFacts> Facts);
+    Func<ShellFacts> Facts,
+    Action<StepScreen> OpenScreen);

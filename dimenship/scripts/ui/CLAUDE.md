@@ -127,11 +127,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the glass and still from the first frame, `StartScreen.PrototypeNotice` says the game is a proof of
   concept whose art, music and voice are mostly AI-generated placeholders. **After Campaign it offers Sandbox**, the
   shipped default vessel with no story, and no other scenario.
-- **`GO TO LAUNCH PAD` is a command, `ShellActions.GoToLaunchPadRequested`, used by the Debug menu and by
-  the lawyer's plate** (`Labels.GoToLaunchPad`; the Debug menu exists in debug builds only, `OS.IsDebugBuild`,
-  beside *Advance 1 hour*; the plate's button is the one above). The demo's directives still keep their
-  ACKNOWLEDGE and carry no such button (spec Decision 3), because the command would change the
-  rehearsal's route. It picks the pad by `LaunchPadChoice.For`, parks the node in
+- **`GO TO LAUNCH PAD` is a command, `ShellActions.GoToLaunchPadRequested`, used by the Debug menu, by
+  the lawyer's plate and by the demo's directives** (`Labels.GoToLaunchPad`; the Debug menu exists in debug builds only, `OS.IsDebugBuild`,
+  beside *Advance 1 hour*; the plate's button is the one above). A directive carries it beside
+  ACKNOWLEDGE and never in its place, so the rehearsal's route is unchanged (`demo/CLAUDE.md`). It picks the pad by `LaunchPadChoice.For`, parks the node in
   a `PendingGraphFrame`, switches to the base graph, selects the pad **after** the focus
   change, so the mounted graph has built its cards and the halo pulses (a selection made before would
   draw settled, as a restored one does), clearing the selection first if the pad is already selected,
@@ -208,7 +207,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `ExecutorCondition.For(snapshot, catalog, id)` (whose `Cause` is `WaitText.For`, so the card and the
   inspector read one sentence), then `RoomControls` over `RoomReport`: a `ProgramButton` (`PROGRAM: F.A`, on the
   facility's card too; it parks the facility as a `PendingProgram` through
-  `ShellActions.ProgramRequested` and opens Programs on it, the one place a program is chosen), the program's text with
+  `ShellActions.ProgramRequested` (`BotProgramRequested` is the same for a purpose's bots) and opens Programs on it, the one place a program is chosen), the program's text with
   the line that set the job marked `← LAST CHOICE`, JOB (`COMPONENTS 2 / 5`,
   whoever it is for; the product alone while a reactor has found no source), under it what each run of the room's
   `Recipe` loses (`RecipeLoss.EachRun`: `EACH RUN 250 kg MATTER MIX → 50 kg · 200 kg LOST`, issue #98; hidden with no
