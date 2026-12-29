@@ -22,6 +22,8 @@ Issue #142, and the owner, 2026-12-29:
 - "The expiration should be different per site, and starting easy should stay long enough to lazily build bots."
 - On trying a fighter's program: "We have simulation. Also, we can offer team Vs same team starting simulation"
 - On what a fight brings home: "This will bring simulation data"
+- On reading this draft: "we don't need to show 99.7, probably just expiration remaining. But, we may add in-game knowledge base with
+  lore and explanations for the players who are into this"
 - On building it before PGC London: "We have time". On the publisher's demo: "we will update the plan for pcg demo a bit later,
   depending on what looks best".
 
@@ -128,15 +130,16 @@ the computer (`computers.json`).
 A location is therefore in one of four standings, worked out each time and never saved: good, taken (a craft is under way there), used,
 or obsolete.
 
-#### 7. The danger is a reason and never a number the player weighs
+#### 7. The danger is the story's reason, and the screens show only the time left
 
 The coordinates lose precision as time passes, and with that the danger of the jump grows. When it passes 99.7 % the system
 marks them obsolete. *The owner's, as the story's reason.* No jump is ever made riskier.
 
-**The screens show time left and precision, and give the danger only in the sentence that says the location is obsolete.** ***My call.*** A
-rising `DANGER 62 %` over a launch that is in fact perfectly safe would make a careful player wait or give up for nothing.
+**No screen shows the danger, the 99.7 % or the precision.** The player reads how long the location is still good for, and then that it is
+obsolete. *The owner, on reading the draft:* "we don't need to show 99.7, probably just expiration remaining." A rising danger over a
+launch that is in fact safe would also make a careful player wait or give up for nothing.
 
-Precision falls evenly from 100 % at the find to 0.3 % at the end, so danger is what is left of a hundred.
+The reason is told in World Rules, and in the game once it has a place for such things (*Later*, 5).
 
 #### 8. The kernel refuses, and the refusals say what to do
 
@@ -162,10 +165,9 @@ SCANNING 43 %                                   5:42 LEFT
 WAITING FOR MICRO-CORES: NEEDS 6, 2.1 FREE. HOLD AN ORDER TO FREE SOME.
 
 LOST SHIP · COMBAT · 2 TO 4 DRONES
-COORDINATES 71 % PRECISE                        GOOD FOR 2:50:00
+EXPIRES IN 2:50:00
 
-LOST SHIP · OBSOLETE
-THE DANGER OF JUMPING THERE HAS PASSED 99.7 %.
+LOST SHIP · COORDINATES OBSOLETE
 ```
 
 The card's line reads `RESEARCH · READY`, `· SCANNING 43 %` or `· WAITING`. A row `RESEARCH 6.0` joins the panel's list of where the
@@ -253,6 +255,9 @@ refuse a campaign. Such a scan ends on the next tick it works. The demo's checkp
    for a second site (#148), and needs a ticket.
 4. **The publisher's demo.** Whether it ends on a scan and a fight is the owner's, later. Nothing here may make that harder: the scan's length
    and the location's are content, and the two lessons are ordinary beats.
+
+5. **A knowledge base in the game**, with the lore and explanations for players who want them: why coordinates go stale, what a faster
+   stratum is. The owner's idea ("we may add"), undecided, with no ticket yet. Nothing here waits for it.
 
 ## Constraints
 
