@@ -998,6 +998,41 @@ public class LaunchComposerTests
         AssertHeld(composer, bays, Taken);
     }
 
+    /// <summary>
+    /// The line beside CANCEL is the one with room for the whole reason. Left at what the launch would do, it would promise that the bots leave
+    /// beside a button that is off.
+    /// </summary>
+    [Test]
+    public void TheLineBesideCancel_SaysWhyTheChosenSiteIsClosed_WhileItIs()
+    {
+        var (vessel, composer) = TwoFightersAboard();
+        var promise = new LaunchNote("On confirm the bots leave the hangar and the craft lifts off from Pad 1.", LaunchNoteKind.Consequence);
+        Assert.That(LaunchNote.Of(composer), Is.EqualTo(promise));
+
+        vessel.Engine.Advance(composer.ExpiresIn(ShipWreck)!.Value);
+        composer.Refresh(vessel.Engine.Snapshot);
+        Assert.That(LaunchNote.Of(composer), Is.EqualTo(new LaunchNote(Obsolete.Reason, LaunchNoteKind.Held)));
+
+        Scan(vessel);
+        composer.Refresh(vessel.Engine.Snapshot);
+        Assert.That(LaunchNote.Of(composer), Is.EqualTo(promise));
+    }
+
+    /// <summary>A mission that is uploaded goes nowhere while its site is closed, so the reason is said and not the upload.</summary>
+    [Test]
+    public void TheLineBesideCancel_SaysTheMissionIsUploaded_AndTheLockBeforeThat()
+    {
+        var snapshot = VesselWith(Surveyor).Engine.Snapshot;
+        var composer = new LaunchComposer(Vessel.Catalog, snapshot, DockA);
+        composer.ChooseKind(MissionKind.Investigation);
+        Assert.That(LaunchNote.Of(composer), Is.EqualTo(new LaunchNote(composer.MissionNote!, LaunchNoteKind.Mission)));
+
+        composer.Refresh(snapshot with { StoryLocks = true });
+
+        Assert.That(composer.MissionNote, Is.Not.Null, "fixture: the bot is still aboard");
+        Assert.That(LaunchNote.Of(composer), Is.EqualTo(new LaunchNote("Opens when the lawyer asks for evidence.", LaunchNoteKind.Held)));
+    }
+
     [Test]
     public void WhenANewLocationIsFound_TheScreenCanSendAgain_WithNoPress()
     {

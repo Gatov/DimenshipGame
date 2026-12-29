@@ -39,6 +39,15 @@ public sealed record ComputingService(string Label, StageIcon Icon, string Does,
     public bool Running { get; init; }
 
     /// <summary>
+    /// Whether the service is drawn as something that is there: it can be pressed, or it is at work now. A view that went by
+    /// <see cref="CanPress"/> alone would draw a scan under way, which no press stops, as faint as a service the vessel does not have.
+    /// </summary>
+    public bool IsLit => CanPress || Works;
+
+    /// <summary>Whether a scan is using its micro-cores now. An open simulation can always be pressed, so nothing asks this of one.</summary>
+    public bool Works { get; init; }
+
+    /// <summary>
     /// How far what the service has under way is, or what it waits for, under its command on the panel: <c>5:42 LEFT</c>. Empty with nothing
     /// under way. A string, as the two below are: two reports hold equal services only while no service holds a list.
     /// </summary>
@@ -84,6 +93,11 @@ public static class ComputingServices
     /// <summary>The id the card is selected by. The vessel has one computer, so it names no instance.</summary>
     public const string NodeId = "computing";
 
+    /// <summary>
+    /// Research's word in the table, by which the panel knows whose box it is. Its button says it only until the story opens the scan.
+    /// </summary>
+    public const string Research = "RESEARCH";
+
     public static readonly StageIcon Icon = new("facility", "computing");
 
     /// <summary>In the order the card and the panel list them.</summary>
@@ -99,7 +113,7 @@ public static class ComputingServices
             "Research",
             new StageIcon("control", "search"),
             "Nothing to research yet.",
-            "RESEARCH",
+            Research,
             Installed: false),
     };
 
@@ -150,6 +164,7 @@ public static class ComputingServices
             Does = ScanWords.Does,
             Command = ScanWords.Scan,
             Hold = computer.Scan is { } scan ? ScanWords.UnderWay(scan) : null,
+            Works = computer.Scan is { Runs: true },
             Progress = computer.Scan is { } underWay ? ScanWords.Progress(underWay, computer) : string.Empty,
             Find = found.Site,
             FindState = found.Worth,

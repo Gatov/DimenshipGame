@@ -180,7 +180,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   button is wired in the change that gives it a press**: while `ComputingService.CanPress` is false, or the box has no
   handler, it is disabled with `Tip` as its tooltip (`Not installed yet.`, or a hold's reason such as
   `Fly a trip to a rock field first.`) and out of the Tab order. SIMULATE is `ShellActions.SimulationRequested` of the report's `Field`, the latest, and
-  while one is open the same button is CLOSE SIMULATION, `ShellActions.SimulationClosed`; RESEARCH has no handler.
+  while one is open the same button is CLOSE SIMULATION, `ShellActions.SimulationClosed`. RESEARCH's SCAN FOR SITES executes `StartScan` and then
+  gives up the focus, as SIMULATE's closing press does. **What a service has under way and what it last found (`Progress`, `Find`, `FindState`) stand under
+  its button, each hidden while empty**: above it they would push the button from under the pointer, and shown empty they would change the panel of the
+  publisher's demo, where the service is not installed. A chip, and the card's line, are lit by `ComputingService.IsLit` and never by `CanPress`: a scan
+  at work cannot be pressed and is not faint.
 - **A simulation is opened by `ShellActions.SimulationRequested`**
   (`docs/superpowers/specs/2026-12-27-trip-simulation-and-analysis-design.md`, Decisions 7, 11 and 12): null opens the
   setup as the player left it (a simulation's CHANGE CREW), a trip's id opens it on that trip's field, filled as flown

@@ -232,7 +232,7 @@ site that does not exist). It is built over a snapshot and opens on the first op
 nothing is open anywhere it opens on the first of each and the kernel's refusal speaks. **A site whose purpose the story keeps back is not listed at
 all**, nor a kind with no other: a dashed row would tell of a trade nobody has heard of (drone swarm spec, Decision 20). **A `Refresh` can close the site
 chosen** (computer scans spec, Decision 10): its location goes out of date, or the other pad takes it. The site stays chosen with its crew, `Command` is null
-and `SiteLock` says why, until a new find opens it with no press. A site the story closes keeps its command, for the kernel to refuse. `ExpiresIn(site)`
+and `SiteLock` says why, until a new find opens it with no press. `LaunchNote.Of(setup)` is the line beside CANCEL, the lock's reason before all else. A site the story closes keeps its command, for the kernel to refuse. `ExpiresIn(site)`
 is the ticks a good location has left, null for every other site and in a simulation, which has no locks either.
 `Programs/` holds the Programs screen's rules (facility programs spec, Decisions 8 and 9). **`ProgramEditor`** is one
 draft: it holds the kernel's immutable `ProgramRule`s and no form of its own, so undo is the list of earlier ones
@@ -418,4 +418,4 @@ is words and one chart over the kernel's `ComputerReading`. Nothing here adds up
 - **Research is the scan for a site** (`2026-12-29-computer-scans-for-sites-design.md`, Decisions 2, 7 and 9), and reads `NOT INSTALLED` until the story opens it, or
   where the content has no site to find. Its button is off only while a scan is under way: with too few micro-cores free it can be pressed, and the scan then waits by
   itself. `ScanWords` has every word of a scan and of a location, for this panel and the launch screen, and **none of them says a danger or a precision**. The panel's `RESEARCH`
-  row shows once the scan is open (`ResearchShown`), so a campaign's panel before that is the demo's.
+  row shows once the scan is open (`ResearchShown`), so a campaign's panel before that is the demo's. A service is drawn lit by `IsLit`: it can be pressed or is at work.

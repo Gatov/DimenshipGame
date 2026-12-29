@@ -26,9 +26,10 @@ namespace Dimenship.Ui;
 /// the report's, read on every refresh (trip simulation spec, Decision 11): Simulation is held until a trip has come
 /// home from a rock field and while its micro-cores are not free, its SIMULATE opens the setup on the report's <c>Field</c>, the
 /// latest, through <c>ShellActions.SimulationRequested</c>, and while one is open the same button is CLOSE SIMULATION,
-/// <c>ShellActions.SimulationClosed</c>. The
-/// change that gives another service its press adds its handler there and connects it here; until then its button
-/// stays disabled whatever the report says, so no button here is ever pressed to no effect.
+/// <c>ShellActions.SimulationClosed</c>. Research's SCAN FOR SITES is a <see cref="StartScan"/> once the story has opened the scan, and is off only
+/// while one is under way (<c>docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md</c>, Decisions 2 and 9). A
+/// service added to the table has a disabled button, whatever the report says, until it is given its press here, so no button here is ever
+/// pressed to no effect.
 /// </para>
 /// </summary>
 public sealed partial class ComputingSection : InspectorSection
@@ -65,7 +66,6 @@ public sealed partial class ComputingSection : InspectorSection
             new BusyChartView(ChartHeight),
             ComputingServices.All.Select(service => new ServiceBox(service)).ToArray())
     {
-        // The one service with a press. Research has none, and no handler, until the change that gives it one.
         foreach (var box in _services.Where(box => box.Command == SimulationWords.Simulate))
         {
             box.Pressed = () =>
@@ -82,6 +82,17 @@ public sealed partial class ComputingSection : InspectorSection
                 }
 
                 // A pressed button keeps the focus, and Space, which the player means for the pause, would press it again as SIMULATE.
+                context.Actions.FocusReleased();
+            };
+        }
+
+        foreach (var box in _services.Where(box => box.Command == ComputingServices.Research))
+        {
+            box.Pressed = () =>
+            {
+                context.Actions.Execute(new StartScan());
+
+                // As above: a short scan is over while the player still watches the panel, and Space would then start another.
                 context.Actions.FocusReleased();
             };
         }
@@ -153,15 +164,25 @@ public sealed partial class ComputingSection : InspectorSection
     }
 
     /// <summary>
-    /// One service: its name and its state beside it, what it does, what it needs of the computer, and its command. What never
-    /// changes (the name, the icon, the sentence) is set as it is built; the rest is shown again from the report on every refresh.
+    /// One service: its name and its state beside it, what it does, what it needs of the computer, its command, and under that what it has under
+    /// way and what it last found. What never changes (the name and the icon) is set as it is built; the rest is shown again from the report on
+    /// every refresh.
+    /// <para>
+    /// The last three lines come and go, so they stand under the command: above it, a press would push the button from under the pointer.
+    /// One with nothing to say is hidden and takes no room, or a service that finds nothing would stand on empty lines.
+    /// </para>
     /// </summary>
     private sealed partial class ServiceBox : PanelContainer
     {
         private readonly PanelContainer _chip;
         private readonly Label _state;
+        private readonly Label _does;
         private readonly Label _needs;
         private readonly Button _command;
+        private readonly Label _progress;
+        private readonly Label _find;
+        private readonly Label _findState;
+        private readonly VBoxContainer _found;
         private ComputingService? _shown;
         private Action? _pressed;
 
@@ -184,14 +205,15 @@ public sealed partial class ComputingSection : InspectorSection
             name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             head.AddChild(name);
 
-            // The service's state beside its name: the accent when it is ready, the quiet chip when it is not.
+            // The service's state beside its name: the accent when it is ready or at work, the quiet chip when it is neither.
             _chip = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
             _state = new Label();
             _chip.AddChild(_state);
             head.AddChild(_chip);
 
-            column.AddChild(Wrapped(ShellTheme.Prose, service.Does));
-            _needs = ShellTheme.Text(string.Empty, ShellTheme.Caption);
+            _does = Wrapped(ShellTheme.Prose, string.Empty);
+            column.AddChild(_does);
+            _needs = Wrapped(ShellTheme.Caption, string.Empty);
             column.AddChild(_needs);
 
             // The main command's look whether or not it can be pressed: a disabled command has no fill in any look, so
@@ -200,6 +222,18 @@ public sealed partial class ComputingSection : InspectorSection
             ShellTheme.ApplyPrimary(_command);
             _command.Pressed += () => _pressed?.Invoke();
             column.AddChild(_command);
+
+            _progress = Wrapped(ShellTheme.Caption, string.Empty);
+            column.AddChild(_progress);
+
+            // What was found and what it is still worth are one thing said in two lines, so they stand closer than the rest.
+            _found = new VBoxContainer();
+            _found.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
+            column.AddChild(_found);
+            _find = Wrapped(ShellTheme.Tag, string.Empty);
+            _found.AddChild(_find);
+            _findState = Wrapped(ShellTheme.Caption, string.Empty);
+            _found.AddChild(_findState);
 
             Show(service);
         }
@@ -230,7 +264,14 @@ public sealed partial class ComputingSection : InspectorSection
 
             _shown = service;
             var can = service.CanPress && _pressed is not null;
+            _does.Text = service.Does;
             _needs.Text = service.Needs;
+            Say(_progress, service.Progress);
+            Say(_find, service.Find);
+            Say(_findState, service.FindState);
+
+            // A container with nothing in sight is still a gap in the column.
+            _found.Visible = _find.Visible || _findState.Visible;
             _command.Text = service.Command;
             _command.Disabled = !can;
             _command.TooltipText = can ? string.Empty : service.Tip ?? string.Empty;
@@ -238,10 +279,10 @@ public sealed partial class ComputingSection : InspectorSection
             // Out of the Tab order while it does nothing: focus resting there would take Space from the pause.
             _command.FocusMode = can ? FocusModeEnum.All : FocusModeEnum.None;
 
-            _chip.AddThemeStyleboxOverride("panel", ShellTheme.Chip(active: service.CanPress));
+            _chip.AddThemeStyleboxOverride("panel", ShellTheme.Chip(active: service.IsLit));
             _state.Text = service.State;
-            _state.ThemeTypeVariation = service.CanPress ? ShellTheme.Micro : ShellTheme.Note;
-            if (service.CanPress)
+            _state.ThemeTypeVariation = service.IsLit ? ShellTheme.Micro : ShellTheme.Note;
+            if (service.IsLit)
             {
                 // Dark on the accent fill, as a main command's text is.
                 ShellTheme.Tint(_state, ShellPalette.BgBase);
@@ -250,6 +291,12 @@ public sealed partial class ComputingSection : InspectorSection
             {
                 _state.RemoveThemeColorOverride("font_color");
             }
+        }
+
+        private static void Say(Label line, string text)
+        {
+            line.Text = text;
+            line.Visible = text.Length > 0;
         }
     }
 

@@ -292,6 +292,26 @@ public class ComputingReportTests
         Assert.That(research.Progress, Is.EqualTo(progress));
     }
 
+    /// <summary>
+    /// A scan at work and an open simulation keep the computer busy alike, so they are drawn alike, though only the one can be pressed. A view that
+    /// went by the button alone drew <c>SCANNING 43%</c> as faint as a service the vessel does not have.
+    /// </summary>
+    [Test]
+    public void AServiceAtWork_IsLit_AsOneThatCanBePressedIs()
+    {
+        var scanning = Research(Computers.With(12_000, scan: new ScanReading(258, 600, Runs: true)));
+        var simulating = ComputingReport.For(Vessel.Scenario, Computers.With(12_000, open: true), Vessel.Catalog)!.Simulating;
+
+        Assert.That((scanning.CanPress, scanning.IsLit), Is.EqualTo((false, true)));
+        Assert.That(simulating.IsLit, Is.True);
+        Assert.That(Report.Researching.IsLit, Is.True, "ready");
+
+        var waiting = Research(Computers.With(20_900, scan: new ScanReading(258, 600, Runs: false)));
+        Assert.That(waiting.IsLit, Is.False, "a scan that stands still is not at work");
+        Assert.That(Report.Simulating.IsLit, Is.False, "held for a field");
+        Assert.That(ReportOf(new Vessel(Vessel.Campaign)).Researching.IsLit, Is.False, "not installed");
+    }
+
     /// <summary>The snapshot with a location at the Ship Wreck of this standing, good for 2:50:00 yet.</summary>
     private static WorldSnapshot Found(LocationStanding standing, WorldSnapshot? on = null)
     {
