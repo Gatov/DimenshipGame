@@ -177,14 +177,15 @@ public static class PublisherDemo
             new[]
             {
                 "She won't take my word. But one stratum runs a day behind home, and there that night hasn't happened yet. A machine of mine could be in that corridor at 02:14 and film who really walks it.",
-                "The bot can pass for a ceiling light, but it comes with no camera. Fit the camera, then have the factory make it.",
+                "The frame comes with nothing to film with and nothing to hide it. Fit the camera, and the camouflage that makes it pass for a ceiling light, then have the factory make it.",
             },
             new[]
             {
                 new Objective("The camera is fitted", d => d.CameraFitted),
+                new Objective("The camouflage is fitted", d => d.Facts.CamouflageFitted),
                 new Objective("An evidence bot is assembled", d => Assembled(d.Snapshot, Evidence)),
             },
-            "Open Robotics and press NEW BOT, then SURVEYOR. Press the TOOL box and fit the High-Res Evidence Camera, then press ASSEMBLE and CONFIRM ASSEMBLE.",
+            "Open Robotics and press NEW BOT, then SURVEYOR. Press the TOOL box and fit the High-Res Evidence Camera, then the DEFENSE box and fit the Camouflage. Then press ASSEMBLE and CONFIRM ASSEMBLE.",
             BotArt.Picture(new ItemId("surveyor"), new FittingId("high_res_evidence_camera"))),
 
         Directive(6, "watch", "Watch the night again",
@@ -252,8 +253,8 @@ public static class PublisherDemo
     /// before it, and the two times on its report are read before the glass rises. A constant and not a site's or a
     /// scenario's, because the wait exists only in the demo; the campaign's lag is the evidence spec's, not yet built.
     /// <para>
-    /// Measured on the playthrough (<see cref="DemoPlaythrough"/>): the lead goes in at tick 1221, the first two-bot trip is
-    /// home at 1635 (a second bot assembled, then 217 ticks on Nearest Rock) and the taught crew's at 1799 (the pad's hold
+    /// Measured on the playthrough (<see cref="DemoPlaythrough"/>): the lead goes in at tick 1223, the first two-bot trip is
+    /// home at 1637 (a second bot assembled, then 217 ticks on Nearest Rock) and the taught crew's at 1801 (the pad's hold
     /// emptied, then 149 ticks), 578 on. A presenter adds <see cref="PresenterTicks"/> (320), so 578 plus 320 plus 30 to
     /// spare, rounded up to ten, is 930, which is 186 seconds at the demo's ×5 and nearly all of it fast-forwarded. A
     /// presenter who talks longer gets her reply during the trip: its line ticks, and the glass waits for the craft, since
@@ -305,6 +306,25 @@ public static class PublisherDemo
     }
 
     /// <summary>
+    /// Whether an evidence bot has its camouflage (camouflage spec, Decision 7), read off the draft, an order and the roster as
+    /// <see cref="CameraFitted"/> is. The draft's need not have its camera yet, since the player may fit the two in either order.
+    /// <para>
+    /// A bot of the roster counts once it is back from the factory. One made without camouflage has already ticked the line that asks for a
+    /// bot, so this is the line its refit ends the beat by, and the next beat must not open on a bot that is still away.
+    /// </para>
+    /// </summary>
+    public static bool CamouflageFitted(ContentCatalog catalog, WorldSnapshot snapshot, BotDesign? draft)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return (draft is not null && BotReading.Of(catalog, draft.Build).HasCamouflage)
+            || BotOrder.UnderWay(snapshot, Hidden)
+            || snapshot.Bots.Any(b => b.Factory is null && Hidden(b.Build));
+
+        bool Hidden(BotBuild build) => BotReading.Of(catalog, build) is { HasCamouflage: true } reading && reading.Purpose == Evidence;
+    }
+
+    /// <summary>
     /// The shell's facts for the director (demo shows why spec, Decision 3), read off the Robotics draft and the Missions
     /// model, which is null before its panel first opens: nothing was asked or tried on a screen nobody has seen. The
     /// overlay, the fast-forward and the playthrough all read them here, so none can tick a line the others do not.
@@ -316,7 +336,7 @@ public static class PublisherDemo
     /// </para>
     /// </summary>
     public static ShellFacts Facts(ContentCatalog catalog, WorldSnapshot snapshot, BotDesign? draft, MissionMonitorModel? missions) =>
-        new(CameraFitted(catalog, snapshot, draft), missions?.AskedACrewWhy == true, TriedTheLesson(missions));
+        new(CameraFitted(catalog, snapshot, draft), CamouflageFitted(catalog, snapshot, draft), missions?.AskedACrewWhy == true, TriedTheLesson(missions));
 
     /// <summary>
     /// Whether any simulation run tried the lesson. The overlay asks on every frame of every beat, so with none run

@@ -1,11 +1,11 @@
 {
   "saveVersion": 20,
   "contentVersion": "0.8.0",
-  "savedAtTick": 2151,
+  "savedAtTick": 2153,
   "state": {
     "scenarioId": "campaign",
     "clock": {
-      "tick": 2151,
+      "tick": 2153,
       "autoPauseOnCriticalAlert": false
     },
     "randomStreams": [
@@ -23,7 +23,7 @@
           "stock": [
             {
               "item": "matter_mix",
-              "amount": 16175000
+              "amount": 16075000
             },
             {
               "item": "basic_metals",
@@ -31,7 +31,7 @@
             },
             {
               "item": "hydrogen",
-              "amount": 699600
+              "amount": 700000
             },
             {
               "item": "mission_dock_construction_unit",
@@ -178,7 +178,7 @@
             "windowTicks": 600,
             "bucketTicks": 10,
             "head": 35,
-            "measured": 591,
+            "measured": 593,
             "working": [
               10,
               10,
@@ -215,7 +215,7 @@
               10,
               10,
               10,
-              1,
+              3,
               10,
               10,
               10,
@@ -701,7 +701,7 @@
             "windowTicks": 600,
             "bucketTicks": 10,
             "head": 35,
-            "measured": 591,
+            "measured": 593,
             "working": [
               0,
               0,
@@ -800,7 +800,7 @@
               10,
               10,
               10,
-              1,
+              3,
               10,
               10,
               10,
@@ -1750,7 +1750,7 @@
             "windowTicks": 600,
             "bucketTicks": 10,
             "head": 35,
-            "measured": 591,
+            "measured": 593,
             "working": [
               0,
               0,
@@ -1849,7 +1849,7 @@
               10,
               10,
               10,
-              1,
+              3,
               10,
               10,
               10,
@@ -3324,7 +3324,7 @@
             "windowTicks": 600,
             "bucketTicks": 10,
             "head": 20,
-            "measured": 595,
+            "measured": 597,
             "working": [
               0,
               0,
@@ -3408,7 +3408,7 @@
               10,
               10,
               10,
-              5,
+              7,
               10,
               10,
               10,
@@ -4366,20 +4366,12 @@
           "queue": [
             2
           ],
-          "current": 2,
           "lengthTicks": 2,
-          "belt": [
-            {
-              "position": 0,
-              "task": 2,
-              "item": "hydrogen",
-              "quantity": 400
-            }
-          ],
+          "belt": [],
           "loadedLastTick": 0,
-          "deliveredLastTick": 400,
+          "deliveredLastTick": 0,
           "powerDrawLastTick": 200,
-          "status": "RunningTask"
+          "status": "NothingToCarry"
         },
         {
           "id": "reactor_a_feed",
@@ -4794,7 +4786,7 @@
           "lotsDone": 35,
           "runLots": 1,
           "runAwaitingDeposit": false,
-          "ticksDoneThisRun": 51,
+          "ticksDoneThisRun": 53,
           "movedQuantity": 0,
           "loadedQuantity": 0,
           "enqueuedAtTick": 0,
@@ -5073,10 +5065,10 @@
           "runLots": 0,
           "runAwaitingDeposit": false,
           "ticksDoneThisRun": 0,
-          "movedQuantity": 699600,
+          "movedQuantity": 700000,
           "loadedQuantity": 700000,
           "lastReason": "InsufficientSourceMaterial",
-          "postponedAtTick": 2151,
+          "postponedAtTick": 2153,
           "enqueuedAtTick": 0,
           "firstStartedAtTick": 61,
           "purpose": "None",
@@ -5495,6 +5487,7 @@
                   },
                   {
                     "socket": "defense",
+                    "fitting": "camouflage",
                     "broken": false
                   }
                 ]
@@ -5510,7 +5503,7 @@
           "loadedQuantity": 0,
           "enqueuedAtTick": 549,
           "firstStartedAtTick": 940,
-          "completedAtTick": 963,
+          "completedAtTick": 965,
           "purpose": "None",
           "history": [
             {
@@ -5518,11 +5511,11 @@
               "outcome": "Started"
             },
             {
-              "tick": 963,
+              "tick": 965,
               "outcome": "RunCompleted"
             },
             {
-              "tick": 963,
+              "tick": 965,
               "outcome": "Completed"
             }
           ]
@@ -5571,21 +5564,21 @@
           "ticksDoneThisRun": 0,
           "movedQuantity": 0,
           "loadedQuantity": 0,
-          "enqueuedAtTick": 1221,
-          "firstStartedAtTick": 1400,
-          "completedAtTick": 1415,
+          "enqueuedAtTick": 1223,
+          "firstStartedAtTick": 1402,
+          "completedAtTick": 1417,
           "purpose": "None",
           "history": [
             {
-              "tick": 1400,
+              "tick": 1402,
               "outcome": "Started"
             },
             {
-              "tick": 1415,
+              "tick": 1417,
               "outcome": "RunCompleted"
             },
             {
-              "tick": 1415,
+              "tick": 1417,
               "outcome": "Completed"
             }
           ]
@@ -5659,7 +5652,7 @@
           "goalItem": "hauler",
           "goalQuantity": 1000,
           "destination": "hangar",
-          "placedAtTick": 1221,
+          "placedAtTick": 1223,
           "jobs": [
             84
           ],
@@ -5779,8 +5772,8 @@
           "kind": "Investigation",
           "phase": "Delivered",
           "dock": "dock_a",
-          "departedAtTick": 971,
-          "arrivesAtTick": 1221,
+          "departedAtTick": 973,
+          "arrivesAtTick": 1223,
           "manifest": [
             {
               "item": "surveyor",
@@ -5817,6 +5810,7 @@
                 },
                 {
                   "socket": "defense",
+                  "fitting": "camouflage",
                   "broken": false
                 }
               ]
@@ -5833,8 +5827,8 @@
           "kind": "Mining",
           "phase": "Delivered",
           "dock": "dock_a",
-          "departedAtTick": 1423,
-          "arrivesAtTick": 1640,
+          "departedAtTick": 1425,
+          "arrivesAtTick": 1642,
           "manifest": [
             {
               "item": "hauler",
@@ -6006,8 +6000,8 @@
           "kind": "Mining",
           "phase": "Delivered",
           "dock": "dock_a",
-          "departedAtTick": 1655,
-          "arrivesAtTick": 1804,
+          "departedAtTick": 1657,
+          "arrivesAtTick": 1806,
           "manifest": [
             {
               "item": "hauler",
@@ -6258,6 +6252,7 @@
               },
               {
                 "socket": "defense",
+                "fitting": "camouflage",
                 "broken": false
               }
             ]
@@ -7005,7 +7000,7 @@
           }
         },
         {
-          "tick": 963,
+          "tick": 965,
           "category": "Production",
           "code": "JobFinished",
           "subject": "factory_a",
@@ -7014,14 +7009,14 @@
           }
         },
         {
-          "tick": 971,
+          "tick": 973,
           "category": "Logistics",
           "code": "BotEnrolled",
           "subject": "2",
           "data": {}
         },
         {
-          "tick": 971,
+          "tick": 973,
           "category": "Planning",
           "code": "OrderCompleted",
           "subject": "order",
@@ -7030,7 +7025,7 @@
           }
         },
         {
-          "tick": 971,
+          "tick": 973,
           "category": "Logistics",
           "code": "ExpeditionLaunched",
           "subject": "dock_a",
@@ -7183,7 +7178,7 @@
           }
         },
         {
-          "tick": 1221,
+          "tick": 1223,
           "category": "Logistics",
           "code": "ExpeditionReturned",
           "subject": "dock_a",
@@ -7300,7 +7295,7 @@
           }
         },
         {
-          "tick": 1400,
+          "tick": 1402,
           "category": "Production",
           "code": "JobStarted",
           "subject": "factory_a",
@@ -7310,7 +7305,7 @@
           }
         },
         {
-          "tick": 1415,
+          "tick": 1417,
           "category": "Production",
           "code": "JobFinished",
           "subject": "factory_a",
@@ -7319,14 +7314,14 @@
           }
         },
         {
-          "tick": 1423,
+          "tick": 1425,
           "category": "Logistics",
           "code": "BotEnrolled",
           "subject": "3",
           "data": {}
         },
         {
-          "tick": 1423,
+          "tick": 1425,
           "category": "Planning",
           "code": "OrderCompleted",
           "subject": "order",
@@ -7335,7 +7330,7 @@
           }
         },
         {
-          "tick": 1423,
+          "tick": 1425,
           "category": "Logistics",
           "code": "ExpeditionLaunched",
           "subject": "dock_a",
@@ -7488,7 +7483,7 @@
           }
         },
         {
-          "tick": 1640,
+          "tick": 1642,
           "category": "Logistics",
           "code": "ExpeditionReturned",
           "subject": "dock_a",
@@ -7497,7 +7492,7 @@
           }
         },
         {
-          "tick": 1655,
+          "tick": 1657,
           "category": "Logistics",
           "code": "ExpeditionLaunched",
           "subject": "dock_a",
@@ -7614,7 +7609,7 @@
           }
         },
         {
-          "tick": 1804,
+          "tick": 1806,
           "category": "Logistics",
           "code": "ExpeditionReturned",
           "subject": "dock_a",

@@ -287,11 +287,13 @@ public static class DemoPlaythrough
             OnFrame("take HAULER", Hauler),
             ("take AUTO FIT, Mining rocks", s => s.AutoFit(Mining)));
 
-        // The camera alone, by hand: a Surveyor runs one off its own power.
+        // The camera and the camouflage, by hand: a Surveyor runs both off its own power.
         void AssembleEvidenceBot() => Assemble(
             OnFrame("take SURVEYOR", Surveyor),
             ("open the TOOL box", s => { s.PickSocket("tool"); return s.Choices.Count > 0; }),
-            ("fit the High-Res Evidence Camera", s => s.Take(new FittingId("high_res_evidence_camera"))));
+            ("fit the High-Res Evidence Camera", s => s.Take(new FittingId("high_res_evidence_camera"))),
+            ("open the DEFENSE box", s => { s.PickSocket("defense"); return s.Choices.Count > 0; }),
+            ("fit the Camouflage", s => s.Take(new FittingId("camouflage"))));
 
         void AssembleSecondMiner() => Assemble(("take COPY OF the first miner", s =>
         {
@@ -389,7 +391,7 @@ public static class DemoPlaythrough
                         AssembleMiner();
                         break;
 
-                    case "evidence_bot" when !director.Ticks[1] && !BotOrder.UnderWay(snapshot, catalog, Evidence):
+                    case "evidence_bot" when !director.Ticks[2] && !BotOrder.UnderWay(snapshot, catalog, Evidence):
                         AssembleEvidenceBot();
                         break;
 

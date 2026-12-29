@@ -57,6 +57,32 @@ public class BotPurposeTests
         Assert.That(Launch(engine, DefaultVessel.ShallowRift, 2), Is.InstanceOf<CommandAccepted>());
     }
 
+    /// <summary>Camouflage spec, Decision 4: the corridor's bot has to pass for a lamp, and nothing else is asked for one.</summary>
+    [Test]
+    public void TheCorridor_RefusesABotWithNoWholeCamouflage_ByName_AndTakesOneRepaired()
+    {
+        var set = Set(Evidence, DefaultVessel.Surveyor);
+        var engine = With(set.With("defense", null), set.WithBroken("defense"), set.With("defense", new FittingId("armour_plate_mk1")), set.WithBroken("defense").Repaired());
+
+        Assert.That(Refusal(Launch(engine, DefaultVessel.NativeDayBehind, 1)), Is.EqualTo("SE-K8 has no camouflage."));
+        Assert.That(Refusal(Launch(engine, DefaultVessel.NativeDayBehind, 2)), Does.EndWith(" has broken camouflage."));
+        Assert.That(Refusal(Launch(engine, DefaultVessel.NativeDayBehind, 3)), Does.EndWith(" has no camouflage."), "a plate hides nobody");
+        Assert.That(Launch(engine, DefaultVessel.NativeDayBehind, 4), Is.InstanceOf<CommandAccepted>());
+    }
+
+    [Test]
+    public void ABotsLackAtItsWork_SaysThatNothingHidesIt_OnlyWhereItsSitesAskIt()
+    {
+        BotLack LackOf(BotBuild build, ContentCatalog catalog) => BotReading.Of(catalog, build).LackAtItsWork(catalog);
+        var bare = Set(Evidence, DefaultVessel.Surveyor).With("defense", null);
+        var open = Shipped.Catalog with { Strata = Shipped.Catalog.Strata.Select(s => s with { Disguise = null }).ToList() };
+
+        Assert.That(LackOf(bare, Shipped.Catalog), Is.EqualTo(BotLack.NoCamouflage));
+        Assert.That(LackOf(bare, open), Is.EqualTo(BotLack.None));
+        Assert.That(LackOf(bare.With("tool", null), Shipped.Catalog), Is.EqualTo(BotLack.NoTool));
+        Assert.That(LackOf(Set(Mining, DefaultVessel.Hauler), Shipped.Catalog), Is.EqualTo(BotLack.None), "a miner hides from nobody");
+    }
+
     [Test]
     public void ALaunch_RefusesABotWithNoTool_ByName()
     {

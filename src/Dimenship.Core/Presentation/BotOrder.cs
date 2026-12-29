@@ -76,8 +76,12 @@ public static class BotOrder
     /// playthrough from ordering a second miner on every tick the first is being made.
     /// </summary>
     public static bool UnderWay(WorldSnapshot snapshot, ContentCatalog catalog, PurposeId purpose) =>
+        UnderWay(snapshot, build => BotReading.PurposeOf(catalog, build) == purpose);
+
+    /// <summary>The same of a new bot whose build is as <paramref name="wanted"/> asks, for a caller that needs more of it than its tool.</summary>
+    public static bool UnderWay(WorldSnapshot snapshot, Func<BotBuild, bool> wanted) =>
         snapshot.Orders.Any(order => order.State == OrderState.Active
-            && order.Jobs.Any(job => job.Work is Assemble { Design.Build: var build } && BotReading.PurposeOf(catalog, build) == purpose));
+            && order.Jobs.Any(job => job.Work is Assemble { Design.Build: var build } && wanted(build)));
 
     /// <summary>
     /// How one bot's order stands, in the words the recipe's order has (<see cref="AssemblyProgress.Words"/>), or null once it

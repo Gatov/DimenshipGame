@@ -22,6 +22,12 @@ public enum BotLack
     /// <summary>A core is broken, and what is left is too little.</summary>
     BrokenPowerCore,
     BrokenThruster,
+
+    /// <summary>Nothing to hide it, at a site where it has to pass for something (camouflage spec, Decision 4).</summary>
+    NoCamouflage,
+
+    /// <summary>The same with camouflage fitted and broken, which a repair mends.</summary>
+    BrokenCamouflage,
 }
 
 /// <summary>
@@ -40,7 +46,8 @@ public enum BotLack
 /// does the weapon, whose range is the one its bot circles at whether or not it fires. <see cref="IsFed"/> is whether what is whole
 /// supplies what the thruster draws, which it has the first call on. <see cref="RepairedPower"/> and <see cref="RepairedAcceleration"/> are
 /// what the two would be with every broken part whole, and tell a bot that wants a repair from one that never could.
-/// <see cref="Armour"/> is what its whole plates take between them before anything under them is hurt.
+/// <see cref="Armour"/> is what its whole plates take between them before anything under them is hurt. <see cref="HasCamouflage"/> is
+/// whether whole camouflage is fitted, and <see cref="CamouflageIsBroken"/> whether broken camouflage is.
 /// </para>
 /// </summary>
 public sealed record BotReading(
@@ -59,7 +66,9 @@ public sealed record BotReading(
     bool IsFed,
     long RepairedPower,
     long RepairedAcceleration,
-    long Armour)
+    long Armour,
+    bool HasCamouflage,
+    bool CamouflageIsBroken)
 {
     /// <summary>
     /// Reads a build whose ids the catalog has, and throws for one it lacks. A build over its volume is still read, with a hold below nothing, since a screen shows one before it is
@@ -76,6 +85,7 @@ public sealed record BotReading(
         ThrusterPart? thruster = null;
         var toolIsBroken = false;
         var thrusterIsBroken = false;
+        var camouflageIsBroken = false;
 
         foreach (var (_, fitting, broken) in BotBuilds.Fitted(catalog, build))
         {
@@ -92,6 +102,7 @@ public sealed record BotReading(
             thruster ??= fitting.Thruster;
             toolIsBroken |= broken && fitting.Tool is not null;
             thrusterIsBroken |= broken && fitting.Thruster is not null;
+            camouflageIsBroken |= broken && fitting.IsCamouflage;
         }
 
         var repairedAcceleration = thruster is null ? 0 : Accelerates(thruster.Force, mass);
@@ -99,7 +110,8 @@ public sealed record BotReading(
             frame.Volume, used, frame.Volume - used, mass, thrusterIsBroken ? 0 : repairedAcceleration,
             thruster?.TurnTicks ?? 0, toolIsBroken ? 0 : tool?.CutsPerTick ?? 0, frame.Power + whole.Sum(f => f.Power), tool?.Purpose,
             thruster is not null, tool?.Weapon, toolIsBroken, Feeds(frame.Power, whole), repairedPower, repairedAcceleration,
-            whole.Where(f => f.Part == PartKind.Armour).Sum(f => f.Strength ?? 0));
+            whole.Where(f => f.Part == PartKind.Armour).Sum(f => f.Strength ?? 0),
+            whole.Any(f => f.IsCamouflage), camouflageIsBroken);
     }
 
     /// <summary>
@@ -163,6 +175,24 @@ public sealed record BotReading(
     }
 
     /// <summary>
+    /// The same for a trip to <paramref name="site"/>, whichever way it authors its work. The disguise is told last: a bot that could not
+    /// film if it were hidden wants its camera first.
+    /// </summary>
+    public BotLack Lack(StratumDefinition site)
+    {
+        ArgumentNullException.ThrowIfNull(site);
+        if (site.Field is { } field)
+        {
+            return Lack(field);
+        }
+
+        var lack = Lack(atField: false);
+        return lack != BotLack.None || site.Disguise is null || HasCamouflage ? lack
+            : CamouflageIsBroken ? BotLack.BrokenCamouflage
+            : BotLack.NoCamouflage;
+    }
+
+    /// <summary>
     /// The one order the lacks are told in, whatever the trip asks for. A part is called broken only where a whole one would do. Nor is a bot short
     /// of power for what a broken part would draw were it whole: <paramref name="isShort"/> is of the bot as it stands.
     /// </summary>
@@ -177,17 +207,17 @@ public sealed record BotReading(
         : BotLack.None;
 
     /// <summary>
-    /// What it lacks with no site chosen, for a screen that shows the bot by itself: each field of its purpose is asked as a launch there
-    /// would ask it (<see cref="Lack(FieldRules)"/>), and one that would send it out is enough. Asked for a thruster and a hold whatever its
+    /// What it lacks with no site chosen, for a screen that shows the bot by itself: each site of its purpose is asked as a launch there
+    /// would ask it (<see cref="Lack(StratumDefinition)"/>), and one that would send it out is enough. Asked for a thruster and a hold whatever its
     /// work, a bot built for a timed site alone would read as broken and a fighter with no hold as kept at home, and never asked, a miner that
     /// can fly nowhere would read as ready.
     /// </summary>
     public BotLack LackAtItsWork(ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        var fields = catalog.Strata.Where(site => site.Purpose == Purpose && Purpose is not null).Select(site => site.Field).OfType<FieldRules>().ToList();
-        return fields.Count == 0 ? Lack(atField: false)
-            : fields.Any(field => Lack(field) == BotLack.None) ? BotLack.None
-            : Lack(fields[0]);
+        var sites = catalog.Strata.Where(site => site.Purpose == Purpose && Purpose is not null).ToList();
+        return sites.Count == 0 ? Lack(atField: false)
+            : sites.Any(site => Lack(site) == BotLack.None) ? BotLack.None
+            : Lack(sites[0]);
     }
 }

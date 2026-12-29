@@ -529,7 +529,7 @@ public class RoboticsScreenTests
 
         Assert.That(_screen.AutoFit(Runs.Evidence), Is.True);
         Assert.That(Card.Boxes.Where(b => b.Mark is not null).Select(b => (b.Socket, b.Fitting)),
-            Is.EqualTo(new[] { ("tool", (FittingId?)Camera), ("thruster", null) }), "a socket the set leaves empty is emptied");
+            Is.EqualTo(new[] { ("tool", (FittingId?)Camera), ("thruster", null), ("defense", new FittingId("camouflage")) }), "a socket the set leaves empty is emptied");
     }
 
     [Test]

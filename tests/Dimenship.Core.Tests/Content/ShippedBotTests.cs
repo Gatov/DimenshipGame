@@ -53,13 +53,14 @@ public class ShippedBotTests
     }
 
     [Test]
-    public void TheSurveyorsCameraAlone_CostsAsTheEvidenceBotDoes_AndHasPowerForIt()
+    public void TheSurveyorsCameraAndCamouflage_CostTwentyKilogramsMoreThanTheEvidenceBotDid_AndItHasPowerForBoth()
     {
-        var build = BotBuilds.Empty(Catalog, DefaultVessel.Surveyor).With("tool", new FittingId("high_res_evidence_camera"));
+        var build = BotBuilds.Empty(Catalog, DefaultVessel.Surveyor).With("tool", new FittingId("high_res_evidence_camera"))
+            .With("defense", new FittingId("camouflage"));
 
         Assert.That(BasicSet(Evidence, DefaultVessel.Surveyor), Is.EqualTo(build));
         AssertCosts(
-            build, new() { [BasicMetals] = 65_000, [TechnicalMaterials] = 35_000 }, 7200);
+            build, new() { [BasicMetals] = 85_000, [TechnicalMaterials] = 35_000 }, 7800);
 
         var reading = BotReading.Of(Catalog, build);
         Assert.That(reading.Purpose, Is.EqualTo(Evidence));

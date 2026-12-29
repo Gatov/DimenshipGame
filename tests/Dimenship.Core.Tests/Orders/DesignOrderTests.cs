@@ -45,17 +45,17 @@ public class DesignOrderTests
         Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
     }
 
-    /// <summary>The figures of the two bot recipes the designs replaced, read off them the day they went.</summary>
+    /// <summary>The figures of the two bot recipes the designs replaced, with 20 kg of metal and 600 of energy on the second for its camouflage.</summary>
     [Test]
-    public void TheTwoDesignsTheDemoBuilds_TakeTheMaterialTimeAndPowerTheirRecipesDid()
+    public void TheTwoDesignsTheDemoBuilds_TakeTheMaterialTimeAndPowerTheirRecipesDid_AndTheCamouflages()
     {
         var miner = JobRecipe.Of(Shipped.Catalog, new Assemble(Design("mining", Hauler)));
         Assert.That(miner.Inputs, Is.EqualTo(new[] { new ItemAmount(BasicMetals, 300_000) }));
         Assert.That((miner.Energy.Value, new MachineRun(8, 2_400).Of(miner).TicksOf(1), miner.RequiredFacilityType), Is.EqualTo((4_800L, 16L, FacilityType.Factory)));
 
         var camera = JobRecipe.Of(Shipped.Catalog, new Assemble(Design("evidence", Surveyor)));
-        Assert.That(camera.Inputs, Is.EqualTo(new[] { new ItemAmount(BasicMetals, 65_000), new ItemAmount(TechnicalMaterials, 35_000) }));
-        Assert.That((camera.Energy.Value, new MachineRun(8, 2_400).Of(camera).TicksOf(1), camera.RequiredFacilityType), Is.EqualTo((7_200L, 24L, FacilityType.Factory)));
+        Assert.That(camera.Inputs, Is.EqualTo(new[] { new ItemAmount(BasicMetals, 85_000), new ItemAmount(TechnicalMaterials, 35_000) }));
+        Assert.That((camera.Energy.Value, new MachineRun(8, 2_400).Of(camera).TicksOf(1), camera.RequiredFacilityType), Is.EqualTo((7_800L, 26L, FacilityType.Factory)));
     }
 
     [Test]

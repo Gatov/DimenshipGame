@@ -47,13 +47,13 @@ is entered once, so a beat's index is all a checkpoint needs to name it. **The p
 rehearsal's autopilot stops, the checkpoints are the thirteen, and `DemoPlaythrough.Run` stops there unless asked for the
 campaign (`campaign: true`), which edits the bot's target on `ProgramScreen` and launches two through the composer. `DemoState` is
 the snapshot and what the kernel cannot say: the tick the lead went to Mara (`LeadSubmittedAt`) and the shell's facts, one
-`ShellFacts` (`PublisherDemo.Facts`, handed to `Observe` and `WouldTick` by the caller): whether a camera is fitted, since a bot
+`ShellFacts` (`PublisherDemo.Facts`, handed to `Observe` and `WouldTick` by the caller): whether a camera is fitted, and camouflage, since a bot
 still on the Robotics screen is in no snapshot, and whether a crew's replay was asked why and a simulation tried the lesson
 (`MissionMonitorModel.AskedACrewWhy` and `Simulated`, asked of the trip that was run through `TriesTheLesson` and never of what the
 bots keep now), since no snapshot says either. **A fact is remembered once true for as long as its world is open**, so the step
 lasts as every step must; a jump opens another world and forgets it, and no save or checkpoint holds one. A new thing only the shell
 knows is a member of `ShellFacts`, never another parameter. The camera is true of
-the draft, of a bot ordered and of a bot on the roster: the draft ticks the line as the camera goes in, and the other two are for a director that starts or is restored with ASSEMBLE already pressed. **Every
+the draft, of a bot ordered and of a bot on the roster: the draft ticks the line as the camera goes in, and the other two are for a director that starts or is restored with ASSEMBLE already pressed. The camouflage is read the same three ways, but of a roster bot only once it is back from the factory, since a refit may be what ends the beat. **Every
 evidence trip is the one authored trip**, `DemoTimelines.DayBehind`: the bot hides as a ceiling light, records the cleaner and
 comes home, every time, in a demo, a campaign and Sandbox alike. No screen asks for a program for that bot, and there is no
 outcome to resolve; the mission programs, the corridor's walk and the patrol that once laid the trip out are gone. An objective latches, so a

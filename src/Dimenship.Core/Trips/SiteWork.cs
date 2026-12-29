@@ -76,13 +76,13 @@ public sealed record SiteWork(long WorkTicks, ItemId? Item, long Amount)
 
     /// <summary>
     /// What keeps a bot from the work of <paramref name="site"/> once it is there, or <see cref="BotLack.None"/>: at a field what the trip itself
-    /// asks (<see cref="BotReading.Lack(FieldRules)"/>), so a screen cannot say that a bot stays aboard which the trip sends out.
+    /// asks (<see cref="BotReading.Lack(StratumDefinition)"/>), so a screen cannot say that a bot stays aboard which the trip sends out.
     /// </summary>
     public static BotLack LackAt(StratumDefinition site, BotReading reading)
     {
         ArgumentNullException.ThrowIfNull(site);
         ArgumentNullException.ThrowIfNull(reading);
-        return site.Field is { } field ? reading.Lack(field) : reading.Lack(atField: false);
+        return reading.Lack(site);
     }
 
     /// <summary>
@@ -91,5 +91,7 @@ public sealed record SiteWork(long WorkTicks, ItemId? Item, long Amount)
     /// its refusal by it, so a bot is never refused for one reason and told another.
     /// </summary>
     internal static BotLack Bars(StratumDefinition site, BotReading reading) =>
-        site.Field is null || reading.Purpose is null ? reading.Lack(atField: false) : BotLack.None;
+        site.Field is null ? reading.Lack(site)
+        : reading.Purpose is null ? BotLack.NoTool
+        : BotLack.None;
 }

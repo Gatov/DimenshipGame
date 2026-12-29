@@ -29,7 +29,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the block from that cursor and not from a pushed event. Its motions carry the held
   button and a `Relative`, because Godot starts a drag on accumulated relative motion and not on position. A bay's picker lists bots by name, so its row is found by the frame after the name (`HM-K8 · HAULER`,
   `PickInBayPicker`), and which of two alike it takes is the roster's order. **The bots are built on Robotics as a player builds them**: NEW BOT, then a choice on the FRAME or COPY OF row, then
-  AUTO FIT for the first, the TOOL box and the side panel's FIT for the camera, and nothing for the copy; ASSEMBLE and CONFIRM ASSEMBLE stand under the card throughout. A list on a block, and AUTO FIT's, is opened with a click and
+  AUTO FIT for the first, the TOOL box and the side panel's FIT for the camera and the DEFENSE box's for the camouflage, and nothing for the copy; ASSEMBLE and CONFIRM ASSEMBLE stand under the card throughout. A list on a block, and AUTO FIT's, is opened with a click and
   answered with the arrows and Enter (`PickInMenu`), because its menu is a window of its own and is filled only as it opens, and a number is typed over (`TypeOver`). During the first
   Rift trip it visits the EVENTS card and comes back by the trip's card. **The miners' lesson is why, try, fly**
   (`docs/superpowers/specs/2026-12-27-demo-shows-why-and-tries-it-design.md`): the EVENTS card (or nothing where the

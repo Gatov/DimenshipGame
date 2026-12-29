@@ -169,7 +169,8 @@ drawing still follows the story. The mission animation does not show the door: t
 *She won't take my word. But one stratum runs a day behind home, and there that night hasn't happened yet. A machine of mine
 could be in that corridor at 02:14 and film who really walks it.*
 
-*The bot can pass for a ceiling light, but it comes with no camera. Fit the camera, then have the factory make it.*
+*The frame comes with nothing to film with and nothing to hide it. Fit the camera, and the camouflage that makes it pass
+for a ceiling light, then have the factory make it.*
 
 ### Beat 7 — the lead (one sentence; the button reads SUBMIT TO MARA)
 

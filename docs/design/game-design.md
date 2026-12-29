@@ -329,7 +329,7 @@ A full run is worked out from energy (§5.8), so a facility has two numbers for 
 | Opening hold | 6,200 kg Basic Metals, 1,500 kg Matter Mix, no Void Dust |
 | Mission Dock unit | 6,000 kg Basic Metals |
 | Mining bot (a Hauler with the mining set) | 300 kg Basic Metals |
-| Evidence bot (a Surveyor with the camera) | 65 kg Basic Metals and 35 kg Technical Materials |
+| Evidence bot (a Surveyor with the camera and camouflage) | 85 kg Basic Metals and 35 kg Technical Materials |
 | Factory unit | 10,000 kg Basic Metals |
 | Matter Reactor unit | 8,000 kg Basic Metals |
 
@@ -479,7 +479,7 @@ The MVP should validate that operational time, autonomous missions, process sche
 | Mission types | Mining, Scavenging, Investigation, Combat. |
 | Quest operations | One operation requiring a specific investigation module and producing the first contradiction lead. One capability-gated story operation requiring improved sensors, stabilization, or basic drone defense. |
 | Production chain | Matter Mix -> standardized resources -> components -> robot frames/modules. |
-| Robots and fittings | Two frames (Hauler, Surveyor) with sockets for a tool, a thruster, a power core, a sensor and a defense. Built: a mining laser, an evidence camera, three thrusters, three power cores, two weapons and an armour plate. There is no cargo fitting, since a bot's hold is what its fittings leave. Not built: sensors. |
+| Robots and fittings | Two frames (Hauler, Surveyor) with sockets for a tool, a thruster, a power core, a sensor and a defense. Built: a mining laser, an evidence camera, three thrusters, three power cores, two weapons, an armour plate, and camouflage, which takes the armour's socket. There is no cargo fitting, since a bot's hold is what its fittings leave. Not built: sensors. |
 
 ### 10.1 Explicit MVP Exclusions
 

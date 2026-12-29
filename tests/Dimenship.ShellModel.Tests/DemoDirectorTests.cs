@@ -408,6 +408,7 @@ public class DemoDirectorTests
             (d => d.Facts.AskedWhy, new ShellFacts(AskedWhy: true)),
             (d => d.Facts.TriedLesson, new ShellFacts(TriedLesson: true)),
             (d => d.CameraFitted, new ShellFacts(CameraFitted: true)),
+            (d => d.Facts.CamouflageFitted, new ShellFacts(CamouflageFitted: true)),
         })
         {
             var director = OnAFact(fact);
@@ -415,8 +416,8 @@ public class DemoDirectorTests
 
             director.Observe(Snapshot());
             Assert.That(director.Ticks[0], Is.False, "default is nothing done");
-            director.Observe(Snapshot(), new ShellFacts(!facts.CameraFitted, !facts.AskedWhy, !facts.TriedLesson));
-            Assert.That(director.Ticks[0], Is.False, "the other two facts are not this one");
+            director.Observe(Snapshot(), new ShellFacts(!facts.CameraFitted, !facts.CamouflageFitted, !facts.AskedWhy, !facts.TriedLesson));
+            Assert.That(director.Ticks[0], Is.False, "the other facts are not this one");
 
             director.Observe(Snapshot(), facts);
             Assert.That(director.Ticks[0], Is.True);

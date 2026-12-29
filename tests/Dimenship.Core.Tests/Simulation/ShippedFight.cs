@@ -75,7 +75,7 @@ internal static class ShippedFight
 
     private static ContentCatalog Made()
     {
-        var shipped = Peace;
+        var shipped = WithoutCamouflage(Peace);
         var gun = shipped.Fitting(new FittingId("mining_laser_mk1"))! with
         {
             Id = Gun, Label = "Gun", Tool = new ToolPart(Fighting, 0, SwarmVessel.Weapon(bestRange: 40_000, damage: 60)),
@@ -102,13 +102,24 @@ internal static class ShippedFight
         };
     }
 
+    /// <summary>
+    /// A catalog with nothing to hide in and no site that asks for it. The made fight's plate is then the one thing for a defense socket, so what
+    /// a random player fits there is armour, and its sessions break and lose the bots they are asked about.
+    /// </summary>
+    private static ContentCatalog WithoutCamouflage(ContentCatalog catalog) => catalog with
+    {
+        Fittings = catalog.Fittings.Where(f => !f.IsCamouflage).ToList(),
+        Purposes = catalog.Purposes.Select(p => p with { BasicSets = p.BasicSets.Select(s => s.With("defense", null)).ToList() }).ToList(),
+        Strata = catalog.Strata.Select(s => s with { Disguise = null }).ToList(),
+    };
+
     /// <summary>A catalog less all that serves the purpose of fighting: its site, its tools and armour, its kinds and its programs.</summary>
     private static ContentCatalog WithoutItsFight(ContentCatalog catalog)
     {
         var purpose = catalog.Purpose(Fighting)!;
         return catalog with
         {
-            Fittings = catalog.Fittings.Where(f => f.Tool?.Purpose != Fighting && f.Kind != SocketKind.Defense).ToList(),
+            Fittings = catalog.Fittings.Where(f => f.Tool?.Purpose != Fighting && f.Part != PartKind.Armour).ToList(),
             TargetKinds = catalog.TargetKinds.Where(k => !purpose.Targets.Contains(k.Id)).ToList(),
             Purposes = catalog.Purposes.Where(p => p != purpose).ToList(),
             Programs = catalog.Programs.Where(p => p.For != SwarmVessel.Combat).ToList(),

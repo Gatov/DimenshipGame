@@ -35,13 +35,15 @@
           "frame": "hauler",
           "fittings": [
             { "socket": "tool", "fitting": "high_res_evidence_camera" },
-            { "socket": "power", "fitting": "power_core_mk1" }
+            { "socket": "power", "fitting": "power_core_mk1" },
+            { "socket": "defense", "fitting": "camouflage" }
           ]
         },
         {
           "frame": "surveyor",
           "fittings": [
-            { "socket": "tool", "fitting": "high_res_evidence_camera" }
+            { "socket": "tool", "fitting": "high_res_evidence_camera" },
+            { "socket": "defense", "fitting": "camouflage" }
           ]
         }
       ]

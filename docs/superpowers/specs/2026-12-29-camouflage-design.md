@@ -1,7 +1,7 @@
 # Camouflage Is Equipment: Design
 
 Date: 2026-12-29
-Status: **Draft, not built.** Decisions 1, 3, 6 and 7 rest on what was agreed in conversation on 2026-12-29. The rest are
+Status: **Built in part, 2026-12-29:** steps 1, 2 and 5 of *What is built, in order*. Decisions 1, 3, 6 and 7 rest on what was agreed in conversation on 2026-12-29. The rest are
 its author's proposals, listed under *Calls to check*.
 Ticket: #124.
 
