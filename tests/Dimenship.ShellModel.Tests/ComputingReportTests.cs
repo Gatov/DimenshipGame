@@ -293,8 +293,8 @@ public class ComputingReportTests
     }
 
     /// <summary>
-    /// A scan at work and an open simulation keep the computer busy alike, so they are drawn alike, though only the one can be pressed. A view that
-    /// went by the button alone drew <c>SCANNING 43%</c> as faint as a service the vessel does not have.
+    /// A scan at work and an open simulation keep the computer busy alike, so they are drawn alike, though only the one can be pressed. A
+    /// service drawn faint is one the vessel does not have, and <c>SCANNING 43%</c> is not that.
     /// </summary>
     [Test]
     public void AServiceAtWork_IsLit_AsOneThatCanBePressedIs()
@@ -331,7 +331,7 @@ public class ComputingReportTests
         Assert.That((research.State, research.CanPress), Is.EqualTo(("READY", true)), "another scan may be started while one is held");
     }
 
-    /// <summary>The old location stays good until the new one takes its place, so a scan under way must not hide it.</summary>
+    /// <summary>Starting a scan does not take the old location away, so both are shown: a craft may still be launched at the one while the other is looked for.</summary>
     [Test]
     public void AScanUnderWay_KeepsTheLocationHeldOnThePanel()
     {

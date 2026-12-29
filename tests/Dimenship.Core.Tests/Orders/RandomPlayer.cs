@@ -40,7 +40,10 @@ public enum PlayedVessel
     /// </summary>
     Fighting,
 
-    /// <summary><see cref="Fighting"/> on the content that ships: the ship wreck, its drones and what may be fitted against them. It has to be found for every trip, by a scan of 20 ticks.</summary>
+    /// <summary>
+    /// <see cref="Fighting"/> on the content that ships: the ship wreck, its drones and what may be fitted against them. It has to be
+    /// found for every trip, by a scan of 20 ticks.
+    /// </summary>
     ShipWreck,
 }
 
@@ -2053,6 +2056,10 @@ internal sealed class RandomPlayer
         if (fault is null && Do(Launches.Of(_engine, pad, site.Id, _botRandom.Next(1, 3)), out fault))
         {
             CountBotMove("sent out");
+            if (site.Field?.Swarm is not null)
+            {
+                CountBotMove("sent to fight");
+            }
         }
 
         return fault;

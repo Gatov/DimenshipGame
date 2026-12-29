@@ -78,7 +78,8 @@ public class RandomPlayTests
 
     /// <summary>
     /// The same over the content that ships (the spec's Constraints: no fight strands a vessel): a retune can make its fights easy or hopeless, so
-    /// what is asked of it is only that the sums agree and every session goes on, and not how many were lost.
+    /// what is asked of it is only that the sums agree and every session goes on, and not how many were lost. Some trips must have gone to the
+    /// wreck, though: it has to be found first, and sessions that never found it would pass on their mining alone.
     /// </summary>
     [Test, Category("Medium")]
     public void RandomPlay_AtTheShipWreck_AgreesWithTheShots_AndGoesOn()
@@ -86,9 +87,10 @@ public class RandomPlayTests
         var played = PlayWithBots(new[] { PlayedVessel.ShipWreck });
 
         Assert.That(played.Select(p => p.Fault).OfType<string>(), Is.Empty);
-        TestContext.Out.WriteLine(string.Join("\n", played.Select(p => $"{p.Bots}, parts {p.Parts}, sent out {p.BotMoves.GetValueOrDefault("sent out")}")));
+        TestContext.Out.WriteLine(string.Join("\n", played.Select(p => $"{p.Bots}, parts {p.Parts}, sent out {p.BotMoves.GetValueOrDefault("sent out")}, to fight {p.BotMoves.GetValueOrDefault("sent to fight")}")));
         Assert.That(played.Take(Seeds).Select(p => p.Bots.Home + p.Bots.Lost), Is.EqualTo(played.Take(Seeds).Select(p => p.Bots.Ever)));
         Assert.That(played.Select(p => p.BotMoves.GetValueOrDefault("sent out")), Has.All.Positive);
+        Assert.That(played.Sum(p => p.BotMoves.GetValueOrDefault("sent to fight")), Is.Positive);
         Assert.That(played[^2].PlayedSave, Is.EqualTo(played[^1].PlayedSave).And.Not.Null, $"saved and loaded from tick {SavedFrom} on");
     }
 

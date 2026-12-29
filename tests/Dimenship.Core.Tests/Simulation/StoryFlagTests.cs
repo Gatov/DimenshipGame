@@ -77,7 +77,7 @@ public class StoryFlagTests
     [TestCase("x")]
     [TestCase("Lawyer_Request")]
     [TestCase("")]
-    public void AFlagNoSiteWaitsFor_IsRefused(string flag)
+    public void AFlagNothingWaitsFor_IsRefused(string flag)
     {
         var engine = Vessel();
         var before = engine.Snapshot;

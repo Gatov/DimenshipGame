@@ -35,7 +35,10 @@ public sealed record ComputingService(string Label, StageIcon Icon, string Does,
     /// </summary>
     public string Needs { get; init; } = string.Empty;
 
-    /// <summary>Whether it is keeping the computer busy now. Its command then ends it.</summary>
+    /// <summary>
+    /// Whether it is a simulation that stands open, which its command then closes. Never a scan, which no press ends: one at work is
+    /// <see cref="Works"/>.
+    /// </summary>
     public bool Running { get; init; }
 
     /// <summary>
@@ -44,7 +47,10 @@ public sealed record ComputingService(string Label, StageIcon Icon, string Does,
     /// </summary>
     public bool IsLit => CanPress || Works;
 
-    /// <summary>Whether a scan is using its micro-cores now. An open simulation can always be pressed, so nothing asks this of one.</summary>
+    /// <summary>
+    /// Whether it is a scan using its micro-cores now. Never a simulation: an open one is <see cref="Running"/> and can always be pressed, so
+    /// nothing asks this of one.
+    /// </summary>
     public bool Works { get; init; }
 
     /// <summary>
@@ -138,8 +144,8 @@ public static class ComputingServices
     /// scan, and on content with no site to find, where every press would be refused.
     /// <para>
     /// <b>Only a scan under way turns its button off.</b> Too few micro-cores free do not, unlike Simulation's: a scan may be started and waits by
-    /// itself, and a button held for them would make the player watch for what the computer watches for. A location held does not either, since
-    /// it stays good until the next find replaces it, and is shown beside the scan for that reason.
+    /// itself, and a button held for them would make the player watch for what the computer watches for. A location held does not either:
+    /// starting a scan does not take the old location away, so both are shown.
     /// </para>
     /// </summary>
     public static ComputingService ResearchOf(WorldSnapshot snapshot, ComputerReading computer, ContentCatalog catalog)

@@ -915,6 +915,22 @@ public sealed partial class JsonContentSource : IContentSource
         return result;
     }
 
+    /// <summary>
+    /// A computer's scan. Required, since a computer that said nothing of one would leave a site that has to be found with no way to it.
+    /// </summary>
+    private static ComputerScan? ScanOf(ComputerScanDto? dto, string path, string at, List<ContentError> errors)
+    {
+        if (dto is null)
+        {
+            errors.Add(new ContentError(path, at, "is required."));
+            return null;
+        }
+
+        var work = Positive(dto.WorkTicks, path, $"{at}.workTicks", errors);
+        var unlockValid = Flag(dto.Unlock, path, $"{at}.unlock", errors);
+        return work is null || !unlockValid ? null : new ComputerScan(work.Value, dto.Unlock);
+    }
+
     private static IReadOnlyList<TransportArchetype> LinkTransports(
         TransportsFile file, string path, List<ContentError> errors)
     {
@@ -1021,22 +1037,6 @@ public sealed partial class JsonContentSource : IContentSource
         }
 
         return result;
-    }
-
-    /// <summary>
-    /// A computer's scan. Required, since a computer that said nothing of one would leave a site that has to be found with no way to it.
-    /// </summary>
-    private static ComputerScan? ScanOf(ComputerScanDto? dto, string path, string at, List<ContentError> errors)
-    {
-        if (dto is null)
-        {
-            errors.Add(new ContentError(path, at, "is required."));
-            return null;
-        }
-
-        var work = Positive(dto.WorkTicks, path, $"{at}.workTicks", errors);
-        var unlockValid = Flag(dto.Unlock, path, $"{at}.unlock", errors);
-        return work is null || !unlockValid ? null : new ComputerScan(work.Value, dto.Unlock);
     }
 
     private static IReadOnlyList<StratumDefinition> LinkStrata(

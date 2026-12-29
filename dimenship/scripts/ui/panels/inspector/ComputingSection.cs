@@ -90,6 +90,8 @@ public sealed partial class ComputingSection : InspectorSection
         {
             box.Pressed = () =>
             {
+                // The answer is dropped because a refusal would have nothing to tell. The button is off while a scan is under way and before
+                // there is a site to scan for, so only a second press before the next refresh is refused, and its scan has started.
                 context.Actions.Execute(new StartScan());
 
                 // As above: a short scan is over while the player still watches the panel, and Space would then start another.
@@ -184,6 +186,9 @@ public sealed partial class ComputingSection : InspectorSection
         private readonly Label _findState;
         private readonly VBoxContainer _found;
         private ComputingService? _shown;
+
+        /// <summary>Whether the chip was last drawn lit, or null before it was drawn.</summary>
+        private bool? _lit;
         private Action? _pressed;
 
         public ServiceBox(ComputingService service)
@@ -279,10 +284,25 @@ public sealed partial class ComputingSection : InspectorSection
             // Out of the Tab order while it does nothing: focus resting there would take Space from the pause.
             _command.FocusMode = can ? FocusModeEnum.All : FocusModeEnum.None;
 
-            _chip.AddThemeStyleboxOverride("panel", ShellTheme.Chip(active: service.IsLit));
             _state.Text = service.State;
-            _state.ThemeTypeVariation = service.IsLit ? ShellTheme.Micro : ShellTheme.Note;
-            if (service.IsLit)
+            Light(service.IsLit);
+        }
+
+        /// <summary>
+        /// The chip's look, set only when it changes: a time under the command is another service on nearly every snapshot, and each override
+        /// makes the panel lay itself out again.
+        /// </summary>
+        private void Light(bool lit)
+        {
+            if (lit == _lit)
+            {
+                return;
+            }
+
+            _lit = lit;
+            _chip.AddThemeStyleboxOverride("panel", ShellTheme.Chip(active: lit));
+            _state.ThemeTypeVariation = lit ? ShellTheme.Micro : ShellTheme.Note;
+            if (lit)
             {
                 // Dark on the accent fill, as a main command's text is.
                 ShellTheme.Tint(_state, ShellPalette.BgBase);

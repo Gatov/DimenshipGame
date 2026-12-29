@@ -15,6 +15,7 @@ public class ScanWordsTests
 {
     private static StratumDefinition ShipWreck => Vessel.Catalog.Stratum(Fights.ShipWreck)!;
 
+    [TestCase(1, "0:00:01")]
     [TestCase(9, "0:00:09")]
     [TestCase(600, "0:10:00")]
     [TestCase(10_200, "2:50:00")]
@@ -24,6 +25,21 @@ public class ScanWordsTests
     {
         Assert.That(ScanWords.TimeLeft(ticks), Is.EqualTo(words));
         Assert.That(ScanWords.Expires(ticks), Is.EqualTo("EXPIRES IN " + words));
+    }
+
+    /// <summary>The last tick a location is good on still has time on it: at 0:00:00 it would be good and out of date at once.</summary>
+    [Test]
+    public void ALocationWithOneTickLeft_ExpiresInOneSecond()
+    {
+        var location = new LocationReading(Fights.ShipWreck, 0, 10_200, LocationStanding.Good);
+
+        Assert.That(ScanWords.Worth(location, 10_199), Is.EqualTo("EXPIRES IN 0:00:01"));
+    }
+
+    [Test]
+    public void AScanJustStarted_ReadsNoneDone()
+    {
+        Assert.That(ScanWords.UnderWay(new ScanReading(0, 600, Runs: true)).State, Is.EqualTo("SCANNING 0%"));
     }
 
     [TestCase(2, 4, "2 TO 4 DRONES")]
