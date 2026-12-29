@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
@@ -77,6 +78,9 @@ public sealed class ShellActions
     /// </summary>
     public required Action<ExecutorId> ProgramRequested { get; init; }
 
+    /// <summary>Open Programs on the bots of a purpose and the program a new one starts on: a directive about the miners' program.</summary>
+    public required Action<PurposeId> BotProgramRequested { get; init; }
+
     /// <summary>
     /// A presenter key (F5 to F8) was pressed. Required like every handler, and bound to nothing in
     /// a shell that is not the demo, where the keys do nothing.
@@ -87,8 +91,7 @@ public sealed class ShellActions
     /// Take the player to the Launch Pad to use: the base graph focused, the pad selected with its
     /// halo and framed, and the inspector open on it. It never opens the holoscreen. Which pad is
     /// <see cref="Dimenship.ShellModel.Launch.LaunchPadChoice"/>'s answer, so the Debug menu and the
-    /// campaign's lawyer plate (<see cref="Labels.GoToLaunchPad"/>) reach one implementation. The demo's
-    /// directives keep their ACKNOWLEDGE and do not carry it (spec Decision 3).
+    /// campaign's lawyer plate and the demo's directives (<see cref="Labels.GoToLaunchPad"/>) reach one implementation.
     /// </summary>
     public required Action GoToLaunchPadRequested { get; init; }
 

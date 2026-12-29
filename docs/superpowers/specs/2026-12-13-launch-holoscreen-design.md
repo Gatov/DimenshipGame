@@ -163,7 +163,9 @@ command, `GO TO LAUNCH PAD`. It selects the first idle built pad through
 Missions card does. It does not open the holoscreen itself, so the player learns where LAUNCH
 lives. In the campaign this is the lawyer's plate (Decision 10). The demo's directives keep their
 copy and their ACKNOWLEDGE; adding the command to the rift and archive directives is a later call
-for the owner, because it changes the rehearsal's route.
+for the owner, because it changes the rehearsal's route. *(Called 2026-12-29: every directive carries a button to the
+screen its open step is done on, `GO TO LAUNCH PAD` among them, beside ACKNOWLEDGE and never in its place, so the
+rehearsal's route is unchanged.)*
 
 **The facility the inspector shows is highlighted on the graph.** Today a selection is an accent
 border and nothing else, which is easy to miss. The card the inspector is open on gets a halo in

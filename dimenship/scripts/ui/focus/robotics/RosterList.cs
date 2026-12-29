@@ -19,6 +19,7 @@ public sealed partial class RosterList : VBoxContainer
 
     private VBoxContainer _rows = null!;
     private Label _count = null!;
+    private Button _add = null!;
 
     public required Action<RosterRow> Picked { get; init; }
 
@@ -47,12 +48,15 @@ public sealed partial class RosterList : VBoxContainer
         _count = ShellTheme.Text(string.Empty, ShellTheme.Value);
         _count.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         foot.AddChild(_count);
-        foot.AddChild(Ladder.Button(RoboticsScreen.NewBotName, NewBot));
+        _add = Ladder.Button(RoboticsScreen.NewBotName, NewBot);
+        foot.AddChild(_add);
     }
 
     /// <param name="outlined">The order just placed, so the player sees where the press went.</param>
-    public void Refresh(IReadOnlyList<RosterRow> rows, string count, OrderId? outlined)
+    /// <param name="offersNew">Whether NEW BOT is here. It is not while the card's place holds the large one.</param>
+    public void Refresh(IReadOnlyList<RosterRow> rows, string count, OrderId? outlined, bool offersNew)
     {
+        _add.Visible = offersNew;
         _count.Text = count;
         ShellTheme.Rows(_rows, rows.Count, () => new Entry { Pressed = row => Picked(row) });
         for (var i = 0; i < rows.Count; i++)

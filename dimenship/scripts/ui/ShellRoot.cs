@@ -351,7 +351,12 @@ public sealed partial class ShellRoot : Control
         // repeating its layout persistence and rail highlighting here.
         ProgramRequested = facility =>
         {
-            _context.Parked.Park(new PendingProgram(facility));
+            _context.Parked.Park(new PendingProgram(facility, null));
+            _actions.FocusRequested(DoctrineId);
+        },
+        BotProgramRequested = purpose =>
+        {
+            _context.Parked.Park(new PendingProgram(null, purpose));
             _actions.FocusRequested(DoctrineId);
         },
         // Buttons stay focusable so Tab traversal works, which means a focused Button consumes

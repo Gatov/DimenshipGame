@@ -75,6 +75,12 @@ public sealed class RoboticsScreen : IParked
     /// <summary>The bots in roster order, then those on order as they were placed, then the draft.</summary>
     public IReadOnlyList<RosterRow> Roster => _roster ??= _snapshot is { } snapshot ? RosterOf(snapshot) : Array.Empty<RosterRow>();
 
+    /// <summary>
+    /// Whether there is no bot at all: none aboard, none on order and none being designed. NEW BOT is then the one thing to do
+    /// here, and the view gives it the middle of the screen. An order is enough to end it, since the player has just done it.
+    /// </summary>
+    public bool NothingYet => _snapshot is not null && Roster.Count == 0;
+
     /// <summary><c>3 OF 6</c> (<see cref="HangarBots.Count"/>).</summary>
     public string HangarCount =>
         _snapshot is { } snapshot && HangarBots.Count(snapshot, _catalog) is var (bots, places) ? $"{bots} OF {places}" : string.Empty;

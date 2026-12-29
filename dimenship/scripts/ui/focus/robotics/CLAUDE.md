@@ -10,6 +10,8 @@ and tested in `src/Dimenship.ShellModel/Robotics/`; read their notes in `src/Dim
 - **Two debts to the model** (`RoboticsFocus`). A press that changed the world is followed at once by
   `See(ShellContext.Snapshot())` (`Send`), or the screen goes on offering what was just ordered. `OnUnmount` calls `Back()`,
   because a closed screen is shown no snapshots and an armed order would outlive a trip.
+- **NEW BOT has the middle of the screen while there is nothing yet** (`RoboticsScreen.NothingYet`: no bot, no order, no draft; `EmptyPrompt`),
+  and the roster's foot at any other time, never both.
 - **Highlighting a fitting is not a press.** It is `SocketSidePanel`'s alone, since every press the model hears of disarms the
   order. For the same reason a box already picked is not picked again.
 - **No control is freed in its own handler.** Rows are filled in place and remade only when their number changes

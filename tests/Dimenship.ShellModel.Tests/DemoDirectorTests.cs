@@ -308,6 +308,23 @@ public class DemoDirectorTests
 
     private static Beat BeatOf(params Objective[] steps) => Tracked("b", steps);
 
+    /// <summary>The button goes where the step now open is done, and is gone while the player can only wait.</summary>
+    [Test]
+    public void TheScreen_IsTheFirstOpenRequiredSteps_AndNoneWhileItIsWaitedFor()
+    {
+        var (pad, robotics, programs) = (new StepScreen(StepScreenKind.LaunchPad), new StepScreen(StepScreenKind.Robotics), new StepScreen(StepScreenKind.Programs));
+        var beat = BeatOf(
+            new Objective("a tool", _ => false, Suggested: true, Screen: programs),
+            new Objective("a bot", _ => false, Screen: robotics),
+            new Objective("home", _ => false),
+            new Objective("unload", _ => false, Screen: pad));
+
+        Assert.That(beat.ScreenFor(new[] { false, false, false, false }), Is.EqualTo(robotics), "a suggestion does not hide the work");
+        Assert.That(beat.ScreenFor(new[] { false, true, false, false }), Is.Null, "nor does a later step stand in for the wait");
+        Assert.That(beat.ScreenFor(new[] { false, true, true, false }), Is.EqualTo(pad));
+        Assert.That(beat.ScreenFor(new[] { false, true, true, true }), Is.Null);
+    }
+
     /// <summary>
     /// A suggested step never hides the hint of the step that must be done (demo shows why spec, Decision 2): a player
     /// offered a tool still reads how to do the work the beat waits for.

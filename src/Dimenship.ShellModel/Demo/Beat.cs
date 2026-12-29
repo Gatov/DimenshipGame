@@ -1,4 +1,6 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using Dimenship.ShellModel.Story;
 
 namespace Dimenship.ShellModel.Demo;
@@ -58,8 +60,24 @@ public sealed record DemoState(WorldSnapshot Snapshot, long? LeadSubmittedAt = n
 /// (<see cref="Beat.HintedObjectives"/>). <see cref="Beat.Hint"/> cannot do that: it is the briefing's, and goes
 /// with it, so a player asked to write a program would have lost the words before the screen they speak of was open.
 /// </para>
+/// <para>
+/// <paramref name="Screen"/> is where the step is done, and null for one that is only waited for. It is the step's and not
+/// the beat's, because one directive sends the player to Robotics for a bot and then to the pad to launch it.
+/// </para>
 /// </summary>
-public sealed record Objective(string Text, Func<DemoState, bool> Done, bool Suggested = false, string? Hint = null, bool Awaited = false);
+public sealed record Objective(
+    string Text, Func<DemoState, bool> Done, bool Suggested = false, string? Hint = null, bool Awaited = false, StepScreen? Screen = null);
+
+/// <summary>The screens a directive's step can be done on.</summary>
+public enum StepScreenKind { LaunchPad, Robotics, Programs }
+
+/// <summary>
+/// Where a step is done, for the button that takes the player there. Programs opens on <paramref name="Facility"/> or on
+/// the bots of <paramref name="Purpose"/>: opened on whatever was last looked at, it would show the player another
+/// machine's program under a directive about this one. The other two need neither, and which Launch Pad is
+/// <see cref="Dimenship.ShellModel.Launch.LaunchPadChoice"/>'s to say.
+/// </summary>
+public sealed record StepScreen(StepScreenKind Kind, ExecutorId? Facility = null, PurposeId? Purpose = null);
 
 /// <summary>
 /// How a beat is spent. A <see cref="Plate"/> is read and acknowledged, with nothing to do, and a <see cref="Chat"/> is
@@ -122,6 +140,24 @@ public sealed record Beat(
     /// </summary>
     public string? FlagToRecord(WorldSnapshot snapshot) =>
         RecordsFlag is { } flag && !snapshot.StoryFlags.Contains(flag) ? flag : null;
+
+    /// <summary>
+    /// Where the player goes next: the screen of the first open step that must be done, or null when that step is only
+    /// waited for or none is left. Never a later step's in its place, which would send the player past the one they are
+    /// on, and never a suggested step's, since a tool on offer must not hide the way to the work the beat waits for.
+    /// </summary>
+    public StepScreen? ScreenFor(IReadOnlyList<bool> ticks)
+    {
+        for (var i = 0; i < Objectives.Count && i < ticks.Count; i++)
+        {
+            if (!ticks[i] && !Objectives[i].Suggested)
+            {
+                return Objectives[i].Screen;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// The objectives whose hints are shown while the beat is tracked, in the checklist's order: the first open step
