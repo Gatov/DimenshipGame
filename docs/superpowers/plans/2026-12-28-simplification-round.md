@@ -173,7 +173,7 @@ These two edit `DemoOverlay`, so they wait until `claude/demo-beat-9-c1289e` is 
 | [x] | 15 | **Stage and motion** (Shell) | 3,742 | M | Mostly small and sound; `CleanerErrand` and `CovertActors` need each other |
 | [x] | 17 | **Launch and Robotics models** | 2,643 | M | `LaunchComposer` and `SimulationComposer` share a contract and some text; B6: `WaitingForRefit` belongs in `BotPlace` |
 | [x] | 18 | **Programs, inspector and words** (models) | 3,829 | M | `ProgramBlocks.Slots` and `.With` branch over the same steps; `StandingWords.Category` repeats `ExecutorCondition`'s |
-| [ ] | 20 | **Theme and small controls** (Godot) | 2,407 | G | `Tile` and `Panel` are one body; unused: `VerticalDivider`, and three words in `Labels` |
+| [x] | 20 | **Theme and small controls** (Godot) | 2,407 | G | `Tile` and `Panel` are one body; unused: `VerticalDivider`, and three words in `Labels` |
 | [ ] | 21 | **Programs and Robotics screens** (Godot) | 3,870 | G | The rename field is written in `FacilityEditor` and in `BotCardView` |
 | [ ] | 23 | **The mission scene** (Godot) | 3,976 | G | B7: `MissionScene`, 65 fields; the fight's nested `FightLayer` is new |
 

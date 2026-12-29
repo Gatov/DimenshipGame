@@ -179,7 +179,7 @@ Both were read in the code of the starting commit (`8b67ed4`) and not seen in th
 
 - **A Launch Pad at rest calls itself a mission dock.** Its card's line is `MISSION DOCK · UNCONFIGURED`, because `ExecutorCard.Spaced`
   (`ExecutorCard.cs:356`) spells the enum's name, where the inspector says LAUNCH PAD (`CatalogWords.FacilityKind`, whose comment gives this very
-  case as its reason). The other three kinds read the same either way. Fix: `Labels.FacilityKind`, and `Spaced` goes, about 20 lines. Not done: a
+  case as its reason). The other three kinds read the same either way. Fix: `CatalogWords.FacilityKind`, and `Spaced` goes, about 20 lines. Not done: a
   word on the card changes.
 - **A storage that has left the snapshot reads ABSENT over its last contents.** `StorageCard.Refresh` (`StorageCard.cs:114`) returns with the meter, the
   cells and the tooltip as they were, and `ExecutorCard.Refresh` (`ExecutorCard.cs:101`) empties its gauge there and says why, but leaves its other rows. Nothing
@@ -192,15 +192,14 @@ Both were read in the code of the starting commit (`8b67ed4`) and not seen in th
   done: component 26.
 - **Six loops still empty a container by hand** where `ShellTheme.Clear` does it: `demo/BriefingPanel.cs:399`, `demo/ObjectiveChecklist.cs:69` and
   `launch/LaunchHoloscreen.cs:875`, `1040`, `1133` and `1210`. Not done: components 22 and 25.
-- **A dashed outline round a box is worked out in five places**: `NodeCard.Outline` (`NodeCard.cs:416`), `launch/FittingBox.cs:249`, `launch/LaunchHoloscreen.cs:1001`,
-  `missions/MissionFeedView.cs:284` and `ShellTheme.DashedChip` (`ShellTheme.cs:827`). Fix: `ShellTheme.DrawDashedBox`, which takes the size, the inset, the colour and the width.
-  The card's inset would be below nothing, since its outline stands outside it. Not done: `ShellTheme.cs` belongs to component 20, and the callers to 22 and 24. The comment on
-  `DrawDashedPolyline` (`ShellTheme.cs:545`) also still says it has two callers.
-- **A reading at micro size in a colour of its own is put together by hand in five places**: `NodeCard.RowText`, `StatusBar.cs:328`, `launch/FlightPlanStage.cs:571`,
-  `launch/TripBar.cs:179` and `panels/PadControls.cs:220`. Fix: a factory beside `ShellTheme.Text`. Not done: component 20.
-- **`ShellTheme.Tint` is not used where it would be asked most.** Each call makes a `StringName` of `font_color` for every question it puts to the label, two or three of them, so
-  a card's headline keeps its last colour in a field instead (`NodeCard.cs:82`, `525`) and `IconRow.Tint` does the same. Fix: `ShellTheme` keeps the name
-  once, and both use `Tint`. About eight lines fewer. Not done: component 20, and with `Tint` as it is each refresh of each card would allocate more.
+- **A dashed outline round a box is still worked out by hand in four places**: `widgets/FittingBox.cs:249` and `339`, `launch/LaunchHoloscreen.cs:1001` and
+  `missions/MissionFeedView.cs:284`. `ShellTheme.DrawDashedBox` is there since component 20, which gave it the card's outline (an inset below zero) and the dashed chip's. The same numbers come
+  out of it for the other four, compared mark by mark. Not done: components 22 and 24.
+- **A reading in a colour and a size of its own is put together by hand in ten places**: `ShellTheme.Value`, then the two overrides. At micro size `NodeCard.RowText`, `StatusBar.cs:328`,
+  `launch/FlightPlanStage.cs:571`, `launch/TripBar.cs:179`, `launch/LaunchHoloscreen.cs:608` and `panels/PadControls.cs:220`; at others `LaunchHoloscreen.cs:576` and `581`, `demo/BriefingPanel.cs:137` and
+  `panels/inspector/ComputingSection.cs:286`. Fix: `ShellTheme.Reading(Color colour, int size)`, two lines fewer at each. Not done with component 20: nothing in its files would call it. With component 22, which has five of them, and which then
+  adds it to `ShellTheme`.
+- *Done with component 20:* `ShellTheme.Tint` made a `StringName` for each question it put to the label. It keeps the name, and a card's headline and `IconRow` no longer keep their last colour beside it.
 - **Two members of the graph's shell types are used by tests alone**: `GraphGeometry.CellRect` (`GraphGeometry.cs:30`) and `GraphGrid.ContentSize`
   (`GraphGrid.cs:52`). `BaseGraphFocus.Build` measures its own cards, because the grid's size leaves out one drawn in the unplaced strip. Fix: drop them with their tests, or leave
   them. Not done: component 4's files, and tests would go.
@@ -248,8 +247,8 @@ RUNNING ×30 over a fault. The other two were not looked for.
 - **A panel says its id and its title, and `ShellRoot.RegisterPanels` says both again.** The seven agree today and nothing checks it: the rail and the pickers show one and the zone's heading the other. Fix: the panel's title from its descriptor. Not
   done: the panels belong to components 5, 21, 24 and 26.
 - **`dimenship/scripts/ui/panels/OverviewFocus.cs.uid` has no script beside it**, and nothing refers to it. Fix: drop it. Not done: component 26.
-- **Two notes say what is not so.** The root `CLAUDE.md` has `ImplicitUsings` on in every project, and `Dimenship.csproj` does not set it; `ui/CLAUDE.md:31` names `Labels.Issue`, which is gone. Not done:
-  neither speaks of what this pass changed.
+- **A note says what is not so.** The root `CLAUDE.md` has `ImplicitUsings` on in every project, and `Dimenship.csproj` does not set it. Not done: it does not speak of what this pass changed. (`ui/CLAUDE.md` named
+  `Labels.Issue`, which is gone; so is the name, with component 20.)
 
 ### Inside them, and left
 
@@ -620,8 +619,7 @@ Each says what is no longer so, and none was touched, since the code beside it i
 
 ### Outside these files
 
-- **What colour a tone has is two tables held "one for one" by a comment**: `InspectorModel.ColourOf` (`Inspector/InspectorModel.cs:115`) to a row's colour, and `Conditions.Colour(Tone)` (`dimenship/scripts/ui/Conditions.cs:21`) to the palette's. Fix: `ColourOf` made public, and
-  the view's colour of a tone is its colour of that row colour. Not done: `Conditions` is component 20's, and no signature changed here sends it there.
+- *Done with component 20:* what colour a tone has was two tables held "one for one" by a comment. `InspectorModel.ColourOf` is public, and `Conditions.Colour(Tone)` is its colour of that row colour.
 - **`CategoryOf(ExecutorStatus.AllQueuedTasksBlocked, reason)` is written three times** (`StandingWords.cs:52`, `Presentation/ExecutorCondition.cs:189`, `Presentation/Tone.cs:45`), each to ask what a reason alone means. Fix: an overload of `UtilizationWindow.CategoryOf` that takes the
   reason. As many lines, and one question with one name. Not done: two of the three are component 14's.
 - **The three stages all have a property and no stage has one** (`Core/Programs/TargetStages.cs`), so `ProgramCheck.Stage` and `ProgramEditor.Answers` take it out arm by arm. Fix: `TargetStage(string Property)`. Not done: it saves about four lines here for a change of three
@@ -634,6 +632,39 @@ Each says what is no longer so, and none was touched, since the code beside it i
 - **`ComputingReport.SimulationOpen` is always `Simulating.Running`.** Not done: a property in its place is as long.
 - **The inspector names five icons that `StageIcons` names too** (`Inspector/InspectorModel.cs:31` to `34`, `InspectorModel.Slot.cs:17`). They are a row's icons and not a stage's, and one list for both would tie the two.
 - **`ProgramScreen.Edit` and `Clone` both copy a program, hand it to the bots and open the copy.** One helper for the two is longer than what they share.
+
+## 20. Theme and small controls
+
+### Faults, which a pass may not mend
+
+Both were read in the code of the starting commit (`a0ff4ca`) and not seen in the running game.
+
+- **A focused button, and a toggle that is pressed in, draw their words in Godot's own near-white and not in the palette's colours.** `ShellTheme.Build` (`ShellTheme.cs:220`) gives `Button` a colour at rest, hovered and
+  disabled, and none for `font_focus_color`, `font_pressed_color` and `font_hover_pressed_color`, nor an icon's when focused or hovered while pressed; `ApplyGlass`, `ApplyGlassEntry` and `ApplyProjected` add none. Only `CommandText` does, and
+  its comment says why. So the command that has the focus on the start screen is a little whiter than the ones under it, and a chosen mission type on the launch screen is whiter than `TextTitle`. Fix: the five in `Build`.
+  Not done: what is drawn would change. What Godot falls back on is from memory and was not looked up.
+- **The start screen's sky would stop listening to the settings once it left the tree and came back.** `SpaceBackdrop` joins `Settings.Changed` in `_Ready`, which runs once, and lets go of it in `_ExitTree`; `FrostPane._EnterTree` says why it does not do
+  so. Nothing takes the sky out of the tree today. Fix: join in `_EnterTree`. Not done: nothing shows it, and the material is made in `_Ready`, after it.
+
+### Outside these files
+
+- **The frost is hung behind a surface by hand in five places.** `demo/DemoOverlay.cs:205`, `intro/CampaignIntro.cs:178` and `launch/LaunchHoloscreen.cs:229` hold the same eleven lines for a whole window, `PanelBase.cs:38` and `demo/ObjectiveTracker.cs:30`
+  the same four for a panel. Fix: two factories on `FrostPane`, one that hangs it behind a panel and one behind a window's scrim, which also takes the comment that three of them repeat. About 30 lines fewer. Not done: components 22 and 25, or X4,
+  whose screens three of the five are.
+- **`LaserArt` writes `ProjectionGlow.Tint` out twice** (`glass/LaserArt.cs:383` and `478`): through the material's tint, or with no shader as the modulate. Fix: both ask `ProjectionGlow.Tint`, and `RasterAlpha` and `LaserArt.Tint` become one. About 20 lines fewer. Not done:
+  component 25.
+- **Fourteen labels are given a colour of their own in the line after `ShellTheme.Text`**, the readings above not counted. Fix: an overload that takes the colour. Not done: a line saved at each, and four of them here would not pay for it.
+
+### Inside them, and left
+
+- **`ShellTheme` is 917 lines in one file**, two in five of them comments: the theme itself, the looks a button wears, and the box vocabulary with its marks and small labels. Fix: a file each. Not done: no line fewer, two scripts for which Godot has to write a `.uid`, and
+  a file whose every part is found by its name.
+- **A pad's card works a trip's cargo out twice** (`Labels.CardLine`, `Labels.cs:131`): once to learn whether the crew works a field, and again in `ShortPhase`. Fix: the line put together from the one reading. Not done: the words `phase · landed` would then
+  be written in two places, and nobody has measured the work.
+- **The start screen's sky makes the names of its shader's parameters anew on every frame** (`SpaceBackdrop.Drive`, three or four of them). Fix: keep the names, as `ProjectionGlow` does for its one. Not done: four lines more, on a screen that does nothing
+  else.
+- **Style boxes are made anew at each call, and stay so.** `ProgramButton`, `BlockView`, `ApplyGlassEntry`, `CardMarked` and `LaunchHoloscreen.cs:918` each change the box they are given, so one box for all would change every control that wears it. The
+  callers make theirs once or when a state changes, and `NodeCard` and `MissionFeedView` keep them.
 
 ## The moves X1 to X3
 

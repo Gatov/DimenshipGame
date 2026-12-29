@@ -111,8 +111,8 @@ public sealed partial class InspectorModel(ContentCatalog catalog, Scenario scen
 
     private static StageIcon ItemIcon(ItemId item) => new("item", item.Value);
 
-    /// <summary>The row colour a <see cref="Tone"/> reads in, one for one with <c>Conditions.Colour(Tone)</c>.</summary>
-    private static RowColour ColourOf(Tone tone) => tone switch
+    /// <summary>The row colour a <see cref="Tone"/> reads in. <c>Conditions.Colour(Tone)</c> asks it too, for what is no row.</summary>
+    public static RowColour ColourOf(Tone tone) => tone switch
     {
         Tone.Good => RowColour.Good,
         Tone.Attention => RowColour.Warn,

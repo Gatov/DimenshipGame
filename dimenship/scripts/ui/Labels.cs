@@ -1,7 +1,5 @@
-using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Core.Content;
-using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
@@ -52,18 +50,14 @@ public static class Labels
     public static string Plural(ItemId id) =>
         Words.Plural(id);
 
-    /// <inheritdoc cref="CatalogWords.Quantity"/>
-    public static string Quantity(ItemId item, long milliUnits) =>
-        Words.Quantity(item, milliUnits);
-
     /// <summary>How much of an amount is made: <c>16/20</c>, <c>250/1,000 kg</c> (<see cref="ItemQuantity.OutOf"/>).</summary>
     public static string OutOf(ItemId item, long made, long asked) => Words.OutOf(item, made, asked);
 
     /// <summary>
-    /// <see cref="Quantity"/> without the fraction once there is a whole unit to read
+    /// <see cref="CatalogWords.Quantity"/> without the fraction once there is a whole unit to read
     /// (<see cref="ItemQuantity.Short"/>), for a card or a feed where thousands of kilograms are not
     /// made clearer by the grams. Below one whole unit the fraction is kept, so a real quantity is
-    /// never written as <c>0 kg</c>. The same fallback as <see cref="Quantity"/> for an unknown id.
+    /// never written as <c>0 kg</c>. The same fallback as there for an unknown id.
     /// </summary>
     public static string ShortQuantity(ItemId item, long milliUnits) =>
         ShellContent.Catalog.Item(item) is { } definition
@@ -74,22 +68,14 @@ public static class Labels
     /// The unit word a quantity box wears beside its number: <c>kg</c> for a weighed item and nothing
     /// for a counted one, whose box is a plain count. A box takes whole units, so the suffix is what
     /// tells the player that <c>5</c> is five kilograms of ore and five bots alike without a word of
-    /// its own. An item the catalog lacks gets none, the same guard as <see cref="Quantity"/>.
+    /// its own. An item the catalog lacks gets none, the same guard as <see cref="CatalogWords.Quantity"/>.
     /// </summary>
     public static string UnitSuffix(ItemId item) =>
         ShellContent.Catalog.Item(item) is { Unit: ItemUnit.Kilogram } ? "kg" : string.Empty;
 
-    /// <inheritdoc cref="CatalogWords.Pieces"/>
-    public static string Pieces(long milliUnits, ItemId id) =>
-        Words.Pieces(milliUnits, id);
-
     /// <inheritdoc cref="CatalogWords.Amount"/>
     public static string Amount(ItemId id, long milliUnits) =>
         Words.Amount(id, milliUnits);
-
-    /// <inheritdoc cref="CatalogWords.FacilityKind"/>
-    public static string FacilityKind(FacilityType type) =>
-        CatalogWords.FacilityKind(type);
 
     /// <summary>
     /// A command the kernel refused, in its own sentence. One copy, shared by every control that sends a
@@ -192,11 +178,4 @@ public static class Labels
         && schematic is { RequiredFacilityType: FacilityType.MatterReactor, Inputs.Count: > 0 }
             ? $"FROM {string.Join(" AND ", schematic.Inputs.Select(i => Item(i.Item)))}"
             : Makes(id);
-
-    /// <summary>
-    /// A share of a room's time in the player's words (the room inspector's TIME, and the spec's
-    /// <c>WORKING 42%   WAITING FOR DELIVERY 58%</c>), worded by <see cref="WaitText.Time"/> beside the wait
-    /// line's words, so the two cannot name one wait two ways.
-    /// </summary>
-    public static string Time(UtilizationCategory category) => WaitText.Time(category);
 }

@@ -27,7 +27,8 @@ public sealed partial class SpaceBackdrop : ColorRect
 {
     private const string ShaderPath = "res://assets/space_backdrop.gdshader";
 
-    private ShaderMaterial? _material;
+    // Set in _Ready. Without the shader it is never set and never asked for: processing is off and no setting is listened to.
+    private ShaderMaterial _material = null!;
     private long _elapsedMs;
     private bool _still;
 
@@ -42,14 +43,13 @@ public sealed partial class SpaceBackdrop : ColorRect
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
-        if (!ResourceLoader.Exists(ShaderPath))
+        if (ShellBackdrop.Load<Shader>(ShaderPath, "the start screen falls back to a flat floor") is not { } shader)
         {
-            GD.PushWarning($"{ShaderPath} not found; the start screen falls back to a flat floor.");
             SetProcess(false);
             return;
         }
 
-        _material = new ShaderMaterial { Shader = GD.Load<Shader>(ShaderPath) };
+        _material = new ShaderMaterial { Shader = shader };
         _material.SetShaderParameter("floor_colour", ShellPalette.BgBase);
         _material.SetShaderParameter("scrim", ShellPalette.BgScrim);
         _material.SetShaderParameter("star_colour", ShellPalette.BackdropStar);
@@ -63,7 +63,6 @@ public sealed partial class SpaceBackdrop : ColorRect
         Material = _material;
         Settings.Changed += OnSettingsChanged;
         OnSettingsChanged(Settings.Current);
-        Drive();
     }
 
     public override void _ExitTree() => Settings.Changed -= OnSettingsChanged;
@@ -81,24 +80,20 @@ public sealed partial class SpaceBackdrop : ColorRect
 
     private void OnSettingsChanged(SettingsState state)
     {
-        _material?.SetShaderParameter(
+        _material.SetShaderParameter(
             "nebula_shown", state.Graphics.Backdrop && ShellBackdrop.Texture is not null ? 1f : 0f);
 
         _still = state.Graphics.ReduceMotion;
         if (_still)
         {
             _elapsedMs = 0;
-            Drive();
         }
+
+        Drive();
     }
 
     private void Drive()
     {
-        if (_material is null)
-        {
-            return;
-        }
-
         var (x, y) = BackdropMotion.Drift(_elapsedMs);
         _material.SetShaderParameter("drift", new Vector2(x / 1000f, y / 1000f));
         _material.SetShaderParameter("elapsed", _elapsedMs / 1000f);

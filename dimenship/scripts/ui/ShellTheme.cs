@@ -50,6 +50,9 @@ public static class ShellTheme
     /// </summary>
     private const float MinDashStep = 0.01f;
 
+    // Made once: a string handed to Godot is a new name on every call, and Tint is asked on every snapshot.
+    private static readonly StringName FontColour = "font_color";
+
     /// <summary>
     /// The type variation for a <see cref="Label"/> that shows a reading: a quantity, a
     /// percentage, a clock, a count. Set as <c>ThemeTypeVariation</c>. A site marks the role and
@@ -161,9 +164,9 @@ public static class ShellTheme
     /// </summary>
     public static void Tint(Label label, Color colour)
     {
-        if (!label.HasThemeColorOverride("font_color") || label.GetThemeColor("font_color") != colour)
+        if (!label.HasThemeColorOverride(FontColour) || label.GetThemeColor(FontColour) != colour)
         {
-            label.AddThemeColorOverride("font_color", colour);
+            label.AddThemeColorOverride(FontColour, colour);
         }
     }
 
@@ -213,7 +216,7 @@ public static class ShellTheme
 
         // Theme uses SetStylebox. AddThemeStyleboxOverride is the Control-level method and does
         // not exist here; SetStyleboxOverride exists on neither.
-        theme.SetStylebox("panel", "PanelContainer", Panel());
+        theme.SetStylebox("panel", "PanelContainer", Tile());
         theme.SetColor("font_color", "Button", ShellPalette.TextPrimary);
         theme.SetColor("font_hover_color", "Button", ShellPalette.TextTitle);
         theme.SetColor("font_disabled_color", "Button", ShellPalette.TextDim);
@@ -286,15 +289,8 @@ public static class ShellTheme
     /// LAUNCH once wore <see cref="ApplyGlass"/>, which left a hairline at 1.2:1 around the panel's own
     /// colour, and a playtester and the owner both hunted for them.
     /// </summary>
-    public static void ApplyPrimary(Button button) => ApplyLook(
-        button,
-        ShellPalette.ActionButtonWidth,
-        normal: Filled(ShellPalette.Accent),
-        hover: Filled(ShellPalette.TextTitle),
-        pressed: Filled(ShellPalette.Projection),
-        focus: ShellPalette.TextTitle,
-        text: ShellPalette.BgBase,
-        lit: ShellPalette.BgBase);
+    public static void ApplyPrimary(Button button) =>
+        ApplyFilled(button, ShellPalette.Accent, hover: ShellPalette.TextTitle, pressed: ShellPalette.Projection);
 
     /// <summary>
     /// The confirming press of something that cannot be got back (CONFIRM EJECT, CONFIRM DELETE), and
@@ -304,15 +300,8 @@ public static class ShellTheme
     /// the arming press on: with the main command's pale hover, CONFIRM DELETE looked like CONFIRM BUILD
     /// at the one moment the colour was for.
     /// </summary>
-    public static void ApplyDestructive(Button button) => ApplyLook(
-        button,
-        ShellPalette.ActionButtonWidth,
-        normal: Filled(ShellPalette.StateFault),
-        hover: Filled(ShellPalette.StateFaultLit),
-        pressed: Filled(ShellPalette.StateFault),
-        focus: ShellPalette.TextTitle,
-        text: ShellPalette.BgBase,
-        lit: ShellPalette.BgBase);
+    public static void ApplyDestructive(Button button) =>
+        ApplyFilled(button, ShellPalette.StateFault, hover: ShellPalette.StateFaultLit, pressed: ShellPalette.StateFault);
 
     /// <summary>
     /// What stands beside a main command: navigation, leaving, cancelling. No fill, and an outline that can
@@ -347,11 +336,23 @@ public static class ShellTheme
     }
 
     /// <summary>
+    /// A command filled edge to edge, its text dark while it can be pressed. Its focus border is <see cref="ShellPalette.TextTitle"/>,
+    /// since the accent every other control is focused with would vanish on an accent fill.
+    /// </summary>
+    private static void ApplyFilled(Button button, Color rest, Color hover, Color pressed) => ApplyLook(
+        button,
+        ShellPalette.ActionButtonWidth,
+        normal: Command(rest, rest),
+        hover: Command(hover, hover),
+        pressed: Command(pressed, pressed),
+        focus: ShellPalette.TextTitle,
+        text: ShellPalette.BgBase,
+        lit: ShellPalette.BgBase);
+
+    /// <summary>
     /// The three looks' one recipe. Every item is set here for all of them, because one live button changes from one
-    /// look to another (<see cref="ConfirmRow"/>), and an override one look left behind would mix them. A filled
-    /// look's focus border is <see cref="ShellPalette.TextTitle"/>, since the accent every other control is
-    /// focused with would vanish on an accent fill. A disabled command has no fill in any look, or a BUILD the
-    /// kernel refuses would look like one waiting to be pressed.
+    /// look to another (<see cref="ConfirmRow"/>), and an override one look left behind would mix them. A disabled
+    /// command has no fill in any look, or a BUILD the kernel refuses would look like one waiting to be pressed.
     /// </summary>
     private static void ApplyLook(
         Button button,
@@ -383,14 +384,8 @@ public static class ShellTheme
         button.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
     }
 
-    private static StyleBoxFlat Filled(Color fill) => Command(fill, fill);
-
-    private static StyleBoxFlat Command(Color fill, Color border)
-    {
-        var box = Surface(fill, ShellPalette.RadiusMd, border);
-        box.SetContentMarginAll(ShellPalette.SpaceSm);
-        return box;
-    }
+    private static StyleBoxFlat Command(Color fill, Color border) =>
+        Inset(Surface(fill, ShellPalette.RadiusMd, border), ShellPalette.SpaceSm);
 
     /// <summary>
     /// A command's text in each state. The focus colour is set with the rest, because Godot draws a focused
@@ -422,7 +417,10 @@ public static class ShellTheme
     }
 
     /// <summary>
-    /// A flat fill with a 1px hairline border and the given corner radius.
+    /// The one recipe every bordered box here is built from: a flat fill, a corner radius and a 1px border, which is the
+    /// <see cref="ShellPalette.Border"/> hairline unless <paramref name="border"/> says otherwise.
+    /// <paramref name="borderWidth"/> exists so <see cref="Card"/> can ask for none at all without a
+    /// second recipe to keep in step with this one.
     /// <para>
     /// The radius is a parameter rather than a constant because this one recipe serves both pane
     /// chrome and progress-bar fills. A bar under 6px tall must pass zero: <see
@@ -430,52 +428,62 @@ public static class ShellTheme
     /// and a bar at 3% fill becomes a lozenge that never reaches zero width.
     /// </para>
     /// </summary>
-    public static StyleBoxFlat Surface(Color fill, int radius) =>
-        Surface(fill, radius, ShellPalette.Border);
-
-    /// <summary>The top-level frosted container: a pane's own chrome, drawn beneath its frost.</summary>
-    public static StyleBoxFlat Pane()
+    private static StyleBoxFlat Surface(Color fill, int radius, Color? border = null, int borderWidth = 1)
     {
-        var box = Surface(ShellPalette.BgPanel, ShellPalette.RadiusLg);
-        box.SetContentMarginAll(ShellPalette.Space2Xl);
+        var box = new StyleBoxFlat { BgColor = fill, BorderColor = border ?? ShellPalette.Border };
+        box.SetBorderWidthAll(borderWidth);
+        box.SetCornerRadiusAll(radius);
         return box;
     }
+
+    /// <summary>
+    /// Gives a box one content margin all round and hands it back. A box that asks for none keeps Godot's own, which is the
+    /// width of its border and not zero: a meter's trough and fill are left so.
+    /// </summary>
+    private static T Inset<T>(T box, int all)
+        where T : StyleBox
+    {
+        box.SetContentMarginAll(all);
+        return box;
+    }
+
+    /// <summary>The same with one margin at the sides and another above and below.</summary>
+    private static T Inset<T>(T box, int across, int down)
+        where T : StyleBox
+    {
+        box.ContentMarginLeft = across;
+        box.ContentMarginRight = across;
+        box.ContentMarginTop = down;
+        box.ContentMarginBottom = down;
+        return box;
+    }
+
+    /// <summary>The top-level frosted container: a pane's own chrome, drawn beneath its frost.</summary>
+    public static StyleBoxFlat Pane() =>
+        Inset(Surface(ShellPalette.BgPanel, ShellPalette.RadiusLg), ShellPalette.Space2Xl);
 
     /// <summary>
     /// A bordered sub-container that is not itself frosted: the legend, a dock box, a grouped
     /// section inside a pane. It does not frost, because a second frosted layer samples the same
     /// backdrop and produces no visible depth — only cost.
     /// </summary>
-    public static StyleBoxFlat Box()
-    {
-        var box = Surface(ShellPalette.BgPanel, ShellPalette.RadiusLg);
-        box.SetContentMarginAll(ShellPalette.SpaceLg);
-        return box;
-    }
+    public static StyleBoxFlat Box() =>
+        Inset(Surface(ShellPalette.BgPanel, ShellPalette.RadiusLg), ShellPalette.SpaceLg);
 
     /// <summary>
     /// A <see cref="Box"/> for one line of micro text and nothing else, a replay's sentence under its lanes: no inset
     /// above or below, because every unit of its height is taken from the picture over it.
     /// </summary>
-    public static StyleBoxFlat LineBox()
-    {
-        var box = Surface(ShellPalette.BgPanel, ShellPalette.RadiusSm);
-        box.SetContentMarginAll(0);
-        box.ContentMarginLeft = ShellPalette.SpaceMd;
-        box.ContentMarginRight = ShellPalette.SpaceMd;
-        return box;
-    }
+    public static StyleBoxFlat LineBox() =>
+        Inset(Surface(ShellPalette.BgPanel, ShellPalette.RadiusSm), across: ShellPalette.SpaceMd, down: 0);
 
     /// <summary>
     /// A <see cref="Box"/> with the tighter inset a row of many small readouts needs: the resource
-    /// strip's thirteen tiles spent a quarter of their width on <see cref="Box"/>'s padding.
+    /// strip's thirteen tiles spent a quarter of their width on <see cref="Box"/>'s padding. It is also the theme's own
+    /// panel, what a <see cref="PanelContainer"/> that is given no box stands in.
     /// </summary>
-    public static StyleBoxFlat Tile()
-    {
-        var box = Surface(ShellPalette.BgPanel, ShellPalette.RadiusLg);
-        box.SetContentMarginAll(ShellPalette.SpaceMd);
-        return box;
-    }
+    public static StyleBoxFlat Tile() =>
+        Inset(Surface(ShellPalette.BgPanel, ShellPalette.RadiusLg), ShellPalette.SpaceMd);
 
     /// <summary>
     /// A graph node's chrome. Selection is a border colour change and nothing else: growth would
@@ -490,16 +498,13 @@ public static class ShellTheme
     /// selection compiling and behaving as it did.
     /// </para>
     /// </summary>
-    public static StyleBoxFlat Card(bool selected, bool built = true)
-    {
-        var box = Surface(
+    public static StyleBoxFlat Card(bool selected, bool built = true) => Inset(
+        Surface(
             built ? ShellPalette.BgCard : ShellPalette.BgSlot,
             ShellPalette.RadiusLg,
             selected ? ShellPalette.Accent : ShellPalette.BorderCard,
-            built ? 1 : 0);
-        box.SetContentMarginAll(ShellPalette.SpaceMd);
-        return box;
-    }
+            built ? 1 : 0),
+        ShellPalette.SpaceMd);
 
     /// <summary>
     /// A card marked as the one chosen in a list while another may be hovered: the projection colour,
@@ -509,9 +514,8 @@ public static class ShellTheme
     /// </summary>
     public static StyleBoxFlat CardMarked()
     {
-        var box = Surface(ShellPalette.BgCard, ShellPalette.RadiusLg, ShellPalette.Projection);
+        var box = Inset(Surface(ShellPalette.BgCard, ShellPalette.RadiusLg, ShellPalette.Projection), ShellPalette.SpaceMd);
         box.BorderWidthLeft = MarkedEdgeWidth;
-        box.SetContentMarginAll(ShellPalette.SpaceMd);
         return box;
     }
 
@@ -527,23 +531,17 @@ public static class ShellTheme
     /// plate only keeps the slot's place, so that nothing moves when its space is prepared. Selected,
     /// the hairline turns <see cref="ShellPalette.Accent"/>, as every card's border does.
     /// </summary>
-    public static StyleBoxFlat BareSlot(bool selected)
-    {
-        var box = Surface(
-            ShellPalette.BgSlot,
-            ShellPalette.RadiusLg,
-            selected ? ShellPalette.Accent : ShellPalette.Border);
-        box.SetContentMarginAll(ShellPalette.SpaceMd);
-        return box;
-    }
+    public static StyleBoxFlat BareSlot(bool selected) => Inset(
+        Surface(ShellPalette.BgSlot, ShellPalette.RadiusLg, selected ? ShellPalette.Accent : ShellPalette.Border),
+        ShellPalette.SpaceMd);
 
     /// <summary>
     /// A dashed stroke along a polyline, in <see cref="ShellPalette.DashLength"/> marks separated by
     /// <see cref="ShellPalette.DashGap"/> spaces. The one drawing primitive the shell needed and did
     /// not have, and it lives here beside the <see cref="Grabber"/> texture for the same reason: a
     /// mark drawn at a call site is a length and a colour outside the palette the first time either
-    /// moves. Its two callers are an unbuilt card's outline (<c>NodeCard</c>) and an unbuilt route
-    /// (<c>GraphCanvas</c>), so a slot and the line into it say the same thing about one condition.
+    /// moves. An unbuilt card's outline (<c>NodeCard</c>) and an unbuilt route (<c>GraphCanvas</c>) are
+    /// both drawn with it, so a slot and the line into it say the same thing about one condition.
     /// <para>
     /// Godot's own <c>CanvasItem.DrawDashedLine</c> is deliberately not used, and it is worth saying
     /// why so nobody swaps it back in. It takes a single <c>dash</c> length and documents the gap as
@@ -554,8 +552,8 @@ public static class ShellTheme
     /// </para>
     /// <para>
     /// The phase is therefore measured along the whole path's arc length rather than reset per
-    /// segment: a mark that reaches a corner carries on around it, which is what makes a rectangle a
-    /// closed five-point polyline here instead of four separate strokes.
+    /// segment: a mark that reaches a corner carries on around it, which is what makes a rectangle
+    /// (<see cref="DrawDashedBox"/>) a closed five-point polyline here instead of four separate strokes.
     /// </para>
     /// </summary>
     public static void DrawDashedPolyline(
@@ -606,8 +604,19 @@ public static class ShellTheme
     }
 
     /// <summary>
-    /// A rule block's row in the programming view, and the keyword cap inside it. A <see
-    /// cref="Row"/> is the wrong recipe: a block is not a label-and-value pair, it carries its
+    /// The dashed outline of a box of <paramref name="size"/>, <paramref name="inset"/> in from its edge: half a line at
+    /// least where the edge would clip it, and below zero where the outline stands outside the box.
+    /// </summary>
+    public static void DrawDashedBox(CanvasItem node, Vector2 size, float inset, Color color, float width)
+    {
+        var near = new Vector2(inset, inset);
+        var far = size - near;
+        DrawDashedPolyline(
+            node, new[] { near, new Vector2(far.X, near.Y), far, new Vector2(near.X, far.Y), near }, color, width);
+    }
+
+    /// <summary>
+    /// A rule block's row in the programming view, and the keyword cap inside it. It carries its
     /// category in its fill, and it is short enough that a <see cref="Box"/>'s inset would leave no
     /// room for the slots.
     /// <para>
@@ -615,33 +624,17 @@ public static class ShellTheme
     /// that grew when selected would shift its own hit area and reflow every row beneath it.
     /// </para>
     /// </summary>
-    public static StyleBoxFlat Block(Color fill, bool highlighted)
-    {
-        var box = Surface(
-            fill,
-            ShellPalette.RadiusMd,
-            highlighted ? ShellPalette.Accent : ShellPalette.Border);
-
-        box.ContentMarginLeft = ShellPalette.SpaceMd;
-        box.ContentMarginRight = ShellPalette.SpaceMd;
-        box.ContentMarginTop = ShellPalette.SpaceXs;
-        box.ContentMarginBottom = ShellPalette.SpaceXs;
-        return box;
-    }
+    public static StyleBoxFlat Block(Color fill, bool highlighted) => Inset(
+        Surface(fill, ShellPalette.RadiusMd, highlighted ? ShellPalette.Accent : ShellPalette.Border),
+        across: ShellPalette.SpaceMd,
+        down: ShellPalette.SpaceXs);
 
     /// <summary>A small pill: identifier badges, speed multipliers, alert counts. No border.</summary>
     public static StyleBoxFlat Chip(bool active)
     {
-        var box = new StyleBoxFlat
-        {
-            BgColor = active ? ShellPalette.Accent : ShellPalette.Border,
-            ContentMarginLeft = ShellPalette.SpaceSm,
-            ContentMarginRight = ShellPalette.SpaceSm,
-            ContentMarginTop = ShellPalette.SpaceXs,
-            ContentMarginBottom = ShellPalette.SpaceXs,
-        };
+        var box = new StyleBoxFlat { BgColor = active ? ShellPalette.Accent : ShellPalette.Border };
         box.SetCornerRadiusAll(ShellPalette.RadiusMd);
-        return box;
+        return Inset(box, across: ShellPalette.SpaceSm, down: ShellPalette.SpaceXs);
     }
 
     /// <summary>
@@ -650,32 +643,23 @@ public static class ShellTheme
     /// one would put line art behind its text. The accent border ties it to the box it opened from,
     /// which is selected in the same colour.
     /// </summary>
-    public static StyleBoxFlat Popover()
-    {
-        var box = Surface(ShellPalette.BgPanel, ShellPalette.RadiusLg, ShellPalette.Accent);
-        box.SetContentMarginAll(ShellPalette.SpaceMd);
-        return box;
-    }
+    public static StyleBoxFlat Popover() =>
+        Inset(Surface(ShellPalette.BgPanel, ShellPalette.RadiusLg, ShellPalette.Accent), ShellPalette.SpaceMd);
 
     /// <summary>
-    /// The demo director's glass: the briefing panel, and with <paramref name="compact"/> the
-    /// objective tracker in the corner. A <see cref="Pane"/> in every respect but its border, which
-    /// is <see cref="ShellPalette.ProjectionGuide"/> instead of the hairline
+    /// The demo director's glass over the working shell: the objective tracker. A <see cref="Box"/> in
+    /// every respect but its border, which is <see cref="ShellPalette.ProjectionGuide"/> instead of the hairline
     /// <see cref="ShellPalette.Border"/>. The publisher demo spec (section 3) draws the briefing in
     /// the projection colours a bot's frame is drawn in; with the pane's own hairline it
     /// would read as one more docked panel that happened to open, and a directive the player is
     /// meant to stop and read has to look like it came from somewhere else.
     /// <para>
-    /// Compact takes <see cref="Box"/>'s inset rather than the pane's, because the tracker sits over
+    /// It takes <see cref="Box"/>'s inset rather than a <see cref="Pane"/>'s, because the tracker sits over
     /// the working shell for the whole of a beat and every pixel of padding is shell it hides.
     /// </para>
     /// </summary>
-    public static StyleBoxFlat Briefing(bool compact = false)
-    {
-        var box = Surface(ShellPalette.BgPanel, ShellPalette.RadiusLg, ShellPalette.ProjectionGuide);
-        box.SetContentMarginAll(compact ? ShellPalette.SpaceLg : ShellPalette.Space2Xl);
-        return box;
-    }
+    public static StyleBoxFlat Briefing() =>
+        Inset(Surface(ShellPalette.BgPanel, ShellPalette.RadiusLg, ShellPalette.ProjectionGuide), ShellPalette.SpaceLg);
 
     /// <summary>
     /// A strip laid over a mission scene so a reading on it can be read (the Missions panel's header,
@@ -683,14 +667,8 @@ public static class ShellTheme
     /// least inset a micro line needs. Just dark enough and no larger, because the spec keeps 80% of
     /// a featured scene unobscured and every pixel of padding is picture hidden.
     /// </summary>
-    public static StyleBoxFlat Scrim()
-    {
-        var box = new StyleBoxFlat { BgColor = ShellPalette.BgGlassDeep };
-        box.SetContentMarginAll(ShellPalette.SpaceXs);
-        box.ContentMarginLeft = ShellPalette.SpaceSm;
-        box.ContentMarginRight = ShellPalette.SpaceSm;
-        return box;
-    }
+    public static StyleBoxFlat Scrim() => Inset(
+        new StyleBoxFlat { BgColor = ShellPalette.BgGlassDeep }, across: ShellPalette.SpaceSm, down: ShellPalette.SpaceXs);
 
     /// <summary>
     /// A container on a <see cref="Scrim"/> that lets clicks through to what it lies over: the strip a
@@ -708,24 +686,15 @@ public static class ShellTheme
     /// hairline only, so the still inside fills the square and the frame does not crop it a second
     /// time. Selection is not shown here: what a card stands for is shown in the main space.
     /// </summary>
-    public static StyleBoxFlat MonitorCard()
-    {
-        var box = Surface(ShellPalette.BgSlot, ShellPalette.RadiusLg, ShellPalette.BorderCard);
-        box.SetContentMarginAll(1);
-        return box;
-    }
+    public static StyleBoxFlat MonitorCard() =>
+        Inset(Surface(ShellPalette.BgSlot, ShellPalette.RadiusLg, ShellPalette.BorderCard), 1);
 
     /// <summary>
     /// The projector glass's own box (<see cref="ProjectorGlass"/>): no fill and no border, only the
     /// pane's inset. The glass is drawn by the panel itself, beneath its children, because a
     /// stylebox has no gradient, no lit rim and nothing outside its rect, where the emitter sits.
     /// </summary>
-    public static StyleBoxEmpty Projector()
-    {
-        var box = new StyleBoxEmpty();
-        box.SetContentMarginAll(ShellPalette.Space2Xl);
-        return box;
-    }
+    public static StyleBoxEmpty Projector() => Inset(new StyleBoxEmpty(), ShellPalette.Space2Xl);
 
     /// <summary>
     /// A reading set into the projector glass (the launch holoscreen's TRIP readout): no fill, so the
@@ -733,12 +702,8 @@ public static class ShellTheme
     /// colour the glass's own guides are drawn in. A <see cref="Briefing"/> box there would be an
     /// opaque panel laid on the glass, which reads as a second window and not as part of the pane.
     /// </summary>
-    public static StyleBoxFlat GlassWell()
-    {
-        var box = Surface(Colors.Transparent, 0, ShellPalette.ProjectionGuide);
-        box.SetContentMarginAll(ShellPalette.SpaceLg);
-        return box;
-    }
+    public static StyleBoxFlat GlassWell() =>
+        Inset(Surface(Colors.Transparent, 0, ShellPalette.ProjectionGuide), ShellPalette.SpaceLg);
 
     /// <summary>
     /// A box set into the projector glass (the launch holoscreen's bays, its hangar rows and its
@@ -749,16 +714,13 @@ public static class ShellTheme
     /// black slab. A box that is not <paramref name="open"/> has no fill and gives its border up, so
     /// the dashed outline drawn over it is all there is: glass with nothing in it.
     /// </summary>
-    public static StyleBoxFlat GlassCard(bool selected, bool open = true)
-    {
-        var box = Surface(
+    public static StyleBoxFlat GlassCard(bool selected, bool open = true) => Inset(
+        Surface(
             open ? ShellPalette.GlassFill : Colors.Transparent,
             0,
             selected ? ShellPalette.Projection : ShellPalette.ProjectionLine,
-            open ? 1 : 0);
-        box.SetContentMarginAll(ShellPalette.SpaceMd);
-        return box;
-    }
+            open ? 1 : 0),
+        ShellPalette.SpaceMd);
 
     /// <summary>
     /// A lit mark on the projector glass: a band or a chip filled with the projection colour, its words dark on it
@@ -766,15 +728,10 @@ public static class ShellTheme
     /// for what must not be missed: that a screen is a simulation and a bot a virtual one (trip simulation spec,
     /// Decision 7). <paramref name="chip"/> is a word's size; a band takes a row's margins.
     /// </summary>
-    public static StyleBoxFlat Lit(bool chip)
-    {
-        var box = new StyleBoxFlat { BgColor = ShellPalette.Projection };
-        box.ContentMarginLeft = chip ? ShellPalette.SpaceSm : ShellPalette.SpaceLg;
-        box.ContentMarginRight = box.ContentMarginLeft;
-        box.ContentMarginTop = chip ? 0 : ShellPalette.SpaceXs;
-        box.ContentMarginBottom = box.ContentMarginTop;
-        return box;
-    }
+    public static StyleBoxFlat Lit(bool chip) => Inset(
+        new StyleBoxFlat { BgColor = ShellPalette.Projection },
+        across: chip ? ShellPalette.SpaceSm : ShellPalette.SpaceLg,
+        down: chip ? 0 : ShellPalette.SpaceXs);
 
     /// <summary>A word on a <see cref="Lit"/> fill: dark, as a main command's text is on the accent.</summary>
     public static Label LitText(string text, string style)
@@ -807,14 +764,8 @@ public static class ShellTheme
     public static PanelContainer DashedChip(string text)
     {
         var chip = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
-        var box = new StyleBoxEmpty
-        {
-            ContentMarginLeft = ShellPalette.SpaceSm + ShellPalette.SpaceXs,
-            ContentMarginRight = ShellPalette.SpaceSm + ShellPalette.SpaceXs,
-            ContentMarginTop = ShellPalette.SpaceXs,
-            ContentMarginBottom = ShellPalette.SpaceXs,
-        };
-        chip.AddThemeStyleboxOverride("panel", box);
+        chip.AddThemeStyleboxOverride("panel", Inset(
+            new StyleBoxEmpty(), across: ShellPalette.SpaceSm + ShellPalette.SpaceXs, down: ShellPalette.SpaceXs));
 
         var word = Text(text, Micro);
         word.AddThemeColorOverride("font_color", ShellPalette.Projection);
@@ -822,12 +773,7 @@ public static class ShellTheme
         chip.AddChild(word);
 
         // Half a line in from the chip's own edge, so none of the outline is clipped.
-        chip.Draw += () =>
-        {
-            var a = new Vector2(0.5f, 0.5f);
-            var b = chip.Size - a;
-            DrawDashedPolyline(chip, [a, new Vector2(b.X, a.Y), b, new Vector2(a.X, b.Y), a], ShellPalette.Projection, 1f);
-        };
+        chip.Draw += () => DrawDashedBox(chip, chip.Size, inset: 0.5f, ShellPalette.Projection, 1f);
         return chip;
     }
 
@@ -836,12 +782,7 @@ public static class ShellTheme
     /// opaque enough that the craft beneath does not show through its rows, under a full projection
     /// border, square as everything on the glass is. <see cref="Popover"/> is the console's.
     /// </summary>
-    public static StyleBoxFlat GlassPopover()
-    {
-        var box = Surface(ShellPalette.GlassFillLit, 0, ShellPalette.Projection);
-        box.SetContentMarginAll(ShellPalette.SpaceMd);
-        return box;
-    }
+    public static StyleBoxFlat GlassPopover() => Projected(ShellPalette.GlassFillLit, ShellPalette.Projection);
 
     /// <summary>
     /// An entry on the projector glass that is chosen by pressing it (the launch holoscreen's mission
@@ -896,12 +837,8 @@ public static class ShellTheme
         button.Draw += () => ProjectorGlass.DrawBrackets(button, new Rect2(Vector2.Zero, button.Size));
     }
 
-    private static StyleBoxFlat Projected(Color fill, Color border)
-    {
-        var box = Surface(fill, 0, border);
-        box.SetContentMarginAll(ShellPalette.SpaceMd);
-        return box;
-    }
+    private static StyleBoxFlat Projected(Color fill, Color border) =>
+        Inset(Surface(fill, 0, border), ShellPalette.SpaceMd);
 
     /// <summary>
     /// A bar's trough. Squared below 6px for the same reason its fill is: a curve larger than the
@@ -946,14 +883,6 @@ public static class ShellTheme
         MouseFilter = Control.MouseFilterEnum.Ignore,
     };
 
-    /// <summary>A 1px vertical rule, for sections laid out side by side. The same square, marginless rule as <see cref="Divider"/>.</summary>
-    public static Control VerticalDivider() => new ColorRect
-    {
-        Color = ShellPalette.Border,
-        CustomMinimumSize = new Vector2(1, 0),
-        MouseFilter = Control.MouseFilterEnum.Ignore,
-    };
-
     private static StyleBoxFlat SliderTrack(Color fill)
     {
         var box = Surface(fill, ShellPalette.RadiusSm);
@@ -976,26 +905,6 @@ public static class ShellTheme
 
     private static int BarRadius(int height) =>
         height >= MinRoundedBarHeight ? ShellPalette.RadiusSm : 0;
-
-    /// <summary>
-    /// The one recipe every box here is built from. <paramref name="borderWidth"/> defaults to the
-    /// hairline everything wears, and exists so <see cref="Card"/> can ask for none at all without a
-    /// second recipe to keep in step with this one.
-    /// </summary>
-    private static StyleBoxFlat Surface(Color fill, int radius, Color border, int borderWidth = 1)
-    {
-        var box = new StyleBoxFlat { BgColor = fill, BorderColor = border };
-        box.SetBorderWidthAll(borderWidth);
-        box.SetCornerRadiusAll(radius);
-        return box;
-    }
-
-    private static StyleBoxFlat Panel()
-    {
-        var box = Surface(ShellPalette.BgPanel, ShellPalette.RadiusLg);
-        box.SetContentMarginAll(ShellPalette.SpaceMd);
-        return box;
-    }
 
     private static StyleBoxFlat Button(Color fill) => Command(fill, ShellPalette.Border);
 

@@ -32,7 +32,7 @@ public sealed partial class ObjectiveTracker : PanelContainer
             AddChild(new FrostPane(this) { Name = "FrostPane", Material = frost });
         }
 
-        AddThemeStyleboxOverride("panel", ShellTheme.Briefing(compact: true));
+        AddThemeStyleboxOverride("panel", ShellTheme.Briefing());
         CustomMinimumSize = new Vector2(Width, 0);
 
         // Placed by the overlay over a slot under the inspector that holds its height (see

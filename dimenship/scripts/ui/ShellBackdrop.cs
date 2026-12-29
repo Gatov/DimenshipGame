@@ -14,18 +14,12 @@ public static class ShellBackdrop
     private const string TexturePath = "res://assets/shell_background.jpg";
     private const string ShaderPath = "res://assets/frosted_glass.gdshader";
 
-    private static bool _resolved;
-    private static Texture2D? _texture;
-    private static Shader? _shader;
+    private const string Fallback = "the shell falls back to flat fills";
 
-    public static Texture2D? Texture
-    {
-        get
-        {
-            Resolve();
-            return _texture;
-        }
-    }
+    /// <summary>The nebula, loaded once a process, or null on a checkout without it.</summary>
+    public static Texture2D? Texture { get; } = Load<Texture2D>(TexturePath, Fallback);
+
+    private static readonly Shader? Frost = Load<Shader>(ShaderPath, Fallback);
 
     /// <summary>
     /// A fresh material per pane. Uniforms are per-material, and panels are created and freed as
@@ -35,32 +29,23 @@ public static class ShellBackdrop
     /// </summary>
     public static ShaderMaterial? CreateFrostMaterial(Color? tint = null)
     {
-        Resolve();
-        if (_texture is null || _shader is null)
+        if (Texture is null || Frost is null)
         {
             return null;
         }
 
-        var material = new ShaderMaterial { Shader = _shader };
-        material.SetShaderParameter("backdrop", _texture);
+        var material = new ShaderMaterial { Shader = Frost };
+        material.SetShaderParameter("backdrop", Texture);
         material.SetShaderParameter("scrim", ShellPalette.BgScrim);
         material.SetShaderParameter("tint", tint ?? ShellPalette.BgGlass);
         return material;
     }
 
-    private static void Resolve()
-    {
-        if (_resolved)
-        {
-            return;
-        }
-
-        _resolved = true;
-        _texture = Load<Texture2D>(TexturePath);
-        _shader = Load<Shader>(ShaderPath);
-    }
-
-    private static T? Load<T>(string path)
+    /// <summary>
+    /// A resource the shell looks better with and runs without, or null with a warning that says what is drawn instead
+    /// (<paramref name="fallback"/>, the end of its sentence).
+    /// </summary>
+    public static T? Load<T>(string path, string fallback)
         where T : Resource
     {
         // Exists() first: GD.Load on a missing path logs an engine error, and a missing backdrop is
@@ -70,7 +55,7 @@ public static class ShellBackdrop
             return GD.Load<T>(path);
         }
 
-        GD.PushWarning($"{path} not found; the shell falls back to flat fills.");
+        GD.PushWarning($"{path} not found; {fallback}.");
         return null;
     }
 }
