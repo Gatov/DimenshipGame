@@ -157,13 +157,15 @@ Each was seen on the starting commit (`6e38026`), and no file the game ships has
 ### Outside the drawing's files
 
 - **"Is the file there, does it read, is it for this one, is its artwork there" is written three times**: `CraftBayArt.cs:33`, `FrameArtLibrary.cs:53` and
-  `MissionArtLibrary.cs:166`, each with the same end, which names the warnings, pushes them and withholds the art. `CraftBayArt.cs:53` also spells a sentence of
+  `MissionArtLibrary.cs:152`, each with the same end, which names the warnings, pushes them and withholds the art. `CraftBayArt.cs:53` also spells a sentence of
   `FrameArtSerializer.Check`. Fix: one loader for the three. It would want one result record too, an `ArtLoadResult<T>` for `FrameArtLoadResult`,
   `SceneArtLoadResult` and `RigLoadResult`, which are the same record of three types. Not done: the callers are components 21, 22 and 23, and here
   alone the shared result was eight lines fewer for a loader with two type parameters and a delegate.
   Component 21 looked again at `FrameArtLibrary.cs:46` and left it. What the three share is the start (the file is there, it reads, it is checked) and the end (name, push, withhold). The middle differs: a frame's drawing is
   named by `BotArt.Drawing` and not by its sidecar, is looked for even where the sidecar is missing, and is worded by its whole path. No caller names the three result records, only `SceneArtSerializerTests.cs:173` does. With
   one of the three callers in hand a helper only added lines, so it is for whichever of components 22 and 23 comes last.
+  Component 23 found the same in `MissionArtLibrary`: a scene is checked against its site's name and its artwork is only looked for, not read. Its four caches are one there now, and its start is one line. What is left in common is the end, some eight lines
+  three times. For component 22, which is the last.
 - *Done with component 5:* `BaseGraphFocus.Magnification` was `GraphCamera.View.Scale` written again.
 
 ### Inside them, and left
@@ -558,9 +560,10 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 - **The glass is never dropped below its place.** `GlassSlab.Place` and `GlassMotion.Slab` (`GlassMotion.cs:100`) take a `drop`, and all four callers give 0. Fix: it goes from both, about six lines. Not done: `GlassMotionTests.cs:104` asserts that the bottom edge
   starts below its place, which only a drop makes so, and the callers are components 22 and 25.
 - **"How far through its span is this, eased" is written in the covert stage too** (`CovertStage.cs:311`), as `CleanerErrand.Ease` has it. Fix: an overload of `HoverFlight.Ease` for the two. The stage also spells the foot of the wall, 224, which is `DoorLeaf`'s
-  (`CovertStage.cs:472`). Not done: component 23, and a line fewer at most.
+  (`CovertStage.cs:459`). Component 23 looked at both and left them: `CleanerErrand.Ease` and `DoorLeaf.Foot` are private, so each would make a member of `Dimenship.Shell` public to save no line.
 - **While the camera moves, the covert stage poses everybody twice a frame.** `MissionScene` stands the actors again when only the window's corner has moved, and `CovertStage.Show` works the bot, the cleaner and her errand out afresh for the same moment. Read in the code, and nobody
-  has measured it. Fix: `Show` keeps its reading while the moment is the same. Not done: component 23.
+  has measured it. Fix: `Show` keeps its reading while the moment is the same. Component 23 found it true, and of the miners as well, and a live feed poses the bot a third time for its drift (`CovertStage.Idle`). Left: the fix is one more thing to remember and to forget
+  in time, for a cost nobody has measured.
 
 ### Inside them, and left
 
@@ -704,6 +707,29 @@ block, from `BlockView._CanDropData` or `BlockDropStrip._CanDropData`.
   stand in the tree at another moment.
 - **The stage is laid out whole on every snapshot, and a roster row makes its style box anew** (`BotStage.Show`, `robotics/RosterList.cs:171`). Fix: only when the size, the frame or what is picked has changed, and when the row's look has. Not done: nobody has measured either.
 - **A rule's name is typed in a box of its own and not in `Ladder.WireRename`'s** (`FacilityCanvas.BeginRename`). It looks like a third copy and is not: the box is made for the one time and freed, leaving it gives the name where the other two drop it, and the name it had sends nothing.
+
+## 23. The mission scene
+
+### Faults, which a pass may not mend
+
+Both were read in the code of the starting commit (`ef98374`) and then seen where the scene ran against stand-ins for Godot's classes. Neither was seen in the running game.
+
+- **On a live feed too low to read the evidence bot in, the bot is drawn over its own locator.** Under about 60 pixels of height `MissionScene.PlaceCovert` hides the bot and stands the locator in its place. On the same frame `Alive` asks `CovertStage.Idle` for the bot's
+  drift (`CovertStage.cs:155`), and `DrawBot` shows it again. A card, which has no drift, and reduce motion are right. Fix: only `Show` makes the bot visible, and `Idle` does not. Not done: it changes what is drawn.
+- **A corridor whose artwork will not rasterise throws instead of saying so.** `_scene.Bind` finds it out at once where the control has a size already, `FallBack` drops `_art`, and the next line of `MissionScene.Bind` hands the covert stage a scene that is gone (`MissionScene.cs:553`):
+  a `NullReferenceException` where the feed should read SCENE UNAVAILABLE. No shipped file does it. Fix: leave `Bind` when the art is gone, as `Layout` does. Not done: it changes what a broken file does.
+
+### Outside these files
+
+- **What a further lane's bot does is asked for in two ways.** `StagePose.Crew` puts the first bot and the others in one list and makes the list anew on every read, and `StagePose.Lane`, which answers one lane and makes nothing, is private. So `MissionScene.Place` takes the first bot from three members and the others from
+  `FurtherCrew`. Fix: `Lane` is public, answers nothing for a lane the pose has not, and `Place` asks it: four lines fewer. Not done: component 16.
+
+### Inside them, and left
+
+- **A point of the scene is turned into pixels by three sums**: `MissionScene.Stage` (`x * permille / 1000f`), `Marks.OnStage` (`x * (permille / 1000f)`) and `CovertStage.StageIn` (in double). They differ in the last digit of a float, so one for the three would move a mark. Not done: every pixel is behaviour here.
+- **The fight has a cargo bar and a dot of its own beside the field's `Readings` and `Locator`** (`MissionScene.Fight.cs`). They look like copies and are not: another size, another place, and no ring round the dot. Not done: it changes what is drawn.
+- **Posing the evidence bot and the cleaner makes two or three dictionaries and as many arrays on every frame** (`CovertStage.DrawBot`, `DrawCleaner`). Fix: keep them and fill them again. Not done: more to read, for work nobody has measured.
+- **Several fields of `MissionScene` hold what was last shown** (`_rockShown`, `_wornMilliTick`, `_presented` and `_presentedSub`, `_sinceArrival`). Each keeps a paused feed or a moving camera from doing the frame's work over, and each was looked at: none can be worked out from another. The hull's and the drive's went to `Actor.Strength`.
 
 ## The moves X1 to X3
 
