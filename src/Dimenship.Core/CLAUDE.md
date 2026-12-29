@@ -10,7 +10,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 | :--- | :--- |
 | `Content/` | The catalog and scenarios: `ContentCatalog`, `Scenario`, `Archetypes`, the JSON loader (`JsonContentSource`) and its file-system seam (`IContentFileSystem`), and where an item may be stored: `ItemAcceptance`, one question over `BotAcceptance`. `StoryLock` is the one question of whether the story has opened a thing: `ClosedBy` answers the flag a site, a computer's scan, a purpose, a fitting or a program still waits for, or null, so the kernel and a screen cannot each decide it. An amount in its item's own unit is `ItemQuantity`'s and an authored cell of the graph `NodePlacement`'s. Neither this nor `Programs/` names anything of `Presentation/` (`ContentAndPrograms_NameNothingInPresentation`). |
 | `Trips/` | A trip flown whole: `FieldRun` (what everybody reads), `FieldTrip` (the ticks), `FieldTrace` (why), `Flight` and `Steering`, the fight (`Gunnery`, `BotDamage`), the report's lines (`RunNote`) and `SiteWork` (*Expeditions*, below). A trip reads the rulebook and **the rulebook never reads a trip** (`TheRulebook_NamesNothingOfATrip`): what a field is and is grown by (`FieldRules`, `SwarmRules`, `SeededSequence`), and any limit content is refused by, is `Content/`'s. |
-| `Simulation/` | `SimulationEngine`, `WorldSnapshot`, `Ids`, `Quantities`, `Units`, `SimEvent`. The engine is one partial class across files by concern: `SimulationEngine.cs` (state, `Advance`, `Tick`, the forwards to its collaborators) and `.Commands`, `.Orders`, `.Rooms`, `.Hauls`, `.Production`, `.Transport`, `.Power`, `.Space`, `.Expeditions`, `.Bots`, `.Cores` and `.Programs` (the commands that write the player's). A new member goes in the file of its concern; `Tick` stays the one place the phase order is written. Beside it are internal, stateless collaborators, each built over the catalog and the state and **never handed the engine**, so none can read its per-tick scratch: `Resolver` (archetypes, rates, queues, a mission's run), `StorageMath` (stock, free stock, room, the writes; a write to a storage the vessel lacks throws), `SnapshotBuilder` (given the tick's deltas as an argument) and `EngineOrderWorld` (the order planner's `IOrderWorld`), which `Collaborators.Over` builds in the tests with no engine. `CoreUse`, another, sums what is in use on the computer (*The computer*). Six more serve the programs: `RoomCall` (what a room's program comes to, changing nothing), `RoomWaits` (why a room is not working), `RoomHelp` (whether anybody will bring what it lacks, and who), `Bookings` (the one hand-out of storage from the top of the ranking down), `Needs` (what is still to be made of an item, and who asks) and `RoomFit` (how many batches fit). |
+| `Simulation/` | `SimulationEngine`, `WorldSnapshot`, `Ids`, `Quantities`, `Units`, `SimEvent`. The engine is one partial class across files by concern: `SimulationEngine.cs` (state, `Advance`, `Tick`, the forwards to its collaborators) and `.Commands`, `.Orders`, `.Rooms`, `.Hauls`, `.Production`, `.Transport`, `.Power`, `.Space`, `.Expeditions`, `.Bots`, `.Cores`, `.Scan` and `.Programs` (the commands that write the player's). A new member goes in the file of its concern; `Tick` stays the one place the phase order is written. Beside it are internal, stateless collaborators, each built over the catalog and the state and **never handed the engine**, so none can read its per-tick scratch: `Resolver` (archetypes, rates, queues, a mission's run), `StorageMath` (stock, free stock, room, the writes; a write to a storage the vessel lacks throws), `SnapshotBuilder` (given the tick's deltas as an argument) and `EngineOrderWorld` (the order planner's `IOrderWorld`), which `Collaborators.Over` builds in the tests with no engine. `CoreUse`, another, sums what is in use on the computer (*The computer*). Six more serve the programs: `RoomCall` (what a room's program comes to, changing nothing), `RoomWaits` (why a room is not working), `RoomHelp` (whether anybody will bring what it lacks, and who), `Bookings` (the one hand-out of storage from the top of the ranking down), `Needs` (what is still to be made of an item, and who asks) and `RoomFit` (how many batches fit). |
 | `Production/` | `SchematicDefinition`, `SchematicCatalog`, `TaskInstance` and what a task does (`TaskAction`: `Produce`, `Assemble`, `Refit`, `Transfer`), `JobRecipe` and `RunShape`. |
 | `Programs/` | The one language every facility's and every bot's program is written in. The rules are in `docs/superpowers/specs/2026-12-18-facility-programs-design.md`, `2026-12-21-named-rules-design.md` (what a cycle is, what overwrites what, `exit`), `2026-12-20-mining-bot-programs-design.md` and `2026-12-21-target-picker-design.md`. A `FacilityProgram` is `For` a `ProgramFor` (a facility type, or the purpose of a bot's tool) and holds named `ProgramRule`s, each a tree of steps, and that tree is the only form of a program there is. **It runs once a cycle like statements** (`RuleRunner.Run`): every rule in order, each action handed to the `IProgramCycle` as it is reached, so a later action overwrites an earlier one and a question reads what the actions above left. The runner names no program id. Each of these is decided in one place: what is wrong with a tree or a name, and every limit, in `ProgramCheck`, for the loader, the save, the commands and the editor alike; a step's address in `ProgramPath` (nothing else takes a path's text apart); the player's text in `RuleText`; what a comparison means in `RuleRunner.Compares`; a copy's name in `ProgramNames`; which thing a target's stages choose in `TargetPicker.Pick`, a pure function. A list left empty (`ProgramFault.IsEmptyList`) is unfinished and not wrong, which the editor draws in the warning colour. The JSON form is in the content notes. |
 | `Orders/` | The order planner (*Orders and rooms*, below): `OrderPlanner.Plan` (pure) over `IOrderWorld`, the `OrderRequest` / `OrderPlan` records, and `RecipeWords`, which words a recipe (`Basic Metals from Matter Mix`) for the planner's refusals, the engine's placing refusals and the shell alike. |
@@ -134,6 +134,13 @@ and `2026-12-25-bot-equipment-and-robotics-design.md` ("the equipment spec").
   Opening one is refused while its micro-cores are not free; it stands in no line and takes no game time.
 - **The computer's draw is standing draw**, read as the tick begins and paid beside the sinks', so it is never refused and does not depend on which room starts first.
   A list of who draws takes `ComputerReading.PowerDrawLastTick`, what the tick charged; `PowerDraw` is what the next one will.
+- **A scan uses only what nobody else needs** (`docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md`, Decision 3;
+  `SimulationEngine.Scan.cs`). It works on a tick only while its share fits in what the facilities, their programs and an open simulation leave
+  (`ComputerReading.Spare`), and stands still otherwise, keeping what it has done. Whether a room may start and what `Free` says leave it out, and
+  `InUse` and the draw have it in: compare a need with `Free` or `Spare`, never with `Capacity - InUse`, or a scan holds up a factory.
+- **A scan works on the reading the tick took as it began**, the one its draw was paid by, right after the standing draws and before the
+  expeditions. It cannot be stopped and always finds `ContentCatalog.SiteToFind`, by no random number. `ComputerInstance.Found` is the last
+  find: the next one replaces it, and nothing clears it.
 - **What a room waits for is `RoomState.ForCores`**, which says whether another is before it: enough may be free and the room still have to wait.
 - `Orders/CoreWitness` holds random play to all of this by its own sum. It must never ask `CoreUse`.
 
@@ -170,7 +177,8 @@ and `2026-12-25-bot-equipment-and-robotics-design.md` ("the equipment spec").
 - **Declaration order is the determinism contract.** Content order, executor order, item order — a
   helper that reorders anything is hiding a bug. `WorldBuilder` in the tests preserves it for this
   reason.
-- **What stands is charged before anything moves**: the sinks, the computer at what is in use as the tick begins, then every built facility and line.
+- **What stands is charged before anything moves**: the sinks, the computer at what is in use as the tick begins, then every built facility and line. The
+  computer's scan then does its tick of work, before the first phase below.
 - **A tick advances expeditions, then the rooms' calls, then transport, then the enrolling of bots, then commissioning, then
   production (a room on its program takes its own step there), then sending home, in that
   order.** A landing comes first for the reason a belt unloads before it advances: what it puts down can leave by a line
@@ -234,12 +242,12 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   optional is not read through `SaveFields`: absent is its value.
 - **Sets are written sorted** and ordered collections as arrays, so two saves of one world are
   byte-identical and a diff between saves means something.
-- **Saves are version 20 (`WorldSave.CurrentVersion`). Every older one is refused, and nothing upgrades one** (the
-  owner, 2026-12-16): `This save is version {n}. This build plays by new production rules and reads version 20 only.` A
+- **Saves are version 21 (`WorldSave.CurrentVersion`). Every older one is refused, and nothing upgrades one** (the
+  owner, 2026-12-16): `This save is version {n}. This build plays by new production rules and reads version 21 only.` A
   newer one is refused too, in words of its own, rather than half-read. There is no upgrader and no seam for one, since
   no released build wrote a player save and the demo's checkpoints are re-recorded by `tools/Dimenship.DemoCheckpoints`.
   What versions 5 to 19 each changed is in `docs/reviews/2026-12-28-kernel-notes-save-format-history.md`, a record of
-  its day; version 20 is the micro-cores spec's, Decision 10.
+  its day; version 20 is the micro-cores spec's, Decision 10, and version 21 the scan's (`2026-12-29-computer-scans-for-sites-design.md`, Decision 12).
 - **A save is refused, by path, for whatever play could not have left** (`WorldSave.Restore.cs`, `WorldSave.Checks.cs`; each
   check's comment has its cases). Every fault is listed and none is mended, clamped or dropped, because a world loaded with a
   guess in it is one nobody can trust. A new field needs its check there. The ones most easily broken from elsewhere:
@@ -253,7 +261,8 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   - **Missions**: programs, bays, builds and names are one a bot (`CheckMissions`, `CheckBuildsFlown`, `CheckNames`), a `fieldSeed`
     is there at a field and nowhere else, and a `Lost` trip lost somebody at a site with a swarm (`CheckLost`).
   - **The computer**: a batch's `askedAtTick` is there only before its first run, on a vessel with a computer, and from 0 to the save's
-    tick (`CheckLine`).
+    tick (`CheckLine`). A scan's work is not below 0 and there is a site for it to find, and a location is at a site with a scan, found from 0 to the
+    save's tick (`CheckScan`). More work done than a scan takes today is accepted, since that length is content: it ends on its next tick of work.
   - **Spaces**: no space is fitted past its price, ready short of it or built while not ready (`CheckSpaces`).
 - **What content may change under a campaign, and what it may not.** Kept as saved and never compared with today's content, so
   that a retune refuses no campaign: the prices of a vessel's `preparation`, the letters of a bot's name (held to their form

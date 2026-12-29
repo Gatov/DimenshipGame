@@ -37,6 +37,12 @@ public static partial class WorldSave
                     Model = new ComputerId(read.Text(computer.Model, "vessel.computer.model")),
                     SimulationOpen = read.Value(computer.SimulationOpen, "vessel.computer.simulationOpen"),
                     PowerDrawLastTick = read.Value(computer.PowerDrawLastTick, "vessel.computer.powerDrawLastTick"),
+                    ScanDone = computer.ScanDone,
+                    Found = computer.Found is { } found
+                        ? new FoundSite(
+                            new StratumId(read.Text(found.Site, "vessel.computer.found.site")),
+                            read.Value(found.FoundAtTick, "vessel.computer.found.foundAtTick"))
+                        : null,
                 }
                 : null,
         };

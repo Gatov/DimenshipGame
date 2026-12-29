@@ -193,6 +193,8 @@ public sealed partial class SimulationEngine
             hauler.DeliveredLastTick = 0;
         }
 
+        AdvanceScan(computer);
+
         // Expeditions advance, and land, before transport: a return is an unload, and unloading
         // comes first for the reason a belt unloads before it advances. Cargo landing this tick
         // can be picked up by a line leaving the pad this same tick.

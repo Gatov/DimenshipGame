@@ -1552,7 +1552,7 @@ public class WorldSaveTests
         // The owner's decision: the room programs change what a room and an order are, and a version 6
         // world has plans, claims and queues no order could be made from. Nothing upgrades it.
         var catalog = Shipped.Catalog;
-        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(20));
+        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(21));
         var written = WorldSave.Write(catalog, Busy().State)
             .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", "\"saveVersion\": 6");
 
@@ -1564,7 +1564,7 @@ public class WorldSaveTests
         Assert.That(refusal.Path, Is.EqualTo("saveVersion"));
         Assert.That(
             refusal.Message,
-            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 20 only."));
+            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 21 only."));
     }
 
     /// <summary>
@@ -1584,7 +1584,7 @@ public class WorldSaveTests
 
         Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
         {
-            ("saveVersion", "This save is version 11. This build plays by new production rules and reads version 20 only."),
+            ("saveVersion", "This save is version 11. This build plays by new production rules and reads version 21 only."),
         }));
     }
 
@@ -1608,7 +1608,7 @@ public class WorldSaveTests
         Assert.That(result.State, Is.Null);
         Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
         {
-            ("saveVersion", "This save is version 16. This build plays by new production rules and reads version 20 only."),
+            ("saveVersion", "This save is version 16. This build plays by new production rules and reads version 21 only."),
         }));
     }
 
@@ -1630,7 +1630,7 @@ public class WorldSaveTests
         Assert.That(result.State, Is.Null);
         Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
         {
-            ("saveVersion", "This save is version 12. This build plays by new production rules and reads version 20 only."),
+            ("saveVersion", "This save is version 12. This build plays by new production rules and reads version 21 only."),
         }));
     }
 
@@ -1647,6 +1647,7 @@ public class WorldSaveTests
     [TestCase(17)]
     [TestCase(18)]
     [TestCase(19)]
+    [TestCase(20)]
     public void AnyOlderSave_IsRefused_InTheSameWords(int version)
     {
         var catalog = Shipped.Catalog;
@@ -1660,7 +1661,7 @@ public class WorldSaveTests
             Is.EqualTo(new[]
             {
                 ("saveVersion",
-                    $"This save is version {version}. This build plays by new production rules and reads version 20 only."),
+                    $"This save is version {version}. This build plays by new production rules and reads version 21 only."),
             }));
     }
 
@@ -1739,6 +1740,59 @@ public class WorldSaveTests
         var result = WorldSave.Read(tree.ToJsonString(), Shipped.Catalog, Scenarios);
 
         Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[] { ($"vessel.computer.{field}", "is required.") }));
+    }
+
+    // ---- the scan and the location it found (version 21) ---------------------------------------
+
+    [Test]
+    public void AScanUnderWay_AndALocationFound_ComeBackFromASave()
+    {
+        var catalog = Shipped.Catalog;
+        var state = Shipped.ReadyState();
+        state.Clock.Tick = 900;
+        state.Vessel.Computer!.ScanDone = 43;
+        state.Vessel.Computer.Found = new FoundSite(catalog.SiteToFind!.Id, 900);
+        var written = WorldSave.Write(catalog, state);
+
+        var loaded = Load(written, catalog);
+
+        Assert.That(
+            (loaded.Vessel.Computer!.ScanDone, loaded.Vessel.Computer.Found),
+            Is.EqualTo(((long?)43, new FoundSite(catalog.SiteToFind.Id, 900))));
+        Assert.That(WorldSave.Write(catalog, loaded), Is.EqualTo(written));
+    }
+
+    /// <summary>The state of a computer no play could have left, or that the content no longer has a place for. Each is named and none mended.</summary>
+    [TestCase(-1, null, 0, "vessel.computer.scanDone", "is -1, below nothing.")]
+    [TestCase(null, "ship_wreck", -1, "vessel.computer.found.foundAtTick", "is -1, before the world began.")]
+    [TestCase(null, "ship_wreck", 901, "vessel.computer.found.foundAtTick", "is 901, and the save is from tick 900.")]
+    [TestCase(null, "lost", 900, "vessel.computer.found.site", "no site 'lost' in the catalog loaded.")]
+    [TestCase(null, "shallow_rift", 900, "vessel.computer.found.site", "'shallow_rift' is no site a scan finds.")]
+    public void AScanOrALocation_NoPlayCouldLeave_IsRefusedByPath(int? done, string? site, int foundAt, string path, string says)
+    {
+        var state = Shipped.ReadyState();
+        state.Clock.Tick = 900;
+        state.Vessel.Computer!.ScanDone = done;
+        state.Vessel.Computer.Found = site is null ? null : new FoundSite(new StratumId(site), foundAt);
+
+        var result = WorldSave.Read(WorldSave.Write(Shipped.Catalog, state), Shipped.Catalog, Scenarios);
+
+        Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[] { (path, says) }));
+    }
+
+    /// <summary>With no site left to find, the scan's last tick would have nothing to write down.</summary>
+    [Test]
+    public void AScanUnderWay_WhereNoSiteHasToBeFoundAnyMore_IsDrift()
+    {
+        var state = Shipped.ReadyState();
+        state.Vessel.Computer!.ScanDone = 43;
+        var catalog = Shipped.Catalog with { Strata = Shipped.Catalog.Strata.Select(s => s with { Scan = null }).ToList() };
+
+        var result = WorldSave.Read(WorldSave.Write(Shipped.Catalog, state), catalog, Scenarios);
+
+        Assert.That(
+            result.Errors.Select(e => (e.Path, e.Message)),
+            Is.EqualTo(new[] { ("vessel.computer.scanDone", "is 43, and the catalog loaded has no site to scan for.") }));
     }
 
     [Test]
@@ -1988,6 +2042,8 @@ public class WorldSaveTests
     {
         "state.vessel.storages[].nameOverride",
         "state.vessel.preparation",
+        "state.vessel.computer.scanDone",
+        "state.vessel.computer.found",
         "state.vessel.facilities[].nameOverride",
         "state.vessel.facilities[].space.supplyLine",
         "state.vessel.facilities[].configured",
@@ -2072,6 +2128,9 @@ public class WorldSaveTests
             RelatedSubjectId = DefaultVessel.ResourceStorage.Value,
         });
 
+        state.Vessel.Computer!.ScanDone = 5;
+        state.Vessel.Computer.Found = new FoundSite(Shipped.Catalog.SiteToFind!.Id, state.Clock.Tick);
+
         return WorldSave.Write(Shipped.Catalog, state);
     }
 
@@ -2094,6 +2153,8 @@ public class WorldSaveTests
         Assert.That(shapes, Has.Member("state.missions.missions[].builds[].sockets[].socket"), "the fixture has no build on a mission");
         Assert.That(shapes, Has.Member("state.bots.bots[].hangar"), "the fixture has no bot at home");
         Assert.That(shapes, Has.Member("state.bots.bots[].mission"), "the fixture has no bot away");
+        Assert.That(shapes, Has.Member("state.vessel.computer.scanDone"), "the fixture has no scan");
+        Assert.That(shapes, Has.Member("state.vessel.computer.found.foundAtTick"), "the fixture has no location");
         Assert.That(shapes, Has.Member("state.storyLocks"), "the save does not write the story locks");
         Assert.That(shapes, Has.Member("state.storyFlags"), "the save does not write the story flags");
         Assert.That(shapes, Has.Member("state.vessel.facilities[].space.fitted"), "the save does not write a facility's space");

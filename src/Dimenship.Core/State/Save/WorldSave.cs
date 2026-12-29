@@ -60,7 +60,9 @@ public sealed record SaveLoadResult(WorldState? State, IReadOnlyList<SaveError> 
 public static partial class WorldSave
 {
     /// <summary>
-    /// The format's version. Version 20 is the one in which the vessel's computer has a limited number of micro-cores
+    /// The format's version. Version 21 is the one in which the computer scans for a site
+    /// (<c>docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md</c>, Decision 12) and a save holds the scan under way and the last
+    /// location found: a version 20 world has a site open that nobody found. Version 20 was the one in which the vessel's computer has a limited number of micro-cores
     /// (<c>docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md</c>, Decision 10): a version 19 world names no computer, so nothing in it
     /// would be counted and its power would be short of what the computer now draws. Version 19 was the one in which a trip leaves something behind (drone swarm spec, Decision 18): a fitting may be
     /// broken, a mission <c>Lost</c>, and a mission keeps what its bots were called. A version 18 world may have a fight under way whose
@@ -88,7 +90,7 @@ public static partial class WorldSave
     /// the reactors now make for the same orders, while no released build wrote a player save and the
     /// demo's checkpoints are re-recorded by a tool. A newer save is refused too.
     /// </summary>
-    public const int CurrentVersion = 20;
+    public const int CurrentVersion = 21;
 
     public static string Write(ContentCatalog catalog, WorldState state) =>
         JsonSerializer.Serialize(

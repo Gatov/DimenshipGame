@@ -21,7 +21,7 @@ public readonly record struct CoreShare(long Facility, long Program)
 /// <param name="Programs">What the programs they run use.</param>
 /// <param name="Simulation">What the open simulation uses, and 0 while none is.</param>
 /// <param name="SimulationNeeds">What has to be free to open one.</param>
-/// <param name="ResearchNeeds">What research will need (#142).</param>
+/// <param name="ResearchNeeds">What has to be free for a scan to work.</param>
 /// <param name="PowerDraw">
 /// What it draws at this use. The next tick pays it, so straight after a command it is ahead of the vessel's last draw.
 /// </param>
@@ -42,12 +42,34 @@ public sealed record ComputerReading(
     /// </summary>
     public long PowerDrawLastTick { get; init; }
 
-    /// <summary>May be more than <see cref="Capacity"/>: one room may always work, whatever else is in use.</summary>
-    public long InUse => Facilities + Programs + Simulation;
+    /// <summary>The scan under way, or null while none is.</summary>
+    public ScanReading? Scan { get; init; }
 
-    /// <summary>Never below nothing, so that a sentence cannot offer a negative amount.</summary>
-    public long Free => Math.Max(0, Capacity - InUse);
+    /// <summary>What the scan uses now, and 0 while it stands still or none is under way.</summary>
+    public long Research { get; init; }
+
+    /// <summary>May be more than <see cref="Capacity"/>: one room may always work, whatever else is in use.</summary>
+    public long InUse => Facilities + Programs + Simulation + Research;
+
+    /// <summary>
+    /// What a room or a simulation could have, which is what the scan uses too, since the scan gives way to both. Counted against them, a
+    /// scan would hold up a factory, and a sentence would tell the player to free what is already theirs. Never below nothing, so that a
+    /// sentence cannot offer a negative amount.
+    /// </summary>
+    public long Free => Math.Max(0, Spare);
+
+    /// <summary>
+    /// What everything but the scan leaves, below nothing while a room works over the capacity. Whether a room may start, and whether the
+    /// scan may work, compare with this and never with <see cref="Capacity"/> less <see cref="InUse"/>.
+    /// </summary>
+    internal long Spare => Capacity - (Facilities + Programs + Simulation);
 }
+
+/// <summary>
+/// The scan under way: the ticks of work done, how many it takes, and whether it works on the next tick or stands still for want of
+/// micro-cores.
+/// </summary>
+public sealed record ScanReading(long Done, long WorkTicks, bool Runs);
 
 /// <summary>
 /// What a room waits for on the computer: what its batch needs, what is free, and whether another room is before it in the
@@ -136,12 +158,18 @@ internal sealed class CoreUse(ContentCatalog catalog, WorldState state, Resolver
         }
 
         var open = state.Vessel.Computer!.SimulationOpen;
-        var simulation = open ? computer.Simulation : 0;
-        return new ComputerReading(
-            computer.Id, computer.Capacity, facilities, programs, simulation, open, computer.Simulation, computer.Research,
-            computer.DrawAt(facilities + programs + simulation))
+        var others = new ComputerReading(
+            computer.Id, computer.Capacity, facilities, programs, open ? computer.Simulation : 0, open, computer.Simulation, computer.Research,
+            PowerDraw: 0)
         {
             PowerDrawLastTick = state.Vessel.Computer.PowerDrawLastTick,
         };
+
+        // Last, since a scan works only with what everybody else leaves.
+        var scan = state.Vessel.Computer.ScanDone is { } done
+            ? new ScanReading(done, computer.Scan.WorkTicks, Runs: computer.Research <= others.Spare)
+            : null;
+        var reading = others with { Scan = scan, Research = scan is { Runs: true } ? computer.Research : 0 };
+        return reading with { PowerDraw = computer.DrawAt(reading.InUse) };
     }
 }

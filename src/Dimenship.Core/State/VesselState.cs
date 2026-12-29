@@ -642,7 +642,7 @@ public sealed class VesselState
 }
 
 /// <summary>
-/// Which computer the vessel has, and the one thing about it that changes. How much of it is in use is worked out
+/// Which computer the vessel has, and what about it changes. How much of it is in use is worked out
 /// (<c>CoreUse</c>) and never held here, or a save could load with a sum its own facilities do not make.
 /// </summary>
 public sealed class ComputerInstance
@@ -658,4 +658,23 @@ public sealed class ComputerInstance
 
     /// <summary>What the last tick charged for it, kept as every other consumer's is, so that a loaded vessel's draw adds up before it has moved.</summary>
     public long PowerDrawLastTick { get; set; }
+
+    /// <summary>
+    /// The ticks of work the scan under way has done, and null while none is
+    /// (<c>docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md</c>, Decision 12). Whether it works or stands still now is
+    /// <c>CoreUse</c>'s to say and never held. It may be more than a scan takes, since that length is content.
+    /// </summary>
+    public long? ScanDone { get; set; }
+
+    /// <summary>
+    /// The last location a scan found, or null before the first. One and not a list, so the next find takes its place. It is kept after it
+    /// is used or out of date, or a screen could not say which it was.
+    /// </summary>
+    public FoundSite? Found { get; set; }
 }
+
+/// <summary>
+/// A location a scan found: where, and the tick it was found. How long it stays good is the site's own
+/// (<see cref="SiteScan.GoodForTicks"/>) and is not copied here, or a retune would not reach a campaign already holding one.
+/// </summary>
+public sealed record FoundSite(StratumId Site, long FoundAtTick);

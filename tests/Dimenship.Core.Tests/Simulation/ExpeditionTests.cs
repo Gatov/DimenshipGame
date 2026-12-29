@@ -518,7 +518,7 @@ public class ExpeditionTests
         var loaded = new SimulationEngine(engine.Catalog, read.State!);
 
         Assert.That(loaded.Snapshot.Missions.Single().DockedAtTick, Is.EqualTo(4 + Trip));
-        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(20));
+        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(21));
         Assert.That(save, Does.Not.Contain("docked").IgnoreCase, "nothing new is saved for it");
     }
 

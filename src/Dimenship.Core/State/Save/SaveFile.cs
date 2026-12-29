@@ -130,7 +130,11 @@ public sealed record VesselDto
     public ComputerDto? Computer { get; init; }
 }
 
-/// <summary>The vessel's computer: its model, whether a simulation is open on it and what the last tick charged for it (version 20). What is in use is worked out and never written.</summary>
+/// <summary>
+/// The vessel's computer: its model, whether a simulation is open on it and what the last tick charged for it (version 20), the scan under
+/// way and the last location found (version 21). What is in use is worked out and never written, and neither is whether the scan stands still
+/// or the location is still good.
+/// </summary>
 public sealed record ComputerDto
 {
     public string? Model { get; init; }
@@ -138,6 +142,19 @@ public sealed record ComputerDto
     public bool? SimulationOpen { get; init; }
 
     public long? PowerDrawLastTick { get; init; }
+
+    /// <summary>The ticks of work done. Null while no scan is under way, which is a value and not a gap.</summary>
+    public long? ScanDone { get; init; }
+
+    /// <summary>Null before the first find, which is a value and not a gap.</summary>
+    public FoundSiteDto? Found { get; init; }
+}
+
+public sealed record FoundSiteDto
+{
+    public string? Site { get; init; }
+
+    public long? FoundAtTick { get; init; }
 }
 
 /// <summary>

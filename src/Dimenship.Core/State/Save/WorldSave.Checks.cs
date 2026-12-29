@@ -29,6 +29,7 @@ public static partial class WorldSave
         CheckTransports(state, catalog, errors);
         CheckSinks(state, catalog, errors);
         CheckComputer(state, catalog, errors);
+        CheckScan(state, catalog, errors);
         CheckLine(state, errors);
         CheckTasks(state, catalog, errors);
         CheckRefits(state, errors);
@@ -572,6 +573,51 @@ public static partial class WorldSave
         if (state.Vessel.Computer is { } computer && catalog.Computer(computer.Model) is null)
         {
             errors.Add("vessel.computer", $"no computer '{computer.Model}' in the catalog loaded.");
+        }
+    }
+
+    /// <summary>
+    /// The scan under way and the last location found. A scan done further than one takes today is let through: the length is content, a
+    /// retune must refuse no campaign, and it ends on the next tick it works. One under way where no site has to be found is not, since its last
+    /// tick would have no find to write down.
+    /// </summary>
+    private static void CheckScan(WorldState state, ContentCatalog catalog, List<SaveError> errors)
+    {
+        if (state.Vessel.Computer is not { } computer)
+        {
+            return;
+        }
+
+        if (computer.ScanDone is < 0)
+        {
+            errors.Add("vessel.computer.scanDone", $"is {computer.ScanDone}, below nothing.");
+        }
+        else if (computer.ScanDone is not null && catalog.SiteToFind is null)
+        {
+            errors.Add("vessel.computer.scanDone", $"is {computer.ScanDone}, and the catalog loaded has no site to scan for.");
+        }
+
+        if (computer.Found is not { } found)
+        {
+            return;
+        }
+
+        if (catalog.Stratum(found.Site) is not { } site)
+        {
+            errors.Add("vessel.computer.found.site", $"no site '{found.Site}' in the catalog loaded.");
+        }
+        else if (site.Scan is null)
+        {
+            errors.Add("vessel.computer.found.site", $"'{found.Site}' is no site a scan finds.");
+        }
+
+        if (found.FoundAtTick < 0)
+        {
+            errors.Add("vessel.computer.found.foundAtTick", $"is {found.FoundAtTick}, before the world began.");
+        }
+        else if (found.FoundAtTick > state.Clock.Tick)
+        {
+            errors.Add("vessel.computer.found.foundAtTick", $"is {found.FoundAtTick}, and the save is from tick {state.Clock.Tick}.");
         }
     }
 

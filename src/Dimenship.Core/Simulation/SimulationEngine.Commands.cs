@@ -146,6 +146,10 @@ public sealed partial class SimulationEngine
                 CloseSimulation();
                 return Done();
 
+            case Simulation.StartScan:
+                StartScan();
+                return Done();
+
             default:
                 throw new ArgumentException($"Unknown command '{command.GetType().Name}'.", nameof(command));
         }
