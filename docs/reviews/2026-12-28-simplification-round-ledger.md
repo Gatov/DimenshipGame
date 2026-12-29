@@ -708,6 +708,16 @@ block, from `BlockView._CanDropData` or `BlockDropStrip._CanDropData`.
 - **The stage is laid out whole on every snapshot, and a roster row makes its style box anew** (`BotStage.Show`, `robotics/RosterList.cs:171`). Fix: only when the size, the frame or what is picked has changed, and when the row's look has. Not done: nobody has measured either.
 - **A rule's name is typed in a box of its own and not in `Ladder.WireRename`'s** (`FacilityCanvas.BeginRename`). It looks like a third copy and is not: the box is made for the one time and freed, leaving it gives the name where the other two drop it, and the name it had sends nothing.
 
+## 22. The launch screen
+
+The component waits for `claude/computer-scans-for-sites`. One fault was met before it, when the move X4 was compared in the running game.
+
+### Faults, which a pass may not mend
+
+- **The site's window flashes solid white as the launch screen opens.** For about three frames of every opening with motion on, a tenth of a second at 30 frames a second, a white hexagon stands where the site's scene should be; a simulation's setup does the same. It was seen in
+  the game before X4 (`cd8366c`) and after it. The likely cause, from the code: `VeiledRow` (`LaunchHoloscreen.cs`) clips its children while the screen flickers on, and `HexWindow` (`FlightPlanStage.cs`) is itself a clip with a white mask, and a clip inside
+  a clip draws its mask. It ends when the glass settles, because the row's own clip is then switched off. Fix: hide the window while the row is veiled, or give the row's veil no clip. Not done: it changes what is drawn.
+
 ## 23. The mission scene
 
 ### Faults, which a pass may not mend
