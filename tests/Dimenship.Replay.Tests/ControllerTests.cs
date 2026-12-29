@@ -34,7 +34,7 @@ public class ControllerTests
         Script(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scripts", file)));
 
     private static ReplayResult Run(ReplayScript script, IController? controller = null) =>
-        Replay.Run(Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script, controller);
+        Replay.Run(Catalog, script, controller);
 
     private static ReplayScript OneDemand(string item, long quantity, long endTick, string? destination = null) =>
         Script($$"""

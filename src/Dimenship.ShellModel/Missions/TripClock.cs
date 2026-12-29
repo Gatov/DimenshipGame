@@ -2,6 +2,7 @@ using System.Globalization;
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 
 namespace Dimenship.ShellModel.Missions;
 

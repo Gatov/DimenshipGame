@@ -1,6 +1,7 @@
 using System.Globalization;
 using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
+using Dimenship.Core.Trips;
 
 namespace Dimenship.ShellModel.Missions;
 

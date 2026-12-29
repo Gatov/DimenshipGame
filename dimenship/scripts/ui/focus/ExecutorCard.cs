@@ -138,18 +138,11 @@ public sealed partial class ExecutorCard : NodeCard
         var (words, item) = Headline(executor.Room, mission, text, snapshot.Scrap);
         Status(string.Empty, words, color, StageIcons.For(condition, mission, executor.Room), item);
 
-        // A slot nothing has commissioned spends this line on where its construction stands instead
-        // of on what it is configured for, because it is configured for nothing and an unbuilt dock
+        // A slot nothing has commissioned spends this line on where its construction stands (Unbuilt)
+        // instead of on what it is configured for, because it is configured for nothing and an unbuilt dock
         // reading MISSION DOCK · UNCONFIGURED is equally true of a working idle one. The word is
         // what makes the state legible with the colour taken away — the dimming and the dashed
         // outline beside it are a silhouette and a mark, and neither of them is a sentence.
-        //
-        // Safe unconditionally: ConstructionProgress.For throws only for a slot the snapshot does
-        // not carry, and the executor-is-null branch above already returned for that case.
-        //
-        // Before any plan, the phase word was UNBUILT directly under a headline already reading Not
-        // built. That one case spends the line on what to do about it instead; every phase after it
-        // still names itself here, in the vocabulary the inspector shares.
         //
         // A built pad with a craft out spends the line on the mission instead, in the words its
         // inspector controls use, as many as fit (Labels.CardLine): MISSION DOCK · UNCONFIGURED is true of a pad whose craft is at
@@ -158,52 +151,34 @@ public sealed partial class ExecutorCard : NodeCard
         // A built facility set up for a recipe draws it in icons (RecipeRow): the words were cut on
         // every card. One set up for nothing keeps its words, since there is nothing to draw, and a
         // pad's line never had a recipe to show.
-        var progress = executor.Built ? null : ConstructionProgress.For(snapshot, _id);
-        BuildQuote? quote = null;
-        var verdictColour = ShellPalette.TextDim;
-        var recipe = progress is null && mission is null && (condition.Setup ?? condition.SwitchingTo) is not null;
+        var recipe = executor.Built && mission is null && (condition.Setup ?? condition.SwitchingTo) is not null;
         _recipe.Visible = recipe;
         _detail.Visible = !recipe;
-        if (recipe)
+        if (executor.Built)
         {
-            _recipe.Set(condition.Setup, condition.SwitchingTo);
-        }
-        else if (progress is null)
-        {
-            _detail.Set(
-                (StageIcon?)null,
-                mission is not null
-                    ? Labels.CardLine(mission, snapshot.Tick)
-                    : $"{Spaced(executor.Type)} · {StandingWords.Setup(condition, new CatalogWords(_catalog))}");
-        }
-        else if (space.State == SpaceState.Preparing)
-        {
-            _detail.Set(
-                snapshot.PreparationMaterial is { } fitting ? new StageIcon("item", fitting.Value) : null,
-                Preparing(space, snapshot.PreparationMaterial is not null));
-        }
-        else if (progress.Phase == ConstructionPhase.Unplanned && _construction is { } build)
-        {
-            // Before any order the line says whether BUILD would be accepted now (issue #80, UX-07), quoted as BUILD
-            // plans it, so the card and the inspector's quote cannot disagree.
-            quote = BuildQuote.For(_planOrder(build.Request), snapshot, _catalog);
-            var (icon, said, colour) = Verdict(BuildVerdict.Of(quote));
-            _detail.Set(icon, said);
-            verdictColour = colour;
+            if (recipe)
+            {
+                _recipe.Set(condition.Setup, condition.SwitchingTo);
+            }
+            else
+            {
+                _detail.Set(
+                    (StageIcon?)null,
+                    mission is not null
+                        ? Labels.CardLine(mission, snapshot.Tick)
+                        : $"{Spaced(executor.Type)} · {StandingWords.Setup(condition, new CatalogWords(_catalog))}");
+            }
+
+            _detail.Tint(ShellPalette.TextDim);
+            TooltipText = StandingWords.Explain(condition, WaitText.WayOut(snapshot, _catalog, executor.Id));
         }
         else
         {
-            _detail.Set(StageIcons.For(progress.Phase), Phase(progress, snapshot));
+            var (icon, said, colour, tip) = Unbuilt(snapshot, space);
+            _detail.Set(icon, said);
+            _detail.Tint(colour);
+            TooltipText = tip;
         }
-
-        _detail.SetTint(verdictColour);
-
-        TooltipText = progress is null
-            ? StandingWords.Explain(condition, WaitText.WayOut(snapshot, _catalog, executor.Id))
-            : space.State == SpaceState.Preparing && snapshot.PreparationMaterial is { } material
-                ? $"Its space is being prepared. {Labels.Plural(material)} are fitted as they arrive, and it can be built once the last is in."
-                : quote?.Refusal is { } refusal ? $"Not built. BUILD is refused now: {refusal}"
-                : StandingWords.Explain(progress);
 
         // A room takes queued work by its program and from no queue, so a count of queued tasks read 0 over a
         // room working through four orders. None is no reading: 0 ORDERED over a reactor making what four
@@ -280,15 +255,44 @@ public sealed partial class ExecutorCard : NodeCard
     }
 
     /// <summary>
-    /// A space being prepared, as <c>4/6</c> beside the material's icon, or <c>PREPARING 4/6</c> where
-    /// the snapshot names no material to draw (<paramref name="iconShown"/> false): bulkheads fitted of the price fixed when it
-    /// started, in whole units. Fitted is rounded down, by integer division, because the space is
-    /// ready only at the whole price, and a count rounded up would read 6/6 over a slot that still
-    /// cannot be built in. This line and not the construction phase, which would say UNBUILT
-    /// of a slot whose hull is not yet there to build on.
+    /// An unbuilt slot's phase line and the card's tooltip, which say one thing in two lengths.
+    /// <para>
+    /// A space being prepared reads <c>4/6</c> beside the material's icon, or <c>PREPARING 4/6</c> where the
+    /// snapshot names no material to draw: bulkheads fitted of the price fixed when it started, in whole units.
+    /// Fitted is rounded down, by integer division, because the space is ready only at the whole price, and a
+    /// count rounded up would read 6/6 over a slot that still cannot be built in. This line and not the
+    /// construction phase, which would say UNBUILT of a slot whose hull is not yet there to build on.
+    /// </para>
+    /// <para>
+    /// Before any order, UNBUILT would stand directly under a headline already reading Not built. That one case
+    /// says whether BUILD would be accepted now instead (issue #80, UX-07), quoted as BUILD plans it, so the card
+    /// and the inspector's quote cannot disagree. Every phase after it names itself (<see cref="Phase"/>).
+    /// </para>
     /// </summary>
-    private static string Preparing(SpaceReading space, bool iconShown) =>
-        $"{(iconShown ? string.Empty : "PREPARING ")}{space.Fitted / Units.MilliPerUnit}/{space.Price / Units.MilliPerUnit}";
+    private (StageIcon? Icon, string Words, Color Colour, string Tip) Unbuilt(WorldSnapshot snapshot, SpaceReading space)
+    {
+        // It throws only for a slot the snapshot does not carry, and Refresh has already returned for that case.
+        var progress = ConstructionProgress.For(snapshot, _id);
+        var tip = StandingWords.Explain(progress);
+
+        if (space.State == SpaceState.Preparing)
+        {
+            var fitted = $"{space.Fitted / Units.MilliPerUnit}/{space.Price / Units.MilliPerUnit}";
+            return snapshot.PreparationMaterial is { } material
+                ? (ItemIcon(material), fitted, ShellPalette.TextDim,
+                    $"Its space is being prepared. {Labels.Plural(material)} are fitted as they arrive, and it can be built once the last is in.")
+                : (null, $"PREPARING {fitted}", ShellPalette.TextDim, tip);
+        }
+
+        if (progress.Phase == ConstructionPhase.Unplanned && _construction is { } build)
+        {
+            var quote = BuildQuote.For(_planOrder(build.Request), snapshot, _catalog);
+            var (icon, words, colour) = Verdict(BuildVerdict.Of(quote));
+            return (icon, words, colour, quote.Refusal is { } refusal ? $"Not built. BUILD is refused now: {refusal}" : tip);
+        }
+
+        return (StageIcons.For(progress.Phase), Phase(progress, snapshot), ShellPalette.TextDim, tip);
+    }
 
     /// <summary>
     /// A verdict as the card's phase line draws it, an icon where it names an item: READY TO BUILD in the working
@@ -301,8 +305,6 @@ public sealed partial class ExecutorCard : NodeCard
         BuildVerdictKind.Short => (ItemIcon(verdict.Item), "SHORT", ShellPalette.StateWarn),
         _ => (new StageIcon("status", "blocked"), "CANNOT BUILD", ShellPalette.StateFault),
     };
-
-    private static StageIcon? ItemIcon(ItemId? item) => item is { } shown ? new StageIcon("item", shown.Value) : null;
 
     /// <summary>
     /// Where an unbuilt slot's construction has got to, in one word. The same vocabulary the

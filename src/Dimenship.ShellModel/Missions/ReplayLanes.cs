@@ -1,6 +1,8 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 
 namespace Dimenship.ShellModel.Missions;
 
@@ -213,7 +215,7 @@ public sealed class ReplayLanes
         var first = leading?.Count ?? 0;
 
         var report = ReportLine.Plain(leading ?? Array.Empty<string>())
-            .Concat(run.Report.Select(note => new ReportLine(RunNote.Text(note, names), workStart + note.At)))
+            .Concat(run.Report.Select(note => new ReportLine(RunNoteText.Of(note, names), workStart + note.At)))
             .ToList();
 
         IReadOnlyList<LaneMark> MarksOf(Func<RunNote, bool> isAbout)

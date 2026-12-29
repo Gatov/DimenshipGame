@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Dimenship.Core.Simulation;
 using Godot;
 
@@ -33,9 +34,7 @@ public sealed partial class BeltLayer : Control
     /// One direction of one drawn edge: the path it travels, source end first, and what is on it.
     /// <paramref name="Frozen"/> holds the markers at their slots, because a frozen belt advances
     /// nothing and gliding them towards a head that cannot unload would show cargo moving that is
-    /// not. <paramref name="Lane"/> is how far to the right of travel the markers ride, the same on
-    /// every line, so a merged pair's two directions pass each other rather than run through each
-    /// other and a one-way line's cargo looks like everyone else's.
+    /// not.
     /// </summary>
     public sealed record Run(
         Vector2[] Path,
@@ -43,8 +42,19 @@ public sealed partial class BeltLayer : Control
         long LengthTicks,
         bool Frozen,
         Color Colour,
-        bool Detailed,
-        float Lane);
+        bool Detailed)
+    {
+        /// <summary>How far along the path each of its points lies. Measured once, for a layer that draws every frame.</summary>
+        public float[] Lengths { get; } = Cumulative(Path);
+    }
+
+    /// <summary>
+    /// How far to the right of travel every line's markers ride. Every line, not only a merged
+    /// pair: a pair needs a lane per direction so the two pass rather than run through each other,
+    /// and a one-way line riding its stroke beside a pair riding beside theirs read as two
+    /// different kinds of cargo. One rule also says which way a paused pip is headed.
+    /// </summary>
+    private const float Lane = 3.5f;
 
     /// <summary>How far in from the source card the first slot's stretch begins.</summary>
     private const float SourceInset = 4f;
@@ -65,7 +75,6 @@ public sealed partial class BeltLayer : Control
     private readonly Dictionary<ItemId, Texture2D?> _icons = new();
 
     private IReadOnlyList<Run> _runs = Array.Empty<Run>();
-    private float[][] _lengths = Array.Empty<float[]>();
     private Func<float>? _phase;
     private float _drawnPhase = -1f;
     private bool _moving;
@@ -78,15 +87,7 @@ public sealed partial class BeltLayer : Control
     public void SetRuns(IReadOnlyList<Run> runs)
     {
         _runs = runs;
-        _lengths = new float[runs.Count][];
-        _moving = false;
-
-        for (var i = 0; i < runs.Count; i++)
-        {
-            _lengths[i] = Cumulative(runs[i].Path);
-            _moving |= !runs[i].Frozen && runs[i].Parcels.Count > 0;
-        }
-
+        _moving = runs.Any(run => !run.Frozen && run.Parcels.Count > 0);
         _drawnPhase = -1f;
         QueueRedraw();
     }
@@ -115,13 +116,12 @@ public sealed partial class BeltLayer : Control
         for (var i = 0; i < _runs.Count; i++)
         {
             var run = _runs[i];
-            var lengths = _lengths[i];
             if (run.Parcels.Count == 0 || run.LengthTicks <= 0 || run.Path.Length < 2)
             {
                 continue;
             }
 
-            var total = lengths[^1];
+            var total = run.Lengths[^1];
             var usable = total - SourceInset - HeadInset;
             if (usable <= 0f)
             {
@@ -130,7 +130,6 @@ public sealed partial class BeltLayer : Control
             }
 
             var start = usable == total ? 0f : SourceInset;
-            var glide = run.Frozen ? 0f : phase;
 
             foreach (var parcel in run.Parcels)
             {
@@ -148,7 +147,7 @@ public sealed partial class BeltLayer : Control
                 // slots: the head parcel at the destination it cannot unload into. That is also
                 // where a moving parcel's last frame left it, so a belt freezing is never a jump
                 // either.
-                var fromHead = run.Frozen ? parcel.Position : parcel.Position + 1f - glide;
+                var fromHead = run.Frozen ? parcel.Position : parcel.Position + 1f - phase;
                 var along = Mathf.Clamp(1f - (fromHead / run.LengthTicks), 0f, 1f);
                 var travelled = along * usable;
 
@@ -163,8 +162,8 @@ public sealed partial class BeltLayer : Control
                     continue;
                 }
 
-                var (point, direction) = At(run.Path, lengths, start + travelled);
-                point += new Vector2(-direction.Y, direction.X) * run.Lane;
+                var (point, direction) = At(run.Path, run.Lengths, start + travelled);
+                point += new Vector2(-direction.Y, direction.X) * Lane;
 
                 var colour = run.Colour;
                 colour.A *= alpha;

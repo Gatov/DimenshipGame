@@ -5,6 +5,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Simulation;
+using Dimenship.Core.Trips;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;

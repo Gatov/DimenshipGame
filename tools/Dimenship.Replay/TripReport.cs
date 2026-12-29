@@ -1,7 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
+using Dimenship.Core.Trips;
 using static Dimenship.Replay.ReplayReport;
 using static System.FormattableString;
 
@@ -88,7 +90,7 @@ public static class TripReport
         var crew = run.Bays.ToDictionary(bay => bay, bay => Invariant($"BOT {bay}"));
         foreach (var note in run.Report)
         {
-            Line(text, Invariant($"- told at {Tick(note.At, "the end")}: {RunNote.Text(note, crew)}"));
+            Line(text, Invariant($"- told at {Tick(note.At, "the end")}: {RunNoteText.Of(note, crew)}"));
         }
     }
 

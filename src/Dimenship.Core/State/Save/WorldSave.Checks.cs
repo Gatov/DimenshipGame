@@ -61,8 +61,7 @@ public static partial class WorldSave
     /// <summary>Holds a program's rules to what they may say on the content loaded, each fault at the step that has it.</summary>
     private static void CheckRules(ContentCatalog catalog, Programs.FacilityProgram program, string at, List<SaveError> errors)
     {
-        foreach (var fault in Programs.ProgramCheck.Faults(
-            program.For, program.Rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds, catalog.Purposes))
+        foreach (var fault in Programs.ProgramCheck.Faults(program.For, program.Rules, catalog))
         {
             errors.Add($"{at}.{fault.Path}", fault.Message);
         }

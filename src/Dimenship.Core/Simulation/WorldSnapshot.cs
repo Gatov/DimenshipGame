@@ -3,6 +3,7 @@ using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 
 namespace Dimenship.Core.Simulation;
 

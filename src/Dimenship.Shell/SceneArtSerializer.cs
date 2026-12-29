@@ -95,8 +95,16 @@ public static class SceneArtSerializer
         var artwork = ArtSidecar.Required(dto.Artwork, "artwork", warnings);
         var canvas = ArtSidecar.ReadCanvas(dto.Canvas, warnings);
         var places = ReadPlaces(dto.Places, canvas, warnings);
-        var viewHeight = ReadViewHeight(dto.ViewHeight, canvas, warnings);
-        var focusY = ReadFocusY(dto.FocusY, canvas, warnings);
+        if (OffCanvas(dto.ViewHeight, 1, canvas))
+        {
+            warnings.Add($"viewHeight {dto.ViewHeight} is not between 1 and the canvas's height");
+        }
+
+        if (OffCanvas(dto.FocusY, 0, canvas))
+        {
+            warnings.Add($"focusY {dto.FocusY} lies outside the canvas");
+        }
+
         var lights = ReadLights(dto.Lights, canvas, warnings);
         if (dto.Craft is not (null or Standing or Ghost))
         {
@@ -105,20 +113,16 @@ public static class SceneArtSerializer
 
         return warnings.Count > 0 || scene is null || artwork is null || canvas is null
             ? new SceneArtLoadResult(null, warnings)
-            : new SceneArtLoadResult(new SceneArt(scene, artwork, canvas.Value, places, viewHeight, dto.Craft == Ghost, focusY, lights), warnings);
+            : new SceneArtLoadResult(
+                new SceneArt(scene, artwork, canvas.Value, places, dto.ViewHeight, dto.Craft == Ghost, dto.FocusY, lights), warnings);
     }
 
-    /// <summary>The optional height a window is centred on, which must be on the canvas for <see cref="ReadViewHeight"/>'s reason.</summary>
-    private static int? ReadFocusY(int? focusY, (int Width, int Height)? canvas, List<string> warnings)
-    {
-        if (focusY is { } y && (y < 0 || (canvas is { } c && y > c.Height)))
-        {
-            warnings.Add($"focusY {y} lies outside the canvas");
-            return null;
-        }
-
-        return focusY;
-    }
+    /// <summary>
+    /// Whether one of the window's optional heights is given and is under <paramref name="least"/> or past the canvas. It is
+    /// refused, because it would be clamped somewhere nobody sees and the file would still read as correct.
+    /// </summary>
+    private static bool OffCanvas(int? height, int least, (int Width, int Height)? canvas) =>
+        height < least || (canvas is { } c && height > c.Height);
 
     /// <summary>The optional lights. A light half off the canvas is refused, because the bot would copy it.</summary>
     private static SceneLights? ReadLights(LightsDto? dto, (int Width, int Height)? canvas, List<string> warnings)
@@ -141,27 +145,6 @@ public static class SceneArtSerializer
         }
 
         return new SceneLights(y, at);
-    }
-
-    /// <summary>
-    /// The optional window height: absent is the whole canvas, and anything present must be a
-    /// positive height no taller than the canvas, because a window taller than the drawing would be
-    /// clamped to it somewhere nobody sees and the file would still read as correct.
-    /// </summary>
-    private static int? ReadViewHeight(int? viewHeight, (int Width, int Height)? canvas, List<string> warnings)
-    {
-        if (viewHeight is not { } height)
-        {
-            return null;
-        }
-
-        if (height <= 0 || (canvas is { } c && height > c.Height))
-        {
-            warnings.Add($"viewHeight {height} is not between 1 and the canvas's height");
-            return null;
-        }
-
-        return height;
     }
 
     /// <summary>

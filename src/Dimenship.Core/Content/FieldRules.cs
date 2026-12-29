@@ -95,7 +95,7 @@ public sealed record FieldRock(FieldPoint At, long Load)
 /// <para>
 /// <see cref="Swarm"/> is the drones the field holds beside its rocks (drone swarm spec, Decision 1), or null for a field
 /// where nobody else flies. It decides how the field is flown: with one every flight is steered, a tick at a time, and
-/// without one each is planned from rest to rest (<see cref="Flight"/>). A field may hold a swarm and no rocks
+/// without one each is planned from rest to rest (<see cref="Trips.Flight"/>). A field may hold a swarm and no rocks
 /// (<see cref="WithoutRocks"/>).
 /// </para>
 /// </summary>
@@ -116,7 +116,7 @@ public sealed record FieldRules(
 {
     /// <summary>
     /// The longest any distance of a field may be, in millimetres. A flight's sums multiply a distance by the square of its
-    /// time (<see cref="Flight"/>), and in a field this wide or less they stay inside a <c>long</c> for any thrust, so a
+    /// time (<see cref="Trips.Flight"/>), and in a field this wide or less they stay inside a <c>long</c> for any thrust, so a
     /// typo in content is refused at the load and never wraps round into a rock beside the craft.
     /// </summary>
     public const long LongestDistance = 500_000;
@@ -148,9 +148,24 @@ public sealed record FieldRules(
 
     /// <summary>
     /// The least a bot may stand from a rock's centre, in millimetres. Nearer, the eight places round a rock run together
-    /// (<see cref="FieldRun.PlacesAtARock"/>), and a full crew at one rock has a bot with no place of its own.
+    /// (<see cref="PlacesAtARock"/>), and a full crew at one rock has a bot with no place of its own.
     /// </summary>
     public const long LeastStand = 1_000;
+
+    /// <summary>
+    /// The places round a rock a bot may cut from (Decision 5), and so the most bots of a crew: with more, there is a
+    /// rock at which one of them has nowhere to stand.
+    /// </summary>
+    public const int PlacesAtARock = 8;
+
+    /// <summary>How far apart two bots are kept, which is a bot's width: at a rock, and from dock to dock.</summary>
+    internal const long BotWidth = 16_000;
+
+    /// <summary>
+    /// The least acceleration a flier may have (<see cref="Trips.Steering"/>). At an acceleration of 1 a tick's turn can round to nothing on both axes,
+    /// and the flier never moves; this keeps well clear of that.
+    /// </summary>
+    public const long LeastAcceleration = 100;
 
     /// <summary>
     /// How many places are tried for a rock or a drone before the best of them is taken. A bound, because an area too crowded for

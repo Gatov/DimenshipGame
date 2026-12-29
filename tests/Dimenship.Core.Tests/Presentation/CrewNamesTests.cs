@@ -1,7 +1,7 @@
-using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Simulation;
+using Dimenship.Core.Trips;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Presentation;
@@ -27,6 +27,6 @@ public class CrewNamesTests
         var crewless = engine.Snapshot.Missions.Single() with { Bots = Array.Empty<BotId>() };
 
         Assert.That(CrewNames.Of(crewless, engine.Snapshot), Is.Empty);
-        Assert.That(RunNote.Text(new RunNote(RunNoteKind.HoldFull), CrewNames.Of(crewless, engine.Snapshot)), Is.EqualTo("THE HOLD IS FULL"));
+        Assert.That(RunNoteText.Of(new RunNote(RunNoteKind.HoldFull), CrewNames.Of(crewless, engine.Snapshot)), Is.EqualTo("THE HOLD IS FULL"));
     }
 }

@@ -32,7 +32,7 @@ public class ExperimentTests
             File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scripts", file)), Catalog, Content.Scenarios);
         Assert.That(parsed.Errors, Is.Empty, "the fixture script does not parse");
         var script = parsed.Script!;
-        return Replay.Run(Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script, controller);
+        return Replay.Run(Catalog, script, controller);
     }
 
     private static Changeovers ChangeoversAt(ReplayResult result, string facility) =>

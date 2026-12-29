@@ -3,6 +3,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
 
@@ -176,8 +177,8 @@ public sealed class ReplayLanesTests
             {
                 var spans = LaneOf(lanes, note.Bay).Spans.Where(s => s.Kind == LaneKind.Waiting && s.Start == lanes.WorkStart + note.At).ToList();
 
-                Assert.That(spans, Has.Count.EqualTo(1), RunNote.Text(note, Names(run)));
-                Assert.That(spans[0].End - spans[0].Start, Is.EqualTo(note.Ticks), RunNote.Text(note, Names(run)));
+                Assert.That(spans, Has.Count.EqualTo(1), RunNoteText.Of(note, Names(run)));
+                Assert.That(spans[0].End - spans[0].Start, Is.EqualTo(note.Ticks), RunNoteText.Of(note, Names(run)));
                 waits++;
             }
 
@@ -305,7 +306,7 @@ public sealed class ReplayLanesTests
         }
 
         Assert.That(lanes.Report.Select(line => line.At), Is.All.Null);
-        Assert.That(lanes.Report.Select(line => line.Text), Is.EqualTo(run.Report.Select(n => RunNote.Text(n, Names(run)))));
+        Assert.That(lanes.Report.Select(line => line.Text), Is.EqualTo(run.Report.Select(n => RunNoteText.Of(n, Names(run)))));
     }
 
     /// <summary>
@@ -345,7 +346,7 @@ public sealed class ReplayLanesTests
                 {
                     var note = run.Report.Single(n => n.Kind == RunNoteKind.NoRockMatched && n.Bay == lane.Bay && n.At + n.Ticks == stand.End);
                     Assert.That(last.End - last.Start, Is.EqualTo(note.Ticks), "a wait the recall ended is as long as its line says");
-                    Assert.That(lane.Marks.Count(mark => mark.At == last.Start && mark.Text == RunNote.Text(note, Names(run))), Is.EqualTo(1));
+                    Assert.That(lane.Marks.Count(mark => mark.At == last.Start && mark.Text == RunNoteText.Of(note, Names(run))), Is.EqualTo(1));
                     waited++;
                 }
             }
@@ -377,7 +378,7 @@ public sealed class ReplayLanesTests
                 }
 
                 seen.Add(note.Kind);
-                var mark = new LaneMark(lanes.WorkStart + at, i, RunNote.Text(note, names));
+                var mark = new LaneMark(lanes.WorkStart + at, i, RunNoteText.Of(note, names));
                 Assert.That(lanes.Bots.SelectMany(lane => lane.Marks.Where(m => m.Line == i).Select(m => (lane.Bay, Mark: m))),
                     Is.EqualTo(new[] { (note.Bay, mark) }), mark.Text);
                 Assert.That(lanes.Report[i], Is.EqualTo(new ReportLine(mark.Text, mark.At)), "the line leads where its mark stands");
@@ -409,7 +410,7 @@ public sealed class ReplayLanesTests
                 }
 
                 splits++;
-                var mark = new LaneMark(lanes.WorkStart + note.At!.Value, i, RunNote.Text(note, Names(run)));
+                var mark = new LaneMark(lanes.WorkStart + note.At!.Value, i, RunNoteText.Of(note, Names(run)));
                 Assert.That(note.Shares!.Count, Is.GreaterThan(1), "fixture: a split is shared");
                 Assert.That(lanes.Bots.Where(lane => lane.Marks.Contains(mark)).Select(lane => lane.Bay), Is.EqualTo(note.Shares.Select(s => s.Bay)));
                 Assert.That(lanes.Bots.Sum(lane => lane.Marks.Count(m => m.Line == i)), Is.EqualTo(note.Shares.Count), "and on no other lane");
@@ -427,7 +428,7 @@ public sealed class ReplayLanesTests
         foreach (var run in Trips)
         {
             var lanes = Lanes(run);
-            Assert.That(lanes.Report.Select(line => line.Text), Is.EqualTo(run.Report.Select(n => RunNote.Text(n, Names(run)))),
+            Assert.That(lanes.Report.Select(line => line.Text), Is.EqualTo(run.Report.Select(n => RunNoteText.Of(n, Names(run)))),
                 "the report's lines, in the report's order and words");
             for (var i = 0; i < run.Report.Count; i++)
             {

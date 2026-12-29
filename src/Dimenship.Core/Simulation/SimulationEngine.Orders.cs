@@ -429,7 +429,7 @@ public sealed partial class SimulationEngine
         if (quantity > free)
         {
             throw new ArgumentException(
-                $"Only {Presentation.ItemQuantity.Short(definition, free)} {definition.Label} is free in storage; "
+                $"Only {ItemQuantity.Short(definition, free)} {definition.Label} is free in storage; "
                 + "the rest is called by rooms and not yet loaded.");
         }
 

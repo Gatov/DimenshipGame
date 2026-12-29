@@ -83,7 +83,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   card standing against a spanning one outside its span, because the stub would miss it. The 65%
   step `GraphCamera.Steps` gained for the four-row vessel under the demo's raised console stays;
   tests name a step by its percentage, never its index. Fix a crossing in the
-  router before moving a card, and a moved card keeps its routes' lengths (the Gotchas). The
+  router before moving a card, and a moved card keeps its routes' lengths (*Content gotchas* in `dimenship/content/CLAUDE.md`). The
   detour makes a route cost a few hundred milliseconds where it cost a few, and the base graph is
   freed and remounted on every view change, so it asks **`GraphRouting.Remembered`**, which answers
   from memory when the layout equals the last one routed (compared by value, because a remount builds

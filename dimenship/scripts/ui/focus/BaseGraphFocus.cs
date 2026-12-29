@@ -1,10 +1,12 @@
 using System.Collections.Generic;
 using System.Linq;
+using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Computing;
 using Godot;
+using Rect = (int X, int Y, int W, int H);
 
 namespace Dimenship.Ui;
 
@@ -20,29 +22,20 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class BaseGraphFocus : PanelBase
 {
-    /// <summary>100% zoom, the resting default, and where <see cref="GraphView.Zoom"/> starts: one value, so the two
-    /// cannot differ.</summary>
-    internal const int RestingZoom = GraphCamera.RestingStep;
-
     /// <summary>How near a click must land to count as hitting an edge, in unzoomed pixels.</summary>
     private const int EdgeHitRadius = 12;
 
     /// <summary>Below this a press-and-release is a click, not a pan.</summary>
     private const float DragThreshold = 4f;
 
-    // Projected from the authored slots alone of the scenario being played, never the default vessel's
-    // (issue #102), and so read at the mount, which is where the scenario is handed over. Every slot is
-    // placed, built or not: a dock commissioned mid-run has to stay where it was drawn, so built-ness is
-    // the card's business and never the layout's.
-    private BaseGraphLayout _placements = null!;
     private readonly List<NodeCard> _cards = new();
     // The card each storage is drawn on, as its rectangle in grid space: its own, or the card of the
     // facility that works it. A rectangle and not a cell, because a card may span columns and an
     // edge is routed between the rectangles it joins.
-    private readonly Dictionary<StorageId, (int X, int Y, int W, int H)> _storageRects = new();
+    private readonly Dictionary<StorageId, Rect> _storageRects = new();
 
     // Cells to rectangles for this vessel, built once with the cards. See GraphGrid.
-    private GraphGrid _grid = GraphGrid.For(System.Array.Empty<(int, int, int)>());
+    private GraphGrid _grid = null!;
 
     /// <summary>
     /// Where grid space's origin stands on the canvas. The router works in grid space, where a
@@ -53,7 +46,7 @@ public sealed partial class BaseGraphFocus : PanelBase
     private static readonly Vector2 Origin = new(GraphGrid.LaneMarginX, GraphGrid.LaneMarginY);
 
     // Every card's rectangle, so an elbow can keep clear of the cards it does not join.
-    private readonly List<(int X, int Y, int W, int H)> _cardRects = new();
+    private readonly List<Rect> _cardRects = new();
 
     // Every drawn edge's polyline by line id, routed once. See Routes.
     private Dictionary<string, IReadOnlyList<(int X, int Y)>>? _routes;
@@ -63,11 +56,9 @@ public sealed partial class BaseGraphFocus : PanelBase
     private GraphCanvas _canvas = null!;
     private GraphLegend _legend = null!;
 
-    private int _zoom = RestingZoom;
-    private Vector2 _pan;
-
-    /// <summary>The camera is the fit, so a resize fits again. See <see cref="GraphView.Fitted"/>.</summary>
-    private bool _fitted;
+    // The camera: the one parked on the context from the mount on, so what the player does to it outlives
+    // this panel, and one at rest before that.
+    private GraphView _view = new();
 
     private bool _dragging;
     private bool _panned;
@@ -80,9 +71,8 @@ public sealed partial class BaseGraphFocus : PanelBase
     // The selection this mount found parked on the context, which has already pulsed.
     private GraphSelection? _mountedSelection;
     private Vector2 _content;
-    private bool _built;
 
-    // The last snapshot delivered, for a double-click to read a pad's standing from.
+    // The last snapshot delivered, for a double-click to read a pad's standing from. The cards are built on the first.
     private WorldSnapshot? _snapshot;
 
     /// <summary>
@@ -99,31 +89,30 @@ public sealed partial class BaseGraphFocus : PanelBase
 
     public override string Title => "Base Graph";
 
-    private float Magnification => GraphCamera.Steps[_zoom] / 100f;
-
-    private GraphCamera.View Camera => new(_zoom, _pan.X, _pan.Y);
+    /// <summary>
+    /// Whether there is something to look at and something to look at it through. The cards are built by the first
+    /// snapshot and the viewport is measured by its first resize, in either order, and no camera can be worked out before both.
+    /// </summary>
+    private bool Measured => _content.X > 0 && _content.Y > 0 && _viewport.Size.X > 0 && _viewport.Size.Y > 0;
 
     public override void OnMount(ShellContext context)
     {
         _context = context;
-        _placements = BaseGraphLayout.For(context.Scenario);
         _selection = context.CurrentSelection;
         _mountedSelection = _selection;
 
         // Clamped rather than trusted, for the reason every reading off a shared surface is: the
         // step is an index into GraphCamera.Steps, and a value from outside that range would not misdraw —
-        // it would throw on the next read of Magnification.
-        var view = context.Parked.Get<GraphView>();
-        _zoom = Mathf.Clamp(view.Zoom, 0, GraphCamera.Steps.Count - 1);
-        _pan = view.Pan;
-        _fitted = view.Fitted;
+        // it would throw on the next read of its Scale.
+        _view = context.Parked.Get<GraphView>();
+        _view.Camera = _view.Camera with { Step = Mathf.Clamp(_view.Camera.Step, 0, GraphCamera.Steps.Count - 1) };
         _canvas.BindTickPhase(context.TickPhase);
 
         // Not optional, and the easiest line in this file to leave out. Zone.Show adds the panel to
         // the tree before it mounts it, so _Ready has already run and already applied a transform —
-        // built from the field initialisers, which is the resting camera and not the one the player
+        // built from the field initialiser, which is the resting camera and not the one the player
         // left. ApplyTransform is the only thing that writes the canvas's Position and Scale, so
-        // restoring the fields without calling it again would leave the graph parked at its resting
+        // taking the parked view without calling it again would leave the graph parked at its resting
         // zoom until the player next touched the wheel, with the right numbers sitting unused.
         ApplyTransform();
 
@@ -150,7 +139,7 @@ public sealed partial class BaseGraphFocus : PanelBase
         _viewport.Resized += () =>
         {
             FrameOnce();
-            if (_fitted)
+            if (_view.Fitted)
             {
                 Fit();
             }
@@ -178,11 +167,10 @@ public sealed partial class BaseGraphFocus : PanelBase
 
     public override void OnSnapshot(WorldSnapshot snapshot)
     {
-        var first = !_built;
+        var first = _snapshot is null;
         if (first)
         {
             Build(snapshot);
-            _built = true;
         }
 
         _snapshot = snapshot;
@@ -270,94 +258,71 @@ public sealed partial class BaseGraphFocus : PanelBase
     {
         // A zone mounts a panel before it delivers a snapshot, so the scenario's cells and the context are here.
         var context = _context!;
+
+        // Projected from the authored slots alone of the scenario being played, never the default vessel's
+        // (issue #102). Every slot is placed, built or not: a dock commissioned mid-run has to stay where it
+        // was drawn, so built-ness is the card's business and never the layout's.
+        var layout = BaseGraphLayout.For(context.Scenario);
         var used = new HashSet<(int, int)>();
-        var maxRow = _placements.Power.Row;
-        var placed = _placements.Producers.Values
-            .Concat(_placements.Storages.Values)
-            .Append(_placements.Power)
+        var placed = layout.Producers.Values
+            .Concat(layout.Storages.Values)
+            .Append(layout.Power)
             .ToList();
 
         // The computer's cell counts towards the grid like any card's, on a vessel that has one.
-        if (_placements.Computing is { } computer)
+        if (layout.Computing is { } cell)
         {
-            placed.Add(computer);
-        }
-
-        foreach (var cell in placed)
-        {
-            maxRow = Mathf.Max(maxRow, cell.Row);
+            placed.Add(cell);
         }
 
         _grid = GraphGrid.For(placed.Select(cell => (cell.Column, cell.Row, cell.Span)));
 
         // The unplaced strip runs along the bottom, one clear row below everything authored.
         var strayColumn = 0;
-        var strayRow = maxRow + 2;
+        var strayRow = placed.Max(cell => cell.Row) + 2;
 
         var drawn = BaseGraphNodes.DrawnStorages(
-            _placements, snapshot.Executors.Select(e => (e.Id, e.LocalStorage)));
+            layout, snapshot.Executors.Select(e => (e.Id, e.LocalStorage)));
 
         foreach (var executor in snapshot.Executors)
         {
-            (int Column, int Row, int Span) cell;
-            string badge;
-
-            if (_placements.Producers.TryGetValue(executor.Id, out var at))
-            {
-                cell = (at.Column, at.Row, at.Span);
-                badge = at.Badge;
-            }
-            else
-            {
-                (cell, badge) = Stray(executor.Id.Value, ref strayColumn, strayRow);
-            }
-
-            var card = new ExecutorCard(executor, badge, context.Catalog, context.PlanOrder);
+            var at = layout.Producers.GetValueOrDefault(executor.Id)
+                ?? Stray(executor.Id.Value, ref strayColumn, strayRow);
+            var card = new ExecutorCard(executor, at.Badge, context.Catalog, context.PlanOrder);
             card.ProgramPressed += id => context.Actions.ProgramRequested.Invoke(id);
-            Place(card, cell, used);
+            Place(card, at, used);
         }
 
         foreach (var storage in snapshot.Storages)
         {
-            if (_placements.Storages.TryGetValue(storage.Id, out var at))
-            {
-                _storageRects[storage.Id] = _grid.Rect(at.Column, at.Row, at.Span);
-                Place(
-                    new StorageCard(storage.Id, storage.Label, at.Badge, at.Span),
-                    (at.Column, at.Row, at.Span),
-                    used);
-                continue;
-            }
+            var at = layout.Storages.GetValueOrDefault(storage.Id);
 
             // Drawn inside the facility that works it. Its contents are that card's to report, and
             // an edge to it lands on that card.
-            if (drawn.TryGetValue(storage.Id, out var owner))
+            if (at is null && drawn.TryGetValue(storage.Id, out var owner))
             {
-                _storageRects[storage.Id] = _grid.Rect(owner.Column, owner.Row, owner.Span);
+                _storageRects[storage.Id] = Cell(owner);
                 continue;
             }
 
-            var (cell, badge) = Stray(storage.Id.Value, ref strayColumn, strayRow);
-            _storageRects[storage.Id] = _grid.Rect(cell.Column, cell.Row, cell.Span);
-            Place(new StorageCard(storage.Id, storage.Label, badge), cell, used);
+            at ??= Stray(storage.Id.Value, ref strayColumn, strayRow);
+            _storageRects[storage.Id] = Cell(at);
+            Place(new StorageCard(storage.Id, storage.Label, at.Badge, at.Span), at, used);
         }
 
         // Authored like every other card, and edgeless: energy is a global pool, so drawing power
         // lines to the facilities that draw from it would be a lie about how it works.
-        Place(
-            new PowerCard(_placements.Power.Badge),
-            (_placements.Power.Column, _placements.Power.Row, _placements.Power.Span),
-            used);
+        Place(new PowerCard(layout.Power.Badge), layout.Power, used);
 
         // Edgeless for another reason than power's: nothing is carried to or from the computer at all. Its card still
         // goes through Place, so the router keeps every line clear of it as of any card. The layout and the report are
         // both read off the one scenario, so a cell without a report is a vessel that has no computer.
-        if (_placements.Computing is { } computerCell && ComputingReport.For(context.Scenario, snapshot, context.Catalog) is { } report)
+        if (layout.Computing is { } computer && ComputingReport.For(context.Scenario, snapshot, context.Catalog) is { } report)
         {
             Place(
                 new ComputingCard(
-                    report, computerCell.Badge, s => ComputingReport.For(context.Scenario, s, context.Catalog), () => context.Parked.Get<BusyChart>()),
-                (computerCell.Column, computerCell.Row, computerCell.Span),
+                    report, computer.Badge, s => ComputingReport.For(context.Scenario, s, context.Catalog), () => context.Parked.Get<BusyChart>()),
+                computer,
                 used);
         }
 
@@ -375,26 +340,28 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// a question mark, because a card carrying no badge at all would look like a design choice
     /// rather than the content error it is.
     /// </summary>
-    private ((int Column, int Row, int Span) Cell, string Badge) Stray(string id, ref int column, int row)
+    private static NodePlacement Stray(string id, ref int column, int row)
     {
         // Never silently hidden: an unplaced node is drawn where it can be seen and said out loud.
         GD.PushWarning(
             $"Base graph: '{id}' has no authored placement and is drawn in the unplaced strip.");
 
-        return ((column++, row, 1), "?");
+        return new NodePlacement(column++, row, "?");
     }
 
-    private void Place(NodeCard card, (int Column, int Row, int Span) cell, HashSet<(int, int)> used)
+    private Rect Cell(NodePlacement at) => _grid.Rect(at.Column, at.Row, at.Span);
+
+    private void Place(NodeCard card, NodePlacement at, HashSet<(int, int)> used)
     {
-        var rect = _grid.Rect(cell.Column, cell.Row, cell.Span);
+        var rect = Cell(at);
         var offset = Vector2.Zero;
 
-        if (!used.Add((cell.Column, cell.Row)))
+        if (!used.Add((at.Column, at.Row)))
         {
             // Both drawn, one nudged, and the collision reported. Hiding either would leave a
             // node missing from the graph with nothing to say why.
             GD.PushWarning(
-                $"Base graph: cell ({cell.Column}, {cell.Row}) holds more than one node; " +
+                $"Base graph: cell ({at.Column}, {at.Row}) holds more than one node; " +
                 "the later one is offset by half a cell.");
             offset = new Vector2(GraphGeometry.CellWidth / 2f, GraphGeometry.CellHeight / 2f);
         }
@@ -432,7 +399,7 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// </summary>
     private List<GraphCanvas.Edge> BuildEdges(WorldSnapshot snapshot)
     {
-        var pending = new List<(TransportExecutorState Line, TransportExecutorState? Back, (int X, int Y, int W, int H) From, (int X, int Y, int W, int H) To)>(snapshot.Transports.Count);
+        var pending = new List<(TransportExecutorState Line, TransportExecutorState? Back, Rect From, Rect To)>(snapshot.Transports.Count);
         var merged = new HashSet<ExecutorId>();
 
         // The buffers of facilities not yet built. An edge into one is dimmed with the card it
@@ -489,52 +456,34 @@ public sealed partial class BaseGraphFocus : PanelBase
         foreach (var (pair, pairBack, _, _) in pending)
         {
             var points = routes[pair.Id.Value];
-            var line = pair;
-            var back = pairBack;
+            var line = drawn.Contains(pair.Id) ? pair : null;
+            var back = pairBack is not null && drawn.Contains(pairBack.Id) ? pairBack : null;
 
-            if (!drawn.Contains(pair.Id))
+            if (line is null)
             {
-                if (pairBack is null || !drawn.Contains(pairBack.Id))
+                if (back is null)
                 {
                     continue;
                 }
 
                 // Only the return leg exists yet: it is drawn alone, from its own source.
-                line = pairBack;
+                line = back;
                 back = null;
                 points = points.Reverse().ToList();
             }
-            else if (pairBack is not null && !drawn.Contains(pairBack.Id))
-            {
-                back = null;
-            }
 
-            var forwardBand = Band(line);
-            FlowBand? backBand = back is null ? null : Band(back);
-
-            // A merged pair is one drawn edge for two routes, and the same "worse reading wins"
-            // rule applies to the shared stroke and to whether it is built: a route commissioned
-            // in one direction only is not fully usable yet, and drawing it as built because its
-            // opposite leg happens to be would hide exactly the state a player approving a plan
-            // needs to see. Arrowheads keep their own bands so an idle reverse tip stays idle.
-            var band = backBand is { } other
-                ? (FlowBand)Mathf.Max((int)forwardBand, (int)other)
-                : forwardBand;
-            var built = line.Built && (back?.Built ?? true);
-
+            // A merged pair is one drawn edge for two routes, and it is built only when both are: a
+            // route commissioned in one direction only is not fully usable yet, and drawing it as
+            // built because its opposite leg happens to be would hide exactly the state a player
+            // approving a plan needs to see.
             edges.Add(new GraphCanvas.Edge(
                 line.Id.Value,
                 back?.Id.Value,
                 points,
-                band,
-                forwardBand,
-                backBand,
-                line.CargoFillPermille,
-                back?.CargoFillPermille ?? 0,
-                built,
-                !unbuilt.Contains(line.From) && !unbuilt.Contains(line.To),
                 BeltOf(line),
-                back is null ? null : BeltOf(back)));
+                back is null ? null : BeltOf(back),
+                Built: line.Built && (back?.Built ?? true),
+                EndsBuilt: !unbuilt.Contains(line.From) && !unbuilt.Contains(line.To)));
         }
 
         foreach (var (id, _, _, built, shown) in clamps)
@@ -545,25 +494,11 @@ public sealed partial class BaseGraphFocus : PanelBase
             }
 
             edges.Add(new GraphCanvas.Edge(
-                id,
-                null,
-                routes[id],
-                FlowBand.Idle,
-                FlowBand.Idle,
-                null,
-                0,
-                0,
-                Built: true,
-                EndsBuilt: built,
-                NoBelt,
-                null,
-                Clamp: true));
+                id, null, routes[id], GraphCanvas.Belt.None, null, Built: true, EndsBuilt: built, Clamp: true));
         }
 
         return edges;
     }
-
-    private static readonly GraphCanvas.Belt NoBelt = new(System.Array.Empty<BeltParcel>(), 0, false);
 
     /// <summary>
     /// One docking clamp per facility that names a hangar, from its card to the hangar's, after
@@ -574,10 +509,9 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// empty slot dims with it. <c>Drawn</c> is <see cref="DrawnGraph.Clamp"/>'s: a clamp to a pad
     /// whose space is not ready is routed with the rest and never drawn.
     /// </summary>
-    private List<(string Id, (int X, int Y, int W, int H) From, (int X, int Y, int W, int H) To, bool Built, bool Drawn)> Clamps(
-        WorldSnapshot snapshot)
+    private List<(string Id, Rect From, Rect To, bool Built, bool Drawn)> Clamps(WorldSnapshot snapshot)
     {
-        var clamps = new List<(string, (int, int, int, int), (int, int, int, int), bool, bool)>();
+        var clamps = new List<(string, Rect, Rect, bool, bool)>();
 
         foreach (var executor in snapshot.Executors)
         {
@@ -595,8 +529,18 @@ public sealed partial class BaseGraphFocus : PanelBase
         return clamps;
     }
 
+    /// <summary>
+    /// A line's belt as the canvas draws it. Its load band is read off what it took on rather than what
+    /// it put down: intake is what working at a fraction of throughput means for a conveyor, and it is
+    /// the reading that is right on the first tick of a haul, before anything has crossed the belt yet.
+    /// </summary>
     private static GraphCanvas.Belt BeltOf(TransportExecutorState line) =>
-        new(line.Parcels, line.LengthTicks, line.Status == ExecutorStatus.AllQueuedTasksBlocked);
+        new(
+            FlowBands.Classify(
+                line.LoadedLastTick, line.ThroughputPerTick, line.Status == ExecutorStatus.AllQueuedTasksBlocked),
+            line.CargoFillPermille,
+            line.Parcels,
+            line.LengthTicks);
 
     /// <summary>
     /// Every edge's polyline, keyed by the line it is drawn for, routed together by
@@ -610,7 +554,7 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// a gap.
     /// </summary>
     private IReadOnlyDictionary<string, IReadOnlyList<(int X, int Y)>> Routes(
-        IReadOnlyList<(string Id, (int X, int Y, int W, int H) From, (int X, int Y, int W, int H) To)> edges)
+        IReadOnlyList<(string Id, Rect From, Rect To)> edges)
     {
         if (_routes is not null && edges.All(edge => _routes.ContainsKey(edge.Id)) && _routes.Count == edges.Count)
         {
@@ -647,29 +591,18 @@ public sealed partial class BaseGraphFocus : PanelBase
         return _routes;
     }
 
-    /// <summary>
-    /// A line's load band, read off what it took on rather than what it put down. Intake is what
-    /// working at a fraction of throughput means for a conveyor, and it is the reading that is
-    /// right on the first tick of a haul, before anything has crossed the belt yet.
-    /// </summary>
-    private static FlowBand Band(TransportExecutorState line) =>
-        FlowBands.Classify(
-            line.LoadedLastTick,
-            line.ThroughputPerTick,
-            line.Status == ExecutorStatus.AllQueuedTasksBlocked);
-
     private void OnViewportInput(InputEvent @event)
     {
         switch (@event)
         {
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp } up:
-                Look(GraphCamera.ZoomIn(Camera, up.Position.X, up.Position.Y));
+                Look(GraphCamera.ZoomIn(_view.Camera, up.Position.X, up.Position.Y));
                 _viewport.AcceptEvent();
                 break;
 
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown } down:
                 Look(GraphCamera.ZoomOut(
-                    Camera, down.Position.X, down.Position.Y,
+                    _view.Camera, down.Position.X, down.Position.Y,
                     _content.X, _content.Y, _viewport.Size.X, _viewport.Size.Y));
                 _viewport.AcceptEvent();
                 break;
@@ -704,9 +637,8 @@ public sealed partial class BaseGraphFocus : PanelBase
 
                 if (_panned)
                 {
-                    _pan += motion.Relative;
-                    _fitted = false;
-                    ApplyTransform();
+                    var camera = _view.Camera;
+                    Look(camera with { PanX = camera.PanX + motion.Relative.X, PanY = camera.PanY + motion.Relative.Y });
                 }
 
                 break;
@@ -729,7 +661,7 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// </summary>
     private void Fit()
     {
-        if (_content.X <= 0 || _content.Y <= 0 || _viewport.Size.X <= 0 || _viewport.Size.Y <= 0)
+        if (!Measured)
         {
             return;
         }
@@ -738,34 +670,30 @@ public sealed partial class BaseGraphFocus : PanelBase
     }
 
     /// <summary>
-    /// The session's first view of the vessel: the whole of it, as <see cref="Fit"/> gives it. Needs
-    /// a measured viewport and a built layout, which arrive in either order (the viewport's first
-    /// resize, the first snapshot), so both call this and only the second does anything. Once done
+    /// The session's first view of the vessel: the whole of it, as <see cref="Fit"/> gives it. Both of
+    /// what it needs (<see cref="Measured"/>) call this and only the second does anything. Once done
     /// it is recorded on the parked view, and a later mount restores the player's own camera instead.
     /// </summary>
     private void FrameOnce()
     {
-        if (_context?.Parked.Get<GraphView>() is not { Framed: false } view
-            || _content.X <= 0 || _content.Y <= 0 || _viewport.Size.X <= 0 || _viewport.Size.Y <= 0)
+        if (_view.Framed || !Measured)
         {
             return;
         }
 
-        view.Framed = true;
+        _view.Framed = true;
         Fit();
     }
 
     /// <summary>
     /// Centres the card the parked <see cref="PendingGraphFrame"/> names, once, keeping the zoom
-    /// step. It waits for what it needs, a built layout and a measured viewport, which arrive in
-    /// either order, so every place that can supply the second one asks through
-    /// <see cref="RequestPendingFrame"/> and only the application that finds both does anything;
+    /// step. Every place that can supply the second of what it waits for (<see cref="Measured"/>) asks
+    /// through <see cref="RequestPendingFrame"/>, and only the application that finds both does anything;
     /// the target is cleared then, even when no card answers to it.
     /// </summary>
     private void ApplyPendingFrame()
     {
-        if (!_built || _viewport.Size.X <= 0 || _viewport.Size.Y <= 0
-            || _context?.Parked.Take<PendingGraphFrame>() is not { Target: var target })
+        if (!Measured || _context?.Parked.Take<PendingGraphFrame>() is not { Target: var target })
         {
             return;
         }
@@ -777,45 +705,31 @@ public sealed partial class BaseGraphFocus : PanelBase
         }
 
         Look(GraphCamera.Centre(
-            Camera,
+            _view.Camera,
             ((int)card.Position.X, (int)card.Position.Y, (int)card.Size.X, (int)card.Size.Y),
             _viewport.Size.X,
             _viewport.Size.Y));
     }
 
     /// <summary>
-    /// Takes a camera <see cref="GraphCamera"/> worked out, and shows it. Only <see cref="Fit"/>
-    /// passes <paramref name="fitted"/>: every other camera is one the player chose, by the wheel or
-    /// by a command that points at a card, and a resize keeps it (<see cref="GraphView.Fitted"/>).
+    /// Takes a camera and shows it. Only <see cref="Fit"/> passes <paramref name="fitted"/>: every other
+    /// camera is one the player chose, by the wheel, by a drag or by a command that points at a card, and
+    /// a resize keeps it (<see cref="GraphView.Fitted"/>).
     /// </summary>
-    private void Look(GraphCamera.View view, bool fitted = false)
+    private void Look(GraphCamera.View camera, bool fitted = false)
     {
-        _fitted = fitted;
-        _zoom = view.Step;
-        _pan = new Vector2(view.PanX, view.PanY);
+        _view.Fitted = fitted;
+        _view.Camera = camera;
         ApplyTransform();
     }
 
-    /// <summary>
-    /// The one place the camera reaches the canvas, and therefore the one place it is handed back to
-    /// the shell. <see cref="Look"/>, <see cref="Fit"/> and the pan drag all already end here, so
-    /// the write-back costs one guarded assignment rather than three call sites that can each be
-    /// forgotten separately — and a fourth mutator added later gets it for free.
-    /// </summary>
+    /// <summary>The one place the camera reaches the canvas.</summary>
     private void ApplyTransform()
     {
-        _canvas.Position = _pan;
-        _canvas.Scale = new Vector2(Magnification, Magnification);
-        _canvas.SetDetailed(_zoom > RestingZoom);
-
-        // Null on the call _Ready makes, which happens before the panel is mounted.
-        if (_context is not null)
-        {
-            var view = _context.Parked.Get<GraphView>();
-            view.Zoom = _zoom;
-            view.Pan = _pan;
-            view.Fitted = _fitted;
-        }
+        var camera = _view.Camera;
+        _canvas.Position = new Vector2(camera.PanX, camera.PanY);
+        _canvas.Scale = new Vector2(camera.Scale, camera.Scale);
+        _canvas.SetDetailed(camera.Step > GraphCamera.RestingStep);
     }
 
     private void PlaceLegend() =>
@@ -824,7 +738,8 @@ public sealed partial class BaseGraphFocus : PanelBase
 
     private void SelectAt(Vector2 point)
     {
-        var local = (point - _pan) / Magnification;
+        var camera = _view.Camera;
+        var local = (point - new Vector2(camera.PanX, camera.PanY)) / camera.Scale;
         var x = Mathf.RoundToInt(local.X);
         var y = Mathf.RoundToInt(local.Y);
 
@@ -916,10 +831,7 @@ public sealed class GraphView : IParked
 {
     public static ParkedLifetime Lifetime => ParkedLifetime.Session;
 
-    /// <summary>The index of the zoom step.</summary>
-    public int Zoom { get; set; } = BaseGraphFocus.RestingZoom;
-
-    public Vector2 Pan { get; set; }
+    public GraphCamera.View Camera { get; set; } = new(GraphCamera.RestingStep, 0, 0);
 
     /// <summary>
     /// Whether the graph has framed the whole vessel yet this session. The first time it has both a size and a layout it

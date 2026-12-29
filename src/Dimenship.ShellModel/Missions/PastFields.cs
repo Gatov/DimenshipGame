@@ -1,7 +1,7 @@
 using Dimenship.Core.Content;
-using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 
 namespace Dimenship.ShellModel.Missions;
 

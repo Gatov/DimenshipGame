@@ -4,6 +4,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
+using Dimenship.ShellModel;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -132,15 +133,16 @@ public sealed partial class StorageCard : NodeCard
         // row i is always the same item and a row never changes what it is describing between snapshots. An item's quantity
         // is the short one the resource strip above reads in, so one stock is not written two ways a few hundred pixels
         // apart.
-        var rows = bots is not null
-            ? bots.Select(bot => (Item: bot.Kind, Text: bot.Name, Tip: $"{bot.Name} · {Labels.Item(bot.Kind)}")).ToList()
-            : storage.Items.Select(item => (Item: item.Id, Text: Labels.ShortQuantity(item.Id, item.Amount), Tip: Labels.Item(item.Id))).ToList();
+        var rows = (bots is not null
+            ? bots.Select(bot => (Item: bot.Kind.Value, Text: bot.Name, Tip: $"{bot.Name} · {Labels.Item(bot.Kind)}"))
+            : storage.Items.Select(item => (Item: item.Id.Value, Text: Labels.ShortQuantity(item.Id, item.Amount), Tip: Labels.Item(item.Id))))
+            .Take(VisibleItems)
+            .ToList();
 
         // The names leave the card for its tooltip, in the order the cells show them and without an
         // amount: Godot does not redraw a tooltip already showing, so an amount there would stand
         // frozen beside the live one on the card.
-        var shown = System.Math.Min(rows.Count, VisibleItems);
-        var names = string.Join("\n", rows.Take(shown).Select(row => row.Tip));
+        var names = string.Join("\n", rows.Select(row => row.Tip));
         if (names != _names)
         {
             _names = names;
@@ -149,29 +151,17 @@ public sealed partial class StorageCard : NodeCard
 
         for (var i = 0; i < VisibleItems; i++)
         {
-            if (i >= rows.Count)
-            {
-                if (Wide)
-                {
-                    _icons[i].Clear();
-                    _amounts[i].Text = string.Empty;
-                }
-                else
-                {
-                    _items[i].Set(string.Empty, string.Empty);
-                }
-
-                continue;
-            }
-
+            // A place with nothing in it is emptied and keeps its space.
+            var (item, text, _) = i < rows.Count ? rows[i] : (string.Empty, string.Empty, string.Empty);
             if (Wide)
             {
-                _icons[i].SetIcon("item", rows[i].Item.Value);
-                _amounts[i].Text = rows[i].Text;
-                continue;
+                _icons[i].SetIcon(item.Length > 0 ? new StageIcon("item", item) : null);
+                _amounts[i].Text = text;
             }
-
-            _items[i].Set(rows[i].Item.Value, rows[i].Text);
+            else
+            {
+                _items[i].Set(item, text);
+            }
         }
     }
 }

@@ -8,7 +8,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 
 | Namespace | What lives there |
 | :--- | :--- |
-| `Content/` | The catalog and scenarios: `ContentCatalog`, `Scenario`, `Archetypes`, the JSON loader (`JsonContentSource`) and its file-system seam (`IContentFileSystem`), and where an item may be stored: `ItemAcceptance`, one question over `BotAcceptance`. `StoryLock` is the one question of whether the story has opened a thing: `ClosedBy` answers the flag a site, a purpose, a fitting or a program still waits for, or null, so the kernel and a screen cannot each decide it. |
+| `Content/` | The catalog and scenarios: `ContentCatalog`, `Scenario`, `Archetypes`, the JSON loader (`JsonContentSource`) and its file-system seam (`IContentFileSystem`), and where an item may be stored: `ItemAcceptance`, one question over `BotAcceptance`. `StoryLock` is the one question of whether the story has opened a thing: `ClosedBy` answers the flag a site, a purpose, a fitting or a program still waits for, or null, so the kernel and a screen cannot each decide it. An amount in its item's own unit is `ItemQuantity`'s and an authored cell of the graph `NodePlacement`'s. Neither this nor `Programs/` names anything of `Presentation/` (`ContentAndPrograms_NameNothingInPresentation`). |
+| `Trips/` | A trip flown whole: `FieldRun` (what everybody reads), `FieldTrip` (the ticks), `FieldTrace` (why), `Flight` and `Steering`, the fight (`Gunnery`, `BotDamage`), the report's lines (`RunNote`) and `SiteWork` (*Expeditions*, below). A trip reads the rulebook and **the rulebook never reads a trip** (`TheRulebook_NamesNothingOfATrip`): what a field is and is grown by (`FieldRules`, `SwarmRules`, `SeededSequence`), and any limit content is refused by, is `Content/`'s. |
 | `Simulation/` | `SimulationEngine`, `WorldSnapshot`, `Ids`, `Quantities`, `Units`, `SimEvent`. The engine is one partial class across files by concern: `SimulationEngine.cs` (state, `Advance`, `Tick`, the forwards to its collaborators) and `.Commands`, `.Orders`, `.Rooms`, `.Hauls`, `.Production`, `.Transport`, `.Power`, `.Space`, `.Expeditions`, `.Bots`, `.Cores` and `.Programs` (the commands that write the player's). A new member goes in the file of its concern; `Tick` stays the one place the phase order is written. Beside it are internal, stateless collaborators, each built over the catalog and the state and **never handed the engine**, so none can read its per-tick scratch: `Resolver` (archetypes, rates, queues, a mission's run), `StorageMath` (stock, free stock, room, the writes; a write to a storage the vessel lacks throws), `SnapshotBuilder` (given the tick's deltas as an argument) and `EngineOrderWorld` (the order planner's `IOrderWorld`), which `Collaborators.Over` builds in the tests with no engine. `CoreUse`, another, sums what is in use on the computer (*The computer*). Six more serve the programs: `RoomCall` (what a room's program comes to, changing nothing), `RoomWaits` (why a room is not working), `RoomHelp` (whether anybody will bring what it lacks, and who), `Bookings` (the one hand-out of storage from the top of the ranking down), `Needs` (what is still to be made of an item, and who asks) and `RoomFit` (how many batches fit). |
 | `Production/` | `SchematicDefinition`, `SchematicCatalog`, `TaskInstance` and what a task does (`TaskAction`: `Produce`, `Assemble`, `Refit`, `Transfer`), `JobRecipe` and `RunShape`. |
 | `Programs/` | The one language every facility's and every bot's program is written in. The rules are in `docs/superpowers/specs/2026-12-18-facility-programs-design.md`, `2026-12-21-named-rules-design.md` (what a cycle is, what overwrites what, `exit`), `2026-12-20-mining-bot-programs-design.md` and `2026-12-21-target-picker-design.md`. A `FacilityProgram` is `For` a `ProgramFor` (a facility type, or the purpose of a bot's tool) and holds named `ProgramRule`s, each a tree of steps, and that tree is the only form of a program there is. **It runs once a cycle like statements** (`RuleRunner.Run`): every rule in order, each action handed to the `IProgramCycle` as it is reached, so a later action overwrites an earlier one and a question reads what the actions above left. The runner names no program id. Each of these is decided in one place: what is wrong with a tree or a name, and every limit, in `ProgramCheck`, for the loader, the save, the commands and the editor alike; a step's address in `ProgramPath` (nothing else takes a path's text apart); the player's text in `RuleText`; what a comparison means in `RuleRunner.Compares`; a copy's name in `ProgramNames`; which thing a target's stages choose in `TargetPicker.Pick`, a pure function. A list left empty (`ProgramFault.IsEmptyList`) is unfinished and not wrong, which the editor draws in the warning colour. The JSON form is in the content notes. |
@@ -145,6 +146,7 @@ and `2026-12-25-bot-equipment-and-robotics-design.md` ("the equipment spec").
 - `DrawnGraph` (with `BaseGraphLayout` and `BaseGraphNodes`, in grid cells, not pixels) says which lines and clamps are drawn beside unready slots.
 - `ConstructionProgress` is one unbuilt slot's phase, read from the newest order for it. It is not a ladder that only climbs: a hold, a release or an ejected unit takes it back.
 - `ConstructionOrder`, `BotOrder` and `RecipeOrder` make the `OrderRequest`s behind BUILD, a new bot or a refit, and one run of an item. `RecipeOrder.For` is null when two recipes make the item, since a button that picked one would show one cost and spend another, and for a bot, which no recipe makes. `BotOrder` sends every bot to the first dock's hangar, built or not, and names a refit by its bot (`RefitTitle`): its goal is a unit of the frame, as a new bot's is, so whoever words it by the goal says a bot was made that was not.
+- `RunNoteText` words a line of a trip's report, which `RunNote` only states.
 - `BotLackText` is why a bot cannot do its work, for every screen, a trip's report and the launch that is refused for it.
 - `BuildQuote` is what a construction plan costs, and `BuildVerdict` the one line of it an unbuilt card shows. `Notes` never move the verdict.
 - `ExecutorCondition` is how a facility stands. Its `Tone` is what it asks of the player and the only thing the shell colours by: the steps a healthy room goes through on every batch are `Routine`.
@@ -152,7 +154,7 @@ and `2026-12-25-bot-equipment-and-robotics-design.md` ("the equipment spec").
 - `RoomReport` and `OrderList` are a room's and the orders' readings. `RoomReport.Queue` is a facility's tasks in the order they get material, its program's among its orders, off `WorldSnapshot.Lacked`; `OrderList` holds the player's orders only. An order reads `DELIVERING` only while the kernel says so (`OrderReading.Delivering`), and `CancelCost` words what a cancel would lose.
 - `ItemTiers` sorts items by what makes and uses them, and is never authored.
 - `HangarBots` is who is in a hangar, who with a tool for a purpose is free to fly, in roster order, and how many places are taken (`Count`); `CrewNames` is a trip's bots by bay, for
-  every view that says who did what (`RunNote.Text` takes it), and `BotNames` what one bot is called, on the roster or lost.
+  every view that says who did what (`RunNoteText.Of` takes it), and `BotNames` what one bot is called, on the roster or lost.
 - `PadMissions` and `PadCargo` are a pad's current mission and its UNLOAD, written once so that no two views filter them differently.
 - `StockLocations` and `HeldStock` say where an item is and who has set it aside, a task that booked it included (`WorldSnapshot.Booked`). Free is `Amount − Held` everywhere.
 - `SpacePreparation` is one slot's space. Its `Owed` is already net of what orders still send, so a covered space offers nothing.
@@ -334,8 +336,8 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
 The rules and their reasons are in `docs/superpowers/specs/2026-12-11-publisher-demo-design.md` (Decision 13, the lifecycle),
 `2026-12-13-launch-holoscreen-design.md` ("the holoscreen spec"), `2026-12-20-mining-bot-programs-design.md`,
 `2026-12-23-seeded-rock-field-design.md` ("the field spec"), `2026-12-27-trip-simulation-and-analysis-design.md` ("the trip
-spec") and the drone swarm spec (*Bots*). `SimulationEngine.Expeditions.cs` launches and lands; `Content/FieldRun.cs` and
-the `Content/FieldTrip` files fly the trip.
+spec") and the drone swarm spec (*Bots*). `SimulationEngine.Expeditions.cs` launches and lands; `Trips/FieldRun.cs` and
+the `Trips/FieldTrip` files fly the trip.
 
 **The launch and the landing**
 
@@ -405,7 +407,7 @@ the `Content/FieldTrip` files fly the trip.
   Decision 9), and for good on a trip called back, or a launch could be cancelled and drawn again until a rich field came.
   `FieldSeed` is there from the launch for the background alone, and no surface may grow a field from it. A timed site's work is
   content and never withheld.
-- **A line of the report about a moment keeps its tick** (`RunNote.At`; trip spec, Decision 14), and `RunNote.Text`, which words the
+- **A line of the report about a moment keeps its tick** (`RunNote.At`; trip spec, Decision 14), and `RunNoteText.Of`, which words the
   line, never reads it. A wait's ticks from it are all standing ones, which a replay's lanes lean on.
 - **Why a bot was told what it was told is written by the branches of `FieldTrip.Decide` and by nothing else**
   (`FieldTrace`; trip spec, Decision 16): nothing reads a program and a finished run to work a cause out, or a
@@ -431,7 +433,7 @@ the `Content/FieldTrip` files fly the trip.
   ship as far out as it was grown (`LegKind.Patrol`). Any other flight is flown to its end.
 - **Every shot of a tick is worked out before any lands, and lands at the tick's end** (`FieldTrip.Fight.cs`, `.Scrap.cs`; Decisions 3
   to 6 and 13 to 15, and `docs/superpowers/plans/2026-12-28-the-fight.md`), so no crew gains by being declared first and two may
-  fell each other. `WeaponPart.Hit` is what a shot does and `BotDamage` what a bot has left. A felled drone leaves a heap numbered
+  fell each other. `Gunnery.Hit` is what a shot does and `BotDamage` what a bot has left. A felled drone leaves a heap numbered
   as it was, and any bot with a hold loads it, with no tool.
 - **A target is a kind and a number**, since a rock and a drone may both be 2; a leg at a heap says `IsScrap`.
 - **`HoldFull` is of the craft, never of the room a launch kept**: at a swarm that room is the scrap of the most drones

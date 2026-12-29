@@ -13,14 +13,18 @@ public sealed class PanelRegistry
 
     public IReadOnlyDictionary<PanelId, PanelDescriptor> Descriptors => _descriptors;
 
-    public void Register(PanelDescriptor descriptor, Func<PanelBase> factory)
+    public void Register(PanelId id, string title, ZoneKind zone, Func<PanelBase> factory)
     {
-        _descriptors[descriptor.Id] = descriptor;
-        _factories[descriptor.Id] = factory;
+        _descriptors[id] = new PanelDescriptor(id, title, zone);
+        _factories[id] = factory;
     }
 
+    /// <summary>
+    /// The panels of one kind by title, the order of the rail, of the accelerators and of a zone's picker. Sorted here, so
+    /// the button a player counts to on the rail is the one Ctrl and its number opens.
+    /// </summary>
     public IEnumerable<PanelDescriptor> OfKind(ZoneKind kind) =>
-        _descriptors.Values.Where(d => d.Zone == kind);
+        _descriptors.Values.Where(d => d.Zone == kind).OrderBy(d => d.Title);
 
     /// <summary>Null when the identifier is unknown. Callers render a fault surface rather than crashing.</summary>
     public PanelBase? Create(PanelId id) =>

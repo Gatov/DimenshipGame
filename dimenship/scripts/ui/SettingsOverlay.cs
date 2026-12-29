@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Dimenship.Core.Simulation;
 using Dimenship.Shell;
 using Godot;
 
@@ -40,9 +41,6 @@ public sealed partial class SettingsOverlay : Control
     /// <summary>Volume moves in whole percent, which is what the readout beside it shows.</summary>
     private const int VolumeStep = 10;
 
-    /// <summary>The permille divisor, so the bare 1000 never appears in a calculation.</summary>
-    private const int Permille = 1000;
-
     /// <summary>
     /// Built once per process rather than per opening. The theme allocates the slider handle
     /// textures, and a menu the player opens and closes repeatedly should not allocate three
@@ -78,7 +76,9 @@ public sealed partial class SettingsOverlay : Control
 
     public override void _Ready()
     {
-        SetAnchorsPreset(LayoutPreset.FullRect);
+        // Anchors and offsets both, as the demo overlay does: SetAnchorsPreset alone keeps the new control's
+        // empty rect, which puts the pane in the window's corner over a scrim of no size that stops no click.
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         // Stop, not Pass: the menu is modal, and a click that fell through it would select a node
         // on a graph the player cannot see.
         MouseFilter = MouseFilterEnum.Stop;
@@ -244,11 +244,10 @@ public sealed partial class SettingsOverlay : Control
     /// </summary>
     private void BuildGameplay()
     {
-        var centre = new CenterContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        _body.AddChild(centre);
-
-        var column = new VBoxContainer();
-        centre.AddChild(column);
+        // The column takes the pane's width and centres its lines. A CenterContainer gives a child only the width it cannot do
+        // without, which for a sentence that wraps is one word, and the pane then grows by a line a word.
+        var column = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center };
+        _body.AddChild(column);
 
         var heading = new Label { Text = "GAMEPLAY", HorizontalAlignment = HorizontalAlignment.Center };
         heading.AddThemeColorOverride("font_color", ShellPalette.TextDim);
@@ -279,7 +278,7 @@ public sealed partial class SettingsOverlay : Control
             Array.IndexOf(modes, graphics.Mode),
             index => Commit(graphics with { Mode = modes[index] }));
         mode.Disabled = !owned;
-        _body.AddChild(Row("WINDOW MODE", mode, owned ? null : "THE PLATFORM OWNS THE WINDOW"));
+        AddRow("WINDOW MODE", mode, owned ? null : "THE PLATFORM OWNS THE WINDOW");
 
         // The screen's full size, not its usable rect: a 1920x1080 display whose taskbar leaves
         // 1920x1040 usable must still offer 1920x1080, which is the size a player on it expects.
@@ -290,12 +289,9 @@ public sealed partial class SettingsOverlay : Control
             offered.IndexOf(graphics.Resolution),
             index => Commit(graphics with { Resolution = offered[index] }));
         resolution.Disabled = !owned || !windowed;
-        _body.AddChild(Row(
-            "RESOLUTION",
-            resolution,
-            windowed ? null : "THE DISPLAY OWNS THE SIZE IN FULLSCREEN"));
+        AddRow("RESOLUTION", resolution, windowed ? null : "THE DISPLAY OWNS THE SIZE IN FULLSCREEN");
 
-        _body.AddChild(Row(
+        AddRow(
             "INTERFACE SCALE",
             Slider(
                 SettingsSerializer.MinUiScalePermille,
@@ -307,11 +303,9 @@ public sealed partial class SettingsOverlay : Control
                 permille => Settings.Current with
                 {
                     Graphics = Settings.Current.Graphics with { UiScalePermille = permille },
-                })));
+                }));
 
-        _body.AddChild(Row(
-            "NEBULA BACKDROP",
-            Toggle(graphics.Backdrop, on => Commit(graphics with { Backdrop = on }))));
+        AddRow("NEBULA BACKDROP", Toggle(graphics.Backdrop, on => Commit(graphics with { Backdrop = on })));
 
         // Shown off while the backdrop is off, without forgetting the choice underneath: turning
         // the backdrop back on restores the frost the player actually chose.
@@ -319,59 +313,40 @@ public sealed partial class SettingsOverlay : Control
             graphics.Backdrop && graphics.FrostedPanels,
             on => Commit(graphics with { FrostedPanels = on }));
         frost.Disabled = !graphics.Backdrop;
-        _body.AddChild(Row(
-            "FROSTED PANELS",
-            frost,
-            graphics.Backdrop ? null : "NOTHING TO BLUR WITHOUT THE BACKDROP"));
+        AddRow("FROSTED PANELS", frost, graphics.Backdrop ? null : "NOTHING TO BLUR WITHOUT THE BACKDROP");
 
         // Decorative motion only: a projection panel fades in instead of rising. The belts keep
         // moving, because their motion is the reading of which lines carry.
-        _body.AddChild(Row(
-            "REDUCE MOTION",
-            Toggle(graphics.ReduceMotion, on => Commit(graphics with { ReduceMotion = on }))));
+        AddRow("REDUCE MOTION", Toggle(graphics.ReduceMotion, on => Commit(graphics with { ReduceMotion = on })));
     }
 
     private void BuildSound()
     {
         var sound = Settings.Current.Sound;
 
-        _body.AddChild(Row(
+        AddRow(
             "MASTER VOLUME",
-            Volume(sound.MasterVolumePermille, true, (s, v) => s with { MasterVolumePermille = v })));
+            Volume(sound.MasterVolumePermille, true, (s, v) => s with { MasterVolumePermille = v }));
 
-        _body.AddChild(Row(
-            "MUSIC",
-            Toggle(sound.MusicEnabled, on => Commit(sound with { MusicEnabled = on }))));
-
-        _body.AddChild(Row(
+        AddRow("MUSIC", Toggle(sound.MusicEnabled, on => Commit(sound with { MusicEnabled = on })));
+        AddRow(
             "MUSIC VOLUME",
-            Volume(
-                sound.MusicVolumePermille,
-                sound.MusicEnabled,
-                (s, v) => s with { MusicVolumePermille = v })));
+            Volume(sound.MusicVolumePermille, sound.MusicEnabled, (s, v) => s with { MusicVolumePermille = v }));
 
-        _body.AddChild(Row(
-            "SOUND EFFECTS",
-            Toggle(sound.EffectsEnabled, on => Commit(sound with { EffectsEnabled = on }))));
-
-        _body.AddChild(Row(
+        AddRow("SOUND EFFECTS", Toggle(sound.EffectsEnabled, on => Commit(sound with { EffectsEnabled = on })));
+        AddRow(
             "EFFECTS VOLUME",
-            Volume(
-                sound.EffectsVolumePermille,
-                sound.EffectsEnabled,
-                (s, v) => s with { EffectsVolumePermille = v })));
+            Volume(sound.EffectsVolumePermille, sound.EffectsEnabled, (s, v) => s with { EffectsVolumePermille = v }));
 
         _body.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
 
         // Said plainly rather than left for the player to discover by turning everything up.
         // Music is real and audible; the effects bus is still waiting for something to play into
         // it, and a slider that moves nothing is worth admitting to.
-        var note = new Label
-        {
-            Text = "Music plays. Sound effects have nothing to play yet; that slider sets the mixer for when they do.",
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            ThemeTypeVariation = ShellTheme.Note,
-        };
+        var note = ShellTheme.Text(
+            "Music plays. Sound effects have nothing to play yet; that slider sets the mixer for when they do.",
+            ShellTheme.Note);
+        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _body.AddChild(note);
     }
 
@@ -390,39 +365,31 @@ public sealed partial class SettingsOverlay : Control
     }
 
     /// <summary>
-    /// A label, an optional reason the control is the way it is, and the control itself. The
+    /// Adds a row to the tab: a label, an optional reason the control is the way it is, and the control itself. The
     /// reason is a word beside the control rather than a greyed control the player has to guess
     /// at — the rule the programming view's disabled ACTIVATE button already follows.
     /// </summary>
-    private static Control Row(string label, Control control, string? note = null)
+    private void AddRow(string label, Control control, string? note = null)
     {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
 
-        var name = new Label
-        {
-            Text = label,
-            CustomMinimumSize = new Vector2(RowLabelWidth, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            ThemeTypeVariation = ShellTheme.Caption,
-        };
+        var name = ShellTheme.Text(label, ShellTheme.Caption);
+        name.CustomMinimumSize = new Vector2(RowLabelWidth, 0);
+        name.VerticalAlignment = VerticalAlignment.Center;
         row.AddChild(name);
 
         row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
 
         if (note is not null)
         {
-            var reason = new Label
-            {
-                Text = note,
-                VerticalAlignment = VerticalAlignment.Center,
-                ThemeTypeVariation = ShellTheme.Note,
-            };
+            var reason = ShellTheme.Text(note, ShellTheme.Note);
+            reason.VerticalAlignment = VerticalAlignment.Center;
             row.AddChild(reason);
         }
 
         row.AddChild(control);
-        return row;
+        _body.AddChild(row);
     }
 
     /// <summary>
@@ -496,16 +463,6 @@ public sealed partial class SettingsOverlay : Control
         bool live,
         Func<int, SettingsState> revise)
     {
-        var readout = new Label
-        {
-            Text = Percent(value),
-            CustomMinimumSize = new Vector2(ReadoutWidth, 0),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        readout.AddThemeColorOverride(
-            "font_color", editable ? ShellPalette.TextPrimary : ShellPalette.TextFaint);
-
         var slider = new HSlider
         {
             MinValue = min,
@@ -521,7 +478,15 @@ public sealed partial class SettingsOverlay : Control
         // hand-edited file holding 1010 leaves the handle at 1000, and the readout must agree with
         // where the handle actually is.
         var chosen = (int)slider.Value;
-        readout.Text = Percent(chosen);
+        var readout = new Label
+        {
+            Text = Units.FormatPermille(chosen),
+            CustomMinimumSize = new Vector2(ReadoutWidth, 0),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        readout.AddThemeColorOverride(
+            "font_color", editable ? ShellPalette.TextPrimary : ShellPalette.TextFaint);
 
         var dragging = false;
 
@@ -534,7 +499,7 @@ public sealed partial class SettingsOverlay : Control
         slider.ValueChanged += raw =>
         {
             chosen = (int)raw;
-            readout.Text = Percent(chosen);
+            readout.Text = Units.FormatPermille(chosen);
 
             if (live)
             {
@@ -555,8 +520,6 @@ public sealed partial class SettingsOverlay : Control
         pair.AddChild(readout);
         return pair;
     }
-
-    private static string Percent(int permille) => $"{permille / (Permille / 100)}%";
 
     private static string Describe(WindowMode mode) => mode switch
     {

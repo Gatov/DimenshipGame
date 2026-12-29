@@ -7,6 +7,7 @@ using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Orders;
+using Dimenship.Core.Trips;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
 using static Dimenship.Core.Tests.Simulation.ShippedFight;
@@ -71,7 +72,7 @@ public class TripAftermathTests
             UntilOver(engine, trip);
 
             var told = engine.Snapshot.Missions.Single(m => m.Id == trip.Id);
-            Assert.That(told.Run!.Report.Select(n => RunNote.Text(n, CrewNames.Of(told, engine.Snapshot))),
+            Assert.That(told.Run!.Report.Select(n => RunNoteText.Of(n, CrewNames.Of(told, engine.Snapshot))),
                 Has.Member($"{Bot(engine, at).Name} STAYED ABOARD: {says}"));
             Assert.That((trip.Phase, Bot(engine, at).Build, Bot(engine, at).Hangar), Is.EqualTo((MissionPhase.Delivered, before, (StorageId?)Hangar)));
         }

@@ -146,7 +146,7 @@ public sealed record BotReading(
 
     /// <summary>
     /// The same for a trip on <paramref name="field"/>, which knows more than that it is one. With a swarm there it steers
-    /// (<see cref="Steering"/>), so a thruster that moves it at all is not enough, and it needs no hold: one with none
+    /// (<see cref="Trips.Steering"/>), so a thruster that moves it at all is not enough, and it needs no hold: one with none
     /// still fights, and hauls nothing. Nor is a broken weapon a lack there (Decision 7): its bot leaves as long as it can fly, power for
     /// anything but the thruster is no matter to it, and what it does out there is its program's.
     /// </summary>
@@ -159,7 +159,7 @@ public sealed record BotReading(
         }
 
         var weaponIsBroken = ToolIsBroken && Weapon is not null;
-        return Lack(needsTool: !weaponIsBroken, isShort: weaponIsBroken ? !IsFed : Power < 0, Steering.LeastAcceleration, needsHold: false);
+        return Lack(needsTool: !weaponIsBroken, isShort: weaponIsBroken ? !IsFed : Power < 0, FieldRules.LeastAcceleration, needsHold: false);
     }
 
     /// <summary>

@@ -5,6 +5,7 @@ using System.Linq;
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;

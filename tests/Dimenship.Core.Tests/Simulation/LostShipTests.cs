@@ -7,6 +7,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Orders;
+using Dimenship.Core.Trips;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Simulation;
@@ -25,7 +26,7 @@ public class LostShipTests
     /// <summary>Take the nearest and never go home, so a crew alone among enough drones is lost.</summary>
     private static readonly ProgramRule[] ToTheEnd = { SwarmVessel.Attack };
 
-    private static IReadOnlyList<string> Report(FieldRun run, IReadOnlyDictionary<int, string> crew) => run.Report.Select(n => RunNote.Text(n, crew)).ToList();
+    private static IReadOnlyList<string> Report(FieldRun run, IReadOnlyDictionary<int, string> crew) => run.Report.Select(n => RunNoteText.Of(n, crew)).ToList();
 
     [Test]
     public void TheLostShip_IsOneSwarmAndNoRocks_AndYieldsNothingByItself()

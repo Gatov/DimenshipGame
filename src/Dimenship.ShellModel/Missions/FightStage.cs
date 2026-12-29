@@ -1,5 +1,5 @@
 using Dimenship.Core.Content;
-using Dimenship.Core.Presentation;
+using Dimenship.Core.Trips;
 using Dimenship.Shell;
 
 namespace Dimenship.ShellModel.Missions;

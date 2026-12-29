@@ -27,7 +27,7 @@ public sealed record DroneDefinition(long Acceleration, WeaponPart Weapon, long 
 /// <see cref="Kind"/> is the kind of target the fliers of the two crews are to each other's programs: a drone to a bot, and a
 /// bot to a drone. <see cref="Program"/> is the one program every drone runs, by its id in
 /// <see cref="ContentCatalog.SwarmPrograms"/>. <see cref="SprintTicks"/> is the one number that gives every flier of the
-/// field its top speed, a bot's too (<see cref="Steering.TopSpeed"/>).
+/// field its top speed, a bot's too (<see cref="Trips.Steering.TopSpeed"/>).
 /// </para>
 /// <para>
 /// <see cref="ScrapKind"/> is the kind of target a fallen drone's scrap is, and <see cref="LoadsPerTick"/> how much of it a bot
@@ -110,7 +110,7 @@ public sealed record SwarmRules(
         var drones = new List<FieldPoint>();
         while (drones.Count < count)
         {
-            drones.Add(FieldRules.Apart(() => DrawPlace(sequence), drones, FieldRun.BotWidth));
+            drones.Add(FieldRules.Apart(() => DrawPlace(sequence), drones, FieldRules.BotWidth));
         }
 
         // OrderBy is stable, so drones at one distance stay in the order drawn.

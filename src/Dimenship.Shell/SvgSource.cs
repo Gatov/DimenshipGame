@@ -1,4 +1,5 @@
 using System.Xml;
+using System.Xml.Linq;
 
 namespace Dimenship.Shell;
 
@@ -46,12 +47,28 @@ public static class SvgSource
         }
     }
 
+    /// <summary>The source's root element, or null with what is wrong with its XML.</summary>
+    internal static XElement? Root(string svg, out string problem)
+    {
+        try
+        {
+            using var reader = Open(svg);
+            problem = "";
+            return XDocument.Load(reader).Root;
+        }
+        catch (XmlException e)
+        {
+            problem = e.Message;
+            return null;
+        }
+    }
+
     /// <summary>
     /// The reader every SVG in the shell is read through: DTDs prohibited and no resolver, so a
-    /// source can declare no entity and reach no file or address. Written once, because a second copy
-    /// of these settings is one that a later edit leaves open.
+    /// source, which as line art needs no entity, can declare none and reach no file or address.
+    /// Written once, because a second copy of these settings is one that a later edit leaves open.
     /// </summary>
-    internal static XmlReader Open(string svg) =>
+    private static XmlReader Open(string svg) =>
         XmlReader.Create(
             new StringReader(svg),
             new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });

@@ -3,6 +3,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 
 namespace Dimenship.ShellModel.Missions;
 
@@ -146,7 +147,7 @@ public sealed class SimulatedTrip
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var names = Names(snapshot);
-        return Run.Report.Select(note => RunNote.Text(note, names)).Prepend(Compared).ToList();
+        return Run.Report.Select(note => RunNoteText.Of(note, names)).Prepend(Compared).ToList();
     }
 
     /// <summary>

@@ -28,11 +28,7 @@ if (Policies.Create(policy) is null)
 var content = new JsonContentSource(new DirectoryContentFileSystem(trips ? args[1] : args[0])).Load();
 if (!content.Succeeded)
 {
-    foreach (var error in content.Errors)
-    {
-        Console.Error.WriteLine(error);
-    }
-
+    Console.Error.WriteLine(string.Join(Environment.NewLine, content.Errors));
     return 1;
 }
 
@@ -45,15 +41,9 @@ if (trips)
 var parsed = ReplayScript.Parse(File.ReadAllText(args[1]), content.Catalog!, content.Scenarios);
 if (!parsed.Succeeded)
 {
-    foreach (var error in parsed.Errors)
-    {
-        Console.Error.WriteLine(error);
-    }
-
+    Console.Error.WriteLine(string.Join(Environment.NewLine, parsed.Errors));
     return 1;
 }
 
-var script = parsed.Script!;
-var scenario = content.Scenarios.Single(s => s.Id == script.Scenario);
-Console.Out.Write(ReplayReport.Format(Replay.Run(content.Catalog!, scenario, script, Policies.Create(policy))));
+Console.Out.Write(ReplayReport.Format(Replay.Run(content.Catalog!, parsed.Script!, Policies.Create(policy))));
 return 0;

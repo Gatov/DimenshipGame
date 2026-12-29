@@ -28,8 +28,6 @@ public partial class MusicPlayer : Node
     /// </summary>
     private const string TrackPath = "res://assets/audio/gravity_between_stars.mp3";
 
-    private AudioStreamPlayer? _player;
-
     public override void _Ready()
     {
         // As an autoload this is the first node in the tree, ahead of whichever scene runs. The
@@ -54,13 +52,13 @@ public partial class MusicPlayer : Node
             mp3.Loop = true;
         }
 
-        _player = new AudioStreamPlayer
+        var player = new AudioStreamPlayer
         {
             Name = "Track",
             Stream = stream,
             Bus = AudioBuses.Music,
         };
-        AddChild(_player);
-        _player.Play();
+        AddChild(player);
+        player.Play();
     }
 }

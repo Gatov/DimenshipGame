@@ -1,6 +1,7 @@
 # A Round of Simplification: Implementation Plan
 
-Status: In progress, 2026-12-28. P1 and P2 are built.
+Status: In progress, 2026-12-29. P1, P2 and component 1 are on `master`; components 2 to 6 are on `claude/simplify-wave-1-rest`, and
+wave 1 is closed. The moves X1 to X3 are done there too, and wave 2 is next.
 Review: `docs/reviews/2026-12-28-architecture-review.md` (findings B1 to B8).
 
 > **For agentic workers:** this plan is run one component at a time. The controller starts one fresh subagent for a component
@@ -86,7 +87,8 @@ specs). The history is at most 7 KB of the 75, so most of the gain has to come f
 
 ## The components
 
-Sizes are of `master` at `d1e95ab`. *Net* is what proves a pass changed nothing:
+Sizes of the components done are of `master` at `d1e95ab`, and of components 3 and 4 at `98b0449`. Those of the components to come are of the merge
+with `master` at `8796eda` (2026-12-29), which brought the computer's micro-cores. *Net* is what proves a pass changed nothing:
 
 - **K**, the kernel: the quick and the Medium tests of all four suites, and `tools/replay-diff.sh`.
 - **M**, models and shell types: the quick tests of all four suites.
@@ -97,11 +99,11 @@ Sizes are of `master` at `d1e95ab`. *Net* is what proves a pass changed nothing:
 | | # | Component | Lines | Net | Look here first |
 | :-- | --: | :--- | --: | :-- | :--- |
 | [x] | 1 | **The save** (the pilot) | 3,816 | K | `CheckMissions` and `CheckRoster` are over 110 lines each, with 35 branches or more; the checks repeat one shape of path and error |
-| [ ] | 2 | **The program language** | 2,329 | K | `RuleText.Property` is repeated in `ProgramBlocks` (ledger) |
-| [ ] | 3 | **The tools** | 2,779 | K | `ReplayReport.Format` is 229 lines, `ReplayScript.Parse` 146; the number format is written twice |
-| [ ] | 4 | **Graph and drawing** (Shell) | 3,830 | M | `SvgStrokes.ReadPath` is 200 lines; `GraphRouting.Ports` 123; three serializers for sidecars, each with its own reading and refusals |
-| [ ] | 5 | **The base graph** (Godot) | 3,571 | G | `ExecutorCard.Refresh` is 150 lines, `BaseGraphFocus.BuildEdges` 131; loops that empty a container by hand, which `ShellTheme.Clear` does |
-| [ ] | 6 | **The shell's frame** (Godot) | 4,024 | G | `ShellRoot` is the file changed most often since 12 December; `WireActions` 113 lines, `BuildMenuBar` 98 |
+| [x] | 2 | **The program language** | 2,329 | K | `RuleText.Property` is repeated in `ProgramBlocks` (ledger) |
+| [x] | 3 | **The tools** | 2,937 | K | `ReplayReport.Format` is 229 lines, `ReplayScript.Parse` 146; the number format is written twice |
+| [x] | 4 | **Graph and drawing** (Shell) | 3,913 | M | `SvgStrokes.ReadPath` is 200 lines; `GraphRouting.Ports` 123; three serializers for sidecars, each with its own reading and refusals |
+| [x] | 5 | **The base graph** (Godot) | 3,571 | G | `ExecutorCard.Refresh` is 150 lines, `BaseGraphFocus.BuildEdges` 131; loops that empty a container by hand, which `ShellTheme.Clear` does |
+| [x] | 6 | **The shell's frame** (Godot) | 4,024 | G | `ShellRoot` is the file changed most often since 12 December; `WireActions` 113 lines, `BuildMenuBar` 98 |
 
 **After component 1, stop and look:** what it found, what it cost, and whether four reviewers earned their tokens. A
 subagent started inside a subagent used about 66,000 tokens before doing any work, and a pass starts five agents. If
@@ -112,25 +114,41 @@ differently. It cost about 1.4 million tokens and half an hour, a million of the
 found by two reviewers or more. The best of it, an entry and its path from one call, was found by one alone (altitude). What
 proved it best was asking both builds about the same broken saves, which the tests do for few and the replays for none:
 70,000 of them by the controller, and more by the pass. Component 7, the content loader, makes the same promise of exact
-errors and wants the same check. How many reviewers the rest get is the owner's to say.
+errors and wants the same check. The rest get one reviewer who takes the four angles in turn (the owner, 2026-12-28).
+
+**What components 2 to 6 came to (2026-12-29).** 828 lines of production code fewer: 60, 215, 243, 145 and 165. One reviewer was enough: the last pass cost
+about 350,000 tokens, and nothing any of them changed had to be put back. The tests reach none of the Godot code, so components 5 and 6 were proved by playing a
+copy of the game from a script, once as it was and once as it became, and comparing each picture, each listing of the controls and each file it wrote: 201 of them for
+component 5 and 307 for component 6, all the same. A script finds only what it reaches. The first ones never showed the status bar an alarm, which component 6 had
+rewritten, and it took a vessel with a full hold to do it. A Godot component of wave 2 or 3 wants the same: list what the pass touched, then make a script reach it.
+
+**The end of wave 1 (2026-12-29).** Checked with `master` at `8796eda` merged in. All 17 Slow tests of Replay and ShellModel pass, as do the quick and the
+Medium tests of all four suites, and every replay is identical to `master`'s. The game was looked at in pictures taken as a script played it: the start screen and settings,
+the graph, orders and construction, the three centre views, a launch, a trip under way and its unloading, a simulation, the demo's beats, a small window and a stopped
+simulation. Nothing looked wrong, and each picture is `master`'s own. Nobody played it by hand, and the kernel's Slow tests, the Windows export and the rehearsal were not run.
 
 ### The moves between components
 
 These three wait for nothing. X2 and X3 change `using` lines in `MissionMonitorModel.cs` and three test files that
 `claude/demo-beat-9-c1289e` also edits, so whichever is merged second may have a small conflict there.
 
-- [ ] **X1: shared controls get a place (B5).** `ui/widgets/`: `IconSlot`, `SvgRaster`, `FittingBox`, `PickerRow`, `LeaderLayer`,
+- [x] **X1: shared controls get a place (B5).** `ui/widgets/`: `IconSlot`, `BusyChartView` (new from `master` since the review), `SvgRaster`, `FittingBox`, `PickerRow`, `LeaderLayer`,
       `LineArtThumb`, `FrameArtEntry`, `Ladder`, `LadderIndent`. `ui/glass/`: `GlassSlab`, `ProjectorGlass`, `PlateFrame`,
       `LaserArt`, `DemoArtLibrary`. Moves only, with their `.uid` files. The notes and the layout in the root `CLAUDE.md` follow.
-- [ ] **X2: trips leave `Content/` (B2).** Component 9's files and `BotOutcome` move to `src/Dimenship.Core/Trips/`, namespace
+- [x] **X2: trips leave `Content/` (B2).** Component 9's files and `BotOutcome` move to `src/Dimenship.Core/Trips/`, namespace
       `Dimenship.Core.Trips`, and their tests to a folder of the same name. `FieldRules`, `SwarmRules` and `SeededSequence`, which grow a
       field from its authored rules, stay. What points back goes first, or the cycle only gets a new name: the limits
       `Steering.LeastAcceleration`, `FieldRun.BotWidth` and `FieldRun.PlacesAtARock` move to `FieldRules`, and a weapon's
       `Reaches` and `Hit` to the fight. New test in `CoreAssemblyTests`: `TheRulebook_NamesNothingOfATrip`. In two commits, the links
       and then the move.
-- [ ] **X3: `Content` and `Programs` stop reaching up (B3).** `NodePlacement` and `ItemQuantity` move to `Content/`; `RunNote.Text` becomes
+- [x] **X3: `Content` and `Programs` stop reaching up (B3).** `NodePlacement` and `ItemQuantity` move to `Content/`; `RunNote.Text` becomes
       `Presentation/RunNoteText.Of`. New test in `CoreAssemblyTests`:
       `ContentAndPrograms_NameNothingInPresentation`.
+
+**What X1 to X3 came to (2026-12-29).** Nothing plays differently: the quick and the Medium tests pass, 29 replay and trip reports and the demo's 26 checkpoint files are
+identical, and so are 332 pictures, control listings and files of eleven scripted sessions of the game, played on a copy Godot had imported from nothing. X1 took `BusyChartView` too, which
+`master` had brought after the review, and the glass's notes went with the glass. X2 gave a shot's sums to a new `Gunnery`. The direction between the namespaces is held by two tests that read method bodies as
+well as signatures (`NamesInCode`); a constant leaves no trace there. `claude/demo-beat-9-c1289e`, which conflicted with `master` in seven files already, conflicts in one more, `PublisherDemoTests.cs`.
 
 These two edit `DemoOverlay`, so they wait until `claude/demo-beat-9-c1289e` is merged, and open wave 3:
 
@@ -143,20 +161,20 @@ These two edit `DemoOverlay`, so they wait until `claude/demo-beat-9-c1289e` is 
 
 | | # | Component | Lines | Net | Look here first |
 | :-- | --: | :--- | --: | :-- | :--- |
-| [ ] | 7 | **The content loader** | 4,616 | K | Every section repeats one loop (`dto`, `at`, `before`, `Id`, `Label`); a frame and a fitting read six fields the same way |
-| [ ] | 8 | **The catalog** | 1,882 | K | Small types, mostly sound; `StoryLock.IsOpen` is used only by tests |
-| [ ] | 9 | **Trips** | 3,560 | K | Needs P1. `FieldTrip` is five files over 18 shared fields; `FieldRun.Of` is four overloads, two of them only to pass a trace |
-| [ ] | 10 | **Orders and rooms** | 3,153 | K | `RoomHelp` has three methods of 19 branches; `IsEmpty` is written here and in the engine; `IsRoom` is asked upward by `Resolver` |
-| [ ] | 11 | **The engine's commands** | 2,385 | K | `Dispatch` 89 lines, `PlaceOrder` 96 |
-| [ ] | 12 | **The engine's phases and storage** | 3,206 | K | `Room` and `RoomForHaul` are one sum with one term between them; `Knows` and `SlotsBoundFor` look unused |
-| [ ] | 13 | **State and jobs** | 3,541 | K | `ScenarioSeeder.Seed` is 180 lines; `RuleId` is unused |
-| [ ] | 14 | **The snapshot and its readings** | 4,480 | K | `SnapshotBuilder.Build` is 166 lines; members of `RecipeOrder` and `ItemTiers` look used only by tests |
+| [ ] | 7 | **The content loader** | 4,742 | K | Every section repeats one loop (`dto`, `at`, `before`, `Id`, `Label`); a frame and a fitting read six fields the same way |
+| [ ] | 8 | **The catalog** | 1,936 | K | Small types, mostly sound; `StoryLock.IsOpen` is used only by tests |
+| [ ] | 9 | **Trips** | 3,633 | K | Needs P1. `FieldTrip` is five files over 18 shared fields; `FieldRun.Of` is four overloads, two of them only to pass a trace |
+| [ ] | 10 | **Orders and rooms** | 3,162 | K | `RoomHelp` has three methods of 19 branches; `IsEmpty` is written here and in the engine; `IsRoom` is asked upward by `Resolver` |
+| [ ] | 11 | **The engine's commands** | 2,446 | K | `Dispatch` 89 lines, `PlaceOrder` 96 |
+| [ ] | 12 | **The engine's phases and storage** | 3,423 | K | `Room` and `RoomForHaul` are one sum with one term between them; `Knows` and `SlotsBoundFor` look unused |
+| [ ] | 13 | **State and jobs** | 3,575 | K | `ScenarioSeeder.Seed` is 180 lines; `RuleId` is unused |
+| [ ] | 14 | **The snapshot and its readings** | 4,550 | K | `SnapshotBuilder.Build` is 166 lines; members of `RecipeOrder` and `ItemTiers` look used only by tests |
 | [ ] | 15 | **Stage and motion** (Shell) | 3,742 | M | Mostly small and sound; `CleanerErrand` and `CovertActors` need each other |
-| [ ] | 17 | **Launch and Robotics models** | 2,612 | M | `LaunchComposer` and `SimulationComposer` share a contract and some text; B6: `WaitingForRefit` belongs in `BotPlace` |
-| [ ] | 18 | **Programs, inspector and words** (models) | 3,594 | M | `ProgramBlocks.Slots` and `.With` branch over the same steps; `StandingWords.Category` repeats `ExecutorCondition`'s |
+| [ ] | 17 | **Launch and Robotics models** | 2,643 | M | `LaunchComposer` and `SimulationComposer` share a contract and some text; B6: `WaitingForRefit` belongs in `BotPlace` |
+| [ ] | 18 | **Programs, inspector and words** (models) | 3,829 | M | `ProgramBlocks.Slots` and `.With` branch over the same steps; `StandingWords.Category` repeats `ExecutorCondition`'s |
 | [ ] | 20 | **Theme and small controls** (Godot) | 2,407 | G | `Tile` and `Panel` are one body; unused: `VerticalDivider`, and three words in `Labels` |
-| [ ] | 21 | **Programs and Robotics screens** (Godot) | 3,860 | G | The rename field is written in `FacilityEditor` and in `BotCardView` |
-| [ ] | 23 | **The mission scene** (Godot) | 3,955 | G | B7: `MissionScene`, 65 fields; the fight's nested `FightLayer` is new |
+| [ ] | 21 | **Programs and Robotics screens** (Godot) | 3,870 | G | The rename field is written in `FacilityEditor` and in `BotCardView` |
+| [ ] | 23 | **The mission scene** (Godot) | 3,976 | G | B7: `MissionScene`, 65 fields; the fight's nested `FightLayer` is new |
 
 ### Wave 3: after `claude/demo-beat-9-c1289e` is merged, and X4 and X5
 
@@ -164,12 +182,12 @@ The branch edits files of components 16, 19, 24, 25 and 26. Component 22 is not 
 
 | | # | Component | Lines | Net | Look here first |
 | :-- | --: | :--- | --: | :-- | :--- |
-| [ ] | 16 | **Mission models** | 4,009 | M | `MissionMonitorModel`, `PastFields` and `TripLog` need each other; `FightStage` is new |
-| [ ] | 19 | **The demo and its autopilot** | 3,899 | G | `DemoPlaythrough.Run` is one method of 286 lines and 51 branches, the largest in the code |
-| [ ] | 22 | **The launch screen** (Godot) | 3,797 | G | After X4. B7: `LaunchHoloscreen`, 59 fields; four loops that empty a container by hand |
-| [ ] | 24 | **The Mission Monitor** (Godot) | 2,666 | G | `MissionFeedView`, 40 fields; the feed and the card bind a timeline the same way |
-| [ ] | 25 | **The demo's glass and the intro** (Godot) | 3,984 | G | After X4; `BriefingPanel`'s constructor is 112 lines |
-| [ ] | 26 | **Panels and inspector** (Godot) | 3,313 | G | `OrderCards.Redraw` 90 lines and `Fill` with 20 branches |
+| [ ] | 16 | **Mission models** | 4,078 | M | `MissionMonitorModel`, `PastFields` and `TripLog` need each other; `FightStage` is new |
+| [ ] | 19 | **The demo and its autopilot** | 3,900 | G | `DemoPlaythrough.Run` is one method of 286 lines and 51 branches, the largest in the code |
+| [ ] | 22 | **The launch screen** (Godot) | 3,800 | G | After X4. B7: `LaunchHoloscreen`, 59 fields; four loops that empty a container by hand |
+| [ ] | 24 | **The Mission Monitor** (Godot) | 2,673 | G | `MissionFeedView`, 40 fields; the feed and the card bind a timeline the same way |
+| [ ] | 25 | **The demo's glass and the intro** (Godot) | 3,988 | G | After X4; `BriefingPanel`'s constructor is 112 lines |
+| [ ] | 26 | **Panels and inspector** (Godot) | 3,387 | G | `OrderCards.Redraw` 90 lines and `Fill` with 20 branches |
 
 ### After the components
 
@@ -178,7 +196,9 @@ The branch edits files of components 16, 19, 24, 25 and 26. Component 22 is not 
 - [ ] **L2: the tests' own helpers.** `RandomPlayer` (3,099 lines), `WorldBuilder` and the ledgers beside them, by the same brief. The
       other tests are left out on purpose: 60,000 lines of them guard this round, and a guard is not rewritten while it is on
       duty.
-- [ ] **L3: the map again.** Measure what the review measured, and write what changed at the end of this plan. The program that
+- [ ] **L3: what came in behind the passes.** A component is read once, and `master` goes on. The micro-cores added about 310 lines to components 1, 2, 5
+      and 6 after their pass, `BusyChartView.cs` whole among them. Read what every later merge added to a component that was done, by the same brief, in one go.
+- [ ] **L4: the map again.** Measure what the review measured, and write what changed at the end of this plan. The program that
       measured it was a throwaway outside the repository, so it is written again.
 
 ---
@@ -192,15 +212,15 @@ file is followed to its new place.
 1 src/Dimenship.Core/State/Save/*.cs
 2 src/Dimenship.Core/Programs/*.cs src/Dimenship.Core/Content/Json/ProgramJson.cs
 3 tools/*/*.cs
-4 src/Dimenship.Shell/{Graph*,Svg*,StrokeTrace,BayLayout,FlowBands,SelectionHalo,ArtSidecar,FrameArtSerializer,SceneArtSerializer,RigSerializer}.cs
-5 dimenship/scripts/ui/focus/*.cs
-6 dimenship/scripts/*.cs dimenship/scripts/ui/{AudioBuses,LayoutController,LayoutStore,MusicPlayer,PanelBase,PanelRegistry,Rail,Settings,SettingsApplier,SettingsOverlay,SettingsStore,ShellActions,ShellContext,ShellRoot,SimulationDriver,StatusBar,Zone}.cs
+4 src/Dimenship.Shell/{Graph*,Svg*,StrokeTrace,BayLayout,FlowBands,SelectionHalo,ArtSidecar,FrameArtSerializer,SceneArtSerializer,RigSerializer,MountedArt}.cs
+5 dimenship/scripts/ui/focus/*.cs dimenship/scripts/ui/widgets/{IconSlot,BusyChartView}.cs
+6 dimenship/scripts/*.cs dimenship/scripts/ui/{AudioBuses,LayoutController,LayoutStore,MusicPlayer,PanelBase,PanelRegistry,Rail,Settings,SettingsApplier,SettingsOverlay,SettingsStore,ShellActions,ShellContext,ShellRoot,SimulationDriver,StatusBar,UserFile,Zone}.cs
 7 src/Dimenship.Core/Content/JsonContentSource*.cs src/Dimenship.Core/Content/Json/{ContentFiles,ContentJsonContext}.cs src/Dimenship.Core/Content/{ContentLoad,DirectoryContentFileSystem}.cs
-8 src/Dimenship.Core/Content/{Archetypes,BotAcceptance,BotBuild,BotDesignation,BotOutcome,BotParts,BotReading,ContentCatalog,ContentIds,ItemAcceptance,Scenario,StoryLock,TargetKinds,WeaponPart}.cs
-9 src/Dimenship.Core/Content/{FieldTrip*,FieldRun,FieldRules,FieldTrace,Flight,Steering,SwarmRules,BotDamage,RunNote,SeededSequence,SiteWork}.cs
+8 src/Dimenship.Core/Content/{Archetypes,BotAcceptance,BotBuild,BotDesignation,BotParts,BotReading,ComputerDefinition,ContentCatalog,ContentIds,ItemAcceptance,ItemQuantity,NodePlacement,Scenario,StoryLock,TargetKinds,WeaponPart}.cs
+9 src/Dimenship.Core/Trips/*.cs src/Dimenship.Core/Content/{FieldRules,SwarmRules,SeededSequence}.cs
 10 src/Dimenship.Core/Orders/*.cs src/Dimenship.Core/Simulation/{Bookings,Needs,RoomCall,RoomFit,RoomHelp,HelpReading,RoomWaits,RoomWaitTable,WaitingLoop,EngineOrderWorld}.cs
 11 src/Dimenship.Core/Simulation/{SimulationEngine,SimulationEngine.Commands,SimulationEngine.Orders,SimulationEngine.Rooms,SimulationEngine.Programs,SimulationEngine.Bots,Commands}.cs
-12 src/Dimenship.Core/Simulation/{SimulationEngine.Production,SimulationEngine.Transport,SimulationEngine.Hauls,SimulationEngine.Power,SimulationEngine.Space,SimulationEngine.Expeditions,StorageMath,Resolver,IntMath}.cs
+12 src/Dimenship.Core/Simulation/{SimulationEngine.Production,SimulationEngine.Transport,SimulationEngine.Hauls,SimulationEngine.Power,SimulationEngine.Space,SimulationEngine.Expeditions,SimulationEngine.Cores,CoreUse,StorageMath,Resolver,IntMath}.cs
 13 src/Dimenship.Core/State/*.cs src/Dimenship.Core/Production/*.cs src/Dimenship.Core/Simulation/{Ids,Quantities,Units,SimEvent}.cs
 14 src/Dimenship.Core/Presentation/*.cs src/Dimenship.Core/Simulation/{WorldSnapshot,SnapshotBuilder}.cs
 15 src/Dimenship.Shell/{BackdropMotion,CleanerGait,CovertActors,CuttingDust,DomeShape,DoorErrand,FieldBackdrop,FieldReveal,FrameClock,Glass*,Hover*,Layout*,MissionGlyphs,ModalStack,Nebula*,Panel*,ParkedState,Plate*,PointOfInterest,ReplayLaneLayout,Rock*,ScreenSizes,Settings*,ShellMath,Stage*,ThrusterPuffs,ZoneKind}.cs
@@ -209,11 +229,11 @@ file is followed to its new place.
 18 src/Dimenship.ShellModel/*.cs src/Dimenship.ShellModel/{Programs,Inspector,Computing,Story}/*.cs
 19 src/Dimenship.ShellModel/Demo/*.cs src/Dimenship.ShellModel/Demo/Rehearsal/*.cs dimenship/scripts/rehearsal/*.cs
 20 dimenship/scripts/ui/{ShellTheme,ShellPalette,Labels,Conditions,ConfirmRow,BoxSection,FrostPane,ProgramButton,ProjectionGlow,ShellBackdrop,SpaceBackdrop}.cs
-21 dimenship/scripts/ui/focus/{programs,robotics}/*.cs
-22 dimenship/scripts/ui/launch/*.cs
-23 dimenship/scripts/ui/missions/{MissionScene*,CovertStage,FieldBackdropLayer,GhostCraft,MissionArtLibrary,RigView,SvgRaster}.cs
+21 dimenship/scripts/ui/focus/{programs,robotics}/*.cs dimenship/scripts/ui/widgets/{Ladder,LadderIndent}.cs
+22 dimenship/scripts/ui/launch/*.cs dimenship/scripts/ui/widgets/{FittingBox,PickerRow,LeaderLayer,LineArtThumb,FrameArtEntry}.cs
+23 dimenship/scripts/ui/missions/{MissionScene*,CovertStage,FieldBackdropLayer,GhostCraft,MissionArtLibrary,RigView}.cs dimenship/scripts/ui/widgets/SvgRaster.cs
 24 dimenship/scripts/ui/missions/{MissionCard,MissionFeedView,MissionMonitorPanel,MissionReplayView,RecordMark,ReplayLanesView}.cs
-25 dimenship/scripts/ui/{demo,intro}/*.cs
+25 dimenship/scripts/ui/{demo,intro,glass}/*.cs
 26 dimenship/scripts/ui/panels/*.cs dimenship/scripts/ui/panels/inspector/*.cs
 ```
 
@@ -231,7 +251,8 @@ constraints bind you, and they win over the skill.
 
 1. Check that the tree is clean and note the commit you start from.
 2. Call the `simplify` skill with the file list as its target. There is no diff: the files as they
-   stand are the scope. Tell each of its four reviewers the constraints, and what to look at first:
+   stand are the scope. Where the skill starts four reviewers, start one, who takes the four
+   angles in turn (the owner's decision). Tell it the constraints, and what to look at first:
    <the component's note from the table>. The note is a hint to check and not a finding.
 3. Apply a finding only if it stays inside these files (and the callers and tests a changed
    signature forces), changes no behaviour, and leaves less to read. Before removing a member as

@@ -22,8 +22,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   programming view is `"doctrine"` although it is titled Programs. (`"processes"` was the Operations view, gone since
   `2026-12-22-facility-queues-design.md`; a layout that names it opens the base graph.)
   Renaming either would silently reset every player's layout to gain nothing.
-- Focus views are ordered by **title** for the `Ctrl+1..9` accelerators, so retitling a view moves
-  its shortcut.
+- Focus views are ordered by **title** (`PanelRegistry.OfKind`) for the `Ctrl+1..9` accelerators, so retitling a view
+  moves its shortcut.
 - All commands route through `ShellActions`; accelerators and buttons never bind handlers directly.
   Every handler is a required init-only property, built once in `ShellRoot.WireActions`, so one
   left unwired is a compile error rather than a button that does nothing; `ShellContext.PlanOrder`
@@ -44,7 +44,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - **Settings are the second `user://` file**, `user://settings.json`, and follow the layout file's
   conventions exactly: `SettingsState` / `SettingsSerializer` in `Dimenship.Shell` (engine-free and
   unit-tested), `SettingsStore` in the Godot layer, degraded input producing warnings rather than an
-  exception, and a bad file quarantined to `.bad` rather than deleted. Every DTO field there is
+  exception, and a bad file quarantined to `.bad` rather than deleted. Both stores read, put aside and write
+  through `UserFile`, so a third file needs no conventions of its own. Every DTO field there is
   nullable, unlike the layout's — a missing volume must be reported, not deserialize to silence.
   `GraphicsSettings.ReduceMotion` turns decorative motion off (the campaign intro opens whole;
   the demo's glass ignores it, because a presenter shows that motion on purpose);
@@ -55,6 +56,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - `SettingsOverlay` is a `Control` over the running scene, never a `Window`: the frost shader
   samples `SCREEN_UV`, and a second viewport would sample nothing. It carries its own theme, so it
   never depends on the scene it opens over having one. Its Gameplay tab is a deliberate, labelled stub.
+  **An overlay that fills the window from its own `_Ready` sets anchors and offsets both** (`SetAnchorsAndOffsetsPreset`): it is in the tree
+  by then, and `SetAnchorsPreset` alone keeps its empty rect, so its scrim covers nothing and stops no click.
 - **The audio buses are `Master`, `Music` and `SFX`; only Music has a source.**
   `default_bus_layout.tres` and `AudioBuses` give the Sound settings somewhere real to land.
   `MusicPlayer` is a Godot **autoload** — the only one in the project — looping
@@ -231,7 +234,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `docs/reviews/2026-12-16-unfinished-vessel-first-choices.md`). A reactor has no EMERGENCY SYNTHESIS button
   (`2026-12-18-reactor-program-design.md`, Decision 3): a player with no metal and no miner orders
   a miner on Robotics, and the reactor makes its metal from void dust by itself. **The side zone is a fixed width**
-  (`ShellRoot.InspectorWidth`, 320, as its minimum; it is a column, `_side`, of the inspector zone over the demo tracker's slot, which has no height outside a demo), because it is as wide as its content's minimum
+  (`ShellRoot.InspectorWidth`, 320, as its minimum; it is a column, `SideColumn`, of the inspector zone over the demo tracker's slot, which has no height outside a demo), because it is as wide as its content's minimum
   and the inspector once set it: a pad with a craft away stood wider than a factory, so each
   selection moved the graph's edge. So nothing in the inspector may ask for width: a row's value
   takes the rest of the row and wraps, a row's name keeps its width up to `NameMaxWidth` and is then
@@ -266,7 +269,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   priority, amend, move or reassign control: the player cancels and orders again.
 - **The base graph's camera**
   is parked as a `GraphView` for a trip to another view and back, since
-  `Zone.Show` frees the panel on every view change — and `BaseGraphFocus.OnMount` restores the pair
+  `Zone.Show` frees the panel on every view change — and `BaseGraphFocus.OnMount` takes the parked one
   **and then calls `ApplyTransform()` again**, which is easy to leave out and is the only thing that
   writes the canvas's `Position` and `Scale`; `_Ready` has already run by then, with the resting
   camera. Session-lifetime state, deliberately not in `user://layout.json`. Alongside it,

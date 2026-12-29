@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Xml;
 using System.Xml.Linq;
 
 namespace Dimenship.Shell;
@@ -78,21 +77,12 @@ public static class SvgStrokes
             return Refused("the SVG is empty");
         }
 
-        XDocument document;
-        try
+        if (SvgSource.Root(svg, out var problem) is not { } root)
         {
-            // DTDs are prohibited (SvgSource.Open): this reads files the game ships, and an entity
-            // declaration in one is never line art.
-            using var reader = SvgSource.Open(svg);
-            document = XDocument.Load(reader);
-        }
-        catch (XmlException e)
-        {
-            return Refused($"the SVG is not valid XML: {e.Message}");
+            return Refused($"the SVG is not valid XML: {problem}");
         }
 
-        var root = document.Root;
-        if (root is null || root.Name.LocalName != "svg")
+        if (root.Name.LocalName != "svg")
         {
             return Refused("the root element is not 'svg'");
         }
@@ -313,8 +303,8 @@ public static class SvgStrokes
 
         private void Line(XElement e, State s)
         {
-            if (Num(e, "x1", 0) is not { } x1 || Num(e, "y1", 0) is not { } y1
-                || Num(e, "x2", 0) is not { } x2 || Num(e, "y2", 0) is not { } y2)
+            if (Num(e, "x1") is not { } x1 || Num(e, "y1") is not { } y1
+                || Num(e, "x2") is not { } x2 || Num(e, "y2") is not { } y2)
             {
                 return;
             }
@@ -348,9 +338,8 @@ public static class SvgStrokes
 
         private void Rect(XElement e, State s)
         {
-            if (Num(e, "x", 0) is not { } x || Num(e, "y", 0) is not { } y
-                || Num(e, "width", 0) is not { } w || Num(e, "height", 0) is not { } h
-                || OptionalNum(e, "rx") is not { } rxOpt || OptionalNum(e, "ry") is not { } ryOpt)
+            if (Num(e, "x") is not { } x || Num(e, "y") is not { } y
+                || Num(e, "width") is not { } w || Num(e, "height") is not { } h || Radii(e) is not { } radii)
             {
                 return;
             }
@@ -360,11 +349,9 @@ public static class SvgStrokes
                 return;
             }
 
-            // SVG: a missing radius takes the other's value; both are capped at half the side.
-            var rx = rxOpt.Value ?? ryOpt.Value ?? 0;
-            var ry = ryOpt.Value ?? rxOpt.Value ?? 0;
-            rx = Math.Min(Math.Max(rx, 0), w / 2);
-            ry = Math.Min(Math.Max(ry, 0), h / 2);
+            // SVG caps both radii at half the side.
+            var rx = Math.Min(Math.Max(radii.Rx, 0), w / 2);
+            var ry = Math.Min(Math.Max(radii.Ry, 0), h / 2);
 
             if (rx <= 0 || ry <= 0)
             {
@@ -373,48 +360,26 @@ public static class SvgStrokes
             }
 
             var scale = s.Matrix.Scale;
-            var points = new List<(double, double)> { (x + rx, y) };
-            points.Add((x + w - rx, y));
-            Arc(points, x + w - rx, y, rx, ry, 0, false, true, x + w, y + ry, scale);
+            var points = new List<(double, double)> { (x + rx, y), (x + w - rx, y) };
+            Arc(points, rx, ry, 0, false, true, (x + w, y + ry), scale);
             points.Add((x + w, y + h - ry));
-            Arc(points, x + w, y + h - ry, rx, ry, 0, false, true, x + w - rx, y + h, scale);
+            Arc(points, rx, ry, 0, false, true, (x + w - rx, y + h), scale);
             points.Add((x + rx, y + h));
-            Arc(points, x + rx, y + h, rx, ry, 0, false, true, x, y + h - ry, scale);
+            Arc(points, rx, ry, 0, false, true, (x, y + h - ry), scale);
             points.Add((x, y + ry));
-            Arc(points, x, y + ry, rx, ry, 0, false, true, x + rx, y, scale);
+            Arc(points, rx, ry, 0, false, true, (x + rx, y), scale);
             Emit(points, s);
         }
 
         private void Round(XElement e, State s, string name)
         {
-            if (Num(e, "cx", 0) is not { } cx || Num(e, "cy", 0) is not { } cy)
+            if (Num(e, "cx") is not { } cx || Num(e, "cy") is not { } cy)
             {
                 return;
             }
 
-            double rx;
-            double ry;
-            if (name == "circle")
-            {
-                if (Num(e, "r", 0) is not { } r)
-                {
-                    return;
-                }
-
-                rx = ry = r;
-            }
-            else
-            {
-                if (OptionalNum(e, "rx") is not { } rxOpt || OptionalNum(e, "ry") is not { } ryOpt)
-                {
-                    return;
-                }
-
-                rx = rxOpt.Value ?? ryOpt.Value ?? 0;
-                ry = ryOpt.Value ?? rxOpt.Value ?? 0;
-            }
-
-            if (rx <= 0 || ry <= 0)
+            (double Rx, double Ry)? radii = name == "ellipse" ? Radii(e) : Num(e, "r") is { } r ? (r, r) : null;
+            if (radii is not (> 0 and var rx, > 0 and var ry))
             {
                 return;
             }
@@ -464,9 +429,8 @@ public static class SvgStrokes
         private static void ReadPath(string d, double scale, List<List<(double, double)>> subpaths)
         {
             var scanner = new Scanner(d);
-            List<(double, double)>? current = null;
-            double x = 0, y = 0, startX = 0, startY = 0;
-            double ctrlX = 0, ctrlY = 0;
+            List<(double X, double Y)>? current = null;
+            (double X, double Y) at = default, start = default, control = default, origin = default;
             var previous = ' ';
             var command = ' ';
 
@@ -480,12 +444,11 @@ public static class SvgStrokes
                 current = null;
             }
 
-            void LineTo(double nx, double ny)
+            void LineTo((double X, double Y) to)
             {
-                current ??= [(x, y)];
-                current.Add((nx, ny));
-                x = nx;
-                y = ny;
+                current ??= [at];
+                current.Add(to);
+                at = to;
             }
 
             double Read(string what)
@@ -497,6 +460,11 @@ public static class SvgStrokes
 
                 return n;
             }
+
+            (double X, double Y) Point(string x, string y) => (Read(x) + origin.X, Read(y) + origin.Y);
+
+            // A smooth curve starts out as the one before it ended, and with no curve of its own kind before it, straight.
+            (double X, double Y) Reflected(bool smooth) => smooth ? (2 * at.X - control.X, 2 * at.Y - control.Y) : at;
 
             while (true)
             {
@@ -527,98 +495,47 @@ public static class SvgStrokes
                 }
 
                 var relative = char.IsLower(command);
-                var ox = relative ? x : 0;
-                var oy = relative ? y : 0;
+                origin = relative ? at : default;
                 var thisCommand = char.ToUpperInvariant(command);
 
                 switch (thisCommand)
                 {
                     case 'M':
                     {
-                        var nx = Read("x") + ox;
-                        var ny = Read("y") + oy;
+                        var to = Point("x", "y");
                         Finish();
-                        x = startX = nx;
-                        y = startY = ny;
-                        current = [(x, y)];
+                        at = start = to;
+                        current = [at];
                         // Further pairs after a move are lines, per the SVG grammar.
                         command = relative ? 'l' : 'L';
                         break;
                     }
 
                     case 'L':
-                    {
-                        var nx = Read("x") + ox;
-                        var ny = Read("y") + oy;
-                        LineTo(nx, ny);
+                        LineTo(Point("x", "y"));
                         break;
-                    }
-
                     case 'H':
-                        LineTo(Read("x") + ox, y);
+                        LineTo((Read("x") + origin.X, at.Y));
                         break;
                     case 'V':
-                        LineTo(x, Read("y") + oy);
+                        LineTo((at.X, Read("y") + origin.Y));
                         break;
-                    case 'C':
+                    case 'C' or 'S':
                     {
-                        var x1 = Read("x1") + ox;
-                        var y1 = Read("y1") + oy;
-                        var x2 = Read("x2") + ox;
-                        var y2 = Read("y2") + oy;
-                        var nx = Read("x") + ox;
-                        var ny = Read("y") + oy;
-                        Cubic(ref current, x, y, x1, y1, x2, y2, nx, ny, scale);
-                        ctrlX = x2;
-                        ctrlY = y2;
-                        x = nx;
-                        y = ny;
+                        var first = thisCommand == 'C' ? Point("x1", "y1") : Reflected(previous is 'C' or 'S');
+                        control = Point("x2", "y2");
+                        var to = Point("x", "y");
+                        Cubic(current ??= [at], first, control, to, scale);
+                        at = to;
                         break;
                     }
 
-                    case 'S':
+                    case 'Q' or 'T':
                     {
-                        var smooth = previous is 'C' or 'S';
-                        var x1 = smooth ? 2 * x - ctrlX : x;
-                        var y1 = smooth ? 2 * y - ctrlY : y;
-                        var x2 = Read("x2") + ox;
-                        var y2 = Read("y2") + oy;
-                        var nx = Read("x") + ox;
-                        var ny = Read("y") + oy;
-                        Cubic(ref current, x, y, x1, y1, x2, y2, nx, ny, scale);
-                        ctrlX = x2;
-                        ctrlY = y2;
-                        x = nx;
-                        y = ny;
-                        break;
-                    }
-
-                    case 'Q':
-                    {
-                        var x1 = Read("x1") + ox;
-                        var y1 = Read("y1") + oy;
-                        var nx = Read("x") + ox;
-                        var ny = Read("y") + oy;
-                        Quadratic(ref current, x, y, x1, y1, nx, ny, scale);
-                        ctrlX = x1;
-                        ctrlY = y1;
-                        x = nx;
-                        y = ny;
-                        break;
-                    }
-
-                    case 'T':
-                    {
-                        var smooth = previous is 'Q' or 'T';
-                        var x1 = smooth ? 2 * x - ctrlX : x;
-                        var y1 = smooth ? 2 * y - ctrlY : y;
-                        var nx = Read("x") + ox;
-                        var ny = Read("y") + oy;
-                        Quadratic(ref current, x, y, x1, y1, nx, ny, scale);
-                        ctrlX = x1;
-                        ctrlY = y1;
-                        x = nx;
-                        y = ny;
+                        control = thisCommand == 'Q' ? Point("x1", "y1") : Reflected(previous is 'Q' or 'T');
+                        var to = Point("x", "y");
+                        Quadratic(current ??= [at], control, to, scale);
+                        at = to;
                         break;
                     }
 
@@ -632,28 +549,24 @@ public static class SvgStrokes
                             throw new PathException($"'{command}' expected an arc flag of 0 or 1 at position {scanner.Position}");
                         }
 
-                        var nx = Read("x") + ox;
-                        var ny = Read("y") + oy;
-                        current ??= [(x, y)];
-                        Arc(current, x, y, rx, ry, rotation, large, sweep, nx, ny, scale);
-                        x = nx;
-                        y = ny;
+                        var to = Point("x", "y");
+                        Arc(current ??= [at], rx, ry, rotation, large, sweep, to, scale);
+                        at = to;
                         break;
                     }
 
                     case 'Z':
                         if (current is not null)
                         {
-                            if (current[^1] != (startX, startY))
+                            if (current[^1] != start)
                             {
-                                current.Add((startX, startY));
+                                current.Add(start);
                             }
 
                             Finish();
                         }
 
-                        x = startX;
-                        y = startY;
+                        at = start;
                         break;
                 }
 
@@ -663,51 +576,56 @@ public static class SvgStrokes
             Finish();
         }
 
+        /// <summary>
+        /// Appends a curve's points, from the last of <paramref name="points"/>, which it does not repeat, to exactly
+        /// <paramref name="to"/>. So do <see cref="Quadratic"/> and <see cref="Arc"/>.
+        /// </summary>
         private static void Cubic(
-            ref List<(double, double)>? current, double x0, double y0, double x1, double y1,
-            double x2, double y2, double x3, double y3, double scale)
+            List<(double X, double Y)> points, (double X, double Y) control1, (double X, double Y) control2,
+            (double X, double Y) to, double scale)
         {
-            current ??= [(x0, y0)];
-            var polygon = Dist(x0, y0, x1, y1) + Dist(x1, y1, x2, y2) + Dist(x2, y2, x3, y3);
-            var n = SegmentsFor(polygon * scale);
+            var from = points[^1];
+            var n = SegmentsFor((Dist(from, control1) + Dist(control1, control2) + Dist(control2, to)) * scale);
             for (var i = 1; i <= n; i++)
             {
                 var t = (double)i / n;
                 var u = 1 - t;
-                current.Add((
-                    u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3,
-                    u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3));
+                points.Add((
+                    u * u * u * from.X + 3 * u * u * t * control1.X + 3 * u * t * t * control2.X + t * t * t * to.X,
+                    u * u * u * from.Y + 3 * u * u * t * control1.Y + 3 * u * t * t * control2.Y + t * t * t * to.Y));
             }
 
-            current[^1] = (x3, y3);
+            points[^1] = to;
         }
 
         private static void Quadratic(
-            ref List<(double, double)>? current, double x0, double y0, double x1, double y1,
-            double x2, double y2, double scale)
+            List<(double X, double Y)> points, (double X, double Y) control, (double X, double Y) to, double scale)
         {
-            current ??= [(x0, y0)];
-            var polygon = Dist(x0, y0, x1, y1) + Dist(x1, y1, x2, y2);
-            var n = SegmentsFor(polygon * scale);
+            var from = points[^1];
+            var n = SegmentsFor((Dist(from, control) + Dist(control, to)) * scale);
             for (var i = 1; i <= n; i++)
             {
                 var t = (double)i / n;
                 var u = 1 - t;
-                current.Add((u * u * x0 + 2 * u * t * x1 + t * t * x2, u * u * y0 + 2 * u * t * y1 + t * t * y2));
+                points.Add((
+                    u * u * from.X + 2 * u * t * control.X + t * t * to.X,
+                    u * u * from.Y + 2 * u * t * control.Y + t * t * to.Y));
             }
 
-            current[^1] = (x2, y2);
+            points[^1] = to;
         }
 
         /// <summary>
-        /// Appends an arc's points (not its start) by the SVG implementation notes' endpoint-to-centre
-        /// conversion. Radii too small to span the endpoints are scaled up until they just do, as the
+        /// Appends an arc's points by the SVG implementation notes' endpoint-to-centre conversion.
+        /// Radii too small to span the endpoints are scaled up until they just do, as the
         /// spec says, and a zero radius or a repeated endpoint degrades to a line or nothing.
         /// </summary>
         private static void Arc(
-            List<(double, double)> points, double x0, double y0, double rx, double ry, double rotationDegrees,
-            bool large, bool sweep, double x1, double y1, double scale)
+            List<(double X, double Y)> points, double rx, double ry, double rotationDegrees,
+            bool large, bool sweep, (double X, double Y) to, double scale)
         {
+            var (x0, y0) = points[^1];
+            var (x1, y1) = to;
             rx = Math.Abs(rx);
             ry = Math.Abs(ry);
 
@@ -718,7 +636,7 @@ public static class SvgStrokes
 
             if (rx == 0 || ry == 0)
             {
-                points.Add((x1, y1));
+                points.Add(to);
                 return;
             }
 
@@ -770,11 +688,11 @@ public static class SvgStrokes
                 points.Add((cos * ex - sin * ey + cx, sin * ex + cos * ey + cy));
             }
 
-            points[^1] = (x1, y1);
+            points[^1] = to;
         }
 
-        private static double Dist(double x0, double y0, double x1, double y1) =>
-            Math.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+        private static double Dist((double X, double Y) a, (double X, double Y) b) =>
+            Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
 
         // ---- emitting ------------------------------------------------------------------------
 
@@ -790,17 +708,13 @@ public static class SvgStrokes
 
             var points = userPoints.Select(p => s.Matrix.Apply(p.X, p.Y)).ToList();
 
-            if (s.Dashes is null)
-            {
-                strokes.Add(new SvgStroke(points.Select(Narrow).ToArray(), (float)width));
-                return;
-            }
-
             // Dashes are measured along what is drawn, so they are scaled with the drawing.
-            var dashes = s.Dashes.Select(v => v * scale).ToArray();
-            foreach (var dash in Dash(points, dashes))
+            IEnumerable<List<(double X, double Y)>> lines = s.Dashes is null
+                ? [points]
+                : Dash(points, s.Dashes.Select(v => v * scale).ToArray());
+            foreach (var line in lines)
             {
-                strokes.Add(new SvgStroke(dash.Select(Narrow).ToArray(), (float)width));
+                strokes.Add(new SvgStroke(line.Select(Narrow).ToArray(), (float)width));
             }
         }
 
@@ -814,15 +728,16 @@ public static class SvgStrokes
         private static IEnumerable<List<(double X, double Y)>> Dash(List<(double X, double Y)> points, double[] dashes)
         {
             var index = 0;
-            var on = true;
             var remaining = dashes[0];
+
+            // The dash being drawn, or null in a gap.
             List<(double X, double Y)>? current = [points[0]];
 
             for (var i = 1; i < points.Count; i++)
             {
                 var a = points[i - 1];
                 var b = points[i];
-                var length = Dist(a.X, a.Y, b.X, b.Y);
+                var length = Dist(a, b);
                 var position = 0.0;
 
                 while (true)
@@ -831,7 +746,7 @@ public static class SvgStrokes
                     if (remaining > left)
                     {
                         remaining -= left;
-                        if (on && current is not null && current[^1] != b)
+                        if (current is not null && current[^1] != b)
                         {
                             current.Add(b);
                         }
@@ -842,9 +757,9 @@ public static class SvgStrokes
                     position += remaining;
                     var t = length == 0 ? 0 : position / length;
                     var at = (a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t);
-                    if (on)
+                    if (current is not null)
                     {
-                        current!.Add(at);
+                        current.Add(at);
                         if (HasLength(current))
                         {
                             yield return current;
@@ -857,13 +772,12 @@ public static class SvgStrokes
                         current = [at];
                     }
 
-                    on = !on;
                     index = (index + 1) % dashes.Length;
                     remaining = dashes[index];
                 }
             }
 
-            if (on && current is not null && HasLength(current))
+            if (current is not null && HasLength(current))
             {
                 yield return current;
             }
@@ -884,12 +798,12 @@ public static class SvgStrokes
 
         // ---- attributes ----------------------------------------------------------------------
 
-        /// <summary>A number attribute, or <paramref name="fallback"/> when absent; null (with a warning) when malformed.</summary>
-        private double? Num(XElement e, string attribute, double fallback)
+        /// <summary>A number attribute, or 0 when absent; null (with a warning) when malformed.</summary>
+        private double? Num(XElement e, string attribute)
         {
             if (e.Attribute(attribute) is not { } a)
             {
-                return fallback;
+                return 0;
             }
 
             if (TryNumber(a.Value, out var n))
@@ -901,15 +815,16 @@ public static class SvgStrokes
             return null;
         }
 
-        /// <summary>
-        /// A number attribute that may be absent. The outer null is "malformed" (already warned); the
-        /// inner null is "not given", which a rounded rect and an ellipse each read as the other
-        /// radius.
-        /// </summary>
-        private (double? Value, bool Present)? OptionalNum(XElement e, string attribute) =>
-            e.Attribute(attribute) is null
-                ? (null, false)
-                : Num(e, attribute, 0) is { } n ? (n, true) : null;
+        /// <summary>The two radii of a rect or an ellipse, where a missing one takes the other's value; null when either is malformed.</summary>
+        private (double Rx, double Ry)? Radii(XElement e)
+        {
+            if (Num(e, "rx") is not { } rx || Num(e, "ry") is not { } ry)
+            {
+                return null;
+            }
+
+            return (e.Attribute("rx") is null ? ry : rx, e.Attribute("ry") is null ? rx : ry);
+        }
     }
 
     private static int SegmentsFor(double length) =>
@@ -918,14 +833,13 @@ public static class SvgStrokes
     private static bool TryNumber(string text, out double value)
     {
         var scanner = new Scanner(text);
-        scanner.SkipSeparators();
-        if (scanner.TryNumber(out value))
+        if (!scanner.TryNumber(out value))
         {
-            scanner.SkipSeparators();
-            return scanner.AtEnd;
+            return false;
         }
 
-        return false;
+        scanner.SkipSeparators();
+        return scanner.AtEnd;
     }
 
     /// <summary>A dash array: non-negative lengths, an odd count repeated once, <c>none</c> or all zeros meaning solid.</summary>
@@ -945,13 +859,7 @@ public static class SvgStrokes
 
         if (numbers.Sum() > 0)
         {
-            var list = numbers.ToList();
-            if (list.Count % 2 == 1)
-            {
-                list.AddRange(numbers);
-            }
-
-            dashes = list.ToArray();
+            dashes = (numbers.Count % 2 == 1 ? numbers.Concat(numbers) : numbers).ToArray();
         }
 
         return true;

@@ -46,11 +46,9 @@ public sealed class ControllerContext
 {
     private readonly Replay.Accumulators _run;
 
-    internal ControllerContext(
-        Replay.Accumulators run, ContentCatalog catalog, Scenario scenario, IReadOnlyList<ExecutorId> buildOrder)
+    internal ControllerContext(Replay.Accumulators run, Scenario scenario, IReadOnlyList<ExecutorId> buildOrder)
     {
         _run = run;
-        Catalog = catalog;
         Scenario = scenario;
         BuildOrder = buildOrder;
     }
@@ -62,13 +60,9 @@ public sealed class ControllerContext
     /// mining site, what the bots it takes are for, the recipe that makes one) rather than naming shipped ids,
     /// so a renamed item or a second site changes what it reads, not whether it compiles.
     /// </summary>
-    public ContentCatalog Catalog { get; }
+    public ContentCatalog Catalog => _run.Engine.Catalog;
 
-    /// <summary>
-    /// The scenario the run opened, for what the snapshot does not carry: which dock is first in
-    /// declaration order, the archetype of an unbuilt slot. The shell's projections take it for the
-    /// same reasons.
-    /// </summary>
+    /// <summary>The scenario the run opened: a policy finds the first dock in declaration order here.</summary>
     public Scenario Scenario { get; }
 
     /// <summary>The script's <see cref="ReplayScript.BuildOrder"/>: empty when it names none.</summary>
@@ -93,7 +87,7 @@ public sealed class ControllerContext
     /// </summary>
     public long FreeInHold(ItemId item)
     {
-        var stock = Snapshot.Storages.Single(s => s.Id == Hold).Items.FirstOrDefault(i => i.Id == item);
+        var stock = Snapshot.Storage(Hold)!.Items.FirstOrDefault(i => i.Id == item);
         return stock is null ? 0 : Math.Max(0, stock.Amount - stock.Held);
     }
 

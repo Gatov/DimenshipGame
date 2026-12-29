@@ -45,7 +45,7 @@ public static class TargetPicker
     {
         ArgumentNullException.ThrowIfNull(stages);
         ArgumentNullException.ThrowIfNull(candidates);
-        return Ordered(stages, candidates.Where(c => RefusedBy(stages, c) < 0)).Select(c => (int?)c.Number).FirstOrDefault();
+        return Ordered(stages, candidates.Where(c => RefusedBy(stages, c) < 0)).FirstOrDefault()?.Number;
     }
 
     /// <summary>
@@ -64,24 +64,10 @@ public static class TargetPicker
     {
         ArgumentNullException.ThrowIfNull(stages);
         ArgumentNullException.ThrowIfNull(candidates);
-        var refused = new List<(TargetCandidate Candidate, int By)>();
-        var left = new List<TargetCandidate>();
-        foreach (var candidate in candidates)
-        {
-            var by = RefusedBy(stages, candidate);
-            if (by < 0)
-            {
-                left.Add(candidate);
-            }
-            else
-            {
-                refused.Add((candidate, by));
-            }
-        }
-
-        var placed = Ordered(stages, left).ToList();
+        var judged = candidates.Select(c => (Candidate: c, By: RefusedBy(stages, c))).ToList();
+        var placed = Ordered(stages, judged.Where(j => j.By < 0).Select(j => j.Candidate)).ToList();
         var weighed = placed.Select((c, i) => new Weighed(c.Number, c.Numbers, null, i + 1))
-            .Concat(refused.Select(r => new Weighed(r.Candidate.Number, r.Candidate.Numbers, r.By, null)))
+            .Concat(judged.Where(j => j.By >= 0).Select(j => new Weighed(j.Candidate.Number, j.Candidate.Numbers, j.By, null)))
             .OrderBy(w => w.Number)
             .ToList();
         return new Weighing(placed.Count > 0 ? placed[0].Number : null, weighed);

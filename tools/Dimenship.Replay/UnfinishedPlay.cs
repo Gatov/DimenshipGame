@@ -165,13 +165,12 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     private void Launch(ControllerContext context, Rules rules)
     {
         var snapshot = context.Snapshot;
-        if (!snapshot.Executors.Single(e => e.Id == rules.Pad.Id).Built)
+        if (!snapshot.Executor(rules.Pad.Id)!.Built)
         {
             return;
         }
 
-        var cargo = snapshot.Storages.Single(s => s.Id == rules.Pad.LocalStorage).Items.Any(i => i.Amount > 0);
-        if (cargo)
+        if (snapshot.Storage(rules.Pad.LocalStorage)!.Items.Any(i => i.Amount > 0))
         {
             _holding = true;
             return;
@@ -209,12 +208,12 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     /// </summary>
     private static void BuildNext(ControllerContext context, Rules rules)
     {
-        if (!context.Snapshot.Executors.Single(e => e.Id == rules.Pad.Id).Built)
+        if (!context.Snapshot.Executor(rules.Pad.Id)!.Built)
         {
             return;
         }
 
-        var slot = context.BuildOrder.FirstOrDefault(f => !context.Snapshot.Executors.Single(e => e.Id == f).Built);
+        var slot = context.BuildOrder.FirstOrDefault(f => !context.Snapshot.Executor(f)!.Built);
         if (slot == default)
         {
             return;
@@ -277,14 +276,10 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     private static void MakeRoom(ControllerContext context, Rules rules)
     {
         var snapshot = context.Snapshot;
-        var roomFull = snapshot.Executors.Any(e => e.Built && e.Room is { Wait: RoomWait.StorageFull }
-            && snapshot.Tasks.Any(t => t.State != TaskState.Complete
-                && t.Action is Transfer { From: var from, To: var to }
-                && from == e.LocalStorage && to == context.Hold));
-        var padFull = snapshot.Tasks.Any(t => t.State != TaskState.Complete
-            && t.LastReason == PostponeReason.DestinationFull
-            && t.Action is Transfer { From: var from, To: var to }
-            && from == rules.Pad.LocalStorage && to == context.Hold);
+        IEnumerable<TaskInstanceState> GoingHome(StorageId from) => snapshot.Tasks.Where(t =>
+            t.State != TaskState.Complete && t.Action is Transfer haul && haul.From == from && haul.To == context.Hold);
+        var roomFull = snapshot.Executors.Any(e => e is { Built: true, Room.Wait: RoomWait.StorageFull } && GoingHome(e.LocalStorage).Any());
+        var padFull = GoingHome(rules.Pad.LocalStorage).Any(t => t.LastReason == PostponeReason.DestinationFull);
         if (!roomFull && !padFull)
         {
             return;
@@ -325,7 +320,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
             }
 
             if (context.Now - seen.Since < PatienceTicks
-                || snapshot.Orders.FirstOrDefault(o => o.State == OrderState.Active && o.Jobs.Any(j => j.Id == job)) is not { } order)
+                || snapshot.Owning(job) is not { State: OrderState.Active } order)
             {
                 continue;
             }
@@ -351,11 +346,9 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     private static void Build(ControllerContext context, ExecutorId slot)
     {
         var snapshot = context.Snapshot;
-        var executor = snapshot.Executors.Single(e => e.Id == slot);
-        var authored = context.Scenario.Facilities.Single(f => f.Id == slot);
+        var executor = snapshot.Executor(slot)!;
         if (executor.Built
-            || context.Catalog.Facility(authored.Archetype) is not { } archetype
-            || ConstructionOrder.For(archetype, slot, executor.LocalStorage) is not { } order
+            || ConstructionOrder.For(context.Catalog, executor) is not { } order
             || snapshot.Orders.Any(o => o.State == OrderState.Active
                 && o.Goal.Item == order.Goal.Item && (o.AssemblyTarget == slot || o.Destination == order.Destination)))
         {

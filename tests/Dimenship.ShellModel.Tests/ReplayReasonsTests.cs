@@ -3,6 +3,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
@@ -324,7 +325,7 @@ public sealed class ReplayReasonsTests
         {
             var random = new Random((seed * 7919) + attempt);
             var rules = Enumerable.Range(1, random.Next(1, 5)).Select(n => Rule($"Rule {n}", DrawnSteps(random, 0))).ToList();
-            if (ProgramCheck.Faults(miners, rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds, catalog.Purposes).Count == 0)
+            if (ProgramCheck.Faults(miners, rules, catalog).Count == 0)
             {
                 return new FacilityProgram(new ProgramId($"user:{seed}"), $"Drawn {seed}", miners, rules);
             }

@@ -153,7 +153,7 @@ public static class ProgramJson
         }
 
         var read = rules.Select((rule, i) => reader.Rule(rule, ProgramPath.Rule(i))).ToList();
-        return reader.Refused ? null : read.OfType<ProgramRule>().ToList();
+        return reader.Refused ? null : read;
     }
 
     public static IReadOnlyList<RuleDto> Write(IReadOnlyList<ProgramRule> rules)
@@ -204,7 +204,10 @@ public static class ProgramJson
     private static string Name<T>((string Name, T Value)[] words, T value) where T : struct, Enum =>
         words.First(w => EqualityComparer<T>.Default.Equals(w.Value, value)).Name;
 
-    /// <summary>Reads one program, reporting as it goes. A class, so that "was anything refused" is asked of one place.</summary>
+    /// <summary>
+    /// Reads one program, reporting as it goes. A class, so that "was anything refused" is asked of one place: a list leaves out
+    /// what was refused in it and says no more, since <see cref="ProgramJson.Read"/> gives nothing of such a program.
+    /// </summary>
     private sealed class Reader(Action<string, string> report)
     {
         public bool Refused { get; private set; }
@@ -215,35 +218,40 @@ public static class ProgramJson
             report(path, message);
         }
 
-        public ProgramRule? Rule(RuleDto rule, string at)
+        public ProgramRule Rule(RuleDto rule, string at)
         {
             if (rule.Name is null)
             {
                 Refuse($"{at}.{ProgramPath.Name}", "is required.");
             }
 
-            var body = Steps(rule.Body, ProgramPath.List(at, ProgramPath.Body));
-            return rule.Name is { } name && body is not null ? new ProgramRule(name, body) : null;
+            return new ProgramRule(rule.Name ?? string.Empty, Steps(rule.Body, ProgramPath.List(at, ProgramPath.Body)));
         }
 
-        private IReadOnlyList<RuleStep>? Steps(IReadOnlyList<RuleStepDto>? steps, string at)
+        private IReadOnlyList<RuleStep> Steps(IReadOnlyList<RuleStepDto>? steps, string at)
         {
             if (steps is null)
             {
                 Refuse(at, "is required.");
-                return null;
+                return Array.Empty<RuleStep>();
             }
 
-            var read = steps.Select((step, i) => Step(step, ProgramPath.At(at, i))).ToList();
-            return read.Contains(null) ? null : read.OfType<RuleStep>().ToList();
+            return steps.Select((step, i) => Step(step, ProgramPath.At(at, i))).OfType<RuleStep>().ToList();
         }
+
+        /// <summary>
+        /// The verbs a step may name. Asked by a step, which names one, and by a stage, which names none, so that a verb added
+        /// here is refused in a stage too.
+        /// </summary>
+        private static (string Name, object? Value)[] Verbs(RuleStepDto dto) => new (string, object?)[]
+        {
+            ("if", dto.If), ("job", dto.Job), ("load", dto.Load), ("unload", dto.Unload), ("target", dto.Target), ("return", dto.Return),
+            ("exit", dto.Exit),
+        };
 
         private RuleStep? Step(RuleStepDto dto, string at)
         {
-            var verbs = new[] { ("if", dto.If), ("job", dto.Job), ("load", dto.Load), ("unload", dto.Unload), ("target", dto.Target), ("return", dto.Return), ("exit", dto.Exit) }
-                .Where(v => v.Item2 is not null)
-                .Select(v => v.Item1)
-                .ToList();
+            var verbs = Verbs(dto).Where(v => v.Value is not null).Select(v => v.Name).ToList();
             if (verbs.Count == 0 && (dto.Where ?? dto.Sort) is not null)
             {
                 Refuse(at, "is a where or a sort, which stands in a target's stages.");
@@ -270,9 +278,9 @@ public static class ProgramJson
                 "job" => Job(dto, at),
                 "load" => Load(dto, at),
                 "target" => Target(dto, at),
-                "return" => Return(dto, at),
-                "exit" => Exit(dto, at),
-                _ => Unload(dto, at),
+                "return" => OneWord(dto, at, "return", dto.Return, Craft, "nowhere to return to", new ReturnToCraft()),
+                "exit" => OneWord(dto, at, "exit", dto.Exit, Here, "no exit", new ExitProgram()),
+                _ => OneWord(dto, at, "unload", dto.Unload, This, "nothing to unload", new UnloadThis()),
             };
         }
 
@@ -281,9 +289,7 @@ public static class ProgramJson
             var condition = Condition(dto, at);
             var then = Steps(dto.Then, ProgramPath.List(at, ProgramPath.Then));
             var otherwise = dto.Else is null ? null : Steps(dto.Else, ProgramPath.List(at, ProgramPath.Else));
-            return condition is not null && then is not null && (dto.Else is null || otherwise is not null)
-                ? new Branch(condition, then, otherwise)
-                : null;
+            return condition is null ? null : new Branch(condition, then, otherwise);
         }
 
         private RuleCondition? Condition(RuleStepDto dto, string at)
@@ -366,15 +372,16 @@ public static class ProgramJson
             }
         }
 
-        private RuleStep? Unload(RuleStepDto dto, string at)
+        /// <summary>A step whose verb takes one word and nothing else. <paramref name="wrong"/> is what any other word <paramref name="said"/> is.</summary>
+        private RuleStep? OneWord(RuleStepDto dto, string at, string verb, string? said, string word, string wrong, RuleStep step)
         {
-            Only(dto, at, "unload");
-            if (dto.Unload == This)
+            Only(dto, at, verb);
+            if (said == word)
             {
-                return new UnloadThis();
+                return step;
             }
 
-            Refuse($"{at}.unload", $"'{dto.Unload}' is nothing to unload; it is '{This}'.");
+            Refuse($"{at}.{verb}", $"'{said}' is {wrong}; it is '{word}'.");
             return null;
         }
 
@@ -392,18 +399,14 @@ public static class ProgramJson
             }
 
             var list = ProgramPath.List(at, ProgramPath.Stages);
-            var stages = (dto.Stages ?? Array.Empty<RuleStepDto>()).Select((stage, i) => Stage(stage, ProgramPath.At(list, i))).ToList();
-            return stages.Contains(null) ? null : new SetTarget(new TargetKindId(dto.Target), stages.OfType<TargetStage>().ToList());
+            var stages = (dto.Stages ?? Array.Empty<RuleStepDto>()).Select((stage, i) => Stage(stage, ProgramPath.At(list, i)));
+            return new SetTarget(new TargetKindId(dto.Target), stages.OfType<TargetStage>().ToList());
         }
 
         /// <summary>One stage: exactly one of <c>where</c> and <c>sort</c>, and nothing a step of a rule says.</summary>
         private TargetStage? Stage(RuleStepDto dto, string at)
         {
-            foreach (var (name, value) in new (string, object?)[]
-                     {
-                         ("if", dto.If), ("job", dto.Job), ("load", dto.Load), ("unload", dto.Unload), ("target", dto.Target),
-                         ("return", dto.Return), ("exit", dto.Exit), ("then", dto.Then), ("else", dto.Else), ("stages", dto.Stages),
-                     })
+            foreach (var (name, value) in Verbs(dto).Concat(new (string, object?)[] { ("then", dto.Then), ("else", dto.Else), ("stages", dto.Stages) }))
             {
                 Stray(value, $"{at}.{name}", "a stage is a where or a sort, and says nothing else.");
             }
@@ -429,30 +432,6 @@ public static class ProgramJson
             }
 
             return compare is { } than && Number(dto.Amount, $"{at}.amount") is { } amount ? new WhereNumber(dto.Where!, than, amount) : null;
-        }
-
-        private RuleStep? Exit(RuleStepDto dto, string at)
-        {
-            Only(dto, at, "exit");
-            if (dto.Exit == Here)
-            {
-                return new ExitProgram();
-            }
-
-            Refuse($"{at}.exit", $"'{dto.Exit}' is no exit; it is '{Here}'.");
-            return null;
-        }
-
-        private RuleStep? Return(RuleStepDto dto, string at)
-        {
-            Only(dto, at, "return");
-            if (dto.Return == Craft)
-            {
-                return new ReturnToCraft();
-            }
-
-            Refuse($"{at}.return", $"'{dto.Return}' is nowhere to return to; it is '{Craft}'.");
-            return null;
         }
 
         private void Only(RuleStepDto dto, string at, string word, params string[] fields)

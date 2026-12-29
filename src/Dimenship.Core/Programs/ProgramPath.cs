@@ -109,13 +109,23 @@ public static class ProgramPath
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(body);
-        if (Parse(path) is not { Count: >= 2 } parts || parts[0] is not { Name: "rules", Index: { } rule } || rule >= rules.Count
-            || parts[1].Name != Body)
+        var parts = Parse(path);
+        if (parts is [{ Name: "rules", Index: { } rule }, { Name: Body, Index: null }] && rule < rules.Count)
         {
-            throw new ArgumentException($"There is no list at '{path}'.", nameof(path));
+            return Replaced(rules, rule, rules[rule] with { Body = body });
         }
 
-        return Replaced(rules, rule, rules[rule] with { Body = Rebuilt(rules[rule].Body, parts, 1, body, path) });
+        // Any other list hangs from a step, which is changed and put back: WithStep comes here again for the list that step stands
+        // in, up to the rule's. An empty path names no step, so it ends in the refusal.
+        var owner = parts is [_, _, .., { Index: null }] ? OwnerOf(path) : string.Empty;
+        return WithStep(rules, owner, (Step(rules, owner), parts?[^1].Name) switch
+        {
+            (Branch branch, Then) => branch with { Then = body },
+            (Branch branch, Else) => branch with { Else = body },
+            (SetTarget target, Stages) => target with { Stages = body.Select(step => step as TargetStage
+                ?? throw new ArgumentException($"'{path}' holds a target's stages, and {step.GetType().Name} is none.", nameof(body))).ToList() },
+            _ => throw new ArgumentException($"There is no list at '{path}'.", nameof(path)),
+        });
     }
 
     /// <summary>The rules with another step at <paramref name="path"/>, and everything else as it was. Throws where no step is.</summary>
@@ -198,7 +208,7 @@ public static class ProgramPath
     public static IEnumerable<(string Path, RuleStep Step)> All(IReadOnlyList<ProgramRule> rules)
     {
         ArgumentNullException.ThrowIfNull(rules);
-        return rules.SelectMany((rule, i) => Under(List(Rule(i), Body), rule.Body).Select(s => (s.Path, s.Step)));
+        return rules.SelectMany((rule, i) => Under(List(Rule(i), Body), rule.Body));
     }
 
     private static IEnumerable<(string Path, RuleStep Step)> Under(string list, IReadOnlyList<RuleStep> steps)
@@ -222,31 +232,6 @@ public static class ProgramPath
                 }
             }
         }
-    }
-
-    private static IReadOnlyList<RuleStep> Rebuilt(
-        IReadOnlyList<RuleStep>? steps, IReadOnlyList<Part> parts, int at, IReadOnlyList<RuleStep> body, string path)
-    {
-        var last = at == parts.Count - 1;
-        if (last && parts[at].Index is null)
-        {
-            return body;
-        }
-
-        if (last || steps is null || parts[at].Index is not { } index || index >= steps.Count)
-        {
-            throw new ArgumentException($"There is no list at '{path}'.", nameof(path));
-        }
-
-        return Replaced<RuleStep>(steps, index, (steps[index], parts[at + 1].Name) switch
-        {
-            (Branch branch, Then) => branch with { Then = Rebuilt(branch.Then, parts, at + 1, body, path) },
-            (Branch branch, Else) => branch with { Else = Rebuilt(branch.Else, parts, at + 1, body, path) },
-            (SetTarget target, Stages) when at + 1 == parts.Count - 1 && parts[at + 1].Index is null =>
-                target with { Stages = body.Select(step => step as TargetStage
-                    ?? throw new ArgumentException($"'{path}' holds a target's stages, and {step.GetType().Name} is none.", nameof(body))).ToList() },
-            _ => throw new ArgumentException($"There is no list at '{path}'.", nameof(path)),
-        });
     }
 
     private static IReadOnlyList<T> Replaced<T>(IReadOnlyList<T> items, int index, T item)

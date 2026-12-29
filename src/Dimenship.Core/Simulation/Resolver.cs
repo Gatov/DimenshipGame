@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Production;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 
 namespace Dimenship.Core.Simulation;
 
