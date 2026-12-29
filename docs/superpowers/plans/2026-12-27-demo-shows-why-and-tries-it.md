@@ -1,6 +1,7 @@
 # The demo asks the trip why, and tries the answer before it flies: Implementation Plan
 
-Status: Built, 2026-12-27, on `claude/demo-beat-9-c1289e`. Not pushed. *As built*, at the end, says what differs and what is left.
+Status: Built, 2026-12-27, on `claude/demo-beat-9-c1289e`, and merged with what `master` and the simplification round brought since on 2026-12-29.
+*As built*, at the end, says what differs and what is left.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -472,3 +473,18 @@ no finding, row 9 at 1:14 against 1:30. Ten rehearsals in all on this branch.
 - **`MissionMonitorModel.Simulated` has no bound.** The plan asked for the list; it is a few records a session.
 - **`PresenterTicks`' comment says how its 70 was counted.** The comment already carried its sum, which is the rule
   the next change of the number follows.
+
+### The merge of 2026-12-29
+
+Merged with `claude/simplify-wave-1-rest`, which holds `master` at `f1034c6`: the drone swarm, the computer's micro-cores and the first wave of
+the simplification round. Eight files conflicted.
+
+- **A simulation now holds micro-cores while it is open**, and the kernel refuses one it has no room for. The playthrough sends
+  `OpenSimulation` and `CloseSimulation` as the shell does, so a demo with no room for one at this beat fails its tests. None is refused, and
+  no facility waits for micro-cores in the demo (`ComputerSizeTests`).
+- **The ticks**: the crew is home at 1640, as on `master`, and Mara answers at 2151, as this branch had it. `PresenterTicks` and `ReplyLagTicks` did
+  not move. The checkpoints were recorded again, and only `12-reply.world.json` differs from the other branch's.
+- **Run**: the Release suites without the Slow tests (578 Shell, 947 ShellModel, 108 Replay, 2,654 Core; one ShellModel test failed first, on its
+  pinned tick 2081, and passes at 2151); the export, with thirteen checkpoints `ok`; and one rehearsal at 1920x1080, **CLEAN**, 6:23, row 9 at
+  1:14 against 1:30.
+- **Not run**: the Slow suites, CI, a rehearsal with `--movie` or in another window, and the beat by hand.
