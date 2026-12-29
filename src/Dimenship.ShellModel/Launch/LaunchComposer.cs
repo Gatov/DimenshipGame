@@ -375,10 +375,13 @@ public sealed class LaunchComposer : ILaunchSetup
 
     /// <summary>
     /// That the bot aboard carries its mission, at an investigation, where the player might look for a program to
-    /// choose; null with nobody aboard and at every other kind. It is words only, and <see cref="Command"/> does not
+    /// choose, and what it will pass for where the site asks for a disguise: a bay takes no bot without whole camouflage there, so whoever is
+    /// aboard wears it. Null with nobody aboard and at every other kind. It is words only, and <see cref="Command"/> does not
     /// read it.
     /// </summary>
-    public string? MissionNote => Kind == MissionKind.Investigation && Crew > 0 ? EvidenceMission.Uploaded : null;
+    public string? MissionNote => Kind == MissionKind.Investigation && Crew > 0
+        ? EvidenceMission.For(Site.Disguise is { } pattern ? _catalog.Pattern(pattern) : null)
+        : null;
 
     /// <summary>
     /// The launch a LAUNCH press issues: the bots in the bays, or nobody at a site that takes no bot.

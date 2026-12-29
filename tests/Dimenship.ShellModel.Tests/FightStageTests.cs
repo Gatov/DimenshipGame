@@ -17,7 +17,7 @@ public sealed class FightStageTests
 
     private static StagePoint On(FieldPoint at) => new((Dock.X * 1000L) + at.X, (Dock.Y * 1000L) + at.Y);
 
-    private static FightStage Stage(FieldRun run) => DemoTimelines.For(Fights.LostShip, run)!.Fight!;
+    private static FightStage Stage(FieldRun run) => DemoTimelines.For(Fights.LostShip, run, hidden: false)!.Fight!;
 
     /// <summary>Every run with something of <paramref name="kind"/> in its report, which there must be, or the test asks nothing.</summary>
     private static IEnumerable<(FieldRun Run, RunNote Note)> Lines(params RunNoteKind[] kinds)
@@ -256,7 +256,7 @@ public sealed class FightStageTests
     [Test]
     public void ATripWhoseRunIsWithheld_IsTheCraftsFlight()
     {
-        var unseen = DemoTimelines.For(Fights.LostShip, null)!;
+        var unseen = DemoTimelines.For(Fights.LostShip, null, hidden: false)!;
 
         Assert.That(unseen.Fight, Is.Null);
         Assert.That(unseen.Lanes.SelectMany(lane => lane), Is.Empty);

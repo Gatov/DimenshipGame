@@ -1,7 +1,7 @@
 # Camouflage Is Equipment: Design
 
 Date: 2026-12-29
-Status: **Built in part, 2026-12-29:** steps 1, 2 and 5 of *What is built, in order*. Decisions 1, 3, 6 and 7 rest on what was agreed in conversation on 2026-12-29. The rest are
+Status: **Built, 2026-12-29**, but for the rehearsal of the exported build. Decisions 1, 3, 6 and 7 rest on what was agreed in conversation on 2026-12-29. The rest are
 its author's proposals, listed under *Calls to check*.
 Ticket: #124.
 
@@ -93,7 +93,7 @@ there. It is held by a test, so the picture cannot go back to being true of any 
 
 ### 6. The screens say it
 
-- **Robotics:** the choice in the DEFENSE box says that the fitting is a disguise and lists the patterns, `PATTERNS: CEILING LIGHT`.
+- **Robotics:** the choice in the DEFENSE box says that the fitting is a disguise and lists the patterns, `DISGUISE · PATTERNS: CEILING LIGHT`.
 - **Launch:** the note reads `MISSION IS UPLOADED · CAMOUFLAGE: CEILING LIGHT` when the bot aboard wears one.
 - **AUTO FIT, Story missions** fits it on both frames, or it would build a bot the corridor refuses.
 

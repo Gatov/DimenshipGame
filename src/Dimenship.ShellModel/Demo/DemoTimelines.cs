@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Simulation;
 using Dimenship.Core.Trips;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Missions;
@@ -49,18 +50,30 @@ public static class DemoTimelines
     public static IReadOnlyCollection<StratumId> Sites { get; } = new[] { RiftSite, DayBehindSite, LostShipSite };
 
     /// <summary>
+    /// The timeline of <paramref name="mission"/>, or null for a site with no scene. Whether its bot is hidden is read off what
+    /// it carried as it left (<see cref="MissionState.Builds"/>), and never off the roster, where a refit since would change a past trip.
+    /// </summary>
+    public static MissionTimeline? For(MissionState mission, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(mission);
+        ArgumentNullException.ThrowIfNull(catalog);
+        return For(mission.Site, mission.Run, mission.Builds.Any(build => BotReading.Of(catalog, build).HasCamouflage));
+    }
+
+    /// <summary>
     /// The timeline of <paramref name="site"/>, or null for a site with no scene. The corridor's is
-    /// <see cref="DayBehind"/>, the only one a trip there flies.
+    /// <see cref="DayBehind"/> for a bot that <paramref name="hidden"/> says is camouflaged, and <see cref="DayBehindInTheOpen"/> for any other;
+    /// no other site asks it.
     /// <paramref name="run"/> is the trip's run as the snapshot carries it on the mission (<c>MissionState.Run</c>), which
     /// is what the Rift's miners fly. A Rift trip with none is one whose field is unseen, and its timeline the craft's flight
     /// alone (<see cref="Unseen"/>), and so is a fight's: null there would have the feed say the site has no scene.
     /// </summary>
-    public static MissionTimeline? For(StratumId site, FieldRun? run)
+    public static MissionTimeline? For(StratumId site, FieldRun? run, bool hidden)
     {
         if (site == RiftSite)
             return run is null ? Unseen : Rift(run);
         if (site == DayBehindSite)
-            return DayBehind;
+            return hidden ? DayBehind : DayBehindInTheOpen;
         if (site == LostShipSite)
             return run is null ? Unseen : LostShip(run);
         return null;
@@ -207,8 +220,7 @@ public static class DemoTimelines
             new TimelineEvent(TimelineEventKind.Hover, "under", "behind", 850, WorkSpan),
         },
         Covert: new CovertTrip(
-            DisguiseOn: new Span(185, 220),
-            DisguiseOff: new Span(790, 825),
+            Disguise: new Disguise(On: new Span(185, 220), Off: new Span(790, 825)),
             Recording: new Span(220, 790),
             Ripples: new[] { new Span(0, 50), new Span(920, WorkSpan) },
             Timecode: new[] { new TimecodeKey(220, At(1, 59)), new TimecodeKey(285, At(2, 14)), new TimecodeKey(754, At(2, 14) + 19), new TimecodeKey(790, At(2, 29)) },
@@ -232,6 +244,13 @@ public static class DemoTimelines
             LabShuts: new Span(330, 345),
             Errand: new DoorErrand(
                 Hinge: 442, LetsGo: 535, Lifts: 547, Lifted: 559, Opens: 566, Opened: 588, Plants: 598, Planted: 624, TakesHold: 700)));
+
+    /// <summary>
+    /// The same trip by a bot with no whole camouflage (camouflage spec, Decision 5): it clamps on and films as the machine it is. No launch
+    /// leads here, since the site refuses that bot. It is here so that the picture is of what was fitted, and a site that once forgets
+    /// to ask shows a machine on the ceiling and not a lamp nobody paid for.
+    /// </summary>
+    public static MissionTimeline DayBehindInTheOpen { get; } = DayBehind with { Covert = DayBehind.Covert! with { Disguise = null } };
 
     /// <summary>A time of night in seconds.</summary>
     private static int At(int hour, int minute) => ((hour * 60) + minute) * 60;

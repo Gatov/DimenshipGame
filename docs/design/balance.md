@@ -235,6 +235,8 @@ A bot is a frame and what is fitted to it (`docs/superpowers/specs/2026-12-25-bo
   one thruster. The Mk2 supplies the most and takes Technical Materials, which only mining makes. The Endurance Cell stands between them
   and needs none, and pays in mass. Nothing that ships needs more than the Mk1 yet: the other two are room for sensors and defense.
 - **The Surveyor has 200 of power of its own**, so it runs the camera and the camouflage with no core and nothing to spare, and the demo's evidence bot is two fittings by hand.
+- **Camouflage takes 50 of power because that is all the Surveyor has left beside the camera.** So the evidence bot needs no core, and anything more on it does. Its
+  20 kg of metal keep the bot within the rock one trip brings. Its strength is a placeholder like every fitting's.
 - **A part taken out is Scrap, as heavy as what it was built from.** Scrap recycles at ninety percent and into metal only, so changing a bot's
   mind always loses material, and the Technical Materials in a camera do not come back.
 

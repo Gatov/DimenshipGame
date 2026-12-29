@@ -30,6 +30,7 @@ public sealed partial class TripStills : Control
     private const int DefaultFeedHeight = 260, CardSide = 180;
 
     private static readonly StratumId Site = new("native_day_behind");
+    private static readonly ItemId Frame = new("surveyor");
 
     private readonly string _folder;
     private readonly int _every, _from, _to, _feedHeight;
@@ -58,7 +59,10 @@ public sealed partial class TripStills : Control
         feed.Size = new Vector2(GetViewportRect().Size.X, _feedHeight);
         var card = new MissionScene { Traced = false, Position = new Vector2(0, _feedHeight + 10), Size = new Vector2(CardSide, CardSide) };
         AddChild(card);
-        card.Bind(site, DemoTimelines.DayBehind, null);
+
+        // The story's own set, as AUTO FIT fits it, or the stills would be of a bot with nothing to hide it.
+        var build = ShellContent.Catalog.Purpose(site.Purpose!.Value)!.BasicSets.Single(set => set.Frame == Frame);
+        card.Bind(site, DemoTimelines.For(Site, null, BotReading.Of(ShellContent.Catalog, build).HasCamouflage)!, null);
 
         var work = SiteWork.Of(site, null);
         var moments = new[] { (MissionPhase.Outbound, 500), (MissionPhase.Outbound, 900) }
@@ -72,7 +76,7 @@ public sealed partial class TripStills : Control
             const long ends = 10_000;
             var mission = new MissionState(
                 new MissionId(1), Site, new ExecutorId("dock_a"), default, phase, ends - length - site.TransitTicks, ends,
-                Array.Empty<ItemAmount>(), new[] { 1 }, new StorageId("main_hold"), work);
+                Array.Empty<ItemAmount>(), new[] { 1 }, new StorageId("main_hold"), work) { Builds = new[] { build } };
             var milli = ((ends - length) * 1000) + (length * permille);
             feed.Show("DOCK A", mission, Array.Empty<ReportLine>(), null, null);
             for (var i = 0; i < 12; i++)

@@ -55,7 +55,7 @@ lasts as every step must; a jump opens another world and forgets it, and no save
 knows is a member of `ShellFacts`, never another parameter. The camera is true of
 the draft, of a bot ordered and of a bot on the roster: the draft ticks the line as the camera goes in, and the other two are for a director that starts or is restored with ASSEMBLE already pressed. The camouflage is read the same three ways, but of a roster bot only once it is back from the factory, since a refit may be what ends the beat. **Every
 evidence trip is the one authored trip**, `DemoTimelines.DayBehind`: the bot hides as a ceiling light, records the cleaner and
-comes home, every time, in a demo, a campaign and Sandbox alike. No screen asks for a program for that bot, and there is no
+comes home, every time, in a demo, a campaign and Sandbox alike. It is drawn hidden only when a build the mission saved has whole camouflage (`DemoTimelines.For(mission, catalog)`; else `DayBehindInTheOpen`, which no launch reaches). No screen asks for a program for that bot, and there is no
 outcome to resolve; the mission programs, the corridor's walk and the patrol that once laid the trip out are gone. An objective latches, so a
 checklist never un-ticks work the player did, and **an objective must also last once it holds, as a
 rule for any new beat**: F8 stops on the tick one first holds, and a running clock may advance once

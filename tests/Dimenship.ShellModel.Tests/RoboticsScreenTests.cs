@@ -518,6 +518,18 @@ public class RoboticsScreenTests
     }
 
     [Test]
+    public void TheCamouflagesChoice_SaysItIsADisguise_AndListsItsPatterns_AndNoOtherDoes()
+    {
+        Open(Runs.MinerBuild);
+        _screen.PickSocket("defense");
+        Assert.That(_screen.Choices.Where(c => c.Patterns is not null).Select(c => (c.Fitting, c.Patterns)),
+            Is.EqualTo(new[] { ((FittingId?)new FittingId("camouflage"), "DISGUISE · PATTERNS: CEILING LIGHT") }));
+
+        _screen.PickSocket("tool");
+        Assert.That(_screen.Choices.Select(c => c.Patterns), Is.All.Null);
+    }
+
+    [Test]
     public void AutoFit_OnABot_PlansOnlyTheSwapsItNeeds()
     {
         Open(Runs.MinerBuild.With("thruster", Heavy));
