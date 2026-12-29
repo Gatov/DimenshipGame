@@ -1,7 +1,8 @@
 # A Round of Simplification: Implementation Plan
 
 Status: In progress, 2026-12-29. P1, P2 and component 1 are on `master`; components 2 to 6 are on `claude/simplify-wave-1-rest`, and
-wave 1 is closed. The moves X1 to X3 are done there too, and wave 2 is next.
+wave 1 is closed. The moves X1 to X3 are done there too. The kernel's half of wave 2, components 7 to 14, is on `claude/simplify-wave-2`;
+the screens' and the models' half, 15, 17, 18, 20, 21 and 23, is next. The long tests are parked until mid-January 2027 (*The net's commands*).
 Review: `docs/reviews/2026-12-28-architecture-review.md` (findings B1 to B8).
 
 > **For agentic workers:** this plan is run one component at a time. The controller starts one fresh subagent for a component
@@ -176,6 +177,13 @@ These two edit `DemoOverlay`, so they wait until `claude/demo-beat-9-c1289e` is 
 | [ ] | 21 | **Programs and Robotics screens** (Godot) | 3,870 | G | The rename field is written in `FacilityEditor` and in `BotCardView` |
 | [ ] | 23 | **The mission scene** (Godot) | 3,976 | G | B7: `MissionScene`, 65 fields; the fight's nested `FightLayer` is new |
 
+**What 7 to 14 came to (2026-12-29).** The kernel is 1,242 lines of production code shorter, a third of it in the loader, and nothing plays differently. Each pass was compared with the kernel
+the wave began on: 33,511 broken content trees and what each is told, 30 random sessions of 3,000 ticks with every snapshot, save and reading a screen asks for, 149,850 commands and
+the words of each refusal, 4,000 trips, 180 worlds in odd states and 100,805 broken saves. One thing differs, and no game can reach it: a scenario with one facility twice, which the
+loader refuses and no engine starts on, gives both their work where it gave it all to the first. The quick tests pass, the demo's 26 checkpoint files are byte for byte the same, and so are the 146
+pictures and control listings of three of the eleven scripted sessions of the game. The Medium tests and `tools/replay-diff.sh` ran for 7 to 12 and not for 13, 14 and the whole, since
+the owner had parked them. Nobody played it by hand. The faults met are in the ledger, sections 7, 12 and 14, and none is mended.
+
 ### Wave 3: after `claude/demo-beat-9-c1289e` is merged, and X4 and X5
 
 The branch edits files of components 16, 19, 24, 25 and 26. Component 22 is not among them, and waits for X4.
@@ -280,6 +288,9 @@ dotnet test DimenshipGame.sln -c Release --no-build --filter "TestCategory!=Slow
 dotnet test DimenshipGame.sln -c Release --no-build --filter "TestCategory=Medium"
 tools/replay-diff.sh <the commit the pass started from>
 ```
+
+**The last two lines are parked until mid-January 2027, and every Slow test with them** (the owner, 2026-12-29): a pass runs the first two and says that the others are parked. Owed then:
+the Medium tests of Core and Replay, `tools/replay-diff.sh a4f1ffe` over components 7 to 14, the Slow tests of Replay and ShellModel, and the kernel's own.
 
 ## What the controller does
 
