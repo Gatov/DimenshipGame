@@ -38,6 +38,13 @@ internal sealed class CoreWitness
         return use;
     }
 
+    /// <summary>
+    /// What a scan uses beside <paramref name="others"/>: its whole share where that fits, and nothing where it does not. Only what the computer
+    /// reads has it in. Everything else here is judged without it, because a scan gives way to a room and to a simulation.
+    /// </summary>
+    private static long ScanBeside(SimulationEngine engine, ComputerDefinition computer, long others) =>
+        engine.State.Vessel.Computer!.ScanDone is not null && others + computer.Research <= computer.Capacity ? computer.Research : 0;
+
     private static bool Works(FacilityInstance room) => room.Batch is { StartedLots: > 0 };
 
     private static bool Waits(FacilityInstance room) => room.Batch is { StartedLots: 0, AskedAtTick: not null };
@@ -122,7 +129,8 @@ internal sealed class CoreWitness
             return $"{idle.Id} waits for micro-cores while no room works";
         }
 
-        var sum = InUse(engine, computer, Works);
+        var others = InUse(engine, computer, Works);
+        var sum = others + ScanBeside(engine, computer, others);
         return engine.Snapshot.Computer?.InUse == sum ? null : $"the computer reads {engine.Snapshot.Computer?.InUse} in use, and it is {sum}";
     }
 

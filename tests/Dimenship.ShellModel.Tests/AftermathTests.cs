@@ -213,6 +213,7 @@ public class AftermathTests
         }
 
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
+        state.Vessel.Computer!.Found = new FoundSite(Fights.ShipWreck, state.Clock.Tick);
         Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, Fights.Build);
         var engine = new SimulationEngine(Shipped.Catalog, state);
         var toTheEnd = (CommandAccepted)engine.Execute(new AddProgram(Fights.ToTheEnd.For, Fights.ToTheEnd.Label, Fights.ToTheEnd.Rules));

@@ -5,7 +5,8 @@ namespace Dimenship.Core.Simulation;
 
 /// <summary>
 /// The computer's scan for a site (<c>docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md</c>, Decisions 2 to 4): the press
-/// that starts it, and its work of a tick. Whether it may work is <see cref="CoreUse"/>'s to say.
+/// that starts it, and its work of a tick. Whether it may work is <see cref="CoreUse"/>'s to say, and what the find is worth
+/// <see cref="SiteLocation"/>'s.
 /// </summary>
 public sealed partial class SimulationEngine
 {
@@ -46,24 +47,37 @@ public sealed partial class SimulationEngine
     /// It always ends in a find, and draws no random number. The find replaces the location held, whatever became of that one. More work
     /// done than a scan takes ends it too: the length is content, and a retune must not leave a scan that can never end.
     /// </para>
+    /// <para>
+    /// The location held is asked about last, with a scan or without one, so that a find on the tick the old one runs out has taken its
+    /// place and nothing is said of the old. It is told on that one tick and only while no craft took it.
+    /// </para>
     /// </summary>
-    private void AdvanceScan(ComputerReading? computer)
+    private void AdvanceScan(ComputerReading? reading)
     {
-        if (computer?.Scan is not { Runs: true } scan)
+        if (State.Vessel.Computer is not { } computer)
         {
             return;
         }
 
-        var vessel = State.Vessel.Computer!;
-        if (scan.Done < scan.WorkTicks - 1)
+        var now = State.Clock.Tick;
+        if (reading?.Scan is { Runs: true } scan)
         {
-            vessel.ScanDone = scan.Done + 1;
-            return;
+            if (scan.Done < scan.WorkTicks - 1)
+            {
+                computer.ScanDone = scan.Done + 1;
+            }
+            else
+            {
+                var site = Catalog.SiteToFind!.Id;
+                computer.Found = new FoundSite(site, now);
+                computer.ScanDone = null;
+                Emit(EventCategory.Planning, EventCode.SiteFound, site.Value, SimEvent.NoData);
+            }
         }
 
-        var site = Catalog.SiteToFind!.Id;
-        vessel.Found = new FoundSite(site, State.Clock.Tick);
-        vessel.ScanDone = null;
-        Emit(EventCategory.Planning, EventCode.SiteFound, site.Value, SimEvent.NoData);
+        if (SiteLocation.Of(State, Catalog) is { Standing: LocationStanding.Obsolete } location && location.ExpiresAtTick == now)
+        {
+            Emit(EventCategory.Planning, EventCode.LocationObsolete, location.Site.Value, SimEvent.NoData);
+        }
     }
 }

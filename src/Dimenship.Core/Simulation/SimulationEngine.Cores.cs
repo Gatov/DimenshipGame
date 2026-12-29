@@ -21,7 +21,7 @@ public sealed partial class SimulationEngine
     /// </para>
     /// <para>
     /// <b>A scan never makes a room wait</b>: what it uses is asked for as if it were free (<see cref="ComputerReading.Spare"/>), and the scan
-    /// stands still from the next tick.
+    /// stands still from the next tick where its share no longer fits.
     /// </para>
     /// </summary>
     private bool MayStart(FacilityInstance room, Batch batch)

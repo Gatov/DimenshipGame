@@ -426,4 +426,11 @@ public enum EventCode
     /// asking, as an order is; the subject is the site's id, because event data carries numbers only.
     /// </summary>
     SiteFound,
+
+    /// <summary>
+    /// The location a scan found ran out of time with no craft launched at it. Written on that one tick, and never for a location a craft
+    /// had taken, or the log would tell a player whose crew is there that it cannot be. Category <see cref="EventCategory.Planning"/>;
+    /// the subject is the site's id.
+    /// </summary>
+    LocationObsolete,
 }

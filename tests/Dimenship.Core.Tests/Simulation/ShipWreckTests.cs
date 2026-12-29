@@ -111,6 +111,7 @@ public class ShipWreckTests
     public void AMiner_IsNotTakenToTheShipWreck()
     {
         var engine = Engine(ShippedFight.Miner);
+        Assert.That(engine.Snapshot.Location!.Standing, Is.EqualTo(LocationStanding.Good), "fixture");
 
         Assert.That(engine.Execute(new LaunchExpedition(DefaultVessel.DockA, Site.Id, new[] { new BotId(1) })), Is.InstanceOf<CommandRefused>());
     }
@@ -185,9 +186,11 @@ public class ShipWreckTests
         }
     }
 
+    /// <summary>These bots aboard, and the ship wreck found, which is good for one trip.</summary>
     private static SimulationEngine Engine(params BotBuild[] bots)
     {
         var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.StockedVessel);
+        state.Vessel.Computer!.Found = new FoundSite(Site.Id, state.Clock.Tick);
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
         foreach (var build in bots)
         {

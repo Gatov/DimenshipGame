@@ -41,7 +41,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `ship_wreck`, which nothing records yet**, so nothing of it shows in a campaign or the demo (`LockedFightTests`).
 - **One site may have to be found** (`2026-12-29-computer-scans-for-sites-design.md`, Decision 5): `"scan": { "goodForTicks" }` on it, and a second
   such site is refused. A computer's `scan` is `workTicks` and an optional `unlock`, a story flag that need be no site's (`StoryLock.IsWaitedFor`;
-  shipped, `recon`). Content only so far: no scan runs and no launch asks for a find.
+  shipped, `recon`). `goodForTicks` counts from the find, and only stops new launches (`SiteLocation`).
 - **A scenario may open with bare slots** (unfinished vessel spec, Decision 6),
   in any scenario and beside `basedOn`. `unfinished`
   (`{ material, prices, linesLeftUnbuilt, slots: [{ facility, supplyLine, history }] }`) names the

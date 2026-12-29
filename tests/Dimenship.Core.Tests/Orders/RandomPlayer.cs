@@ -40,7 +40,7 @@ public enum PlayedVessel
     /// </summary>
     Fighting,
 
-    /// <summary><see cref="Fighting"/> on the content that ships: the ship wreck, its drones and what may be fitted against them.</summary>
+    /// <summary><see cref="Fighting"/> on the content that ships: the ship wreck, its drones and what may be fitted against them. It has to be found for every trip, by a scan of 20 ticks.</summary>
     ShipWreck,
 }
 
@@ -257,7 +257,7 @@ internal sealed class RandomPlayer
             PlayedVessel.Fighting => WithTwoBotFactories(
                 ShippedFight.Catalog, ShippedFight.Fighter, ShippedFight.Fighter, ShippedFight.Fighter, ShippedFight.Miner),
             PlayedVessel.ShipWreck => WithTwoBotFactories(
-                Shipped.Catalog, Shipped.BasicSet("combat", DefaultVessel.Hauler), Shipped.BasicSet("combat", DefaultVessel.Hauler),
+                QuickToFind, Shipped.BasicSet("combat", DefaultVessel.Hauler), Shipped.BasicSet("combat", DefaultVessel.Hauler),
                 Shipped.BasicSet("combat", DefaultVessel.Surveyor), ShippedFight.Miner),
             _ => SimulationEngine.NewGame(ShippedFight.Peace, Shipped.DefaultVessel.WithHoldStock(new[]
             {
@@ -282,6 +282,15 @@ internal sealed class RandomPlayer
         Routes = Shipped.StockedVessel.Routes
             .Select(r => r.Id == DefaultVessel.FactoryAHangar ? r with { LengthTicks = r.LengthTicks + LongerWayHome } : r)
             .ToList(),
+    };
+
+    /// <summary>
+    /// The shipped catalog with a scan of 20 ticks. The shipped length is content to be tuned, and a session that waited for it before every
+    /// fight would have few of them.
+    /// </summary>
+    private static readonly ContentCatalog QuickToFind = Shipped.Catalog with
+    {
+        Computers = Shipped.Catalog.Computers.Select(c => c with { Scan = c.Scan with { WorkTicks = 20 } }).ToList(),
     };
 
     private static SimulationEngine WithTwoBotFactories(ContentCatalog catalog, params BotBuild[] bots)
@@ -2012,7 +2021,11 @@ internal sealed class RandomPlayer
 
     private PurposeId? PurposeOf(Bot bot) => BotReading.Of(Catalog, bot.Build).Purpose;
 
-    /// <summary>Unloads a random pad and sends one or two free bots of a purpose from it, to a random site that takes them.</summary>
+    /// <summary>
+    /// Unloads a random pad and sends one or two free bots of a purpose from it, to a random site that takes them. Where that site has to be
+    /// found and no good location is held, a scan is started first unless one runs. The launch is tried all the same and refused, and a later one goes
+    /// once the scan has had its micro-cores: a scan standing still costs the session its fights and is no fault.
+    /// </summary>
     private string? SendBots(PurposeId? purpose)
     {
         var pads = Docks();
@@ -2025,8 +2038,19 @@ internal sealed class RandomPlayer
         }
 
         Do(new UnloadPad(pad), out var fault);
-        if (fault is null && sites.Count > 0
-            && Do(Launches.Of(_engine, pad, sites[_botRandom.Next(sites.Count)].Id, _botRandom.Next(1, 3)), out fault))
+        if (fault is not null || sites.Count == 0)
+        {
+            return fault;
+        }
+
+        var site = sites[_botRandom.Next(sites.Count)];
+        if (site.Scan is not null && State.Vessel.Computer is { ScanDone: null }
+            && _engine.Snapshot.Location is not { Standing: LocationStanding.Good })
+        {
+            Do(new StartScan(), out fault);
+        }
+
+        if (fault is null && Do(Launches.Of(_engine, pad, site.Id, _botRandom.Next(1, 3)), out fault))
         {
             CountBotMove("sent out");
         }

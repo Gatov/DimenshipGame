@@ -520,6 +520,12 @@ public sealed record WorldSnapshot(
     public ComputerReading? Computer { get; init; }
 
     /// <summary>
+    /// The last location a scan found and what it is still worth (<see cref="SiteLocation"/>), or null before the first. Carried so that a
+    /// screen asks <see cref="SiteLocation.Refusal"/> exactly what the launch asks. It stays when it is used or obsolete, so a screen can say which.
+    /// </summary>
+    public LocationReading? Location { get; init; }
+
+    /// <summary>
     /// Every order the book keeps, in placing order: the unfinished ones and the latest finished
     /// (room programs spec, Decisions 1 and 2). A property beside the positional list, defaulting to
     /// none, as <see cref="PreparationMaterial"/> is.

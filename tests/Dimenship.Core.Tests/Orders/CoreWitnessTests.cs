@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Simulation;
@@ -83,6 +84,60 @@ public class CoreWitnessTests
     [Test]
     public void ASumThatMissesSomething_IsAFault() =>
         Assert.That(Judged(WithALine(), e => e.State.Vessel.Computer!.SimulationOpen = true), Does.StartWith("the computer reads 7750 in use"));
+
+    /// <summary>
+    /// Twelve micro-cores: two factories at work and one idle use 11.75, so a scan's 1 fits beside one at work and not beside two. The witness
+    /// has it in the sum on some ticks and out of it on others, and finds no fault in a start beside it.
+    /// </summary>
+    [Test]
+    public void PlayByTheRules_WithAScan_HasNoFault()
+    {
+        var engine = WithAScan();
+        foreach (var id in new[] { C, A, B })
+        {
+            Ordered(engine, id, 2);
+        }
+
+        var witness = new CoreWitness();
+        var (ran, stood) = (0, 0);
+        for (var i = 0; i < 100; i++)
+        {
+            witness.Look(engine);
+            engine.Advance(1);
+            Assert.That(witness.Judge(engine), Is.Null, $"tick {engine.State.Clock.Tick}");
+            var scan = engine.Snapshot.Computer!.Scan;
+            (ran, stood) = (ran + (scan is { Runs: true } ? 1 : 0), stood + (scan is { Runs: false } ? 1 : 0));
+        }
+
+        Assert.That((ran > 0, stood > 0, witness.Waited.Any > 0), Is.EqualTo((true, true, true)), "fixture: it ran, it stood still, and a room waited");
+    }
+
+    /// <summary>The simulation's 8 are free only because the scan gives way, which is what a player pressing it is told.</summary>
+    [Test]
+    public void ASimulation_MayOpenOverAScan()
+    {
+        var engine = WithAScan();
+        Assert.That(engine.Snapshot.Computer!.Research, Is.Positive, "fixture");
+
+        Assert.That(CoreWitness.MayOpen(engine), Is.True);
+        Assert.That(engine.Execute(new OpenSimulation()), Is.InstanceOf<CommandAccepted>());
+    }
+
+    [Test]
+    public void ASumThatMissesTheScan_IsAFault() =>
+        Assert.That(
+            Judged(CoreVessel.Of(1).Computer(12_000, perProgramStep: 50).Engine(), e => e.State.Vessel.Computer!.ScanDone = 1),
+            Does.StartWith("the computer reads 1250 in use"));
+
+    private static SimulationEngine WithAScan()
+    {
+        var engine = CoreVessel.Of(3).Computer(12_000, perProgramStep: 50, simulation: 8_000, research: 1_000, scanTicks: 90)
+            .Stratum(new StratumId("far"), MissionKind.Investigation, null, Array.Empty<ItemAmount>(), transitTicks: 10, workTicks: 20)
+            .Found(new StratumId("far"), goodForTicks: 90)
+            .Engine();
+        Assert.That(engine.Execute(new StartScan()), Is.InstanceOf<CommandAccepted>());
+        return engine;
+    }
 
     [Test]
     public void ARoomThatNeedNotWait_IsToldApart()

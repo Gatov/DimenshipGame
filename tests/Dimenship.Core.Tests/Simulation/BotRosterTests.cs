@@ -234,7 +234,8 @@ public class BotRosterTests
         var enrolled = engine.Snapshot.RecentEvents.Single(e => e.Code == EventCode.BotEnrolled);
         Assert.That(enrolled.Category, Is.EqualTo(EventCategory.Logistics));
         Assert.That(enrolled.Subject, Is.EqualTo("1"), "the bot's id: the player may rename it");
-        Assert.That(Enum.GetValues<EventCode>()[^3..], Is.EqualTo(new[] { EventCode.BotEnrolled, EventCode.ExpeditionLost, EventCode.SiteFound }), "appended, never inserted");
+        Assert.That(Enum.GetValues<EventCode>()[^4..],
+            Is.EqualTo(new[] { EventCode.BotEnrolled, EventCode.ExpeditionLost, EventCode.SiteFound, EventCode.LocationObsolete }), "appended, never inserted");
     }
 
     [Test]

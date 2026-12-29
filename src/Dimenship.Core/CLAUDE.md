@@ -141,6 +141,10 @@ and `2026-12-25-bot-equipment-and-robotics-design.md` ("the equipment spec").
 - **A scan works on the reading the tick took as it began**, the one its draw was paid by, right after the standing draws and before the
   expeditions. It cannot be stopped and always finds `ContentCatalog.SiteToFind`, by no random number. `ComputerInstance.Found` is the last
   find: the next one replaces it, and nothing clears it.
+- **What a location is worth is `SiteLocation.Of`'s alone** (Decisions 6 and 8): `Good`, `Taken`, `Used` or `Obsolete`, read off the mission ledger
+  and the clock each time and never saved. A trip to the site, not called back, that left on the tick of the find or after has taken it, whatever its
+  time; so a launch called back gives it back, and the end of a trip that left before the find uses nothing. `WorldSnapshot.Location` carries it,
+  `SiteLocation.Refusal` words the launch's refusal for every screen, and `LocationObsolete` is told once, on the tick an untaken one runs out.
 - **What a room waits for is `RoomState.ForCores`**, which says whether another is before it: enough may be free and the room still have to wait.
 - `Orders/CoreWitness` holds random play to all of this by its own sum. It must never ask `CoreUse`.
 
@@ -355,7 +359,7 @@ the `Trips/FieldTrip` files fly the trip.
   bot's frame from the pad's **hangar** and records a `Mission`. What flies is a craft launched from the pad; the Dimenship
   never moves, so the other pad can launch while it is away.
 - **Every check is made before anything is written** (`RequireLaunchable`, then `RequirePrograms` and `RequireBays`),
-  **in the order the refusals should be told**: a closed site before a busy pad, and the size of the crew before the
+  **in the order the refusals should be told**: a closed site before one with no good location, both before a busy pad, and the size of the crew before the
   bots and the stock, or a player is sent to find bots no pad could carry. The yield has to fit the pad's hold at the
   launch.
 - **A dock names its hangar** (`FacilityInstance.Hangar`, from the scenario's `hangar` beside `localStorage`). It is saved,
