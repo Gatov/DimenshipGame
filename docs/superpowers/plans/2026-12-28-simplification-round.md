@@ -1,6 +1,6 @@
 # A Round of Simplification: Implementation Plan
 
-Status: In progress, 2026-12-28. P1, P2 and component 1 are on `master`.
+Status: In progress, 2026-12-29. P1, P2 and component 1 are on `master`; components 2 to 6 are on `claude/simplify-wave-1-rest`.
 Review: `docs/reviews/2026-12-28-architecture-review.md` (findings B1 to B8).
 
 > **For agentic workers:** this plan is run one component at a time. The controller starts one fresh subagent for a component
@@ -113,6 +113,12 @@ found by two reviewers or more. The best of it, an entry and its path from one c
 proved it best was asking both builds about the same broken saves, which the tests do for few and the replays for none:
 70,000 of them by the controller, and more by the pass. Component 7, the content loader, makes the same promise of exact
 errors and wants the same check. The rest get one reviewer who takes the four angles in turn (the owner, 2026-12-28).
+
+**What components 2 to 6 came to (2026-12-29).** 828 lines of production code fewer: 60, 215, 243, 145 and 165. One reviewer was enough: the last pass cost
+about 350,000 tokens, and nothing any of them changed had to be put back. The tests reach none of the Godot code, so components 5 and 6 were proved by playing a
+copy of the game from a script, once as it was and once as it became, and comparing each picture, each listing of the controls and each file it wrote: 201 of them for
+component 5 and 307 for component 6, all the same. A script finds only what it reaches. The first ones never showed the status bar an alarm, which component 6 had
+rewritten, and it took a vessel with a full hold to do it. A Godot component of wave 2 or 3 wants the same: list what the pass touched, then make a script reach it.
 
 ### The moves between components
 

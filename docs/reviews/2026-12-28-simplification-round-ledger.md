@@ -164,6 +164,8 @@ Each was seen on the starting commit (`6e38026`), and no file the game ships has
 - **A place given twice in a scene's file is not reported.** The last one counts, where a socket placed twice is refused
   (`SceneArtSerializer.cs:166`): the parser makes a dictionary of the places before anybody can look. Fix: read them as a list of pairs, or have the parser
   refuse a name given twice. Not done: it refuses what loads today.
+- **Some layouts of cards divide by zero.** The pass drew random layouts, cards of any size at any place, and 1,354 of them threw in both builds. Nobody has
+  traced which division it is, or whether a layout the loader accepts can reach it. No shipped layout does. Fix: find the division first.
 
 ### Outside the drawing's files
 
@@ -231,7 +233,8 @@ Both were read in the code of the starting commit (`8b67ed4`) and not seen in th
 
 ### Faults, which a pass may not mend
 
-Each was read in the code of the starting commit (`859ab2a`) and not seen in the running game.
+Each was read in the code of the starting commit (`859ab2a`). The first was then seen in the running game, as was the second's bar, which reads
+RUNNING ×30 over a fault. The other two were not looked for.
 
 - **A volume or the interface scale jumps back when another setting on its tab is pressed.** The toggles and the dropdowns commit
   `graphics with { ... }` and `sound with { ... }` of the settings as they were when the tab was built (`SettingsOverlay.cs:271`, `325`), and a slider
