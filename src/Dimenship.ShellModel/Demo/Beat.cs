@@ -16,9 +16,10 @@ namespace Dimenship.ShellModel.Demo;
 /// </para>
 /// </summary>
 /// <param name="CameraFitted">Whether an evidence bot has its camera, drawn, ordered or made (<see cref="PublisherDemo.CameraFitted"/>).</param>
+/// <param name="CamouflageFitted">Whether one has its camouflage, the same three ways (<see cref="PublisherDemo.CamouflageFitted"/>).</param>
 /// <param name="AskedWhy">Whether a bot was picked on the replay of a trip a crew flew (<c>MissionMonitorModel.AskedACrewWhy</c>).</param>
 /// <param name="TriedLesson">Whether a simulation was run whose every copy flew the miners' lesson (<see cref="PublisherDemo.TriesTheLesson"/>).</param>
-public readonly record struct ShellFacts(bool CameraFitted = false, bool AskedWhy = false, bool TriedLesson = false);
+public readonly record struct ShellFacts(bool CameraFitted = false, bool CamouflageFitted = false, bool AskedWhy = false, bool TriedLesson = false);
 
 /// <summary>
 /// What the director shows an objective: the snapshot, and the things the kernel cannot say,

@@ -8,6 +8,9 @@ public sealed record Span(int Start, int End)
     public bool Holds(int permille) => Start <= permille && permille < End;
 }
 
+/// <summary>When a bot's camouflage works: it comes on over <paramref name="On"/>, holds, and goes off over <paramref name="Off"/>.</summary>
+public sealed record Disguise(Span On, Span Off);
+
 /// <summary>What the recording's clock reads, in seconds after midnight, at a permille of the work.</summary>
 public sealed record TimecodeKey(int Permille, int Seconds);
 
@@ -28,6 +31,7 @@ public sealed record CovertPose(bool Recording, int DisguisePermille, int Timeco
 /// place (<c>2026-12-17-evidence-drone-design.md</c>). It is authored whole and always succeeds, so there is nothing here to
 /// resolve: when the bot is a light, when it records, what the recording's clock reads, and who walks through it.
 /// </summary>
+/// <param name="Disguise">When the bot passes for a light, or null for a bot with nothing to hide it, which does all the rest as a machine.</param>
 /// <param name="Ripples">When the way in from the next stratum stands open.</param>
 /// <param name="Timecode">
 /// The clock's keys, in order, linear between. Half an hour of night is filmed in half a minute, so the numerals run fast
@@ -38,8 +42,7 @@ public sealed record CovertPose(bool Recording, int DisguisePermille, int Timeco
 /// <param name="LabShuts">When it swings shut behind her.</param>
 /// <param name="Errand">What she does at the door she leaves by, which stands wedged open from then on.</param>
 public sealed record CovertTrip(
-    Span DisguiseOn,
-    Span DisguiseOff,
+    Disguise? Disguise,
     Span Recording,
     IReadOnlyList<Span> Ripples,
     IReadOnlyList<TimecodeKey> Timecode,
@@ -56,8 +59,8 @@ public sealed record CovertTrip(
     public CovertPose At(int permille, int subPermille = 0)
     {
         var micro = (permille * 1000L) + Math.Clamp(subPermille, 0, 999);
-        var on = Through(DisguiseOn, micro);
-        return new CovertPose(Recording.Holds(permille), on - Through(DisguiseOff, micro), Seconds(micro));
+        var worn = Disguise is { } disguise ? Through(disguise.On, micro) - Through(disguise.Off, micro) : 0;
+        return new CovertPose(Recording.Holds(permille), worn, Seconds(micro));
     }
 
     /// <summary>The bot's <paramref name="events"/> as the flight that draws them, stood on the scene's <paramref name="places"/>.</summary>

@@ -2,8 +2,8 @@ using Dimenship.Core.Content;
 
 namespace Dimenship.Core.Trips;
 
-/// <summary>A socket whose fitting broke, by its name on the frame, and the kind of it, which is what a report calls the part.</summary>
-public readonly record struct BrokenPart(string Socket, SocketKind Kind);
+/// <summary>A socket whose fitting broke, by its name on the frame, and what it was to its bot, which is what a report calls it.</summary>
+public readonly record struct BrokenPart(string Socket, PartKind Kind);
 
 /// <summary>
 /// What a fight has done to one bot so far (drone swarm spec, Decisions 4 and 5): how far through its fittings the damage has
@@ -60,7 +60,7 @@ internal sealed class BotDamage
     {
         _parts = parts;
         _framePower = framePower;
-        _plates = _parts.Count(p => p.Fitting.Kind == SocketKind.Defense);
+        _plates = _parts.Count(p => p.Fitting.Part == PartKind.Armour);
         _lastTool = _parts.FindLastIndex(p => p.Fitting.Tool is not null);
         _left = _parts.Count > 0 ? StrengthOf(_parts[0].Fitting) : 0;
         _armour = LeftOf(_plates) + brokenArmour;
@@ -72,10 +72,10 @@ internal sealed class BotDamage
     public static BotDamage Of(ContentCatalog catalog, BotBuild build)
     {
         // OrderBy is stable, so two of one kind break in the order the frame has them.
-        var fitted = BotBuilds.Fitted(catalog, build).OrderBy(p => Rank(p.Fitting.Kind)).ToList();
+        var fitted = BotBuilds.Fitted(catalog, build).OrderBy(p => Rank(p.Fitting.Part)).ToList();
         return new BotDamage(
             fitted.Where(p => !p.Broken).Select(p => (p.Socket, p.Fitting)).ToList(),
-            fitted.Where(p => p.Broken && p.Fitting.Kind == SocketKind.Defense).Sum(p => StrengthOf(p.Fitting)),
+            fitted.Where(p => p.Broken && p.Fitting.Part == PartKind.Armour).Sum(p => StrengthOf(p.Fitting)),
             BotBuilds.FrameOf(catalog, build).Power);
     }
 
@@ -105,7 +105,7 @@ internal sealed class BotDamage
     public bool ToolIsBroken => _broken > _lastTool;
 
     /// <summary>What this trip has broken, in the order it did.</summary>
-    public IReadOnlyList<BrokenPart> Broken => _parts.Take(_broken).Select(p => new BrokenPart(p.Socket, p.Fitting.Kind)).ToArray();
+    public IReadOnlyList<BrokenPart> Broken => _parts.Take(_broken).Select(p => new BrokenPart(p.Socket, p.Fitting.Part)).ToArray();
 
     /// <summary>
     /// Takes damage, and answers what it broke, in order. What is over when the bot goes down is nobody's: one that is down
@@ -135,15 +135,16 @@ internal sealed class BotDamage
         return Broken.Skip(before).ToArray();
     }
 
-    /// <summary>The order in which the kinds break (Decision 4). A kind with no place here would never break, so a new one is given one.</summary>
-    private static int Rank(SocketKind kind) => kind switch
+    /// <summary>The order in which the parts break (Decision 4), camouflage after any armour, which has to come first (<see cref="_plates"/>). A part with no place here would never break, so a new one is given one.</summary>
+    private static int Rank(PartKind part) => part switch
     {
-        SocketKind.Defense => 0,
-        SocketKind.Tool => 1,
-        SocketKind.Sensor => 2,
-        SocketKind.Power => 3,
-        SocketKind.Thruster => 4,
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A kind of fitting that has no place in the order they break."),
+        PartKind.Armour => 0,
+        PartKind.Camouflage => 1,
+        PartKind.Tool => 2,
+        PartKind.Sensor => 3,
+        PartKind.Power => 4,
+        PartKind.Thruster => 5,
+        _ => throw new ArgumentOutOfRangeException(nameof(part), part, "A part that has no place in the order they break."),
     };
 
     private static long StrengthOf(FittingDefinition fitting) => fitting.Strength ?? 0;

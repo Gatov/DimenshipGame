@@ -109,9 +109,30 @@ public class CorridorTripTests
             Assert.That(Covert.At(p).Disguised, Is.True, $"at {p}");
         }
 
-        Assert.That(Covert.At(Covert.DisguiseOn.Start).DisguisePermille, Is.Zero);
-        Assert.That(Covert.At(Covert.DisguiseOff.End).DisguisePermille, Is.Zero);
-        Assert.That(Covert.At(Covert.DisguiseOn.Start + 10, 500).DisguisePermille, Is.InRange(250, 350), "and it comes on by degrees");
+        Assert.That(Covert.At(Covert.Disguise!.On.Start).DisguisePermille, Is.Zero);
+        Assert.That(Covert.At(Covert.Disguise!.Off.End).DisguisePermille, Is.Zero);
+        Assert.That(Covert.At(Covert.Disguise!.On.Start + 10, 500).DisguisePermille, Is.InRange(250, 350), "and it comes on by degrees");
+    }
+
+    /// <summary>Camouflage spec, Decision 5: what is drawn is what was fitted, and the rest of the trip is the same trip.</summary>
+    [Test]
+    public void ABotWithNoWholeCamouflage_IsNeverALight_AndFliesTheSameTrip()
+    {
+        var vessel = new Vessel();
+        vessel.LaunchToTheDayBehind();
+        var flown = vessel.Engine.Snapshot.Missions.Single();
+        var set = flown.Builds.Single();
+        MissionTimeline Of(params BotBuild[] builds) => DemoTimelines.For(flown with { Builds = builds }, Vessel.Catalog)!;
+
+        Assert.That(DemoTimelines.For(flown, Vessel.Catalog), Is.SameAs(Trip));
+        foreach (var open in new[] { Of(set.With("defense", null)), Of(set.WithBroken("defense")), Of(set.With("defense", new FittingId("armour_plate_mk1"))), Of() })
+        {
+            Assert.That(open.Bot, Is.EqualTo(Trip.Bot));
+            for (var p = 0; p <= 1000; p++)
+            {
+                Assert.That(open.Covert!.At(p), Is.EqualTo(Covert.At(p) with { DisguisePermille = 0 }), $"at {p}");
+            }
+        }
     }
 
     [Test]

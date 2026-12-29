@@ -487,7 +487,7 @@ public sealed partial class MissionFeedView : Control
         Set(_ticker, "");
         _lastEvent = null;
 
-        var timeline = _site is null ? null : DemoTimelines.For(_site.Id, mission.Run);
+        var timeline = _site is null ? null : DemoTimelines.For(mission, _catalog);
 
         // Shown before the scene is bound, because a scene that cannot load says so while it binds
         // and the fallback it asks for must be the last word, not one this would then undo.

@@ -53,7 +53,7 @@ public class LostShipTests
     public void TwoWeaponsShip_AndOnePlate_AndEitherFrameCarriesThem()
     {
         var weapons = Shipped.Catalog.Fittings.Where(f => f.Tool?.Weapon is not null).ToList();
-        var plate = Shipped.Catalog.Fittings.Single(f => f.Kind == SocketKind.Defense);
+        var plate = Shipped.Catalog.Fittings.Single(f => f.Part == PartKind.Armour);
 
         Assert.That(weapons, Has.Count.EqualTo(2));
         Assert.That(weapons.Select(w => w.Tool!.Purpose), Is.All.EqualTo(Fighting));

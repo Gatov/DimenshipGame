@@ -131,7 +131,7 @@ public class ReactorTests
 
         var called = Called(engine, () => order.State == OrderState.Complete, 3_000, "the bot is in its hangar");
 
-        Assert.That(called, Is.EqualTo(new[] { ("separate_basic", 65), ("separate_technical", 500), ("separate_technical", 500), ("separate_technical", 400) }));
+        Assert.That(called, Is.EqualTo(new[] { ("separate_basic", 85), ("separate_technical", 500), ("separate_technical", 500), ("separate_technical", 400) }));
     }
 
     [Test]

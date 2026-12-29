@@ -310,6 +310,11 @@ public sealed partial class SocketSidePanel : PanelBase
             body.AddChild(reading);
         }
 
+        if (choice.Patterns is { } patterns)
+        {
+            body.AddChild(ShellTheme.Wrapped(patterns, ShellTheme.Caption));
+        }
+
         if (choice.LackWith is { } lack)
         {
             var line = ShellTheme.Wrapped(lack, ShellTheme.Micro);

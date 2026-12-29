@@ -170,7 +170,7 @@ public class WaitTextTests
     internal static SimulationEngine TechnicalMaterialsBehindMetal()
     {
         var engine = OrderEngine.WithHold(
-            new ItemAmount(DefaultVessel.BasicMetals, 65 * Kg), new ItemAmount(DefaultVessel.Component, 4_000),
+            new ItemAmount(DefaultVessel.BasicMetals, 85 * Kg), new ItemAmount(DefaultVessel.Component, 4_000),
             new ItemAmount(DefaultVessel.MatterMix, 20_000 * Kg));
         OrderEngine.Order(engine, OrderEngine.Design("evidence", DefaultVessel.Surveyor));
         OrderEngine.Order(engine, Bulkhead, 1_000);
@@ -199,7 +199,7 @@ public class WaitTextTests
     [Test]
     public void AFactoryShortOfWhatNoReactorCanMakeNow_SaysWhatTheReactorsNeed()
     {
-        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 65 * Kg));
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 85 * Kg));
         OrderEngine.Order(engine, OrderEngine.Design("evidence", DefaultVessel.Surveyor));
 
         Assert.That(After1(engine, DefaultVessel.FactoryA), Is.EqualTo("NEEDS 35 kg TECHNICAL MATERIALS · REACTORS NEED MATTER MIX"));
@@ -470,7 +470,7 @@ public class WaitTextTests
     [Test]
     public void AMinedMaterialNobodyBrings_NamesTheLaunchPad()
     {
-        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 65 * Kg));
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 85 * Kg));
         OrderEngine.Order(engine, OrderEngine.Design("evidence", DefaultVessel.Surveyor));
         engine.Advance(1);
 
@@ -508,7 +508,7 @@ public class WaitTextTests
     [Test]
     public void ReactorsNeedingASource_NameAReactorThatWaitsForIt()
     {
-        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 65 * Kg));
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 85 * Kg));
         OrderEngine.Order(engine, OrderEngine.Design("evidence", DefaultVessel.Surveyor));
         engine.Advance(1);
         var named = Subject(engine.Snapshot, DefaultVessel.FactoryA)!;

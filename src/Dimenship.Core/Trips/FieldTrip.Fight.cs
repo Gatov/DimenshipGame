@@ -104,17 +104,17 @@ internal sealed partial class FieldTrip
             {
                 Note(RunNoteKind.BotDown, part);
             }
-            else if (part != SocketKind.Defense)
+            else if (part != PartKind.Armour)
             {
                 Note(RunNoteKind.PartBroken, part);
             }
-            else if (bot.Damage.IsBare && (i == broke.Count - 1 || broke[i + 1].Kind != SocketKind.Defense))
+            else if (bot.Damage.IsBare && (i == broke.Count - 1 || broke[i + 1].Kind != PartKind.Armour))
             {
                 Note(RunNoteKind.ArmourLost, part);
             }
         }
 
-        void Note(RunNoteKind kind, SocketKind part) => _notes.Add((tick, new RunNote(kind, bot.Bay, At: tick, Parts: new[] { part })));
+        void Note(RunNoteKind kind, PartKind part) => _notes.Add((tick, new RunNote(kind, bot.Bay, At: tick, Parts: new[] { part })));
     }
 
     /// <summary>

@@ -1,0 +1,6 @@
+{
+  "notes": "What camouflage can pass for (docs/superpowers/specs/2026-12-29-camouflage-design.md, Decision 3). A site names the one a bot has to wear there ('disguise' in strata.json) and the bot wears it, so nothing is chosen at a launch. One fitting wears them all: a new look is a line here and no new part.",
+  "patterns": [
+    { "id": "ceiling_light", "label": "Ceiling light" }
+  ]
+}

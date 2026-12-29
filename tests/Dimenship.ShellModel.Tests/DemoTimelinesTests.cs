@@ -313,9 +313,9 @@ public class DemoTimelinesTests
     [Test]
     public void ASiteWithNoScene_HasNoTimeline()
     {
-        Assert.That(DemoTimelines.For(new StratumId("nowhere"), RiftWork), Is.Null);
+        Assert.That(DemoTimelines.For(new StratumId("nowhere"), RiftWork, hidden: false), Is.Null);
         Assert.That(DemoTimelines.Sites, Is.EquivalentTo(new[] { new StratumId("shallow_rift"), new StratumId("native_day_behind"), Fights.LostShip }));
-        Assert.That(DemoTimelines.For(new StratumId("shallow_rift"), RiftWork)!.Bot, Is.EqualTo(DemoTimelines.Rift(RiftWork).Bot));
+        Assert.That(DemoTimelines.For(new StratumId("shallow_rift"), RiftWork, hidden: false)!.Bot, Is.EqualTo(DemoTimelines.Rift(RiftWork).Bot));
     }
 
     /// <summary>
@@ -325,7 +325,7 @@ public class DemoTimelinesTests
     [Test]
     public void ARiftTrip_WhoseRunIsWithheld_IsTheCraftsFlight()
     {
-        var unseen = DemoTimelines.For(new StratumId("shallow_rift"), null)!;
+        var unseen = DemoTimelines.For(new StratumId("shallow_rift"), null, hidden: false)!;
 
         Assert.That(unseen.Placed, Is.Null, "a placed rock would be drawn");
         Assert.That(unseen.Lanes.SelectMany(l => l), Is.Empty);

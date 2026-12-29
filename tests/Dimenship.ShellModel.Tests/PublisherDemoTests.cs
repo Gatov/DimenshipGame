@@ -39,7 +39,7 @@ public class PublisherDemoTests
         Assert.That(beats.Where(b => b.Kind == BeatKind.Directive).Select(b => b.Kicker),
             Is.EqualTo(new[] { "DIRECTIVE 1", "DIRECTIVE 2", "DIRECTIVE 3", "DIRECTIVE 4", "DIRECTIVE 5", "DIRECTIVE 6", "DIRECTIVE 7", "DIRECTIVE 8", "DIRECTIVE 9" }));
         Assert.That(beats.Where(b => b.Kind != BeatKind.Directive).Select(b => b.Kicker), Is.All.Empty);
-        Assert.That(beats.Select(b => b.Objectives.Count), Is.EqualTo(new[] { 0, 1, 1, 4, 2, 0, 2, 3, 0, 0, 3, 6, 0, 3 }));
+        Assert.That(beats.Select(b => b.Objectives.Count), Is.EqualTo(new[] { 0, 1, 1, 4, 2, 0, 3, 3, 0, 0, 3, 6, 0, 3 }));
         Assert.That(PublisherDemo.DemoBeatCount, Is.EqualTo(13));
     }
 
@@ -54,7 +54,7 @@ public class PublisherDemoTests
         Assert.That(PublisherDemo.Beats.Single(b => b.Id == "evidence_bot").Body, Is.EqualTo(new[]
         {
             "She won't take my word. But one stratum runs a day behind home, and there that night hasn't happened yet. A machine of mine could be in that corridor at 02:14 and film who really walks it.",
-            "The bot can pass for a ceiling light, but it comes with no camera. Fit the camera, then have the factory make it.",
+            "The frame comes with nothing to film with and nothing to hide it. Fit the camera, and the camouflage that makes it pass for a ceiling light, then have the factory make it.",
         }));
     }
 
@@ -492,9 +492,9 @@ public class PublisherDemoTests
         Assert.That(BeatOf("extraction_bot").Objectives.Single().Text, Is.EqualTo("An extraction bot is assembled"));
         Assert.That(BeatOf("extraction_bot").Hint, Is.EqualTo(
             "Open Robotics and press NEW BOT, then HAULER. Press AUTO FIT and choose Mining rocks, then press ASSEMBLE and CONFIRM ASSEMBLE."));
-        Assert.That(BeatOf("evidence_bot").Objectives.Select(o => o.Text), Is.EqualTo(new[] { "The camera is fitted", "An evidence bot is assembled" }));
+        Assert.That(BeatOf("evidence_bot").Objectives.Select(o => o.Text), Is.EqualTo(new[] { "The camera is fitted", "The camouflage is fitted", "An evidence bot is assembled" }));
         Assert.That(BeatOf("evidence_bot").Hint, Is.EqualTo(
-            "Open Robotics and press NEW BOT, then SURVEYOR. Press the TOOL box and fit the High-Res Evidence Camera, then press ASSEMBLE and CONFIRM ASSEMBLE."));
+            "Open Robotics and press NEW BOT, then SURVEYOR. Press the TOOL box and fit the High-Res Evidence Camera, then the DEFENSE box and fit the Camouflage. Then press ASSEMBLE and CONFIRM ASSEMBLE."));
         Assert.That(BeatOf("prepare").Hint, Is.EqualTo(
             "Open Robotics and press NEW BOT. Beside COPY OF, press your miner's name, then press ASSEMBLE and CONFIRM ASSEMBLE. Then LAUNCH on Launch Pad 1: MINING, the Shallow Rift, put a bot in bay 2, CONFIRM LAUNCH."));
         Assert.That(BeatOf("watch").Body.Single(), Does.EndWith("The bot will hang there as one more ceiling light from 01:59 to 02:29."));
@@ -509,7 +509,7 @@ public class PublisherDemoTests
     }
 
     /// <summary>
-    /// The bot's beat waits for both: a bot from an earlier trip does not stand in for the camera, and the camera alone
+    /// The bot's beat waits for all three: a bot from an earlier trip does not stand in for the camera, and what is fitted
     /// ticks its line and holds the beat. The fast-forward's question has the same answer as the director's.
     /// </summary>
     [Test]
@@ -521,22 +521,27 @@ public class PublisherDemoTests
         director.Acknowledge();
 
         Assert.That(director.Observe(vessel.Engine.Snapshot, new ShellFacts(CameraFitted: false)), Is.False);
-        Assert.That(director.Ticks, Is.EqualTo(new[] { false, false }));
+        Assert.That(director.Ticks, Is.EqualTo(new[] { false, false, false }));
         Assert.That(director.WouldTick(vessel.Engine.Snapshot, new ShellFacts(CameraFitted: false)), Is.False);
         Assert.That(director.WouldTick(vessel.Engine.Snapshot, new ShellFacts(CameraFitted: true)), Is.True);
+        Assert.That(director.Observe(vessel.Engine.Snapshot, new ShellFacts(CameraFitted: true)), Is.False);
+        Assert.That(director.Ticks, Is.EqualTo(new[] { true, false, false }));
 
-        Assert.That(director.Observe(vessel.Engine.Snapshot, new ShellFacts(CameraFitted: true)), Is.False, "the bot is still to make");
-        Assert.That(director.Ticks, Is.EqualTo(new[] { true, false }));
+        var fitted = new ShellFacts(CameraFitted: true, CamouflageFitted: true);
+        Assert.That(director.WouldTick(vessel.Engine.Snapshot, fitted), Is.True);
+        Assert.That(director.Observe(vessel.Engine.Snapshot, fitted), Is.False, "the bot is still to make");
+        Assert.That(director.Ticks, Is.EqualTo(new[] { true, true, false }));
 
         vessel.PutInHangar(new ItemId("surveyor"));
         vessel.Tick();
-        Assert.That(director.Observe(vessel.Engine.Snapshot, new ShellFacts(CameraFitted: true)), Is.True);
+        Assert.That(director.Observe(vessel.Engine.Snapshot, fitted), Is.True);
         Assert.That(director.Current.Id, Is.EqualTo("watch"));
     }
 
     private static readonly ItemId HaulerFrame = new("hauler");
     private static readonly ItemId SurveyorFrame = new("surveyor");
     private static readonly FittingId Camera = new("high_res_evidence_camera");
+    private static readonly FittingId Camouflage = new("camouflage");
 
     /// <summary>A vessel with the material for a few bots and somewhere to send them, and its Robotics screen.</summary>
     private static (Vessel Vessel, RoboticsScreen Robotics) AtRobotics()
@@ -572,29 +577,32 @@ public class PublisherDemoTests
     /// said. Asked on every tick between, since each hands over to the next at a different moment.
     /// </summary>
     [Test]
-    public void TheCameraObjective_ReadsTheDraft_ThenTheOrder_ThenTheBot()
+    public void TheFittingObjectives_ReadTheDraft_ThenTheOrder_ThenTheBot()
     {
         var (vessel, robotics) = AtRobotics();
         robotics.NewBot();
         robotics.UseFrame(SurveyorFrame);
-        Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { false, false }), "nothing in the tool socket");
+        Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { false, false, false }), "nothing in the tool socket");
 
         robotics.PickSocket("tool");
         Assert.That(robotics.Take(Camera), Is.True);
-        Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { true, false }), "fitted, and not ordered");
+        Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { true, false, false }), "nothing hides it");
+        robotics.PickSocket("defense");
+        Assert.That(robotics.Take(Camouflage), Is.True);
+        Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { true, true, false }), "fitted, and not ordered");
 
         OrderTheDraft(robotics);
         var ticks = 0;
         for (; vessel.Engine.Snapshot.Bots.Count == 0; ticks++)
         {
             Assert.That(ticks, Is.LessThan(FastForward.Cap), "the bot was never made");
-            Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { true, false }), $"{ticks} ticks after the order");
+            Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { true, true, false }), $"{ticks} ticks after the order");
             vessel.Tick();
         }
 
         Assert.That(ticks, Is.GreaterThan(1), "fixture: it took a while to make");
         for (var after = 0; after < 100; after++, vessel.Tick())
-            Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { true, true }), $"{after} ticks after it came");
+            Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { true, true, true }), $"{after} ticks after it came");
     }
 
     /// <summary>Nothing blocks ASSEMBLE for want of a camera (Call 8). The beat goes on asking for one.</summary>
@@ -610,7 +618,7 @@ public class PublisherDemoTests
         {
             Assert.That(ticks, Is.LessThan(FastForward.Cap), "the bot was never made");
             vessel.Tick();
-            Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { false, false }));
+            Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { false, false, false }));
         }
 
         Assert.That(vessel.Engine.Snapshot.Bots.Single().Build, Is.EqualTo(Vessel.Bare(SurveyorFrame)));
@@ -628,7 +636,7 @@ public class PublisherDemoTests
         vessel.PutInHangar(Vessel.Bare(SurveyorFrame));
         vessel.Tick();
         robotics.See(vessel.Engine.Snapshot);
-        Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { false, false }), "fixture");
+        Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { false, false, false }), "fixture");
         if (!refitted)
         {
             robotics.NewBot();
@@ -637,6 +645,8 @@ public class PublisherDemoTests
 
         robotics.PickSocket("tool");
         Assert.That(robotics.Take(Camera), Is.True);
+        robotics.PickSocket("defense");
+        Assert.That(robotics.Take(Camouflage), Is.True);
         robotics.Press();
         Assert.That(robotics.Press(), Is.True, robotics.Card?.Strip.Refusal);
 
@@ -646,13 +656,43 @@ public class PublisherDemoTests
         {
             Assert.That(ticks, Is.LessThan(FastForward.Cap), "it never came");
             var fitted = vessel.Engine.Snapshot.Bots.Any(b => b.Purpose == Runs.Evidence);
-            Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { !refitted || fitted, false }), $"{ticks} ticks after the order");
+            Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { !refitted || fitted, !refitted, false }), $"{ticks} ticks after the order");
             changedAndAway += fitted ? 1 : 0;
         }
 
         Assert.That(changedAndAway > 0, Is.EqualTo(refitted), "fixture: a refitted bot has its camera before it is home");
-        Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { true, true }));
+        Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { true, true, true }));
         Assert.That(vessel.Engine.Snapshot.Bots.Count, Is.EqualTo(refitted ? 1 : 2));
+    }
+
+    /// <summary>
+    /// A bot made with its camera alone ticks the line that asks for a bot, so the camouflage's line is what holds the beat, and until the
+    /// refitted bot is home: the next beat tells the player to launch it.
+    /// </summary>
+    [Test]
+    public void ABotMadeWithNoCamouflage_HoldsTheBeat_UntilItsRefitIsHome()
+    {
+        var (vessel, robotics) = AtRobotics();
+        vessel.PutInHangar(Runs.Set(Runs.Evidence, SurveyorFrame).With("defense", null));
+        vessel.Tick();
+        robotics.See(vessel.Engine.Snapshot);
+        Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { true, false, true }));
+
+        robotics.PickSocket("defense");
+        Assert.That(robotics.Take(Camouflage), Is.True);
+        robotics.Press();
+        Assert.That(robotics.Press(), Is.True, robotics.Card?.Strip.Refusal);
+
+        var changedAndAway = 0;
+        vessel.Tick();
+        for (var ticks = 0; !TheEvidenceBeat(vessel, robotics)[1]; ticks++, vessel.Tick())
+        {
+            Assert.That(ticks, Is.LessThan(FastForward.Cap), "it never came");
+            changedAndAway += BotReading.Of(Vessel.Catalog, vessel.Engine.Snapshot.Bots.Single().Build).HasCamouflage ? 1 : 0;
+        }
+
+        Assert.That(changedAndAway, Is.GreaterThan(0), "fixture: it is fitted before it is home");
+        Assert.That(vessel.Engine.Snapshot.Bots.Single().Hangar, Is.Not.Null);
     }
 
     /// <summary>
@@ -670,7 +710,7 @@ public class PublisherDemoTests
         vessel.PutInHangar(Runs.Set(Runs.Evidence, HaulerFrame));
         vessel.Tick();
         var filming = vessel.Engine.Snapshot;
-        Assert.That(new[] { Done("evidence_bot", 1, filming), Done("watch", 0, filming) }, Is.All.True, "a Hauler with the camera");
+        Assert.That(new[] { Done("evidence_bot", 2, filming), Done("watch", 0, filming) }, Is.All.True, "a Hauler with the camera");
         Assert.That(new[] { Done("extraction_bot", 0, filming), Done("rift", 0, filming) }, Is.All.False);
 
         vessel.PutInHangar(Runs.Set(Runs.Mining, SurveyorFrame));
@@ -712,6 +752,8 @@ public class PublisherDemoTests
         shown.AddRange(robotics.Card!.Boxes.Select(b => $"{b.Kind} box"));
         shown.AddRange(new[] { robotics.Card!.Strip.Button!.Text, robotics.Card!.Strip.Button!.Confirm });
         robotics.PickSocket("tool");
+        shown.AddRange(robotics.Choices.Select(c => c.Label));
+        robotics.PickSocket("defense");
         shown.AddRange(robotics.Choices.Select(c => c.Label));
         Assert.That(robotics.Card!.Copies, Is.Not.Empty, "a miner's name stands beside COPY OF");
 

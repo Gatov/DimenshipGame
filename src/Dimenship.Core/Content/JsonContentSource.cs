@@ -46,6 +46,7 @@ public sealed partial class JsonContentSource
         "fittings.json",
         "purposes.json",
         "computers.json",
+        "patterns.json",
     };
 
     private static readonly IReadOnlyDictionary<string, FacilityType> FacilityTypes =
@@ -113,6 +114,7 @@ public sealed partial class JsonContentSource
         var fittings = Parse(files["fittings.json"], ContentJsonContext.Default.FittingsFile);
         var purposes = Parse(files["purposes.json"], ContentJsonContext.Default.PurposesFile);
         var computers = Parse(files["computers.json"], ContentJsonContext.Default.ComputersFile);
+        var patterns = Parse(files["patterns.json"], ContentJsonContext.Default.PatternsFile);
 
         var scenarioSources = new List<(ScenarioFile File, ContentFields Read)>();
         foreach (var relative in manifest.Scenarios!)
@@ -131,7 +133,7 @@ public sealed partial class JsonContentSource
 
         var catalog = Link(
             version!, items!, schematics!, facilities!, transports!, storages!, sinks!, reactors!,
-            programs!, strata!, targets!, fittings!, purposes!, computers!, files);
+            programs!, strata!, targets!, fittings!, purposes!, computers!, patterns!, files);
 
         var scenarios = LinkScenarios(catalog, scenarioSources);
 
@@ -213,6 +215,7 @@ public sealed partial class JsonContentSource
         FittingsFile fittings,
         PurposesFile purposes,
         ComputersFile computers,
+        PatternsFile patterns,
         IReadOnlyDictionary<string, ContentFields> read)
     {
         var kindList = LinkTargetKinds(targets, read["targets.json"]);
@@ -228,7 +231,8 @@ public sealed partial class JsonContentSource
         var sinkList = LinkSinks(sinks, read["sinks.json"]);
         var reactorList = LinkReactors(reactors, itemList, read["reactors.json"]);
         var computerList = LinkComputers(computers, read["computers.json"]);
-        var stratumList = LinkStrata(strata, known, scrap, purposeList, facilityList, kindList, read["strata.json"]);
+        var patternList = LinkPatterns(patterns, read["patterns.json"]);
+        var stratumList = LinkStrata(strata, known, scrap, purposeList, facilityList, kindList, patternList, read["strata.json"]);
         CheckPieceWeights(itemList, schematicList, read["items.json"]);
         CheckLots(itemList, schematicList, read["schematics.json"]);
         CheckBots(itemList, schematicList, facilityList, stratumList, read);
@@ -256,6 +260,7 @@ public sealed partial class JsonContentSource
             Purposes = purposeList,
             SwarmPrograms = swarmList,
             Computers = computerList,
+            Patterns = patternList,
         };
     }
 
@@ -920,7 +925,7 @@ public sealed partial class JsonContentSource
 
     private static IReadOnlyList<StratumDefinition> LinkStrata(
         StrataFile file, HashSet<ItemId> items, ItemId? scrap, IReadOnlyList<PurposeDefinition> purposes,
-        IReadOnlyList<FacilityArchetype> facilities, IReadOnlyList<TargetKind> kinds, ContentFields read)
+        IReadOnlyList<FacilityArchetype> facilities, IReadOnlyList<TargetKind> kinds, IReadOnlyList<PatternDefinition> patterns, ContentFields read)
     {
         var result = new List<StratumDefinition>();
         var seen = new HashSet<string>();
@@ -936,6 +941,7 @@ public sealed partial class JsonContentSource
             var kind = read.Named(MissionKinds, "mission kind", dto.Kind, $"{at}.kind");
             var botLimit = read.Count(dto.BotLimit, $"{at}.botLimit");
             var unlockValid = read.StoryFlag(dto.Unlock, $"{at}.unlock");
+            var disguiseValid = Disguise(dto, patterns, $"{at}.disguise", read);
 
             var purpose = SitePurpose(dto.Purpose, purposes, $"{at}.purpose", read);
 
@@ -1011,17 +1017,43 @@ public sealed partial class JsonContentSource
 
             if (read.Faults > before || id is null || label is null || kind is null || transit is null
                 || (work is null && field is null) || (purpose is null && dto.Purpose is not { Length: 0 })
-                || energy is null || hazard is null || botLimit is null || !unlockValid)
+                || energy is null || hazard is null || botLimit is null || !unlockValid || !disguiseValid)
             {
                 continue;
             }
 
             result.Add(new StratumDefinition(
                 new StratumId(id), label, kind.Value, purpose?.Id, yields, transit.Value,
-                work, energy.Value, hazard.Value, botLimit.Value, dto.Unlock, field));
+                work, energy.Value, hazard.Value, botLimit.Value, dto.Unlock, field,
+                dto.Disguise is { } worn ? new PatternId(worn) : null));
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Whether a site's disguise can be worn there: a pattern <c>patterns.json</c> lists, at a timed site. A field that named one
+    /// would promise a disguise for bots that fly about in the open.
+    /// </summary>
+    private static bool Disguise(StratumDto dto, IReadOnlyList<PatternDefinition> patterns, string at, ContentFields read)
+    {
+        if (dto.Disguise is not { } word)
+        {
+            return true;
+        }
+
+        var before = read.Faults;
+        if (patterns.All(p => p.Id.Value != word))
+        {
+            read.Refuse(at, $"no pattern '{word}' in patterns.json.");
+        }
+
+        if (dto.Field is not null)
+        {
+            read.Refuse(at, "is on a field, whose bots work in the open; only a timed site has one.");
+        }
+
+        return read.Faults == before;
     }
 
     /// <summary>

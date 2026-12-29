@@ -141,7 +141,11 @@ public static class BotFigures
 /// <see cref="RoboticsScreen.Take"/> will not take it then.
 /// </summary>
 public sealed record FittingChoice(
-    FittingId? Fitting, string Label, bool InBox, string? Mark, IReadOnlyList<FigureChange> Figures, string? LackWith, string? Refusal);
+    FittingId? Fitting, string Label, bool InBox, string? Mark, IReadOnlyList<FigureChange> Figures, string? LackWith, string? Refusal)
+{
+    /// <summary>What the fitting can pass for (<see cref="FittingWords.Patterns"/>), or null for one that hides nothing.</summary>
+    public string? Patterns { get; init; }
+}
 
 /// <summary>What the screen says beside the socket picked, and where there is nothing to pick one on.</summary>
 public static class FittingWords
@@ -150,6 +154,18 @@ public static class FittingWords
     public const string NoBotToFit = "NO BOT TO FIT";
     public const string PickABox = "PRESS A BOX BESIDE THE DRAWING TO SEE WHAT FITS IT";
     public const string Fitted = "FITTED";
+
+    /// <summary>
+    /// That a fitting is a disguise and what it can pass for, or null for any other (camouflage spec, Decision 6). Its readings alone
+    /// would show what it costs a bot and nothing of what it is for.
+    /// </summary>
+    public static string? Patterns(ContentCatalog catalog, FittingId? fitting)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        return fitting is { } id && catalog.Fitting(id) is { IsCamouflage: true }
+            ? $"DISGUISE · PATTERNS: {string.Join(", ", catalog.Patterns.Select(p => p.Label.ToUpperInvariant()))}"
+            : null;
+    }
 
     /// <summary>
     /// The word on a choice's row: <see cref="Fitted"/> on the part the bot has, wherever its plan has got to, and

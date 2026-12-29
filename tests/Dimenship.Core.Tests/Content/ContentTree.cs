@@ -72,6 +72,7 @@ internal static class ContentTree
     public const string Fittings = "catalog/fittings.json";
     public const string Purposes = "catalog/purposes.json";
     public const string Computers = "catalog/computers.json";
+    public const string Patterns = "catalog/patterns.json";
     public const string Scenario = "scenarios/vessel.json";
 
     /// <summary>The tree's second item whole, for a test that declares another after it.</summary>
@@ -199,7 +200,7 @@ internal static class ContentTree
                   "catalog": [
                     "items.json", "schematics.json", "facilities.json", "transports.json",
                     "storages.json", "sinks.json", "reactors.json", "programs.json", "strata.json",
-                    "targets.json", "fittings.json", "purposes.json", "computers.json"
+                    "targets.json", "fittings.json", "purposes.json", "computers.json", "patterns.json"
                   ],
                   "scenarios": [ "vessel.json" ]
                 }
@@ -315,6 +316,7 @@ internal static class ContentTree
             .Write(Fittings, """{ "fittings": [] }""")
             .Write(Purposes, """{ "purposes": [] }""")
             .Write(Computers, """{ "computers": [] }""")
+            .Write(Patterns, """{ "patterns": [] }""")
             .Write(Scenario, """
                 {
                   "id": "vessel",

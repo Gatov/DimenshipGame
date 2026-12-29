@@ -292,6 +292,10 @@ public sealed record ReactorArchetype(
 /// It is optional, unlike <see cref="BotLimit"/>, because "no lock" is the honest default: a site
 /// that forgot to say it waits is open, which is what every site was before locks existed.
 /// </para>
+/// <para>
+/// <see cref="Disguise"/> is what a bot has to pass for here, or null where nobody looks (camouflage spec, Decision 3). Only a timed
+/// site has one: at a field a bot works in the open. Its bot wears it without being told, so no launch can carry the wrong one.
+/// </para>
 /// </summary>
 public sealed record StratumDefinition(
     StratumId Id,
@@ -305,7 +309,8 @@ public sealed record StratumDefinition(
     long HazardPermille,
     int BotLimit,
     string? Unlock = null,
-    FieldRules? Field = null)
+    FieldRules? Field = null,
+    PatternId? Disguise = null)
 {
     /// <summary>
     /// The yields a trip goes there for. A site of a swarm and no rocks names an item and yields 0 of it, since a run has to

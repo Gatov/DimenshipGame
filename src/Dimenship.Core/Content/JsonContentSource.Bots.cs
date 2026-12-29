@@ -153,6 +153,11 @@ public sealed partial class JsonContentSource
                 read.Refuse($"{at}.unlock", "is on a tool, which waits with the purpose it is for.");
             }
 
+            if (dto.Camouflage == true && kind is { } hides && hides != SocketKind.Defense)
+            {
+                read.Refuse($"{at}.camouflage", "is only for a defense fitting.");
+            }
+
             if (read.Faults > before)
             {
                 continue;
@@ -160,7 +165,25 @@ public sealed partial class JsonContentSource
 
             result.Add(new FittingDefinition(
                 new FittingId(id!), label!, kind!.Value, volume!.Value, mass!.Value, power!.Value, cost,
-                new EnergyAmount(energy!.Value), tool, thruster, strength, dto.Unlock));
+                new EnergyAmount(energy!.Value), tool, thruster, strength, dto.Unlock, dto.Camouflage == true));
+        }
+
+        return result;
+    }
+
+    /// <summary>What camouflage can pass for, in file order (camouflage spec, Decision 3). None at all is a vessel whose sites ask for no disguise.</summary>
+    private static IReadOnlyList<PatternDefinition> LinkPatterns(PatternsFile file, ContentFields read)
+    {
+        var result = new List<PatternDefinition>();
+        var seen = new HashSet<string>();
+        foreach (var (dto, at) in read.Each(file.Patterns, "patterns"))
+        {
+            var id = read.Id(dto.Id, at, seen);
+            var label = read.Required(dto.Label, $"{at}.label");
+            if (id is not null && label is not null)
+            {
+                result.Add(new PatternDefinition(new PatternId(id), label));
+            }
         }
 
         return result;
