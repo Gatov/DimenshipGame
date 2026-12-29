@@ -111,10 +111,12 @@ the further behind that night falls*.
 ### 2.5 Strata ahead of home
 
 **There are also faster strata, where more time has passed than at home, with news and an internet of their own.**
-*Settled (the owner, 2026-12-19, Story §3.6; not to be built yet).*
+*Settled (the owner, 2026-12-19, Story §3.6).*
 
-Recon will search them for ships that were lost. How they relate to home (ahead by a fixed amount, or running faster) is
-Open.
+- **The vessel's computer searches their news for ships that were lost, from aboard.** No craft flies there and no machine goes. A search always
+  finds a ship, and works out where it drifts in the void. *Settled (the owner, 2026-12-29); that it always finds one is Draft.*
+- **How the computer reads a stratum nobody has shifted to** is Open, with how messages cross (section 9, question 5).
+- **How they relate to home** (ahead by a fixed amount, or running faster) is Open.
 
 ### 2.6 Mining sites
 
@@ -136,11 +138,13 @@ the Shallow Rift (the game's first site).*
 - **The Shallow Rift is safe.** It never costs a bot, so it is where a player learns and recovers. *Draft (GDD §5.12).*
 - **Each site's Matter Mix has its own make-up**, decided by the site. *Settled (GDD glossary).*
 
-### 2.7 The lost ship
+### 2.7 The ship wreck
 
 **In the void of one stratum drifts a small ship that nobody was ever aboard, and a swarm of rogue drones guards it.** *Settled (the owner, 2026-12-27;
 that it never had a crew and that an AI took it over were proposed with the spec and approved with it).*
 
+- **There are many such ships, and a trip goes to one that was found** (§2.5). Its coordinates are good for that one trip, and another search finds
+  another ship. A crew that is lost does not change that. *Settled (one trip: the owner, 2026-12-29); that the next is another ship is Draft.*
 - **The ship is silent.** It does not move, shoot or answer. The drones are the danger. *Settled.*
 - **The drones think alike and think little.** All run one short program, which does not change between trips. *Settled.*
 - **Every trip meets a new swarm of the same make**, for the reason a mining site's rocks are new (§2.6): how many drones and where they stand is
@@ -265,6 +269,20 @@ moved" Draft (2026-12-22, from the review: the pull is anchored to the pad, so a
   back, a beacon still repeating a distress call in a stratum where only minutes have passed. *Draft.* A rescued crew
   would have to ride a craft, which question 8 bears on.
 
+### 4.4 Coordinates go stale
+
+**Where a found place lies is known less and less well as time passes, and the less well it is known, the more dangerous the jump.** *Settled (the
+owner, 2026-12-29).*
+
+- **When the danger of coming out somewhere unstable passes 99.7 percent, the vessel's system marks the coordinates obsolete**, and no craft is
+  sent by them. *Settled (the owner, 2026-12-29).*
+- **How long that takes depends on the place.** The first wreck's coordinates last long enough to build a crew without haste. *Settled (the owner,
+  2026-12-29).*
+- **A craft already sent is not touched by it.** It was sent while they were good, and its pull brings it home as always (§4.2). *Draft.*
+- **A place the vessel jumps to as a matter of course does not go stale**: the Shallow Rift, and the strata near home. *Draft.*
+
+For a scene: nobody weighs a risky jump. The system refuses it, and the way on is to search again.
+
 ---
 
 ## 5. Matter and gravity
@@ -349,6 +367,7 @@ Check a scene against this list. Each line is a rule above, said as a prohibitio
 10. A reactor never makes an element. It separates what is already there. (5)
 11. Time aboard is never slower than at home. The ship's clock is the fast one. (2.3)
 12. A bot never fights by chance. No shot is rolled for, and a fight launched and settled cannot end another way. (2.7, and GDD §3)
+13. No craft is sent by coordinates whose danger has passed 99.7 percent. They are obsolete, and the system refuses. (4.4)
 
 ---
 
@@ -387,7 +406,8 @@ For the team. A writer can skip this section.
 | A craft always returns; crew and cargo can be lost | GDD §5.12 | Bots are lost only in a fight, and only with their whole crew: `FieldRun.Lost`, the mission's `Lost` |
 | A trip is counted in ship seconds (one tick is one ship second) | `TripClock.TripLength`; `strata.json` `transitTicks`, `workTicks` | |
 | The Shallow Rift is 6 to 16 rocks 40 to 300 m out, new each trip, and holds more than one hold | `strata.json`, `shallow_rift`: the rules a field is grown by (`FieldRules`) | |
-| The lost ship, its swarm and the drones' one program | `strata.json`, `lost_ship`; `programs.json`, `swarmPrograms` | Every number is a placeholder |
+| The ship wreck, its swarm and the drones' one program | `strata.json`, `ship_wreck`; `programs.json`, `swarmPrograms` | Every number is a placeholder |
+| A place is found by a scan, and its coordinates go stale and are good for one trip | `strata.json` `scan`, `computers.json` `scan`; `SiteLocation` | The danger and the 99.7 are the story's: no code reads them, and the screens show the time left |
 | A trip on screen is redrawn from the bots' logs | `MissionFeedView`: RECONSTRUCTED FROM BOT LOGS | The log and the drawing both read the trip's own run |
 | How many bots a trip carries | `facilities.json` `craftBays`, `strata.json` `botLimit` | |
 | The time rate (1:30) | — | Words only: no code reads it |
@@ -403,7 +423,10 @@ For the team. A writer can skip this section.
 
 ## 11. Revision notes
 
-- 2026-12-28: new §2.7 (the lost ship and its swarm), §4.2 (the two returns are settled), §8 (a bot never fights by chance) and §10
+- 2026-12-29, later: new §4.4 (coordinates go stale), and §2.5, §2.7, §8 and §10: the vessel's computer searches the faster strata for lost ships, and
+  a trip to a ship wreck goes to one it found (`docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md`, Decisions 1, 6 and 7).
+- 2026-12-29: the lost ship of §2.7 is called the ship wreck (the owner).
+- 2026-12-28: new §2.7 (the ship wreck and its swarm), §4.2 (the two returns are settled), §8 (a bot never fights by chance) and §10
   (`docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`, Decisions 1, 2 and 6).
 - 2026-12-25: §2.6: a trip sent again reaches a stratum like the last one and not the same one
   (GDD §5.13, a pad's program launching by a past mission as its template).

@@ -1,5 +1,5 @@
 {
-  "notes": "The computers a vessel may have (docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md, Decision 2). A scenario's computing names one by its id. Micro-cores are in thousandths, so a capacity of 23000 is 23 micro-cores; power is in the milli-units every draw is. It draws powerDraw to be on and powerPerCore more for each whole micro-core in use, rounded down, and never waits for that power. perProgramStep is what each condition and each action of a facility's program uses; what a facility uses beside its program is its own, in facilities.json. simulation is what an open simulation keeps busy and what has to be free to open one. research is a number only until there is research (#142). Every number is a placeholder for the owner to tune, but capacity follows a rule a test holds (Decision 8): it is at least (F + the larger of simulation and research) x 1.1 and less than one micro-core above that, and less than F + simulation + research, where F is every facility of the demo's last checkpoint working at once on the program it has there. So a change to any share here or in facilities.json may ask for a new capacity.",
+  "notes": "The computers a vessel may have (docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md, Decision 2). A scenario's computing names one by its id. Micro-cores are in thousandths, so a capacity of 23000 is 23 micro-cores; power is in the milli-units every draw is. It draws powerDraw to be on and powerPerCore more for each whole micro-core in use, rounded down, and never waits for that power. perProgramStep is what each condition and each action of a facility's program uses; what a facility uses beside its program is its own, in facilities.json. simulation is what an open simulation keeps busy and what has to be free to open one. research is what a scan keeps busy while it works, and has to be no more than capacity. scan is required: the computer's search for the one site that has to be found (strata.json), 'workTicks' of work, and optionally 'unlock', a story flag id it waits for in a scenario whose 'storyLocks' is true (docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md). Every number is a placeholder for the owner to tune, but capacity follows a rule a test holds (Decision 8): it is at least (F + the larger of simulation and research) x 1.1 and less than one micro-core above that, and less than F + simulation + research, where F is every facility of the demo's last checkpoint working at once on the program it has there. So a change to any share here or in facilities.json may ask for a new capacity.",
   "computers": [
     {
       "id": "central_computing_mk1",
@@ -9,7 +9,8 @@
       "powerPerCore": 20,
       "perProgramStep": 50,
       "simulation": 8000,
-      "research": 6000
+      "research": 6000,
+      "scan": { "workTicks": 600, "unlock": "recon" }
     }
   ]
 }

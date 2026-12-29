@@ -93,7 +93,8 @@ public sealed partial class InspectorModel(ContentCatalog catalog, Scenario scen
 
     /// <summary>
     /// The computer: its report, which the section draws as tiles, a chart and boxes, and under the chart the rows that say where the
-    /// micro-cores go (micro-cores spec, Decision 9).
+    /// micro-cores go (micro-cores spec, Decision 9). A scan has its row from when the story opens it: with the row left out while one works, the
+    /// others would not add up to what is in use, and before that it would be a line about nothing.
     /// </summary>
     private static InspectorView Computer(ComputingReport report)
     {
@@ -103,6 +104,12 @@ public sealed partial class InspectorModel(ContentCatalog catalog, Scenario scen
         rows.Add(ComputingReport.ProgramsCaption, report.Programs, icon: QueueIcon);
         rows.Add(ComputingReport.SimulationCaption, report.Simulation, report.SimulationOpen ? RowColour.Primary : RowColour.Faint,
             icon: report.Simulating.Icon);
+        if (report.ResearchShown)
+        {
+            rows.Add(ComputingReport.ResearchCaption, report.Research, report.ScanWorks ? RowColour.Primary : RowColour.Faint,
+                icon: report.Researching.Icon);
+        }
+
         return rows.View(InspectorSubject.Computing, ComputingReport.Title, ComputingReport.Subtitle, ComputingServices.Icon) with
         {
             Computing = report,

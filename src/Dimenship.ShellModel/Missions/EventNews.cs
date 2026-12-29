@@ -4,6 +4,7 @@ using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.ShellModel.Computing;
 using Dimenship.ShellModel.Story;
 
 namespace Dimenship.ShellModel.Missions;
@@ -15,7 +16,7 @@ namespace Dimenship.ShellModel.Missions;
 /// <para>
 /// News is what happened that the player did not just do and would want to know: a craft
 /// landed or called back, a bot in the hangar for the first time, a facility built, a slot's space made ready, an order done, the story
-/// moving on, a belt frozen with cargo it cannot put down. Routine work is not: a run, a haul, a
+/// moving on, a site the computer found and the coordinates of one gone obsolete, a belt frozen with cargo it cannot put down. Routine work is not: a run, a haul, a
 /// switch-over, a wait for input. An old plan short or left waiting was news too until the plans went
 /// (room programs plan, Task 12). <b>A trip is news once, as it ends</b>: its launch was news too, and once the craft was
 /// home the log had two lines a trip that opened the same replay. What happened on the way is <see cref="MissionLog"/>'s.
@@ -45,6 +46,9 @@ public static class EventNews
 
         // The one place a bot's name is said as it is given: from here on the vessel speaks of it by that name.
         EventCode.BotEnrolled => true,
+
+        // A scan is started and then left to run, and its find goes out of date by itself: neither is anything the player has just pressed.
+        EventCode.SiteFound or EventCode.LocationObsolete => true,
 
         // A frozen belt is cargo it cannot put down, a fault. A facility with nothing it can start
         // is usually a wait for ore, which its own card already says.
@@ -91,6 +95,10 @@ public static class EventNews
                 return e.Subject == LawyerRequest.Flag ? "The lawyer asked for evidence" : "The story moved on";
             case EventCode.BotEnrolled:
                 return $"{Bot(e, snapshot)} JOINED THE HANGAR";
+            case EventCode.SiteFound:
+                return $"{ComputingReport.Title} found {SiteOf(new StratumId(e.Subject), catalog)}";
+            case EventCode.LocationObsolete:
+                return $"The coordinates of {SiteOf(new StratumId(e.Subject), catalog)} are obsolete";
             case EventCode.AllTasksBlocked:
                 var line = snapshot.Transport(new ExecutorId(e.Subject))?.Label ?? e.Subject;
                 return $"{line} is blocked: its cargo cannot be put down";
@@ -131,8 +139,10 @@ public static class EventNews
     }
 
     /// <summary>A mission's site with its article, shared with <see cref="TripLog"/> so the log names a site one way.</summary>
-    internal static string SiteOf(MissionState mission, ContentCatalog catalog) =>
-        catalog.Stratum(mission.Site)?.Label is { } label ? $"the {label}" : NoSite;
+    internal static string SiteOf(MissionState mission, ContentCatalog catalog) => SiteOf(mission.Site, catalog);
+
+    private static string SiteOf(StratumId site, ContentCatalog catalog) =>
+        catalog.Stratum(site)?.Label is { } label ? $"the {label}" : NoSite;
 
     private const string NoSite = "a site";
 

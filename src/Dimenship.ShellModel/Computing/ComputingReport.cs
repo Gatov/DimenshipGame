@@ -24,6 +24,8 @@ namespace Dimenship.ShellModel.Computing;
 /// <param name="Facilities">What the facilities use, their programs not counted.</param>
 /// <param name="Programs">What their programs use.</param>
 /// <param name="Simulation">What the open simulation uses, <c>0.0</c> while none is.</param>
+/// <param name="Research">What the scan uses, <c>0.0</c> while it stands still or none is under way.</param>
+/// <param name="ScanWorks">Whether it uses any. One that stands still for want of micro-cores does not.</param>
 /// <param name="Simulating">The Simulation service as the vessel stands.</param>
 /// <param name="Researching">The Research service.</param>
 public sealed record ComputingReport(
@@ -36,6 +38,8 @@ public sealed record ComputingReport(
     string Programs,
     string Simulation,
     bool SimulationOpen,
+    string Research,
+    bool ScanWorks,
     ComputingService Simulating,
     ComputingService Researching)
 {
@@ -59,6 +63,9 @@ public sealed record ComputingReport(
     /// <inheritdoc cref="FacilitiesCaption"/>
     public const string SimulationCaption = "SIMULATION";
 
+    /// <inheritdoc cref="FacilitiesCaption"/>
+    public const string ResearchCaption = "RESEARCH";
+
     /// <summary>The heading over the services on the panel.</summary>
     public const string ServicesHeading = "SERVICES";
 
@@ -72,6 +79,11 @@ public sealed record ComputingReport(
     /// home opens on that trip's field as flown, and never on an older setup the player left.
     /// </summary>
     public MissionId? Field { get; init; }
+
+    /// <summary>
+    /// Whether the scan has a row among where the micro-cores go: once it is open. Before that the panel is the one the publisher's demo shows.
+    /// </summary>
+    public bool ResearchShown => Researching.Installed;
 
     /// <summary>
     /// In the order the card and the panel list them, <see cref="ComputingServices.All"/>'s. Made on each read and not a member, because
@@ -113,8 +125,10 @@ public sealed record ComputingReport(
             CoreText.Reading(computer.Programs),
             CoreText.Reading(computer.Simulation),
             computer.SimulationOpen,
+            CoreText.Reading(computer.Research),
+            computer.Research > 0,
             ComputingServices.SimulationOf(snapshot, computer, hasField: field is not null),
-            ComputingServices.ResearchOf(computer))
+            ComputingServices.ResearchOf(snapshot, computer, catalog))
         {
             Field = field,
         };

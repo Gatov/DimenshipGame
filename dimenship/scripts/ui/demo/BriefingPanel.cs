@@ -354,16 +354,22 @@ public sealed partial class BriefingPanel : PanelContainer
     /// Moves the art frame across the glass (into the column, just above the orders) or back beside
     /// the orders (first in their row). It is the same frame in either place, so the reveal's rows
     /// and the trace are unchanged by where it stands.
+    /// <para>
+    /// <b>A frame that stands where it belongs is left alone.</b> <c>MoveChild</c> counts the place it is given with the
+    /// moved child already taken out, so a frame just above the orders and moved to the orders' index lands below them:
+    /// the second of two briefings with wide drawings would draw it under its own buttons.
+    /// </para>
     /// </summary>
     private void PlaceArtFrame()
     {
         var parent = _wide is null ? (Container)_columns : _column;
-        if (_artFrame.GetParent() != parent)
+        if (_artFrame.GetParent() == parent)
         {
-            _artFrame.GetParent().RemoveChild(_artFrame);
-            parent.AddChild(_artFrame);
+            return;
         }
 
+        _artFrame.GetParent().RemoveChild(_artFrame);
+        parent.AddChild(_artFrame);
         parent.MoveChild(_artFrame, _wide is null ? 0 : _columns.GetIndex());
     }
 

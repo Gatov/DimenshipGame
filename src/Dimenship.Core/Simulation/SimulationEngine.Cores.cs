@@ -19,6 +19,10 @@ public sealed partial class SimulationEngine
     /// with none at work the first in line starts whatever is in use, and the computer reads over 100%. Without that, a long
     /// program or an open simulation could stop all production, and nothing on the screen would lead the player to it.
     /// </para>
+    /// <para>
+    /// <b>A scan never makes a room wait</b>: what it uses is asked for as if it were free (<see cref="ComputerReading.Spare"/>), and the scan
+    /// stands still from the next tick where its share no longer fits.
+    /// </para>
     /// </summary>
     private bool MayStart(FacilityInstance room, Batch batch)
     {
@@ -29,7 +33,7 @@ public sealed partial class SimulationEngine
 
         batch.AskedAtTick ??= State.Clock.Tick;
         return _cores.FirstInLine() == room
-            && (Archetype(room).CoresWorking <= computer.Capacity - computer.InUse
+            && (Archetype(room).CoresWorking <= computer.Spare
                 || !State.Vessel.Facilities.Any(f => IsRoom(f) && _cores.IsWorking(f)));
     }
 

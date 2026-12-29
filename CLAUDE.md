@@ -177,10 +177,10 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
   and `RngDomain` is append-only. Pause, speed and catch-up live in `SimulationDriver`, outside it.
 - **Declaration order is the determinism contract.** A helper that reorders content, executors or
   items is hiding a bug. Enums that are saved or ranked are **appended to, never inserted into**.
-- **A tick advances expeditions, then the rooms' calls, then transport, then the enrolling of bots, then commissioning, then production, then sending home**, and
+- **A tick does the computer's scan's work, then advances expeditions, then the rooms' calls, then transport, then the enrolling of bots, then commissioning, then production, then sending home**, and
   `SimulationEngine.Tick` is the one place that order is written.
 - **`(catalog, state)` is sufficient**: advancing 500 ticks, saving, loading and advancing 500 more
-  equals advancing 1,000, byte for byte. Saves are version 20; versions 1 to 19 are refused and nothing upgrades them.
+  equals advancing 1,000, byte for byte. Saves are version 21; versions 1 to 20 are refused and nothing upgrades them.
 - **Anything outside the kernel changes the world through `SimulationEngine.Execute(Command)`**
   (the shell through `ShellActions.Execute`). Every command validates before it mutates, so a
   refusal changes nothing.

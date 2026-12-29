@@ -69,12 +69,12 @@ public sealed record Objective(
     string Text, Func<DemoState, bool> Done, bool Suggested = false, string? Hint = null, bool Awaited = false, StepScreen? Screen = null);
 
 /// <summary>The screens a directive's step can be done on.</summary>
-public enum StepScreenKind { LaunchPad, Robotics, Programs }
+public enum StepScreenKind { LaunchPad, Robotics, Programs, CentralComputing }
 
 /// <summary>
 /// Where a step is done, for the button that takes the player there. Programs opens on <paramref name="Facility"/> or on
 /// the bots of <paramref name="Purpose"/>: opened on whatever was last looked at, it would show the player another
-/// machine's program under a directive about this one. The other two need neither, and which Launch Pad is
+/// machine's program under a directive about this one. The others need neither: a vessel has one computer, and which Launch Pad is
 /// <see cref="Dimenship.ShellModel.Launch.LaunchPadChoice"/>'s to say.
 /// </summary>
 public sealed record StepScreen(StepScreenKind Kind, ExecutorId? Facility = null, PurposeId? Purpose = null);
@@ -102,8 +102,8 @@ public enum BeatKind { Plate, Directive, Chat }
 /// <see cref="RecordsFlag"/> is a story flag recorded through the kernel's <c>RecordStoryFlag</c> on
 /// the acknowledge that closes the beat's briefing or
 /// plate, by the overlay and by <c>DemoPlaythrough</c> alike, and the director does nothing with
-/// it. Only the lawyer's chat carries one: Campaign has the story's locks on, and her request is
-/// what opens the Native Strata a day behind.
+/// it. Campaign has the story's locks on, and a beat carries the flag of what it asks for next: the lawyer's chat
+/// opens the Native Strata a day behind, and the campaign's last two lessons open the scan for a site and the first fight.
 /// </para>
 /// <para>
 /// <see cref="CloseText"/> is the words on a plate's close button, null for <c>CONTINUE</c>; the lead

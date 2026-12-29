@@ -340,10 +340,10 @@ he wants it, and the Arbiter still judges whatever records it is given. Whether 
 charter, or spends it on making the Arbiter hear people and not only records, is the last choice
 and the owner's to write.
 
-### 3.6 Later: the month before the first hearing (the owner, 2026-12-19; not to be built yet)
+### 3.6 Later: the month before the first hearing (the owner, 2026-12-19; begun)
 
-**Nothing here is built, planned or given a ticket until the demo as section 2 tells it, and the new evidence bot and its
-mission (#95), are done.** It extends the demo past Mara's reply.
+It extends the demo past Mara's reply. The demo as section 2 tells it, and the evidence bot's mission (#95), came first. **Item 1's
+first step and item 3's scan and first fight are built**, as DIRECTIVES 9, 10 and 11. The rest is not.
 
 1. **Better mining bots.** The player makes the extraction bots work better; #96 gives them programs. This first step is
    built (`docs/superpowers/specs/2026-12-20-mining-bot-programs-design.md`, Decision 10): DIRECTIVE 9, straight after
@@ -368,12 +368,41 @@ mission (#95), are done.** It extends the demo past Mara's reply.
    HM-B3 SPLIT ROCK 2: 982 AND 800 KG, and the same field flown with this lesson's program has no such line.
 2. **The ship's AI is upgraded.** She is introduced as a small hologram somewhere on the screen. Section 3.2 drafts her as
    Lyra.
-3. **The upgrade opens Recon and Scavenging.** **Recon** enters a *faster* stratum, where more time has passed, and searches
-   its news and internet for ships that were lost. **Scavenging** then sends scavenger and battle bots to what Recon found.
+3. **The computer scans for ships that were lost, and the first fight is what it finds** (the owner, 2026-12-29;
+   `docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md`, Decisions 1 and 11). This is what the story called
+   Recon. No craft flies and no bot goes: Central Computing searches the news of a *faster* stratum, where more time has passed, from
+   aboard. It does not wait for the AI's upgrade (item 2). What it finds is one place, whose coordinates go stale (World Rules
+   §4.4) and are good for one trip. No voice speaks of it, since the AI is not introduced yet. It is built, as two directives straight after
+   DIRECTIVE 9. The first, DIRECTIVE 10:
 
-Questions for that design: where the hologram stands and whether she speaks; what upgrading her costs; what Recon brings
-back and how sure it is; how far a fight is simulated; and whether Recon is a new kind of mission in the GDD, which has
-Mining, Scavenging and Investigation.
+   **Find a ship wreck**
+
+   *In a faster stratum more time has passed, and its news remembers ships that were lost. Central Computing can search it for one
+   and work out where it drifts.*
+
+   | Step | Hint under it |
+   |---|---|
+   | Central Computing is scanning | Click Central Computing and press SCAN FOR SITES. |
+   | A ship wreck is found | The scan uses micro-cores nothing else needs. If it waits, hold an order. |
+
+   And DIRECTIVE 11, which opens the place, the weapons and the armour:
+
+   **Take the ship wreck**
+
+   *A small ship that never had a crew, and its own drones guard it. The coordinates get worse with time, but there is time enough to
+   build two armed bots (each a Hauler for Fighting drones).*
+
+   | Step | Hint under it |
+   |---|---|
+   | Two bots carry a weapon | Open Robotics and press NEW BOT, then HAULER. Press AUTO FIT and choose Fighting drones, then press ASSEMBLE and CONFIRM ASSEMBLE. Do it twice. |
+   | A crew comes home from the ship wreck | LAUNCH to COMBAT with both. If nobody comes home, build again and scan for another wreck. |
+
+   Neither can fail for good: the Rift is always there and always safe, and a scan can always be run again. The words are drafts for the
+   owner.
+4. **Scavenging** sends scavenger and battle bots to what the scans find. Not designed.
+
+Questions for what is left: where the hologram stands and whether she speaks; what upgrading her costs; what a scan finds after the
+first wreck; and what the drones' own AI leads to.
 
 ---
 
@@ -519,3 +548,6 @@ these are the ones that would change the most if the owner answers differently:
 - 2026-12-27: beat 9's briefing stops naming the fault and asks the player to play the trip again and to try the change on
   the same rocks, and its checklist gains two suggested steps with a hint each
   (`docs/superpowers/specs/2026-12-27-demo-shows-why-and-tries-it-design.md`, Decisions 2 and 4).
+- 2026-12-29: section 3.6's Recon becomes a scan the vessel's computer runs from aboard, and no longer waits for the AI's upgrade. The
+  campaign gains DIRECTIVES 10 and 11 after DIRECTIVE 9: the scan, and the first fight at the ship wreck it finds. Scavenging is an item of its
+  own. The publisher's demo still ends on the reply, and no sentence of it changes.

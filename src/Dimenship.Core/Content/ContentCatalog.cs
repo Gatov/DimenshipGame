@@ -104,6 +104,12 @@ public sealed record ContentCatalog(
 
     public ReactorArchetype? Reactor(ReactorArchetypeId id) => Find(Reactors, id, static a => a.Id);
 
+    /// <summary>
+    /// The one site a scan finds, or null where no site has to be found. One and not a list, since which of several a scan would find is a
+    /// choice nothing makes yet; the loader refuses a second.
+    /// </summary>
+    public StratumDefinition? SiteToFind => Strata.FirstOrDefault(s => s.Scan is not null);
+
     public StratumDefinition? Stratum(StratumId id) => Find(Strata, id, static s => s.Id);
 
     public FacilityProgram? Program(ProgramId id) => Find(Programs, id, static p => p.Id);

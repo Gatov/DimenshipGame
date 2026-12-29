@@ -20,7 +20,7 @@ namespace Dimenship.Core.Content;
 /// flags are whatever the shell has told the world.
 /// </para>
 /// <para>
-/// A site, a purpose and a fitting that is no tool name their own flag. <b>A tool is closed with the purpose it is for, and a program
+/// A site, a computer's scan, a purpose and a fitting that is no tool name their own flag. <b>A tool is closed with the purpose it is for, and a program
 /// with the purpose it is written for</b>, and neither has a flag in content: two flags for one trade would one day open a weapon nobody
 /// can launch with, or a program for a bot nobody can build.
 /// </para>
@@ -44,6 +44,18 @@ public static class StoryLock
         fitting.Tool is { } tool
             ? catalog.Purpose(tool.Purpose) is { } purpose ? ClosedBy(purpose, storyLocks, flags) : null
             : Waits(fitting.Unlock, storyLocks, flags);
+
+    /// <summary>The flag a computer's scan waits for, or null when it is open.</summary>
+    public static string? ClosedBy(ComputerScan scan, bool storyLocks, IReadOnlyCollection<string> flags) =>
+        Waits(scan.Unlock, storyLocks, flags);
+
+    /// <summary>
+    /// Whether anything waits for this flag: a site, or a computer's scan. The one answer for the command that records a flag and the
+    /// check of a loaded save, or a flag the game had just recorded would refuse its own save. A purpose and a fitting are not asked: the
+    /// loader lets them name only a flag some site waits for.
+    /// </summary>
+    public static bool IsWaitedFor(string flag, ContentCatalog catalog) =>
+        catalog.Strata.Any(s => s.Unlock == flag) || catalog.Computers.Any(c => c.Scan.Unlock == flag);
 
     /// <summary>The flag a program of this kind waits for, or null when it is open: its purpose's, and none for a facility's.</summary>
     public static string? ClosedBy(ProgramFor program, ContentCatalog catalog, bool storyLocks, IReadOnlyCollection<string> flags) =>

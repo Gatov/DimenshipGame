@@ -39,7 +39,7 @@ public class InspectorModelTests
     [Test]
     public void TheComputer_ShowsItsReport_AndUnderItWhereTheMicroCoresGo()
     {
-        var view = Show(new Vessel(), GraphNodeKind.Computing, ComputingServices.NodeId);
+        var view = Computer(new Vessel(Vessel.Campaign));
 
         Assert.That(view.Subject, Is.EqualTo(InspectorSubject.Computing));
         Assert.That((view.Title, view.Subtitle), Is.EqualTo(("Central Computing", "VESSEL COMPUTER")));
@@ -49,8 +49,33 @@ public class InspectorModelTests
         Assert.That(view.Tail.Select(r => r.Value), Is.EqualTo(new[] { view.Computing!.Facilities, view.Computing.Programs, "0.0" }));
         Assert.That(view.Tail.Select(r => r.Icon), Is.All.Not.Null);
         Assert.That(view.Tail[2].Colour, Is.EqualTo(RowColour.Faint), "none is open");
-        Assert.That(view.Computing, Is.EqualTo(ComputingReport.For(Vessel.Scenario, new Vessel().Engine.Snapshot, Vessel.Catalog)));
+        Assert.That(view.Computing, Is.EqualTo(ComputingReport.For(Vessel.Campaign, new Vessel(Vessel.Campaign).Engine.Snapshot, Vessel.Catalog)));
         Assert.That(view.Computing, Is.Not.Null);
+    }
+
+    private static InspectorView Computer(Vessel vessel) => Show(vessel, GraphNodeKind.Computing, ComputingServices.NodeId);
+
+    /// <summary>
+    /// The row stands under SIMULATION from when the story opens the scan, and not before: a campaign's panel is the demo's. While the scan works the
+    /// four add up to what IN USE says.
+    /// </summary>
+    [Test]
+    public void AScan_HasItsRowOnceItIsOpen_AndTheRowsAddUp()
+    {
+        var vessel = new Vessel(Vessel.Campaign);
+        Assert.That(vessel.Engine.Execute(new RecordStoryFlag("recon")), Is.InstanceOf<CommandAccepted>());
+        var before = Computer(vessel);
+        Assert.That(Names(before.Tail), Is.EqualTo(new[] { "FACILITIES", "PROGRAMS", "SIMULATION", "RESEARCH" }));
+        Assert.That((before.Tail[3].Value, before.Tail[3].Colour, before.Tail[3].Icon),
+            Is.EqualTo(("0.0", RowColour.Faint, new StageIcon("control", "search"))));
+
+        var view = new InspectorModel(Vessel.Catalog, Vessel.Scenario, vessel.Engine.PlanOrder).For(
+            Computers.With(20_850, open: true, scan: new ScanReading(1, 600, Runs: true)),
+            new GraphSelection(GraphNodeKind.Computing, ComputingServices.NodeId));
+
+        Assert.That((view.Tail[3].Value, view.Tail[3].Colour), Is.EqualTo(("6.0", RowColour.Primary)));
+        Assert.That(view.Tail.Sum(r => decimal.Parse(r.Value, System.Globalization.CultureInfo.InvariantCulture)), Is.EqualTo(20.8m));
+        Assert.That(view.Computing!.InUse, Is.EqualTo("20.8"));
     }
 
     [Test]

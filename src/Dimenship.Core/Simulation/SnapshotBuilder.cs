@@ -227,6 +227,7 @@ internal sealed class SnapshotBuilder
         {
             PreparationMaterial = _state.Vessel.Preparation?.Material,
             Computer = computer,
+            Location = SiteLocation.Of(_state, _catalog),
             Orders = Orders(deliveries),
             Programs = _state.AllPrograms(_catalog).Where(p => IsOpen(p.For)).ToList(),
             NewBotPrograms = NewBotPrograms(),

@@ -811,15 +811,17 @@ public sealed partial class JsonContentSource
             var perStep = read.NonNegative(dto.PerProgramStep, $"{at}.perProgramStep");
             var simulation = Need(dto.Simulation, "simulation");
             var research = Need(dto.Research, "research");
+            var scan = ScanOf(dto.Scan, $"{at}.scan", read);
 
             if (id is null || label is null || capacity is null || draw is null || perCore is null || perStep is null
-                || simulation is null || research is null)
+                || simulation is null || research is null || scan is null)
             {
                 continue;
             }
 
             result.Add(new ComputerDefinition(
-                new ComputerId(id), label, capacity.Value, draw.Value, perCore.Value, perStep.Value, simulation.Value, research.Value));
+                new ComputerId(id), label, capacity.Value, draw.Value, perCore.Value, perStep.Value, simulation.Value, research.Value,
+                scan));
 
             long? Need(long? value, string field)
             {
@@ -835,6 +837,22 @@ public sealed partial class JsonContentSource
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// A computer's scan. Required, since a computer that said nothing of one would leave a site that has to be found with no way to it.
+    /// </summary>
+    private static ComputerScan? ScanOf(ComputerScanDto? dto, string at, ContentFields read)
+    {
+        if (dto is null)
+        {
+            read.Refuse(at, "is required.");
+            return null;
+        }
+
+        var work = read.Positive(dto.WorkTicks, $"{at}.workTicks");
+        var unlockValid = read.StoryFlag(dto.Unlock, $"{at}.unlock");
+        return work is null || !unlockValid ? null : new ComputerScan(work.Value, dto.Unlock);
     }
 
     private static IReadOnlyList<TransportArchetype> LinkTransports(TransportsFile file, ContentFields read)
@@ -929,6 +947,7 @@ public sealed partial class JsonContentSource
     {
         var result = new List<StratumDefinition>();
         var seen = new HashSet<string>();
+        string? toFind = null;
 
         foreach (var (dto, at) in read.Each(file.Strata, "strata"))
         {
@@ -942,6 +961,17 @@ public sealed partial class JsonContentSource
             var botLimit = read.Count(dto.BotLimit, $"{at}.botLimit");
             var unlockValid = read.StoryFlag(dto.Unlock, $"{at}.unlock");
             var disguiseValid = Disguise(dto, patterns, $"{at}.disguise", read);
+            long? goodFor = null;
+            if (dto.Scan is { } found)
+            {
+                goodFor = read.Positive(found.GoodForTicks, $"{at}.scan.goodForTicks");
+                if (toFind is not null)
+                {
+                    read.Refuse($"{at}.scan", $"only one site can be the one a scan finds, and '{toFind}' is.");
+                }
+
+                toFind ??= dto.Id;
+            }
 
             var purpose = SitePurpose(dto.Purpose, purposes, $"{at}.purpose", read);
 
@@ -1017,7 +1047,8 @@ public sealed partial class JsonContentSource
 
             if (read.Faults > before || id is null || label is null || kind is null || transit is null
                 || (work is null && field is null) || (purpose is null && dto.Purpose is not { Length: 0 })
-                || energy is null || hazard is null || botLimit is null || !unlockValid || !disguiseValid)
+                || energy is null || hazard is null || botLimit is null || !unlockValid || !disguiseValid
+                || (dto.Scan is not null && goodFor is null))
             {
                 continue;
             }
@@ -1025,7 +1056,8 @@ public sealed partial class JsonContentSource
             result.Add(new StratumDefinition(
                 new StratumId(id), label, kind.Value, purpose?.Id, yields, transit.Value,
                 work, energy.Value, hazard.Value, botLimit.Value, dto.Unlock, field,
-                dto.Disguise is { } worn ? new PatternId(worn) : null));
+                dto.Disguise is { } worn ? new PatternId(worn) : null,
+                goodFor is { } lasts ? new SiteScan(lasts) : null));
         }
 
         return result;

@@ -189,7 +189,7 @@ internal static class ContentTree
     public static MemoryContentFileSystem WithComputer() => Valid().Write(Computers, """
         { "computers": [
             { "id": "thinker", "label": "Thinker", "capacity": 8000, "powerDraw": 250, "powerPerCore": 30,
-              "perProgramStep": 40, "simulation": 3000, "research": 2000 } ] }
+              "perProgramStep": 40, "simulation": 3000, "research": 2000, "scan": { "workTicks": 70 } } ] }
         """);
 
     public static MemoryContentFileSystem Valid() =>

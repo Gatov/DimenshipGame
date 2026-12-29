@@ -9,15 +9,15 @@ using Dimenship.ShellModel.Missions;
 namespace Dimenship.ShellModel.Tests;
 
 /// <summary>
-/// Fights at the shipped lost ship, worked out by the kernel's own rules, as <see cref="Runs"/> has trips to the Rift. The numbers there are
+/// Fights at the shipped ship wreck, worked out by the kernel's own rules, as <see cref="Runs"/> has trips to the Rift. The numbers there are
 /// placeholders, so a test looks through <see cref="Trips"/> for the fight that shows what it asks about and fails by name when none does.
 /// </summary>
 internal static class Fights
 {
-    public static readonly StratumId LostShip = new("lost_ship");
+    public static readonly StratumId ShipWreck = new("ship_wreck");
     public static readonly PurposeId Fighting = new("combat");
 
-    public static StratumDefinition Site => Vessel.Catalog.Stratum(LostShip)!;
+    public static StratumDefinition Site => Vessel.Catalog.Stratum(ShipWreck)!;
 
     public static FacilityProgram Fighter => Vessel.Catalog.Program(new ProgramId("basic_fighter"))!;
 
@@ -44,7 +44,7 @@ internal static class Fights
 
     /// <summary>A trip that is home, or whose crew is lost, as a snapshot carries one, with <paramref name="run"/> for its run.</summary>
     public static MissionState Over(FieldRun run) => new(
-        new MissionId(7), LostShip, new ExecutorId("dock_a"), MissionKind.Combat, run.Lost ? MissionPhase.Lost : MissionPhase.Delivered,
+        new MissionId(7), ShipWreck, new ExecutorId("dock_a"), MissionKind.Combat, run.Lost ? MissionPhase.Lost : MissionPhase.Delivered,
         DepartedAtTick: 40, PhaseEndsAtTick: null, Manifest: Array.Empty<ItemAmount>(), Bays: run.Bays.ToList(),
         Destination: new StorageId("pad_a_hold"), Work: SiteWork.Of(Site, run), Run: run);
 

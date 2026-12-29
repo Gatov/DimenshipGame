@@ -4,6 +4,7 @@ using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Trips;
+using Dimenship.ShellModel.Computing;
 using Dimenship.ShellModel.Missions;
 using Dimenship.ShellModel.Programs;
 using Dimenship.ShellModel.Robotics;
@@ -89,20 +90,28 @@ public readonly record struct TripEstimate(
 /// <para>
 /// It adds no launch rule of its own beyond the limits the content states: a bay past the least of
 /// the site's <c>botLimit</c> and the pad's <c>craftBays</c> is closed, because a bay the content
-/// forbids is not a choice to offer; and a bot is greyed by <see cref="SiteWork.Takes"/>, the kernel's own question. <see cref="Command"/> is formed whenever a bay holds the site's
+/// forbids is not a choice to offer; a bot is greyed by <see cref="SiteWork.Takes"/>, and a site with no good location is held by
+/// <see cref="SiteLocation.Refusal"/>, the kernel's own questions. <see cref="Command"/> is otherwise formed whenever a bay holds the site's
 /// bot, and a refusal is the kernel's, worded by the kernel (the spec's anti-goal): a composer that
 /// re-derived the launch's checks would one day disagree with them, and the screen would then hide a
 /// launch the kernel takes or offer one it refuses.
 /// </para>
 /// <para>
 /// A site the story still holds back (step C) is shown and refused, never hidden, unless what its bots are for waits with it: a type of
-/// mission nobody was told of is not listed (drone swarm spec, Decision 20). <see cref="KindLock"/>
+/// mission nobody was told of is not listed (drone swarm spec, Decision 20). A site that has to be found and has no good location is shown and
+/// refused in the same way (computer scans spec, Decision 10). <see cref="KindLock"/>
 /// and <see cref="SiteLock"/> say why, and <see cref="ChooseKind"/> and <see cref="ChooseSite"/> will not
 /// take it. Locked or not is <see cref="StoryLock.ClosedBy"/> over the latest snapshot's
-/// <see cref="WorldSnapshot.StoryLocks"/> and <see cref="WorldSnapshot.StoryFlags"/>, the very test the
-/// kernel's launch makes, so the screen cannot offer a site the kernel refuses as closed. The screen
-/// opens on the first kind in declaration order that is not locked, and its first open site. Flags are
-/// only ever added, so a refresh can open a site and never close the one chosen.
+/// <see cref="WorldSnapshot.StoryLocks"/> and <see cref="WorldSnapshot.StoryFlags"/>, and then <see cref="SiteLocation.Refusal"/> over its
+/// <see cref="WorldSnapshot.Location"/>, the very tests the
+/// kernel's launch makes, in its order, so the screen cannot offer a site the kernel refuses as closed. The screen
+/// opens on the first kind in declaration order that is not locked, and its first open site.
+/// </para>
+/// <para>
+/// <b>A refresh can close the site chosen.</b> The story's flags are only ever added, but a location goes out of date, or is taken by a craft
+/// from the other pad, while the screen is open. The site then stays chosen and the bays keep their bots, <see cref="Command"/> is null and
+/// <see cref="SiteLock"/> says why, until a refresh finds a good location again. A composer that went to another site instead would throw the
+/// player's crew away and leave another trip under the button they were about to press.
 /// </para>
 /// <para>
 /// Each bay keeps two kinds of empty apart (ruling P10, per bay). A bay the player emptied with
@@ -171,7 +180,7 @@ public sealed class LaunchComposer : ILaunchSetup
             throw new ArgumentException("The catalog has no site to launch to.", nameof(catalog));
         }
 
-        // With nothing open anywhere it opens on the first kind and site, and the kernel's refusal says why.
+        // With nothing open anywhere it opens on the first kind and site, whose lock, or the kernel's refusal, says why.
         Kind = Kinds.FirstOrDefault(k => KindLock(k) is null, Kinds[0]);
         Site = FirstOpenSite(Kind)!;
         Settle();
@@ -369,12 +378,19 @@ public sealed class LaunchComposer : ILaunchSetup
 
     /// <summary>
     /// The launch a LAUNCH press issues: the bots in the bays, or nobody at a site that takes no bot.
-    /// Null while a site that needs a bot has none aboard, and the screen's LAUNCH stands disabled.
+    /// Null while a site that needs a bot has none aboard and while the site has no good location (<see cref="SiteLock"/> says which way), and
+    /// the screen's LAUNCH stands disabled. A site the story closes keeps its command: it is only ever chosen where nothing is open, and there
+    /// the kernel's refusal is what speaks.
     /// </summary>
     public LaunchExpedition? Command
     {
         get
         {
+            if (LacksLocation(Site) is not null)
+            {
+                return null;
+            }
+
             if (!TakesBots)
             {
                 return new LaunchExpedition(Pad, Site.Id, Array.Empty<BotId>());
@@ -424,16 +440,19 @@ public sealed class LaunchComposer : ILaunchSetup
     /// Why <paramref name="kind"/> cannot be chosen, or null while some site of it is open: the lock of the site it would open
     /// on, which with none open is its first in catalog order.
     /// </summary>
-    public string? KindLock(MissionKind kind) => FirstOpenSite(kind) is { } site ? SiteLock(site.Id) : null;
+    public LaunchLock? KindLock(MissionKind kind) => FirstOpenSite(kind) is { } site ? LockOf(site) : null;
 
     /// <summary>Why <paramref name="site"/> cannot be chosen, or null while it is open (or unknown).</summary>
-    public string? SiteLock(StratumId site) =>
-        _catalog.Stratum(site) is { } stratum && ClosedBy(stratum) is { } flag
-            ? LawyerRequest.Reason(flag)
+    public LaunchLock? SiteLock(StratumId site) => _catalog.Stratum(site) is { } stratum ? LockOf(stratum) : null;
+
+    /// <summary>The ticks the location held is good for yet when it is <paramref name="site"/>'s and good, or null.</summary>
+    public long? ExpiresIn(StratumId site) =>
+        _snapshot.Location is { Standing: LocationStanding.Good } location && location.Site == site
+            ? location.ExpiresAtTick - _snapshot.Tick
             : null;
 
     /// <summary>
-    /// Chooses <paramref name="kind"/> and its first open site. A kind the story still holds back is
+    /// Chooses <paramref name="kind"/> and its first open site. A locked kind (<see cref="KindLock"/>) is
     /// refused: false, and nothing changes. A kind with no site at all is a caller's error and throws.
     /// </summary>
     public bool ChooseKind(MissionKind kind)
@@ -455,14 +474,14 @@ public sealed class LaunchComposer : ILaunchSetup
     }
 
     /// <summary>
-    /// Chooses <paramref name="site"/> among the chosen kind's. A site the story still holds back is
+    /// Chooses <paramref name="site"/> among the chosen kind's. A locked site (<see cref="SiteLock"/>) is
     /// refused: false, and nothing changes. A site not of the chosen kind is a caller's error and throws.
     /// </summary>
     public bool ChooseSite(StratumId site)
     {
         var chosen = Sites.FirstOrDefault(s => s.Id == site)
                      ?? throw new ArgumentException($"{site} is not a {Kind} site.", nameof(site));
-        if (ClosedBy(chosen) is not null)
+        if (LockOf(chosen) is not null)
         {
             return false;
         }
@@ -503,10 +522,13 @@ public sealed class LaunchComposer : ILaunchSetup
     }
 
     /// <summary>
-    /// Reads the hangar off <paramref name="snapshot"/> and fills the bays again (Decision 9): every
-    /// bay the player filled and every bay up to the remembered crew the player has not
-    /// emptied keeps its bot while it is free, and else takes one while one is left. A bay with none left empties, and
-    /// fills again once one is free; a bay the player emptied is left as it is.
+    /// Reads the hangar off <paramref name="snapshot"/> and fills the bays again (Decision 9): a bay keeps its bot while it is
+    /// free, whoever put it there. One without takes a bot while one is left, if the player filled it or it is a bay of the
+    /// remembered crew the player has not emptied, and fills again later if none is; a bay the player emptied is left as it is.
+    /// <para>
+    /// The remembered crew only fills a bay and never empties one: the latest trip may be another pad's, sent while this screen stands
+    /// open, and one bot sent from there would else take the second out of the crew set up here.
+    /// </para>
     /// </summary>
     public void Refresh(WorldSnapshot snapshot)
     {
@@ -518,8 +540,9 @@ public sealed class LaunchComposer : ILaunchSetup
     {
         var free = Takeable().Select(b => b.Id).ToList();
         var auto = Math.Min(Remembered(), OpenBays);
+        bool Keeps(int i) => _aboard[i] is { } bot && free.Contains(bot);
         var wanted = Enumerable.Range(0, OpenBays)
-            .Where(i => _choices[i] == BayChoice.Filled || (_choices[i] == BayChoice.Auto && i < auto))
+            .Where(i => _choices[i] == BayChoice.Filled || (_choices[i] == BayChoice.Auto && (i < auto || Keeps(i))))
             .ToList();
         var before = _aboard.ToArray();
         Array.Fill(_aboard, null);
@@ -664,8 +687,21 @@ public sealed class LaunchComposer : ILaunchSetup
     private IEnumerable<StratumDefinition> SitesOf(MissionKind kind) => _catalog.Strata.Where(s => s.Kind == kind
         && (s.Purpose is not { } purpose || _catalog.Purpose(purpose) is not { } work || StoryLock.ClosedBy(work, _snapshot.StoryLocks, _snapshot.StoryFlags) is null));
 
-    /// <summary>The first site of <paramref name="kind"/> the story does not hold back, else its first, and null for a kind with none.</summary>
-    private StratumDefinition? FirstOpenSite(MissionKind kind) => SitesOf(kind).MinBy(s => ClosedBy(s) is not null);
+    /// <summary>The first site of <paramref name="kind"/> that nothing holds back, else its first, and null for a kind with none.</summary>
+    private StratumDefinition? FirstOpenSite(MissionKind kind) => SitesOf(kind).MinBy(s => LockOf(s) is not null);
+
+    /// <summary>
+    /// What holds <paramref name="site"/> back, or null: the story first and then a missing location, as the kernel tells them, or a player
+    /// would be sent to scan for a site the story still keeps closed.
+    /// </summary>
+    private LaunchLock? LockOf(StratumDefinition site) =>
+        ClosedBy(site) is { } flag ? new LaunchLock(LawyerRequest.Awaiting, LawyerRequest.Reason(flag))
+        : LacksLocation(site) is { } reason ? new LaunchLock(ScanWords.NoCoordinates, reason)
+        : null;
+
+    /// <summary>The kernel's own words for why no craft can find <paramref name="site"/>, or null when one can, and for a site the story closes.</summary>
+    private string? LacksLocation(StratumDefinition site) =>
+        ClosedBy(site) is null ? SiteLocation.Refusal(site, _snapshot.Location) : null;
 
     /// <summary>
     /// The flag <paramref name="site"/> waits for, or null when it is open: <see cref="StoryLock.ClosedBy"/>

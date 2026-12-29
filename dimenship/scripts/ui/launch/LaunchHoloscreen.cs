@@ -2,13 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Trips;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
-using Dimenship.ShellModel.Story;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -64,12 +64,12 @@ namespace Dimenship.Ui;
 /// ignores a modulate, so a transparent panel would still show them floating on the rising slab.
 /// </para>
 /// <para>
-/// <b>A mission type or site the story still holds back is drawn, never hidden</b> (spec Decision 4,
+/// <b>A locked mission type or site is drawn, never hidden</b> (spec Decision 4,
 /// step C), as the mockup draws Investigation in the Introduction: dashed glass with nothing in it,
-/// a lock, <see cref="LawyerRequest.Awaiting"/> and the composer's reason in a sentence beneath.
+/// a lock, and the composer's <see cref="LaunchLock"/>, its tag and its reason in a sentence beneath.
 /// Which entries are locked is the composer's (<see cref="LaunchComposer.KindLock"/>,
 /// <see cref="LaunchComposer.SiteLock"/>), read on every refresh, so the screen adds no lock rule
-/// and an entry the story opens while the screen is up opens with the next snapshot. A locked entry
+/// and an entry that opens or closes while the screen is up does so with the next snapshot, the one chosen included. A locked entry
 /// takes no press: a type is not a button while locked, and a site is a disabled one.
 /// </para>
 /// </summary>
@@ -136,11 +136,15 @@ public sealed partial class LaunchHoloscreen : GlassScreen
     private Label _tripFast = null!;
     private TripBar _tripBar = null!;
     private Label _note = null!;
+
+    /// <summary>What <see cref="_note"/> last said, by which a refresh knows that the site has closed since.</summary>
+    private LaunchNote? _shownNote;
+
     private Label _refusal = null!;
     private Button _cancel = null!;
     private Button _confirm = null!;
 
-    private readonly List<(MissionKind Kind, Button Button, Control Locked, Label Reason)> _kindButtons = new();
+    private readonly List<(MissionKind Kind, Button Button, DashedPanel Locked, Label Tag, Label Reason)> _kindButtons = new();
     private readonly List<(StratumId Site, Button Button, Label Detail)> _siteButtons = new();
     private MissionKind? _shownKind;
     private IReadOnlyList<(HangarBot Bot, string? Status)>? _shownStock;
@@ -368,10 +372,10 @@ public sealed partial class LaunchHoloscreen : GlassScreen
             button.Pressed += () => ChooseKind(kind);
             _kindList.AddChild(button);
 
-            var (locked, reason) = LockedEntry(name);
+            var (locked, tag, reason) = LockedEntry(name);
             locked.Visible = false;
             _kindList.AddChild(locked);
-            _kindButtons.Add((kind, button, locked, reason));
+            _kindButtons.Add((kind, button, locked, tag, reason));
         }
 
         rail.AddChild(Spacer());
@@ -539,13 +543,15 @@ public sealed partial class LaunchHoloscreen : GlassScreen
         var words = _setup.Words;
         _headline.Text = words.Headline;
 
-        foreach (var (kind, button, locked, reason) in _kindButtons)
+        foreach (var (kind, button, locked, tag, reason) in _kindButtons)
         {
             var why = _setup.KindLock(kind);
             button.Visible = why is null;
             locked.Visible = why is not null;
-            reason.Text = why ?? "";
+            tag.Text = why?.Tag ?? "";
+            reason.Text = why?.Reason ?? "";
             Mark(button, kind == _setup.Kind);
+            locked.Chosen = kind == _setup.Kind;
         }
 
         // Another kind lists other sites; a simulation's one site is its field's, and another field may be elsewhere.
@@ -566,13 +572,19 @@ public sealed partial class LaunchHoloscreen : GlassScreen
             if (button.Disabled != why is not null)
             {
                 button.Disabled = why is not null;
-                button.TooltipText = why ?? "";
                 button.QueueRedraw();
+            }
+
+            // Apart from the lock itself: a site stays locked while its reason changes, as a craft on its way there comes home.
+            var tooltip = why?.Reason ?? "";
+            if (button.TooltipText != tooltip)
+            {
+                button.TooltipText = tooltip;
             }
 
             // Written on every render: a simulation's rock count is the chosen field's, and another field of the same
             // site changes it with no lock or list of sites changing.
-            var under = why is null ? SiteDetail(sites.First(s => s.Id == id)) : LawyerRequest.Awaiting + "\n" + why;
+            var under = why is null ? SiteDetail(sites.First(s => s.Id == id)) : why.Tag + "\n" + why.Reason;
             if (detail.Text != under)
             {
                 detail.Text = under;
@@ -607,10 +619,7 @@ public sealed partial class LaunchHoloscreen : GlassScreen
         _tripSaving.Visible = estimate.Saving > 0;
         var saving = $"\u2212{TripClock.Text(Math.Max(0, estimate.Saving))}";
         _tripSaving.Text = field ? $"ABOUT {saving}" : saving;
-        // The mission's line is the one place this screen says what the bot will do, so it is lit, where the line it
-        // stands in for is only a reminder.
-        _note.Text = _setup.MissionNote ?? words.Consequence(_setup.Crew);
-        _note.ThemeTypeVariation = _setup.MissionNote is null ? ShellTheme.Note : ShellTheme.Tag;
+        RenderNote(LaunchNote.Of(_setup));
         _tripFast.Text = TripWords.Fast(estimate, MissionPace.DemoSpeed);
         _tripLine.Text = TripLine(site, estimate);
         if (_simulation is { } flown)
@@ -641,6 +650,41 @@ public sealed partial class LaunchHoloscreen : GlassScreen
         _confirm.Modulate = ready ? Colors.White : ShellPalette.UnbuiltModulate;
     }
 
+    /// <summary>
+    /// The line beside CANCEL. The mission's is the one place this screen says what the bot will do, so it is lit, where the consequence is only a
+    /// reminder. A closed site's reason is in the colour of what waits for the player, and wraps where the others are cut: it is the only place
+    /// the whole of it stands.
+    /// </summary>
+    private void RenderNote(LaunchNote note)
+    {
+        if (note == _shownNote)
+        {
+            return;
+        }
+
+        // A refusal answered a press on the site as it was, and would hide why the button beside it has gone off since.
+        if (note.Kind == LaunchNoteKind.Held)
+        {
+            ClearRefusal();
+        }
+
+        _shownNote = note;
+        _note.Text = note.Text;
+        _note.ThemeTypeVariation = note.Kind == LaunchNoteKind.Consequence ? ShellTheme.Note : ShellTheme.Tag;
+        if (note.Kind == LaunchNoteKind.Held)
+        {
+            _note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _note.TextOverrunBehavior = TextServer.OverrunBehavior.NoTrimming;
+            ShellTheme.Tint(_note, Conditions.Colour(Tone.Attention));
+        }
+        else
+        {
+            _note.AutowrapMode = TextServer.AutowrapMode.Off;
+            _note.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            _note.RemoveThemeColorOverride("font_color");
+        }
+    }
+
     /// <summary>"2 BOTS · TYPICALLY 2:12 AMONG THE ROCKS · HAUL 8,000 KG MATTER MIX", or a timed site's time on site.</summary>
     private string TripLine(StratumDefinition site, TripEstimate estimate)
     {
@@ -667,9 +711,9 @@ public sealed partial class LaunchHoloscreen : GlassScreen
             return $"{crew} · {TripClock.Text(estimate.Work)} ON SITE · NOTHING TO HAUL";
         }
 
-        if (estimate.ByLimit)
+        if (site.Field.Swarm is { } swarm)
         {
-            return TripWords.FightLine(crew, estimate, Labels.Item(site.Yields[0].Item));
+            return TripWords.FightLine(crew, estimate, swarm, Labels.Item(site.Yields[0].Item));
         }
 
         var haul = string.Concat(SiteWork.MostYields(site, _setup.Dock)
@@ -762,9 +806,9 @@ public sealed partial class LaunchHoloscreen : GlassScreen
     /// its name, and what it gives under the name. Still a plain <see cref="Button"/> whose text
     /// starts with the site's name, so the rehearsal's hands find it as they find every command.
     /// <para>
-    /// While the story holds the site back it is disabled and drawn as dashed glass, its two detail
-    /// lines saying <see cref="LawyerRequest.Awaiting"/> and the reason, which its tooltip carries
-    /// whole in case the rail's width clips it. <see cref="Render"/> sets that, and hands back the
+    /// While the site is locked it is disabled and drawn as dashed glass, its two detail
+    /// lines saying the tag and the reason of its <see cref="LaunchLock"/>, which its tooltip carries
+    /// whole in case the rail's width clips it, and the line beside CANCEL while it is the chosen one. <see cref="Render"/> sets that, and hands back the
     /// detail line so it can.
     /// </para>
     /// </summary>
@@ -792,15 +836,12 @@ public sealed partial class LaunchHoloscreen : GlassScreen
         button.AddChild(scene);
 
         // Bound once it is in the tree, as a card binds its scene: bound before, it drew nothing.
-        // The window is about the middle of the drawing, where both shipped scenes have their work,
-        // as the flight plan's hex frames it.
+        // The window is about the scene's ship, else about the middle of the drawing: a thumbnail of a field shows its far
+        // rocks, where the flight plan's hexagon, which has the room, shows the station and the near field.
         scene.Ready += () =>
         {
             scene.Bind(site, new MissionTimeline(Array.Empty<TimelineEvent>()), null);
-            var shape = ((int)SiteThumb.X, (int)SiteThumb.Y);
-            scene.SetShape(
-                SiteThumb,
-                scene.Canvas is { } canvas ? PointOfInterest.Frame(canvas, (canvas.Width / 2, canvas.Height / 2), shape) : null);
+            scene.SetShape(SiteThumb, scene.WindowAtRest(SiteThumb));
         };
 
         var detail = ShellTheme.Text(SiteDetail(site), ShellTheme.Note);
@@ -819,16 +860,19 @@ public sealed partial class LaunchHoloscreen : GlassScreen
     }
 
     /// <summary>
-    /// A mission type the story still holds back, as the mockup draws Investigation: dashed glass with
-    /// nothing in it, a lock beside the type's name, <see cref="LawyerRequest.Awaiting"/> beneath, and
+    /// A locked mission type, as the mockup draws Investigation: dashed glass with
+    /// nothing in it, a lock beside the type's name, the tag of its <see cref="LaunchLock"/> beneath, and
     /// the reason in a sentence under that, wrapped to the rail. A panel and not a disabled button,
     /// because a button lays out one line of text and the reason is a sentence; and a panel takes no
     /// press, which is what a locked type must do. It stops the mouse, so a click on it does not fall
-    /// through to the glass. The reason is set on each refresh, from the composer.
+    /// through to the glass. The tag and the reason are set on each refresh, from the composer. <b>The chosen type can be a locked one</b>, whose
+    /// site closed while the screen was open, and its card then wears the mark of the choice (<see cref="DashedPanel.Chosen"/>).
     /// </summary>
-    private static (Control Card, Label Reason) LockedEntry(string name)
+    private static (DashedPanel Card, Label Tag, Label Reason) LockedEntry(string name)
     {
-        var card = new DashedPanel { MouseFilter = MouseFilterEnum.Stop };
+        // At the rail buttons' size, so the type's name does not shrink as it locks.
+        var title = new Label { Text = name, MouseFilter = MouseFilterEnum.Ignore };
+        var card = new DashedPanel(title) { MouseFilter = MouseFilterEnum.Stop };
         card.AddThemeStyleboxOverride("panel", ShellTheme.GlassCard(selected: false, open: false));
 
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -839,13 +883,9 @@ public sealed partial class LaunchHoloscreen : GlassScreen
         head.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         column.AddChild(head);
         head.AddChild(new IconSlot("control", "lock", IconSlot.RowSize - 4, ShellPalette.TextFaint));
-
-        // At the rail buttons' size, so the type's name does not shrink as it locks.
-        var title = new Label { Text = name, MouseFilter = MouseFilterEnum.Ignore };
-        title.AddThemeColorOverride("font_color", ShellPalette.TextDim);
         head.AddChild(title);
 
-        var tag = ShellTheme.Text(LawyerRequest.Awaiting, ShellTheme.Note);
+        var tag = ShellTheme.Text("", ShellTheme.Note);
         column.AddChild(tag);
 
         var reason = ShellTheme.Text("", ShellTheme.Prose);
@@ -855,7 +895,7 @@ public sealed partial class LaunchHoloscreen : GlassScreen
         reason.MouseFilter = MouseFilterEnum.Ignore;
         column.AddChild(reason);
 
-        return (card, reason);
+        return (card, tag, reason);
     }
 
     /// <summary>
@@ -873,18 +913,52 @@ public sealed partial class LaunchHoloscreen : GlassScreen
             1f);
     }
 
-    /// <summary>A panel that draws <see cref="DrawDashedBox"/> over its own box: a locked mission type.</summary>
+    /// <summary>
+    /// A panel that draws <see cref="DrawDashedBox"/> over its own box: a locked mission type. Chosen, it has the brackets and the bright name that
+    /// <see cref="Mark"/> gives a chosen button, or a type that locked under the player would look as if the screen had let go of it.
+    /// </summary>
     private sealed partial class DashedPanel : PanelContainer
     {
-        public override void _Draw() => DrawDashedBox(this, Size);
+        private readonly Label _title;
+        private bool _chosen;
+
+        public DashedPanel(Label title)
+        {
+            _title = title;
+            ShellTheme.Tint(_title, ShellPalette.TextDim);
+        }
+
+        public bool Chosen
+        {
+            set
+            {
+                if (_chosen == value)
+                {
+                    return;
+                }
+
+                _chosen = value;
+                ShellTheme.Tint(_title, value ? ShellPalette.TextTitle : ShellPalette.TextDim);
+                QueueRedraw();
+            }
+        }
+
+        public override void _Draw()
+        {
+            DrawDashedBox(this, Size);
+            if (_chosen)
+            {
+                ProjectorGlass.DrawBrackets(this, new Rect2(Vector2.Zero, Size));
+            }
+        }
     }
 
     /// <summary>What a site gives and how it is worked, under its button.</summary>
     private string SiteDetail(StratumDefinition site)
     {
-        if (site.Field is { Swarm: not null })
+        if (site.Field?.Swarm is { } swarm)
         {
-            return TripWords.FightDetail(Labels.Item(site.Yields[0].Item));
+            return TripWords.FightDetail(swarm, Labels.Item(site.Yields[0].Item), _setup.ExpiresIn(site.Id));
         }
 
         if (site.Field is { } field)
@@ -1372,6 +1446,18 @@ public sealed partial class LaunchHoloscreen : GlassScreen
         // composer has said which entry is chosen.
         button.SetPressedNoSignal(selected);
         button.AddThemeColorOverride("font_color", selected ? ShellPalette.TextTitle : ShellPalette.TextDim);
+
+        // The chosen site may have closed under the player. Its brackets are drawn off the press, which a disabled button keeps, and its name
+        // off a colour of its own.
+        if (selected)
+        {
+            button.AddThemeColorOverride("font_disabled_color", ShellPalette.TextTitle);
+        }
+        else
+        {
+            button.RemoveThemeColorOverride("font_disabled_color");
+        }
+
         button.QueueRedraw();
     }
 

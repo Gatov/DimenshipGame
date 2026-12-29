@@ -16,10 +16,10 @@ namespace Dimenship.Core.Tests.Simulation;
 /// The fight that ships (drone swarm spec, step 5 of <i>What is built, in order</i>). Its numbers are placeholders, so nothing here asks
 /// who wins: what is held is what no retune may break.
 /// </summary>
-public class LostShipTests
+public class ShipWreckTests
 {
     private static readonly PurposeId Fighting = new("combat");
-    private static readonly StratumDefinition Site = Shipped.Catalog.Stratum(new StratumId("lost_ship"))!;
+    private static readonly StratumDefinition Site = Shipped.Catalog.Stratum(new StratumId("ship_wreck"))!;
     private static readonly FacilityArchetype Pad = Shipped.Catalog.Facilities.First(f => f.CraftBays > 0);
     private static readonly FacilityProgram Fighter = Shipped.Catalog.Program(new ProgramId("basic_fighter"))!;
 
@@ -29,7 +29,7 @@ public class LostShipTests
     private static IReadOnlyList<string> Report(FieldRun run, IReadOnlyDictionary<int, string> crew) => run.Report.Select(n => RunNoteText.Of(n, crew)).ToList();
 
     [Test]
-    public void TheLostShip_IsOneSwarmAndNoRocks_AndYieldsNothingByItself()
+    public void TheShipWreck_IsOneSwarmAndNoRocks_AndYieldsNothingByItself()
     {
         Assert.That((Site.Kind, Site.Purpose, Site.Field!.HasRocks), Is.EqualTo((MissionKind.Combat, (PurposeId?)Fighting, false)));
         Assert.That(Site.Field.Swarm, Is.Not.Null);
@@ -108,9 +108,10 @@ public class LostShipTests
     }
 
     [Test]
-    public void AMiner_IsNotTakenToTheLostShip()
+    public void AMiner_IsNotTakenToTheShipWreck()
     {
         var engine = Engine(ShippedFight.Miner);
+        Assert.That(engine.Snapshot.Location!.Standing, Is.EqualTo(LocationStanding.Good), "fixture");
 
         Assert.That(engine.Execute(new LaunchExpedition(DefaultVessel.DockA, Site.Id, new[] { new BotId(1) })), Is.InstanceOf<CommandRefused>());
     }
@@ -185,9 +186,11 @@ public class LostShipTests
         }
     }
 
+    /// <summary>These bots aboard, and the ship wreck found, which is good for one trip.</summary>
     private static SimulationEngine Engine(params BotBuild[] bots)
     {
         var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.StockedVessel);
+        state.Vessel.Computer!.Found = new FoundSite(Site.Id, state.Clock.Tick);
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
         foreach (var build in bots)
         {

@@ -256,7 +256,7 @@ public enum EventCategory
     /// <summary>Material moving between storages.</summary>
     Logistics,
 
-    /// <summary>The player's own decisions: an order finished, a story flag recorded.</summary>
+    /// <summary>The player's own decisions: an order finished, a story flag recorded, a scan's find.</summary>
     Planning,
 
     Power,
@@ -420,4 +420,17 @@ public enum EventCode
     /// A code of its own and not an <see cref="ExpeditionReturned"/>, or the log would say the cargo is in.
     /// </summary>
     ExpeditionLost,
+
+    /// <summary>
+    /// The computer's scan ended and found a site. Category <see cref="EventCategory.Planning"/>, since the scan was the player's own
+    /// asking, as an order is; the subject is the site's id, because event data carries numbers only.
+    /// </summary>
+    SiteFound,
+
+    /// <summary>
+    /// The location a scan found ran out of time with no craft launched at it. Written on that one tick, and never for a location a craft
+    /// had taken, or the log would tell a player whose crew is there that it cannot be. Category <see cref="EventCategory.Planning"/>;
+    /// the subject is the site's id.
+    /// </summary>
+    LocationObsolete,
 }

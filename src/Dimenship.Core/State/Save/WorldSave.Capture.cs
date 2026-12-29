@@ -141,7 +141,14 @@ public static partial class WorldSave
             }
             : null,
         Computer = vessel.Computer is { } computer
-            ? new ComputerDto { Model = computer.Model.Value, SimulationOpen = computer.SimulationOpen, PowerDrawLastTick = computer.PowerDrawLastTick }
+            ? new ComputerDto
+            {
+                Model = computer.Model.Value,
+                SimulationOpen = computer.SimulationOpen,
+                PowerDrawLastTick = computer.PowerDrawLastTick,
+                ScanDone = computer.ScanDone,
+                Found = computer.Found is { } found ? new FoundSiteDto { Site = found.Site.Value, FoundAtTick = found.FoundAtTick } : null,
+            }
             : null,
     };
 

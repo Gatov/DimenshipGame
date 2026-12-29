@@ -150,6 +150,10 @@ command and no save field is added for a task that does not exist. For #142 this
 free to start, and when a room is waiting for micro-cores that research holds, research pauses and goes on later. Production
 never waits for research.
 
+*Changed, 2026-12-29*, by `docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md`, Decisions 2 and 3: research is a scan for a site, with a state, a
+command and a save field. It may be started with too few micro-cores free, and then waits by itself. It uses only what nobody else needs, an open
+simulation included, so it never holds what a room waits for. Production still never waits for research.
+
 ### 8. The first computer is sized by a rule, and a test holds it
 
 With `F` for all the facilities of the demo's last checkpoint, working at once on the programs they have there:

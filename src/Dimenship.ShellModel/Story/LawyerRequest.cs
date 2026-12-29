@@ -24,7 +24,10 @@ public static class LawyerRequest
     /// </summary>
     public const string Flag = "lawyer_request";
 
-    /// <summary>The tag a locked mission type carries on the launch holoscreen.</summary>
+    /// <summary>
+    /// The tag on the launch holoscreen of what the story keeps closed, a mission type or a site. One held for want of good
+    /// coordinates carries <see cref="Dimenship.ShellModel.Computing.ScanWords.NoCoordinates"/>, or the player would wait for a request that is not coming.
+    /// </summary>
     public const string Awaiting = "AWAITING A REQUEST";
 
     /// <summary>

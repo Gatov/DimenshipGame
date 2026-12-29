@@ -19,19 +19,20 @@ public class LockedFightTests
 {
     private static readonly PurposeId Fighting = new("combat");
     private static readonly PurposeId Mining = new("mining");
-    private static readonly StratumId LostShip = new("lost_ship");
+    private static readonly StratumId ShipWreck = new("ship_wreck");
     private static readonly ProgramId Fighter = new("basic_fighter");
     private static readonly ProgramId NearestRock = new("nearest_rock");
     private static readonly FittingId Plate = new("armour_plate_mk1");
-    private const string Flag = "lost_ship";
+    private const string Flag = "ship_wreck";
     private const string FightingIsClosed = "Fighting drones is closed until the story reaches it.";
 
     private static BotBuild Set(PurposeId purpose) => Shipped.Catalog.Purpose(purpose)!.BasicSet(DefaultVessel.Hauler)!;
 
-    /// <summary>The stocked vessel with a miner aboard, under the story's locks or not.</summary>
-    private static SimulationEngine Engine(bool storyLocks = true)
+    /// <summary>The stocked vessel with a miner aboard, under the story's locks or not, and the ship wreck <paramref name="found"/> or not.</summary>
+    private static SimulationEngine Engine(bool storyLocks = true, bool found = false)
     {
         var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.StockedVessel with { StoryLocks = storyLocks });
+        state.Vessel.Computer!.Found = found ? new FoundSite(ShipWreck, state.Clock.Tick) : null;
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
         Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, Set(Mining));
         return new SimulationEngine(Shipped.Catalog, state);
@@ -88,10 +89,10 @@ public class LockedFightTests
     }
 
     [Test]
-    public void ALaunchToTheLostShip_IsRefused() =>
+    public void ALaunchToTheShipWreck_IsRefused() =>
         Assert.That(
-            Refusal(Engine(), new LaunchExpedition(DefaultVessel.DockA, LostShip, new[] { new BotId(1) })),
-            Is.EqualTo("Lost Ship is closed until the story reaches it."));
+            Refusal(Engine(), new LaunchExpedition(DefaultVessel.DockA, ShipWreck, new[] { new BotId(1) })),
+            Is.EqualTo("Ship Wreck is closed until the story reaches it."));
 
     /// <summary>So that no screen has to remember the lock when it lists programs.</summary>
     [Test]
@@ -106,7 +107,7 @@ public class LockedFightTests
     [Test]
     public void TheFlag_OpensThemAllTogether()
     {
-        var engine = Engine();
+        var engine = Engine(found: true);
         Assert.That(engine.Execute(new RecordStoryFlag(Flag)), Is.InstanceOf<CommandAccepted>());
 
         Assert.That(engine.Snapshot.Programs.Select(p => p.Id), Does.Contain(Fighter));
@@ -115,7 +116,8 @@ public class LockedFightTests
         Assert.That(engine.PlanOrder(RefitTo(engine, Set(Mining).With("defense", Plate))).Refusal, Is.Null);
         Assert.That(engine.Execute(new CloneProgram(Fighter, null)), Is.InstanceOf<CommandAccepted>());
         Assert.That(
-            Refusal(engine, new LaunchExpedition(DefaultVessel.DockA, LostShip, new[] { new BotId(1) })), Is.Not.Null.And.Not.Contains("closed"), "a miner is refused as one");
+            Refusal(engine, new LaunchExpedition(DefaultVessel.DockA, ShipWreck, new[] { new BotId(1) })),
+            Is.Not.Null.And.Not.Contains("closed").And.Not.Contains("found"), "a miner is refused as one");
     }
 
     [Test]

@@ -38,7 +38,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   name a flag too** (drone swarm spec, Decision 20; `CheckUnlocks`), and the loader holds what waits together: some site waits for the
   flag, or nothing could record it; a site of a purpose that waits names the same flag; and a basic set of a purpose that is open holds no
   part that waits. A tool may name none, since it waits with its purpose, and a program has none to name. **Everything of a fight waits for
-  `lost_ship`, which nothing records yet**, so nothing of it shows in a campaign or the demo (`LockedFightTests`).
+  `ship_wreck`**, which the campaign's DIRECTIVE 11 records, two lessons after the demo's end, so nothing of it shows in the demo (`LockedFightTests`).
+- **One site may have to be found** (`2026-12-29-computer-scans-for-sites-design.md`, Decision 5): `"scan": { "goodForTicks" }` on it, and a second
+  such site is refused. A computer's `scan` is `workTicks` and an optional `unlock`, a story flag that need be no site's (`StoryLock.IsWaitedFor`;
+  shipped, `recon`, which the campaign's DIRECTIVE 10 records). `goodForTicks` counts from the find, and only stops new launches (`SiteLocation`).
 - **A scenario may open with bare slots** (unfinished vessel spec, Decision 6),
   in any scenario and beside `basedOn`. `unfinished`
   (`{ material, prices, linesLeftUnbuilt, slots: [{ facility, supplyLine, history }] }`) names the
@@ -84,7 +87,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   yields a quantity of 0; one of them given asks for the rest. Its drones stand inside the ring and the ring stops short of the
   craft, there are at most 32, and every tool for the site's purpose is a weapon.
   **Every fitting a bot sent there may carry has a `strength`**, which is asked of nothing else. Where a drone
-  leaves scrap the site's one yield is the Scrap item, whether or not it has rocks, and its purpose targets the `scrapKind`. Shipped, the `lost_ship` has one and no rocks, and every number of it is a placeholder. The Rift's fields hold
+  leaves scrap the site's one yield is the Scrap item, whether or not it has rocks, and its purpose targets the `scrapKind`. Shipped, the `ship_wreck` has one and no rocks, and every number of it is a placeholder. The Rift's fields hold
   at least 16,000 kg, twice the craft hold, so a trip ends when the hold is full
   and never by running out of rocks. A `mission_dock` archetype requires a positive `craftHold` (the most its
   craft brings back, and where a field trip stops) and no other archetype may carry one. **A `mission_dock` likewise requires a positive `craftBays`** (launch holoscreen spec step B: how
@@ -197,7 +200,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   those two by a straight stub and the stub would miss. Two rows apart is not held. So a facility
   added at a new column fails the load until both spans are lengthened, which is the reminder.
 - **`catalog/computers.json` holds the computers** (`docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md`, Decision 2): `capacity`, `perProgramStep`,
-  `simulation` and `research` in thousandths of a micro-core, and `powerDraw` and `powerPerCore`, the draw to be on and for each whole micro-core in use.
+  `simulation` and `research` in thousandths of a micro-core, a `scan` (above), and `powerDraw` and `powerPerCore`, the draw to be on and for each whole micro-core in use.
   The first one's capacity follows a rule (Decision 8) that `ComputerSizeTests` holds, and its message says which capacities are allowed.
 - **A scenario's `computing` is the vessel's computer** (optional; a vessel field, so refused beside `basedOn`): `column`, `row` and `badge` as any
   card's, with no `span`, and `model`, a computer's id. Its cell is held to the "both sit at" rule. The loader counts a full computer's draw in its check

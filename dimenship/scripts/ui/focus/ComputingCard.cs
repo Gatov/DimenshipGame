@@ -70,8 +70,8 @@ public sealed partial class ComputingCard : NodeCard
 
         _power = Row(column, ShellPalette.TextDim, reading: true);
 
-        // A service that cannot be pressed is there to be seen and not to be read as working: faint, as an absent
-        // value is everywhere else, and in ordinary text while it can.
+        // A service that can do nothing now is there to be seen and not to be read as working: faint, as an absent
+        // value is everywhere else, and in ordinary text while it can be pressed or is at work.
         _services = new IconRow[_report.Services.Count];
         for (var i = 0; i < _services.Length; i++)
         {
@@ -106,5 +106,5 @@ public sealed partial class ComputingCard : NodeCard
         }
     }
 
-    private static Color Colour(ComputingService service) => service.CanPress ? ShellPalette.TextPrimary : ShellPalette.TextFaint;
+    private static Color Colour(ComputingService service) => service.IsLit ? ShellPalette.TextPrimary : ShellPalette.TextFaint;
 }

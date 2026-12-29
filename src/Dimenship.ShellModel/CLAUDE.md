@@ -41,11 +41,15 @@ steps are suggested and never hold it back**, a crew's replay asked why and a si
 `2026-12-27-demo-shows-why-and-tries-it-design.md`, Decision 2, and `DemoPlaythrough` plays both through their models unless told `tools: false`),
 and after them the campaign's `share_field`, DIRECTIVE 9 (mining bot programs spec, Decision 10: every miner aboard keeps
 a program of the player's whose target skips a taken rock, and two bots fly it; both lessons ask it of the roster, `OwnMinerPrograms`,
-and not of what a new bot starts on), in a straight line: each
+and not of what a new bot starts on), and then the two that lead to the first fight (`2026-12-29-computer-scans-for-sites-design.md`, Decision 11): `scan`,
+DIRECTIVE 10, and `ship_wreck`, DIRECTIVE 11, **each recording as its briefing closes the story flag of what it asks for** (`recon`, `ship_wreck`), as the
+lawyer's chat does and no other beat. Their steps ask for a location and never for a good one, and for a crew delivered, so a scan that has ended, a location used or run
+out and a crew lost leave no beat standing still. All in a straight line: each
 is entered once, so a beat's index is all a checkpoint needs to name it. **The publisher's demo ends at the reply**
 (`PublisherDemo.DemoEnds`, `DemoBeatCount` thirteen, `DemoIsOver`): the overlay's glance reads finished there, so the
 rehearsal's autopilot stops, the checkpoints are the thirteen, and `DemoPlaythrough.Run` stops there unless asked for the
-campaign (`campaign: true`), which edits the bot's target on `ProgramScreen` and launches two through the composer. `DemoState` is
+campaign (`campaign: true`), which edits the bot's target on `ProgramScreen` and launches two through the composer, then scans, assembles two fighters and sends them; a lost crew is
+the same position as none, read off the snapshot, so it scans, mines and builds again (`ACrewLostAtTheShipWreck_IsBuiltAgain_AndSentToTheNextOne`). `DemoState` is
 the snapshot and what the kernel cannot say: the tick the lead went to Mara (`LeadSubmittedAt`) and the shell's facts, one
 `ShellFacts` (`PublisherDemo.Facts`, handed to `Observe` and `WouldTick` by the caller): whether a camera is fitted, and camouflage, since a bot
 still on the Robotics screen is in no snapshot, and whether a crew's replay was asked why and a simulation tried the lesson
@@ -62,7 +66,7 @@ rule for any new beat**: F8 stops on the tick one first holds, and a running clo
 more before the shell hands the director a snapshot, so a condition true for a single tick is one the
 director misses and the beat then stands still. **A bot beat's objective is a bot of that purpose on the
 roster and at no factory**: a new bot joins the roster only whole and in its hangar, and one a refit has just made fit for the work is left out until it is home, so the
-next beat cannot open on one the hangar cannot launch. One on a trip keeps its place, so the line lasts. It is asked by what the tool is for and never by the frame. **A step names the screen it is done on** (`Objective.Screen`; null for one only waited for). **The first directive that asks for a kind of bot says which it is in Robotics' own words** (`an extraction bot (a Hauler for Mining rocks)`), and later ones use the name alone. **A step may carry a hint of its own** (`Objective.Hint`), shown while
+next beat cannot open on one the hangar cannot launch. One on a trip keeps its place, so the line lasts. It is asked by what the tool is for and never by the frame. **A step names the screen it is done on** (`Objective.Screen`: a Launch Pad, Robotics, a program or Central Computing; null for one only waited for). **The first directive that asks for a kind of bot says which it is in Robotics' own words** (`an extraction bot (a Hauler for Mining rocks)`), and later ones use the name alone. **A step may carry a hint of its own** (`Objective.Hint`), shown while
 the beat is tracked, under the first open step that is not suggested and under each open suggested step straight before it
 (`Beat.HintedObjectives`): a suggested step never hides the hint of the step that must be done, and one left open behind a
 ticked step has no hint. `Beat.Hint` goes with the briefing. The director observes only; it changes the world
@@ -103,7 +107,7 @@ shows `BarPermille` (the way to the site, `OutPermille`), and `TripClock.Countdo
 newest trip under way at a site with a scene, and `MissionPace.DemoSpeed` (×5) the speed the demo's
 trips are timed for. A `MissionTimeline` is the bots' `TimelineEvent`s over the work
 span in permille, and `StagePose.At` where the craft and the bots stand at a moment.
-`SiteTimelines.For` is every site with a scene: the Rift's mining trip, the lost ship's fight (`FightStage`, below), and `DayBehind`, the corridor's
+`SiteTimelines.For` is every site with a scene: the Rift's mining trip, the ship wreck's fight (`FightStage`, below), and `DayBehind`, the corridor's
 (`2026-12-17-evidence-drone-design.md`). **A trip that must not be seen carries a `CovertTrip`** (`MissionTimeline.Covert`,
 null for every other): when the bot is disguised, when it records, what the recording's clock reads, when the ripple stands
 open, where the eye looks and who walks through. `CovertTrip.At` answers the moment as a `CovertPose` on `StagePose.Covert`,
@@ -179,7 +183,8 @@ individuals spec, Decisions 4 and 5): `BotsFor(bay)` are the free ones with a to
 that gives its bot another of `ProgramsFor(bay)`, sent at once and remembered by the bot and not by the bay. A bay starts on the bot
 that last flew from it to a site of this kind off this pad, when that bot is home, and else on the first free one in roster order;
 the crew's size is the last trip's. **At a fight nothing is flown behind the glass and nothing is promised** (drone swarm spec, Decisions 1 and 17):
-`TripWords` words the work by the site's limit, says `DANGEROUS`, and names neither a number of drones nor an amount of scrap, which is that
+`TripWords` words the work by the site's limit, says `DANGEROUS` and the range the drones are drawn from (`2 TO 4 DRONES`, `ScanWords.Drones`), and names neither
+how many this trip meets nor an amount of scrap, which is that
 number in kilograms. No crew is measured against another there, since the quicker one is the one that wins. The command names the bays that hold a bot (`Bays`), so a bot left alone in bay 2 flies from bay 2, and the report's names and
 the scene's dock are that bay's. At a field the estimate is the range the bays would make over twenty fixed sample fields (`TripSamples.Fly`, seeds 1
 to 20, the kernel's own `FieldRun.Of` over each bot aboard on its bay's program; the 3rd, 11th and 18th length, seeded
@@ -188,7 +193,8 @@ promised. `Estimate.Typical` is the range, and `Work`, `Total`, `OneBotTotal`, `
 middles. **A crew is flown once** (`_flown`, keyed by site, each bay's bot and number, and its bot's program's text, never a
 snapshot's object), because the screen reads the estimate on every snapshot; a kept range is the same object, which is how the tests tell. A timed site's bots run no program. `OneBotTotal` is the same trip flown by the first bay's bot alone, or by the first that can work, so `Saving` is
 what the crew buys (79 ticks for two on Nearest Rock between the middles, which the screen draws as the ghost of the one-bot
-trip and as `3:02 −1:19`, U+2212). The estimate keeps no rounds: a run's bots keep no common step. **It adds no launch rule of its own**: it greys by the kernel's `SiteWork.Takes`, `Command` is formed
+trip and as `3:02 −1:19`, U+2212). The estimate keeps no rounds: a run's bots keep no common step. **It adds no launch rule of its own**: it greys by the kernel's `SiteWork.Takes`, holds a site with no good location by the kernel's
+`SiteLocation.Refusal`, `Command` is otherwise formed
 whenever a bay holds a bot, and a refusal is the kernel's, worded by the kernel, because a
 composer that re-derived the launch's checks would one day hide a launch the kernel takes or offer
 one it refuses. It is **built afresh on each opening and never parked or saved**, because the bays' bots
@@ -196,7 +202,8 @@ are derived, so a rebuilt composer shows what a kept one would and a parked
 one would be a second copy of the hangar that could go stale. **The screen opens with the crew last
 sent** (Decision 9): one bot a bay (`MissionState.Bays`, which a trip called back keeps and its work never shows) of the latest mission of the chosen kind, from any pad and
 in any phase (a trip called back while preparing still says what the player meant to send), clipped to the
-hangar's free bots and both limits, and one the first time. The count is read off the snapshot's missions
+hangar's free bots and both limits, and one the first time. It fills bays and never empties one: a bot aboard stays while it is free, or one bot sent from
+the other pad would take the second out of a crew set up here. The count is read off the snapshot's missions
 and stored nowhere, because a count kept in the composer is lost on every opening and one kept in the world
 is the count stored a second way. Each bay carries a private `BayChoice` (`Auto`, `Filled`, `Emptied`)
 and **`Fill(int bay, BotId?)`** is per bay, refusing a closed bay and a bot the site refuses or the hangar does not have free, so the screen cannot show bays the launch would not fly. Bots go to
@@ -222,13 +229,16 @@ demo, and a cancelled trip does not count), `Reason(flag)` (`Opens when the lawy
 that flag, `Opens later in the story.` for any other) and `Awaiting` (`AWAITING A REQUEST`). **The kernel
 never decides when a story beat happens**; it remembers that one did, and `Due` is the shell deciding.
 `LaunchComposer` shows a closed site and refuses it, and hides only one whose purpose is closed too (below): `KindLock(kind)` is null while some
-site of the kind is open, else the reason for the flag its first site waits for, `SiteLock(site)` the same
-for one site, and both read `StoryLock.ClosedBy` over the snapshot, never a site's `Unlock`. `ChooseKind`
+site of the kind is open, else its first site's lock, `SiteLock(site)` is the lock of one site, and both read `StoryLock.ClosedBy` over the snapshot, never a
+site's `Unlock`, and then `SiteLocation.Refusal`. **A `LaunchLock` is a tag and a reason together** (`AWAITING A REQUEST` and `LawyerRequest.Reason`, or
+`NO COORDINATES` and the kernel's sentence), so no view chooses the tag. `ChooseKind`
 and `ChooseSite` return `bool` (false, and no change, for a locked choice; they still throw for a kind or
 site that does not exist). It is built over a snapshot and opens on the first open kind and its first open site; when
 nothing is open anywhere it opens on the first of each and the kernel's refusal speaks. **A site whose purpose the story keeps back is not listed at
-all**, nor a kind with no other: a dashed row would tell of a trade nobody has heard of (drone swarm spec, Decision 20). Flags only accumulate, so a
-`Refresh` can only open.
+all**, nor a kind with no other: a dashed row would tell of a trade nobody has heard of (drone swarm spec, Decision 20). **A `Refresh` can close the site
+chosen** (computer scans spec, Decision 10): its location goes out of date, or the other pad takes it. The site stays chosen with its crew, `Command` is null
+and `SiteLock` says why, until a new find opens it with no press. `LaunchNote.Of(setup)` is the line beside CANCEL, the lock's reason before all else. A site the story closes keeps its command, for the kernel to refuse. `ExpiresIn(site)`
+is the ticks a good location has left, null for every other site and in a simulation, which has no locks either.
 `Programs/` holds the Programs screen's rules (facility programs spec, Decisions 8 and 9). **`ProgramEditor`** is one
 draft: it holds the kernel's immutable `ProgramRule`s and no form of its own, so undo is the list of earlier ones
 (`MostUndos` 64), places are `ProgramPath`s, and `Faults` is `ProgramCheck`'s own. `Insert` and `Move` answer false and
@@ -410,3 +420,7 @@ is words and one chart over the kernel's `ComputerReading`. Nothing here adds up
 - **`ComputingReport` holds its services as members**, so two reports of an unchanged vessel are equal, and so are their services, which is how the panel leaves a button alone
   that a press is in progress on. A vessel with no
   computer has no report, and offers no simulation anywhere (`TripLog.CanSimulate`).
+- **Research is the scan for a site** (`2026-12-29-computer-scans-for-sites-design.md`, Decisions 2, 7 and 9), and reads `NOT INSTALLED` until the story opens it, or
+  where the content has no site to find. Its button is off only while a scan is under way: with too few micro-cores free it can be pressed, and the scan then waits by
+  itself. `ScanWords` has every word of a scan and of a location, for this panel and the launch screen, and **none of them says a danger or a precision**. The panel's `RESEARCH`
+  row shows once the scan is open (`ResearchShown`), so a campaign's panel before that is the demo's. A service is drawn lit by `IsLit`: it can be pressed or is at work.

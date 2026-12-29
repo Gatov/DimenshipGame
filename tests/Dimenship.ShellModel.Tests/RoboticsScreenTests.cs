@@ -512,7 +512,7 @@ public class RoboticsScreenTests
         Assert.That((Figure("DAMAGE"), Figure("RANGE"), Figure("ARMOUR")), Is.EqualTo(("25 EVERY 2 s", "25 TO 50 m", "300")));
     }
 
-    /// <summary>Drone swarm spec, Decision 20: in a campaign that has not come to the lost ship, no weapon, plate or purpose of a fight is named.</summary>
+    /// <summary>Drone swarm spec, Decision 20: in a campaign that has not come to the ship wreck, no weapon, plate or purpose of a fight is named.</summary>
     [Test]
     public void WithStoryLocks_NothingOfAFightIsOffered_UntilTheStoryReachesIt()
     {
@@ -533,7 +533,7 @@ public class RoboticsScreenTests
         Assert.That(_screen.Choices.Select(c => c.Fitting), Is.EquivalentTo(new FittingId?[] { null, Laser, Camera }));
         Assert.That(_screen.Take(Pulse), Is.False);
 
-        Accept(new RecordStoryFlag("lost_ship"));
+        Accept(new RecordStoryFlag("ship_wreck"));
 
         Assert.That(_screen.AutoFits.Select(p => p.Id), Has.One.EqualTo(Fighting));
         Assert.That(Box("defense").Content, Is.EqualTo(SocketBoxes.Empty));

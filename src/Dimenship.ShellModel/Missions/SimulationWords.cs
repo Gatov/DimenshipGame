@@ -54,13 +54,16 @@ public static class SimulationWords
     /// </summary>
     public const string Busy = "SIMULATE · COMPUTER BUSY";
 
+    /// <summary>What a player can do to free some micro-cores, wherever something lacks them.</summary>
+    public const string HoldAnOrder = "HOLD AN ORDER TO FREE SOME.";
+
     /// <summary>
     /// Why the buttons are off while the computer has no room for a simulation, with what would make some:
     /// <c>NEEDS 8 MICRO-CORES, 3.1 FREE. HOLD AN ORDER TO FREE SOME.</c>
     /// </summary>
     public static ServiceHold NoCoresFree(long needs, long free) => new(
         $"NEEDS {CoreText.Figure(needs)}, {CoreText.Reading(free)} FREE",
-        $"NEEDS {CoreText.Figure(needs)} MICRO-CORES, {CoreText.Reading(free)} FREE. HOLD AN ORDER TO FREE SOME.");
+        $"NEEDS {CoreText.Figure(needs)} MICRO-CORES, {CoreText.Reading(free)} FREE. {HoldAnOrder}");
 
     /// <summary>The sentence under the setup's title, where a launch reads <c>Send the craft to the Shallow Rift</c>.</summary>
     public const string Headline = "Try a crew on a field you have seen";

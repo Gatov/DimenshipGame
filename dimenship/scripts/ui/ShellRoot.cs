@@ -390,12 +390,6 @@ public sealed partial class ShellRoot : Control
 
         IntroRequested = () => OpenIntro(GlassPace.Later),
 
-        // The order matters, and each step is the one a Missions card's click already takes. The
-        // frame is parked first so a graph mounted by the focus change finds it. The selection is
-        // made after the focus change, when a mounted graph has built its cards from the snapshot
-        // Zone.Show hands it, so the halo pulses: a selection made before then would be drawn
-        // settled, as a restored one is. Selecting the pad that is already selected is cleared
-        // first, because a card pulses only on a change and the player was just pointed here.
         GoToLaunchPadRequested = () =>
         {
             if (_lastSnapshot is not { } snapshot
@@ -404,21 +398,15 @@ public sealed partial class ShellRoot : Control
                 return;
             }
 
-            var selection = new GraphSelection(GraphNodeKind.Executor, pad.Value);
-            _context.Parked.Park(new PendingGraphFrame(selection));
+            PointAt(new GraphSelection(GraphNodeKind.Executor, pad.Value));
+        },
 
-            if (_layout.ActiveFocus != OverviewId)
+        GoToCentralComputingRequested = () =>
+        {
+            if (_lastSnapshot?.Computer is not null)
             {
-                _actions.FocusRequested(OverviewId);
+                PointAt(new GraphSelection(GraphNodeKind.Computing, ComputingServices.NodeId));
             }
-
-            if (_context.CurrentSelection == selection)
-            {
-                _actions.SelectionChanged(null);
-            }
-
-            _actions.SelectionChanged(selection);
-            _actions.InspectRequested();
         },
 
         LaunchRequested = OpenLaunch,
@@ -465,6 +453,32 @@ public sealed partial class ShellRoot : Control
         // rule that only sometimes showed it would be worse than one that always does.
         InspectRequested = () => _layout.OpenInspector(),
     };
+
+    /// <summary>
+    /// Shows the player one card of the base graph: the graph focused, the card framed and selected with its halo, and the
+    /// inspector open on it. Every command that points at a card goes through here, because the order matters and is easy to lose.
+    /// The frame is parked first so a graph mounted by the focus change finds it. The selection is made after the focus change,
+    /// when a mounted graph has built its cards from the snapshot Zone.Show hands it, so the halo pulses: a selection made before
+    /// then would be drawn settled, as a restored one is. Selecting what is already selected is cleared first, because a card
+    /// pulses only on a change and the player was just pointed here.
+    /// </summary>
+    private void PointAt(GraphSelection selection)
+    {
+        _context.Parked.Park(new PendingGraphFrame(selection));
+
+        if (_layout.ActiveFocus != OverviewId)
+        {
+            _actions.FocusRequested(OverviewId);
+        }
+
+        if (_context.CurrentSelection == selection)
+        {
+            _actions.SelectionChanged(null);
+        }
+
+        _actions.SelectionChanged(selection);
+        _actions.InspectRequested();
+    }
 
     private void BuildTree(LayoutState opening, bool ownLayout)
     {

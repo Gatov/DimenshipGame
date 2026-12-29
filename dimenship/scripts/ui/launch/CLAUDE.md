@@ -25,13 +25,15 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the site are drawn through the projection shader, which writes its own colour and ignores a modulate.
   **A mission type the story still holds back is drawn, dashed, and cannot be pressed** (step C): in
   Campaign before the lawyer's plate is acknowledged, Investigation is a `DashedPanel` (the glass with a dashed
-  `ProjectionLine` outline, a lock, the type's name, `AWAITING A REQUEST` and the composer's reason in a
+  `ProjectionLine` outline, a lock, the type's name, and the tag and the reason of the composer's `LaunchLock`, `AWAITING A REQUEST` and a
   wrapped sentence, `Opens when the lawyer asks for evidence.`), `Render` choosing it over the type's button
   by `LaunchComposer.KindLock`, and it takes no press. A locked site inside an open type is a disabled
-  dashed button whose detail lines say the same two things and whose tooltip carries the reason; that case
-  is unreachable on shipped content. The screen is built afresh on each opening, so one opened before the
+  dashed button whose detail lines say the same two things and whose tooltip carries the reason. **A site that has to be found is locked in the same
+  way with `NO COORDINATES`, in every scenario, and one already chosen can lock while the screen is up**: it stays chosen, CONFIRM LAUNCH is off, and its type's dashed card and its own entry wear the
+  brackets and the bright name of a chosen one. The site's entry has one clipped line for the reason, so the line beside CANCEL says the whole of it, in amber and wrapped
+  (`LaunchNote`, which chooses between the reason, the mission's note and what the launch would do), and a refusal still showing gives way to it. The screen is built afresh on each opening, so one opened before the
   flag shows Investigation locked and one opened after it shows it open, and in Sandbox no
-  lock is ever drawn, because `KindLock` is null there.
+  lock of the story's is ever drawn.
   **The line beside CANCEL says `MISSION IS UPLOADED`, lit, for an investigation with a bot aboard**, and what the bot passes for where the site names a disguise (`· CAMOUFLAGE: CEILING LIGHT`)
   (`LaunchComposer.MissionNote`), and what CONFIRM LAUNCH will do otherwise; CONFIRM LAUNCH does not read it.
   The craft's bays are authored on its drawing: `assets/missions/glyphs/craft.json` is a

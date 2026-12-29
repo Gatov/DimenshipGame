@@ -73,8 +73,8 @@ public sealed class WorldState
     /// Ordinal-sorted, so a save writes it in one order and the snapshot lists it in that order
     /// without a sort of its own; a hash set would write two saves of one world differently. It is
     /// kept apart from <see cref="ProgressLedger.Flags"/>, the older one-shot marks nothing sets yet,
-    /// because a flag here opens a site and is checked against the catalog's unlocks on every load,
-    /// and a mark that happened to share a flag's name would otherwise open the site.
+    /// because a flag here opens what waits for it and is checked against the catalog's unlocks on every load,
+    /// and a mark that happened to share a flag's name would otherwise open it.
     /// </para>
     /// </summary>
     public required SortedSet<string> StoryFlags { get; init; }

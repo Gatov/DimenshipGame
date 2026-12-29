@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="300" viewBox="0 0 1600 300" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <!-- The lost ship: a small ship that never had a crew, adrift in the void and dark
+  <!-- The ship wreck: a small ship that never had a crew, adrift in the void and dark
        (2026-12-27-bots-fight-a-drone-swarm-design.md, Decision 1). Line art only: colour and glow are the
        shader's. The craft holds station in the dashed ring at the left, as it does at the Shallow Rift, and
        its bots leave from the starboard cradle (dock). The ship lies where the site's rules put it (ship);
        the ring its drones guard, the drones, the bots, the shots and the scrap are the trip's own and the
        stage draws them. Nothing on the ship is lit and no hatch is drawn: nobody was ever aboard. No dust or
-       stars are drawn here either: they are the trip's backdrop's. Place centres must match lost_ship.json. -->
+       stars are drawn here either: they are the trip's backdrop's. Place centres must match ship_wreck.json. -->
   <!-- The station (landing), as the Rift's. -->
   <circle cx="150" cy="150" r="78" stroke-width="1" stroke-dasharray="6 8"/>
   <path d="M150 66 L150 60 M150 234 L150 240 M66 150 L60 150" stroke-width="1"/>

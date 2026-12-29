@@ -138,7 +138,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   because a card pulses only on a change, and opens the inspector. The graph centres the card one frame
   later with `GraphCamera.Centre`, once the inspector's narrowing has taken effect, so the card is centred
   in the view the player then sees. It never opens the holoscreen: it points at the pad, and LAUNCH is
-  the player's to press.
+  the player's to press. `GoToCentralComputingRequested` does the same for the computer's card, and starts no service; both go through
+  `ShellRoot.PointAt`, the one place that keeps that order.
 - **A production facility is blocked only by output it cannot put down** (U3), the same rule as a
   transport line. The card, the inspector and the status bar's alert count read
   `Presentation/ExecutorCondition`, never `ExecutorStatus.AllQueuedTasksBlocked` directly: that
@@ -180,7 +181,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   button is wired in the change that gives it a press**: while `ComputingService.CanPress` is false, or the box has no
   handler, it is disabled with `Tip` as its tooltip (`Not installed yet.`, or a hold's reason such as
   `Fly a trip to a rock field first.`) and out of the Tab order. SIMULATE is `ShellActions.SimulationRequested` of the report's `Field`, the latest, and
-  while one is open the same button is CLOSE SIMULATION, `ShellActions.SimulationClosed`; RESEARCH has no handler.
+  while one is open the same button is CLOSE SIMULATION, `ShellActions.SimulationClosed`. RESEARCH's SCAN FOR SITES executes `StartScan` and then
+  gives up the focus, as SIMULATE's closing press does. **What a service has under way and what it last found (`Progress`, `Find`, `FindState`) stand under
+  its button, each hidden while empty**: above it they would push the button from under the pointer, and shown empty they would change the panel of the
+  publisher's demo, where the service is not installed. A chip, and the card's line, are lit by `ComputingService.IsLit` and never by `CanPress`: a scan
+  at work cannot be pressed and is not faint.
 - **A simulation is opened by `ShellActions.SimulationRequested`**
   (`docs/superpowers/specs/2026-12-27-trip-simulation-and-analysis-design.md`, Decisions 7, 11 and 12): null opens the
   setup as the player left it (a simulation's CHANGE CREW), a trip's id opens it on that trip's field, filled as flown

@@ -96,6 +96,13 @@ public sealed class ShellActions
     public required Action GoToLaunchPadRequested { get; init; }
 
     /// <summary>
+    /// Take the player to Central Computing, as <see cref="GoToLaunchPadRequested"/> does to the pad: the base graph focused, the
+    /// computer selected with its halo and framed, and the inspector open on its services. It starts none of them. Nothing on a
+    /// vessel with no computer, which has no card to point at.
+    /// </summary>
+    public required Action GoToCentralComputingRequested { get; init; }
+
+    /// <summary>
     /// Open the launch holoscreen on the given Launch Pad (launch holoscreen spec, Decisions 3 and
     /// 12): the pad's LAUNCH in the inspector, or a double-click on a built pad's card on the base
     /// graph. It does nothing while another modal

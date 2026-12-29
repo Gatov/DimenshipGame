@@ -128,7 +128,7 @@ public sealed record CancelExpedition(MissionId Mission) : Command;
 /// <c>unlock</c> names the flag opens in a campaign with story locks. The kernel never decides when
 /// a beat happens; this is how it is told that one did.
 /// <para>
-/// Refused, changing nothing, for a flag no site's <c>unlock</c> names (an id outside the catalog's
+/// Refused, changing nothing, for a flag no site's <c>unlock</c> and no computer's scan names (an id outside the catalog's
 /// pattern is one) and for a flag already recorded, because a second record would be a second
 /// event for one beat. It is checked against the catalog and not the campaign's locks, so a
 /// campaign without them may still record a flag; nothing in the shell sends one there.
@@ -260,6 +260,15 @@ public sealed record OpenSimulation : Command;
 
 /// <summary>Closes the open simulation, whose micro-cores are free at once. Refused, changing nothing, while none is open.</summary>
 public sealed record CloseSimulation : Command;
+
+/// <summary>
+/// Starts the computer's scan for a site
+/// (<c>docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md</c>, Decision 2). It works with the micro-cores nobody else
+/// needs and stands still while there are too few, so it may be started then too, and there is no command to stop it. One may be started while a location
+/// is held, which stays until the new find takes its place. Refused, changing nothing, on a vessel with no computer, where no site has
+/// to be found, before the story opens it, and while one is under way.
+/// </summary>
+public sealed record StartScan : Command;
 
 /// <summary>What became of a command.</summary>
 public abstract record CommandResult(Command Command)

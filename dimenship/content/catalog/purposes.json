@@ -73,7 +73,7 @@
           ]
         }
       ],
-      "unlock": "lost_ship",
+      "unlock": "ship_wreck",
       "notes": "Every tool for it is a weapon, which the loader holds it to: a bot without one is never sent to a swarm. Its sets carry armour, because the shipped program keeps a bot without any at the craft."
     }
   ]

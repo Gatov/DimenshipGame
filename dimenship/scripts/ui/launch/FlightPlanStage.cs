@@ -470,18 +470,13 @@ public sealed partial class FlightPlanStage : Control
         _hex.Size = new Vector2(2 * hexRadius, hexHeight);
         _hex.QueueRedraw();
 
-        // The window of the scene in the hex's shape. A field's rocks are not in its artwork (they are the trip's, unseen
-        // until the craft arrives), so the middle of that drawing is nearly empty: the window is about the scene's dock,
-        // which its sidecar places, with the station it belongs to on one side and the near field on the other. With
-        // nobody on the scene that dock is its focus. A timed site's work is at the middle of its drawing, as the
+        // The window of the scene in the hex's shape, about its ship where it has one. A field's rocks are not in its artwork
+        // (they are the trip's, unseen until the craft arrives), so the middle of that drawing is nearly empty: the window is
+        // about the scene's dock, which its sidecar places, with the station it belongs to on one side and the near field on the
+        // other. With nobody on the scene that dock is its focus. A timed site's work is at the middle of its drawing, as the
         // corridor's corner is.
-        var shape = ((int)_hex.Size.X, (int)_hex.Size.Y);
-        (int X, int Y, int Width, int Height)? crop = _scene.Canvas is { } canvas && shape.Item1 > 0 && shape.Item2 > 0
-            ? PointOfInterest.Frame(
-                canvas, (_site?.Field is null ? null : _scene.Focus) ?? (canvas.Width / 2, canvas.Height / 2), shape)
-            : null;
         _scene.Position = Vector2.Zero;
-        _scene.SetShape(_hex.Size, crop);
+        _scene.SetShape(_hex.Size, _scene.WindowAtRest(_hex.Size, _site?.Field is null ? null : _scene.Focus));
 
         var rounds = _lanes.Count;
         _lines.Ring(centre, radius, hexRadius, _lanes);

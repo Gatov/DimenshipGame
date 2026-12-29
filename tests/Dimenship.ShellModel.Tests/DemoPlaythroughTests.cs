@@ -1,8 +1,11 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.State.Save;
+using Dimenship.Core.Tests.Simulation;
 using Dimenship.Core.Trips;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Launch;
@@ -30,7 +33,7 @@ public class DemoPlaythroughTests
 
         Assert.That(PublisherDemo.DemoIsOver(director), Is.True, $"stuck on {director.Current.Id}");
         Assert.That(entered, Is.EqualTo(PublisherDemo.Beats.Take(PublisherDemo.DemoBeatCount).Select((b, i) => (i, b.Id))),
-            "the campaign's lesson after the reply is no beat of the demo's, and has no checkpoint");
+            "the campaign's lessons after the reply are no beats of the demo's, and have no checkpoints");
         Assert.That(transitions, Has.Count.EqualTo(PublisherDemo.DemoBeatCount));
         Assert.That(transitions[0], Is.EqualTo("tick 0: intro -> build_pad"));
         Assert.That(transitions[^1], Does.EndWith("reply -> share_field"));
@@ -348,6 +351,87 @@ public class DemoPlaythroughTests
 
         Assert.That(engine.Snapshot.Bots.Select(b => b.Purpose), Is.EqualTo(new[] { Runs.Mining, Runs.Evidence, Runs.Mining }));
     }
+
+    /// <summary>
+    /// The campaign's lessons after Mara's reply, to the crew that comes home from the ship wreck (computer scans spec, Decision 11): a lesson the
+    /// screens or the kernel would not let a player finish stops here. Begun on the checkpoint the reply is recorded at, since the
+    /// demo before it is played by every other test of this file.
+    /// </summary>
+    [Test]
+    public void FromMarasReply_TheCampaignPlaysToTheShipWreck_AndEnds()
+    {
+        var (engine, director) = OnMarasReply();
+
+        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, director, campaign: true);
+
+        var fights = FightsOf(engine.Snapshot);
+        Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"stuck on {director.Current.Id}");
+        Assert.That(transitions[^1], Does.EndWith("ship_wreck -> finished"));
+        Assert.That(engine.Snapshot.StoryFlags, Is.EqualTo(new[] { LawyerRequest.Flag, "recon", "ship_wreck" }));
+        Assert.That(fights[^1].Phase, Is.EqualTo(MissionPhase.Delivered));
+        Assert.That(fights.Select(m => m.Bots.Count), Is.All.EqualTo(2), "the lesson's crew is both bots");
+    }
+
+    /// <summary>
+    /// The fight's lesson cannot fail for good (computer scans spec, Decision 11). Both fighters are lost, their location is used and the hold has
+    /// nothing to build two more from: the miners and the scan bring both back. The run begins after the loss, so nothing but the
+    /// vessel can tell it what is missing.
+    /// </summary>
+    [Test]
+    public void ACrewLostAtTheShipWreck_IsBuiltAgain_AndSentToTheNextOne()
+    {
+        var (engine, director) = ACrewLost();
+        engine.State.Vessel.Storages.Single(s => s.Id == engine.State.Vessel.Hold).Stock.RemoveAll(i => i.Item.Value is "matter_mix" or "basic_metals");
+        var tripsBefore = CrewsOf(engine.Snapshot).Count;
+
+        DemoPlaythrough.Run(engine, Vessel.Catalog, director, campaign: true);
+
+        Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"stuck on {director.Current.Id}");
+        Assert.That(FightsOf(engine.Snapshot).Select(m => m.Phase), Is.EqualTo(new[] { MissionPhase.Lost, MissionPhase.Delivered }));
+        Assert.That(CrewsOf(engine.Snapshot), Has.Count.GreaterThan(tripsBefore), "the metal for two more came from the Rift");
+    }
+
+    /// <summary>
+    /// The campaign on the fight's lesson with its first crew lost: two bots without armour, on a program that never turns back. They lose about
+    /// two fights in five, so the launch is tried on one field after another until one is lost.
+    /// </summary>
+    private static (SimulationEngine Engine, DemoDirector Director) ACrewLost()
+    {
+        for (var field = 0; field < 20; field++)
+        {
+            var (engine, director) = OnMarasReply();
+            director.Restore(director.Remember() with { Index = PublisherDemo.Beats.ToList().FindIndex(b => b.Id == "ship_wreck") });
+            foreach (var flag in new[] { "recon", "ship_wreck" })
+                Assert.That(engine.Execute(new RecordStoryFlag(flag)), Is.InstanceOf<CommandAccepted>());
+            var reckless = (CommandAccepted)engine.Execute(new AddProgram(ProgramFor.OfPurpose(Fights.Fighting), "Reckless", Fights.ToTheEnd.Rules));
+            var hangar = engine.State.Vessel.Storages.Single(s => s.Id == Vessel.Hangar).Stock;
+            var haulers = hangar.FindIndex(i => i.Item == Runs.Miner);
+            hangar[haulers] = hangar[haulers] with { Amount = hangar[haulers].Amount + 2_000 };
+            for (var bot = 0; bot < 2; bot++)
+                engine.State.Enrol(Vessel.Catalog, new BotDesign(Fights.Build.With("defense", null), reckless.Program), Vessel.Hangar);
+
+            engine.State.Vessel.Computer!.Found = new FoundSite(Fights.ShipWreck, engine.Snapshot.Tick);
+            for (var drawn = 0; drawn < field; drawn++)
+                engine.State.Random.Next(RngDomain.Mission);
+            Launches.Send(engine, new ExecutorId("dock_a"), Fights.ShipWreck, 2);
+            Missions.AdvanceUntilAllHome(engine);
+            if (engine.Snapshot.Missions[^1].Phase == MissionPhase.Lost)
+                return (engine, director);
+        }
+
+        throw new InvalidOperationException("Fixture: two bots without armour came home from twenty fields.");
+    }
+
+    /// <summary>The world and the director as a presenter resets to Mara's reply, the last beat the demo records.</summary>
+    private static (SimulationEngine Engine, DemoDirector Director) OnMarasReply()
+    {
+        var recorded = DemoCheckpointsTests.Recorded().Single(c => c.Stem == "12-reply");
+        var director = PublisherDemo.CreateDirector();
+        director.Restore(DemoCheckpointFile.Read(recorded.Demo).Checkpoint!.Director);
+        return (new SimulationEngine(Vessel.Catalog, WorldSave.Read(recorded.World, Vessel.Catalog, new[] { Vessel.Campaign }).State!), director);
+    }
+
+    private static IReadOnlyList<MissionState> FightsOf(WorldSnapshot played) => played.Missions.Where(m => m.Site == Fights.ShipWreck).ToList();
 
     /// <summary>What the lesson is for: the later Rift trips' cargo goes home with nobody pressing UNLOAD.</summary>
     [Test]

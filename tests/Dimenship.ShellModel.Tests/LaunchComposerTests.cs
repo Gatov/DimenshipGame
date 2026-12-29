@@ -596,6 +596,45 @@ public class LaunchComposerTests
         Assert.That(composer.Command!.Bots, Is.EqualTo(new[] { First }));
     }
 
+    /// <summary>
+    /// How many the latest trip took is for a screen that opens. On one already open a crew that shrank because the other pad sent one bot would
+    /// leave a craft half full under a player who touched nothing.
+    /// </summary>
+    [Test]
+    public void ACrewAlreadyAboard_StandsWhenTheOtherPadSendsASmallerOne()
+    {
+        var vessel = VesselWith(Hauler, Hauler, Hauler);
+        vessel.Commission(DockB);
+        vessel.Engine.Advance(1);
+        Assert.That(vessel.Engine.Execute(RiftLaunch(First, Second)), Is.InstanceOf<CommandAccepted>());
+        RunHome(vessel);
+        var composer = Composer(DockA, vessel);
+        Assert.That(composer.Command, Is.EqualTo(RiftLaunch(First, Second)), "fixture: two aboard, and the player filled neither bay");
+
+        Assert.That(vessel.Engine.Execute(new LaunchExpedition(DockB, Rift, new[] { Third })), Is.InstanceOf<CommandAccepted>());
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(composer.Command, Is.EqualTo(RiftLaunch(First, Second)));
+        Assert.That(Composer(DockA, vessel).Crew, Is.EqualTo(1), "a screen opened now goes by the latest crew");
+    }
+
+    /// <summary>What a bay keeps is its bot, not its place in the crew: with that bot gone it is filled as the latest crew says, which is one.</summary>
+    [Test]
+    public void ABayWhoseBotTheOtherPadSends_GoesByTheLatestCrewAgain()
+    {
+        var vessel = VesselWith(Hauler, Hauler, Hauler);
+        vessel.Commission(DockB);
+        vessel.Engine.Advance(1);
+        Assert.That(vessel.Engine.Execute(RiftLaunch(First, Second)), Is.InstanceOf<CommandAccepted>());
+        RunHome(vessel);
+        var composer = Composer(DockA, vessel);
+
+        Assert.That(vessel.Engine.Execute(new LaunchExpedition(DockB, Rift, new[] { Second })), Is.InstanceOf<CommandAccepted>());
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(composer.Bays.Select(b => b.Bot), Is.EqualTo(new BotId?[] { First, null }));
+    }
+
     /// <summary>A bot bay 2 remembers is not spent on bay 1, whose own is away.</summary>
     [Test]
     public void ABayWithNobodyRememberedHome_LeavesAnotherBaysBotToIt()
@@ -813,9 +852,9 @@ public class LaunchComposerTests
 
         Assert.That(composer.Kinds, Is.EqualTo(new[] { MissionKind.Mining, MissionKind.Investigation }), "a locked kind is still shown");
         Assert.That(composer.KindLock(MissionKind.Mining), Is.Null);
-        Assert.That(composer.KindLock(MissionKind.Investigation), Is.EqualTo("Opens when the lawyer asks for evidence."));
+        Assert.That(composer.KindLock(MissionKind.Investigation)?.Reason, Is.EqualTo("Opens when the lawyer asks for evidence."));
         Assert.That(composer.SiteLock(Rift), Is.Null);
-        Assert.That(composer.SiteLock(DayBehind), Is.EqualTo("Opens when the lawyer asks for evidence."));
+        Assert.That(composer.SiteLock(DayBehind)?.Reason, Is.EqualTo("Opens when the lawyer asks for evidence."));
 
         Assert.That(composer.ChooseKind(MissionKind.Investigation), Is.False);
         Assert.That(composer.Kind, Is.EqualTo(MissionKind.Mining));
@@ -823,27 +862,248 @@ public class LaunchComposerTests
         Assert.That(composer.Command, Is.EqualTo(RiftLaunch(First)));
     }
 
-    /// <summary>The lost ship's bots cannot be built or named in a campaign that has not reached it, so its type of mission is not listed at all.</summary>
+    /// <summary>The ship wreck's bots cannot be built or named in a campaign that has not reached it, so its type of mission is not listed at all.</summary>
     [Test]
     public void WithStoryLocks_AFightIsNotListed_UntilTheStoryReachesIt()
     {
         var vessel = CampaignVessel();
         Assert.That(new LaunchComposer(Vessel.Catalog, vessel.Engine.Snapshot, DockA).Kinds, Has.None.EqualTo(MissionKind.Combat));
 
-        Assert.That(vessel.Engine.Execute(new RecordStoryFlag("lost_ship")), Is.InstanceOf<CommandAccepted>());
+        Assert.That(vessel.Engine.Execute(new RecordStoryFlag("ship_wreck")), Is.InstanceOf<CommandAccepted>());
         var told = new LaunchComposer(Vessel.Catalog, vessel.Engine.Snapshot, DockA);
 
         Assert.That(told.Kinds, Has.One.EqualTo(MissionKind.Combat));
-        Assert.That(told.KindLock(MissionKind.Combat), Is.Null);
+        Assert.That(told.KindLock(MissionKind.Combat)?.Tag, Is.EqualTo("NO COORDINATES"), "the story holds it back no more, and it has still to be found");
     }
 
     private static readonly PurposeId Fighting = new("combat");
 
-    private static LaunchComposer AtTheLostShip(params BotBuild[] bots)
+    private static readonly StratumId ShipWreck = new("ship_wreck");
+
+    /// <summary>A scan played from its press to its find, which is how a player comes by a location.</summary>
+    private static void Scan(Vessel vessel)
     {
-        var composer = Composer(DockA, VesselOf(bots));
-        composer.ChooseKind(MissionKind.Combat);
+        Assert.That(vessel.Engine.Execute(new StartScan()), Is.InstanceOf<CommandAccepted>());
+        vessel.Engine.Advance(600);
+        Assert.That(vessel.Engine.Snapshot.Location?.Standing, Is.EqualTo(LocationStanding.Good), "fixture: the scan stood still");
+    }
+
+    private static LaunchComposer AtTheShipWreck(params BotBuild[] bots)
+    {
+        var vessel = VesselOf(bots);
+        Scan(vessel);
+        var composer = Composer(DockA, vessel);
+        Assert.That(composer.ChooseKind(MissionKind.Combat), Is.True, "fixture");
         return composer;
+    }
+
+    private static readonly LaunchLock NotFound = new("NO COORDINATES", "The Ship Wreck has not been found. Scan for it on Central Computing.");
+    private static readonly LaunchLock Obsolete = new("NO COORDINATES", "The coordinates of the Ship Wreck are obsolete. Scan again.");
+    private static readonly LaunchLock Taken = new("NO COORDINATES", "A craft is already on its way to the Ship Wreck.");
+
+    /// <summary>Both pads built, three fighters in the hangar and the Ship Wreck found, with the screen open on Pad 1 and two of them aboard.</summary>
+    private static (Vessel Vessel, LaunchComposer Composer) TwoFightersAboard()
+    {
+        var vessel = new Vessel(Vessel.ReadyHull);
+        vessel.Commission(DockA);
+        vessel.Commission(DockB);
+        for (var i = 0; i < 3; i++)
+            vessel.PutInHangar(Runs.Set(Fighting, Hauler));
+        vessel.Engine.Advance(1);
+        Scan(vessel);
+        var composer = Composer(DockA, vessel);
+        Assert.That(composer.ChooseKind(MissionKind.Combat), Is.True, "fixture");
+        Assert.That(composer.Fill(2, Second), Is.True, "fixture");
+        Assert.That(composer.Command, Is.EqualTo(new LaunchExpedition(DockA, ShipWreck, new[] { First, Second }, new[] { 1, 2 })), "fixture");
+        return (vessel, composer);
+    }
+
+    /// <summary>The screen as it stands over a site that closed under it: what the player set is there, and nothing can be sent.</summary>
+    private static void AssertHeld(LaunchComposer composer, IReadOnlyList<LaunchBay> bays, LaunchLock why)
+    {
+        Assert.That((composer.Kind, composer.Site.Id), Is.EqualTo((MissionKind.Combat, ShipWreck)));
+        Assert.That(composer.Bays, Is.EqualTo(bays));
+        Assert.That((composer.Command, composer.Ready), Is.EqualTo(((LaunchExpedition?)null, false)));
+        Assert.That((composer.KindLock(MissionKind.Combat), composer.SiteLock(ShipWreck)), Is.EqualTo((why, why)));
+        Assert.That(composer.ExpiresIn(ShipWreck), Is.Null);
+    }
+
+    [Test]
+    public void ASiteNobodyFound_IsListed_AndCannotBeChosen_AndSaysWhy()
+    {
+        var composer = Composer(DockA, VesselOf(Runs.Set(Fighting, Hauler)));
+
+        Assert.That(composer.Kinds, Has.One.EqualTo(MissionKind.Combat));
+        Assert.That(composer.KindLock(MissionKind.Combat), Is.EqualTo(NotFound));
+        Assert.That(composer.SiteLock(ShipWreck), Is.EqualTo(NotFound));
+        Assert.That(composer.ExpiresIn(ShipWreck), Is.Null);
+
+        Assert.That(composer.ChooseKind(MissionKind.Combat), Is.False);
+        Assert.That((composer.Kind, composer.Site.Id), Is.EqualTo((MissionKind.Mining, Rift)));
+    }
+
+    [Test]
+    public void ASiteTheStoryHoldsBack_KeepsItsTagAndReason()
+    {
+        var composer = Composer(DockA, CampaignVessel());
+        var awaited = new LaunchLock("AWAITING A REQUEST", "Opens when the lawyer asks for evidence.");
+
+        Assert.That(composer.KindLock(MissionKind.Investigation), Is.EqualTo(awaited));
+        Assert.That(composer.SiteLock(DayBehind), Is.EqualTo(awaited));
+    }
+
+    /// <summary>
+    /// As the kernel tells them (computer scans spec, Decision 8): a player sent to scan for a site the story keeps closed would find it and
+    /// still be refused. With nothing open anywhere the press goes through, so that the kernel is there to say so.
+    /// </summary>
+    [Test]
+    public void ASiteTheStoryHoldsBack_ThatNobodyFound_SaysTheStorysReason_AndLeavesTheRefusalToTheKernel()
+    {
+        var shipped = Vessel.Catalog;
+        var catalog = shipped with { Strata = new[] { shipped.Stratum(ShipWreck)! with { Unlock = "later" } } };
+        var snapshot = VesselOf(Runs.Set(Fighting, Hauler)).Engine.Snapshot with { StoryLocks = true, StoryFlags = new[] { "ship_wreck" } };
+
+        var composer = new LaunchComposer(catalog, snapshot, DockA);
+
+        Assert.That(composer.SiteLock(ShipWreck), Is.EqualTo(new LaunchLock("AWAITING A REQUEST", "Opens later in the story.")));
+        Assert.That(composer.Command, Is.EqualTo(new LaunchExpedition(DockA, ShipWreck, new[] { First })));
+    }
+
+    [Test]
+    public void WithTheFirstKindsSiteNotFound_TheScreenOpensOnTheFirstOpenOne()
+    {
+        var shipped = Vessel.Catalog;
+        var catalog = shipped with
+        {
+            Strata = shipped.Strata.Select(s => s.Id == Rift ? s with { Scan = new SiteScan(100) } : s).ToList(),
+        };
+
+        var composer = new LaunchComposer(catalog, VesselWith(Surveyor).Engine.Snapshot, DockA);
+
+        Assert.That(composer.KindLock(MissionKind.Mining)?.Tag, Is.EqualTo("NO COORDINATES"), "fixture");
+        Assert.That((composer.Kind, composer.Site.Id), Is.EqualTo((MissionKind.Investigation, DayBehind)));
+        Assert.That(composer.Bays[0].Bot, Is.EqualTo(First));
+    }
+
+    [Test]
+    public void AFoundSite_CanBeChosen_AndSaysHowLongItIsGood()
+    {
+        var vessel = VesselOf(Runs.Set(Fighting, Hauler));
+        Scan(vessel);
+        var composer = Composer(DockA, vessel);
+        var good = Vessel.Catalog.Stratum(ShipWreck)!.Scan!.GoodForTicks;
+
+        Assert.That((composer.KindLock(MissionKind.Combat), composer.SiteLock(ShipWreck)), Is.EqualTo(((LaunchLock?)null, (LaunchLock?)null)));
+        Assert.That(composer.ChooseKind(MissionKind.Combat), Is.True);
+        Assert.That(composer.ChooseSite(ShipWreck), Is.True);
+        Assert.That(composer.ExpiresIn(ShipWreck), Is.EqualTo(good));
+        Assert.That(composer.ExpiresIn(Rift), Is.Null, "a site that is always there");
+        Assert.That(composer.Ready, Is.True);
+
+        vessel.Engine.Advance(50);
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        var snapshot = vessel.Engine.Snapshot;
+        Assert.That(composer.ExpiresIn(ShipWreck), Is.EqualTo(good - 50).And.EqualTo(snapshot.Location!.ExpiresAtTick - snapshot.Tick));
+    }
+
+    /// <summary>A screen that let go of the site would throw away the crew the player was setting up, and put another trip under the same button.</summary>
+    [Test]
+    public void WhenTheCoordinatesExpire_WithTheScreenOpen_TheCrewStays_AndNothingCanBeSent()
+    {
+        var (vessel, composer) = TwoFightersAboard();
+        var bays = composer.Bays;
+
+        vessel.Engine.Advance(composer.ExpiresIn(ShipWreck)!.Value - 1);
+        composer.Refresh(vessel.Engine.Snapshot);
+        Assert.That((composer.Ready, composer.ExpiresIn(ShipWreck)), Is.EqualTo((true, 1)), "its last tick");
+
+        vessel.Engine.Advance(1);
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        AssertHeld(composer, bays, Obsolete);
+        Assert.That(composer.ChooseSite(ShipWreck), Is.False);
+        AssertHeld(composer, bays, Obsolete);
+    }
+
+    [Test]
+    public void WhenTheOtherPadTakesIt_TheSameHolds()
+    {
+        var (vessel, composer) = TwoFightersAboard();
+        var bays = composer.Bays;
+
+        Assert.That(vessel.Engine.Execute(new LaunchExpedition(DockB, ShipWreck, new[] { Third })), Is.InstanceOf<CommandAccepted>());
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        AssertHeld(composer, bays, Taken);
+    }
+
+    /// <summary>
+    /// The line beside CANCEL is the one with room for the whole reason. Left at what the launch would do, it would promise that the bots leave
+    /// beside a button that is off.
+    /// </summary>
+    [Test]
+    public void TheLineBesideCancel_SaysWhyTheChosenSiteIsClosed_WhileItIs()
+    {
+        var (vessel, composer) = TwoFightersAboard();
+        var promise = new LaunchNote("On confirm the bots leave the hangar and the craft lifts off from Pad 1.", LaunchNoteKind.Consequence);
+        Assert.That(LaunchNote.Of(composer), Is.EqualTo(promise));
+
+        vessel.Engine.Advance(composer.ExpiresIn(ShipWreck)!.Value);
+        composer.Refresh(vessel.Engine.Snapshot);
+        Assert.That(LaunchNote.Of(composer), Is.EqualTo(new LaunchNote(Obsolete.Reason, LaunchNoteKind.Held)));
+
+        Scan(vessel);
+        composer.Refresh(vessel.Engine.Snapshot);
+        Assert.That(LaunchNote.Of(composer), Is.EqualTo(promise));
+    }
+
+    /// <summary>A mission that is uploaded goes nowhere while its site is closed, so the reason is said and not the upload.</summary>
+    [Test]
+    public void TheLineBesideCancel_SaysTheMissionIsUploaded_AndTheLockBeforeThat()
+    {
+        var snapshot = VesselWith(Surveyor).Engine.Snapshot;
+        var composer = new LaunchComposer(Vessel.Catalog, snapshot, DockA);
+        composer.ChooseKind(MissionKind.Investigation);
+        Assert.That(LaunchNote.Of(composer), Is.EqualTo(new LaunchNote(composer.MissionNote!, LaunchNoteKind.Mission)));
+
+        composer.Refresh(snapshot with { StoryLocks = true });
+
+        Assert.That(composer.MissionNote, Is.Not.Null, "fixture: the bot is still aboard");
+        Assert.That(LaunchNote.Of(composer), Is.EqualTo(new LaunchNote("Opens when the lawyer asks for evidence.", LaunchNoteKind.Held)));
+    }
+
+    [Test]
+    public void WhenANewLocationIsFound_TheScreenCanSendAgain_WithNoPress()
+    {
+        var (vessel, composer) = TwoFightersAboard();
+        var command = composer.Command;
+        vessel.Engine.Advance(composer.ExpiresIn(ShipWreck)!.Value);
+        composer.Refresh(vessel.Engine.Snapshot);
+        Assert.That(composer.Ready, Is.False, "fixture");
+
+        Scan(vessel);
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(composer.SiteLock(ShipWreck), Is.Null);
+        Assert.That(composer.Command, Is.EqualTo(command));
+        Assert.That(vessel.Engine.Execute(composer.Command!), Is.InstanceOf<CommandAccepted>());
+    }
+
+    /// <summary>The player's own launch takes the location as any other does, and calling it back gives it back.</summary>
+    [Test]
+    public void ItsOwnLaunch_ClosesTheSite_AndCallingItBackOpensItAgain()
+    {
+        var (vessel, composer) = TwoFightersAboard();
+
+        Assert.That(vessel.Engine.Execute(composer.Command!), Is.InstanceOf<CommandAccepted>());
+        composer.Refresh(vessel.Engine.Snapshot);
+        Assert.That((composer.SiteLock(ShipWreck), composer.Command), Is.EqualTo((Taken, (LaunchExpedition?)null)));
+
+        Assert.That(vessel.Engine.Execute(new CancelExpedition(vessel.Engine.Snapshot.Missions.Single().Id)), Is.InstanceOf<CommandAccepted>());
+        composer.Refresh(vessel.Engine.Snapshot);
+        Assert.That((composer.SiteLock(ShipWreck), composer.Ready), Is.EqualTo(((LaunchLock?)null, true)));
+        Assert.That(vessel.Engine.Execute(composer.Command!), Is.InstanceOf<CommandAccepted>());
     }
 
     /// <summary>
@@ -854,8 +1114,8 @@ public class LaunchComposerTests
     public void AFight_IsMeasuredByItsLimit_TheSameForEveryCrew()
     {
         var hauler = Runs.Set(Fighting, Hauler);
-        var one = AtTheLostShip(hauler);
-        var two = AtTheLostShip(hauler.With("tool", new FittingId("rail_gun_mk1")), Runs.Set(Fighting, Surveyor));
+        var one = AtTheShipWreck(hauler);
+        var two = AtTheShipWreck(hauler.With("tool", new FittingId("rail_gun_mk1")), Runs.Set(Fighting, Surveyor));
         two.Fill(2, Second);
         var limit = one.Site.Field!.WorkLimit;
         var length = 50 + limit;
@@ -870,7 +1130,7 @@ public class LaunchComposerTests
     [Test]
     public void NoFighter_IsSaidToSaveNoTime()
     {
-        var alike = AtTheLostShip(Runs.Set(Fighting, Hauler), Runs.Set(Fighting, Hauler));
+        var alike = AtTheShipWreck(Runs.Set(Fighting, Hauler), Runs.Set(Fighting, Hauler));
         alike.Fill(2, Second);
 
         Assert.That(alike.Crew, Is.EqualTo(2), "fixture");
@@ -904,16 +1164,21 @@ public class LaunchComposerTests
     }
 
     [Test]
-    public void AFight_IsSaidToBeDangerous_AndNoNumberOfItsDronesOrScrapIsGiven()
+    public void AFight_IsNamedByItsRangeOfDrones_AndNoAmountOfScrap()
     {
-        var trip = AtTheLostShip(Runs.Set(Fighting, Hauler)).Estimate;
+        var composer = AtTheShipWreck(Runs.Set(Fighting, Hauler));
+        var trip = composer.Estimate;
+        var swarm = composer.Site.Field!.Swarm!;
 
         Assert.That(TripWords.Caption(trip), Is.EqualTo("RECALLED AFTER"));
         Assert.That(TripWords.Length(trip), Is.EqualTo("10:00"));
         Assert.That(TripWords.Work(trip), Is.EqualTo("RECALLED AT 10:00"));
         Assert.That(TripWords.Fast(trip, 5), Is.EqualTo("2:00 AT ×5"));
-        Assert.That(TripWords.FightLine("1 BOT", trip, "SCRAP"), Is.EqualTo("1 BOT · DANGEROUS · RECALLED AFTER 10:00 · HAUL WHAT SCRAP IT CAN"));
-        Assert.That(TripWords.FightDetail("SCRAP"), Is.EqualTo("DANGEROUS\nHAULS SCRAP"));
+        Assert.That(
+            TripWords.FightLine("1 BOT", trip, swarm, "SCRAP"),
+            Is.EqualTo("1 BOT · DANGEROUS · 2 TO 4 DRONES · RECALLED AFTER 10:00 · HAUL WHAT SCRAP IT CAN"));
+        Assert.That(TripWords.FightDetail(swarm, "SCRAP", 10_200), Is.EqualTo("2 TO 4 DRONES\nEXPIRES IN 2:50:00"));
+        Assert.That(TripWords.FightDetail(swarm, "SCRAP", null), Is.EqualTo("2 TO 4 DRONES\nHAULS SCRAP"));
     }
 
     [Test]
@@ -937,7 +1202,7 @@ public class LaunchComposerTests
     public void WhatKeepsAFighterAboard_IsWhatTheKernelAsks()
     {
         var whole = Runs.Set(Fighting, Hauler);
-        string? NoteOf(BotBuild build) => AtTheLostShip(build).Bays[0].Note;
+        string? NoteOf(BotBuild build) => AtTheShipWreck(build).Bays[0].Note;
 
         Assert.That(NoteOf(whole.WithBroken("tool")), Is.Null);
         Assert.That(NoteOf(whole.WithBroken("defense")), Is.Null);
@@ -948,7 +1213,7 @@ public class LaunchComposerTests
     [Test]
     public void OnlyABotWithAWeapon_IsTakenToAFight()
     {
-        var composer = AtTheLostShip(Runs.MinerBuild, Runs.Set(Fighting, Hauler));
+        var composer = AtTheShipWreck(Runs.MinerBuild, Runs.Set(Fighting, Hauler));
 
         Assert.That(composer.BotsFor(1).Select(b => b.Id), Is.EqualTo(new[] { Second }));
         Assert.That(composer.Command!.Bots, Is.EqualTo(new[] { Second }));
@@ -987,9 +1252,10 @@ public class LaunchComposerTests
     }
 
     [Test]
-    public void InSandbox_NothingIsLocked()
+    public void InSandbox_NothingIsLocked_OnceTheShipWreckIsFound()
     {
         var vessel = VesselWith(Hauler);
+        Scan(vessel);
         var composer = Composer(DockA, vessel);
 
         Assert.That(composer.Kinds.Select(composer.KindLock), Is.All.Null);

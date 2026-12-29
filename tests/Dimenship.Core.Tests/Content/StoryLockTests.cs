@@ -57,10 +57,10 @@ public class StoryLockTests
     public void AToolIsClosedWithItsPurpose_AndArmourByAFlagOfItsOwn()
     {
         Assert.That(Shipped.Catalog.Fitting(new FittingId("rail_gun_mk1"))!.Unlock, Is.Null);
-        Assert.That(Closed(new FittingId("rail_gun_mk1")), Is.EqualTo("lost_ship"));
-        Assert.That(Closed(new FittingId("armour_plate_mk1")), Is.EqualTo("lost_ship"));
-        Assert.That(Closed(new FittingId("rail_gun_mk1"), "lost_ship"), Is.Null);
-        Assert.That(Closed(new FittingId("armour_plate_mk1"), "lost_ship"), Is.Null);
+        Assert.That(Closed(new FittingId("rail_gun_mk1")), Is.EqualTo("ship_wreck"));
+        Assert.That(Closed(new FittingId("armour_plate_mk1")), Is.EqualTo("ship_wreck"));
+        Assert.That(Closed(new FittingId("rail_gun_mk1"), "ship_wreck"), Is.Null);
+        Assert.That(Closed(new FittingId("armour_plate_mk1"), "ship_wreck"), Is.Null);
         Assert.That(Closed(new FittingId("mining_laser_mk1")), Is.Null);
         Assert.That(Closed(new FittingId("high_res_evidence_camera")), Is.Null, "its site waits and it does not");
     }
@@ -68,7 +68,7 @@ public class StoryLockTests
     [Test]
     public void AProgramIsClosedWithItsPurpose_AndAFacilitysNever()
     {
-        Assert.That(StoryLock.ClosedBy(ProgramFor.OfPurpose(Work), Shipped.Catalog, true, Array.Empty<string>()), Is.EqualTo("lost_ship"));
+        Assert.That(StoryLock.ClosedBy(ProgramFor.OfPurpose(Work), Shipped.Catalog, true, Array.Empty<string>()), Is.EqualTo("ship_wreck"));
         Assert.That(StoryLock.ClosedBy(FacilityType.Factory, Shipped.Catalog, true, Array.Empty<string>()), Is.Null);
     }
 

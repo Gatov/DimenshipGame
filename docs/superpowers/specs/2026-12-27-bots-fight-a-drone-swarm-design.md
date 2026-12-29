@@ -377,6 +377,9 @@ A replay's lanes and marks show them, and the sentence for one of our bots names
 Every trip is blind as to its field. The launch screen says the site is dangerous and not how many drones wait, since
 the field is withheld until the craft arrives, as a rock field is.
 
+*Changed, 2026-12-29*, by `docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md`, Decision 10: the launch screen gives the range the site's
+drones are drawn from, `2 TO 4 DRONES`, and still not how many this trip meets. The site is now called the Ship Wreck, and a scan has to find it before each trip.
+
 #### 17. A fight cannot be simulated yet
 
 `SIMULATE` is not offered on a fight's replay. ***My call.*** The enemy's full data is a find (*Later*), and flying a

@@ -315,7 +315,15 @@ public sealed record StratumDto
     /// <summary>Optional, and only on a timed site: the pattern in <c>patterns.json</c> a bot has to wear here.</summary>
     public string? Disguise { get; init; }
 
+    /// <summary>Optional, and on one site at most: the site has to be found before a launch may go to it.</summary>
+    public SiteScanDto? Scan { get; init; }
+
     public string? Notes { get; init; }
+}
+
+public sealed record SiteScanDto
+{
+    public long? GoodForTicks { get; init; }
 }
 
 public sealed record StrataFile
@@ -761,7 +769,17 @@ public sealed record ComputerDto
 
     public long? Research { get; init; }
 
+    public ComputerScanDto? Scan { get; init; }
+
     public string? Notes { get; init; }
+}
+
+public sealed record ComputerScanDto
+{
+    public long? WorkTicks { get; init; }
+
+    /// <summary>Optional: the story flag the scan waits for, an id matching the catalog pattern.</summary>
+    public string? Unlock { get; init; }
 }
 
 /// <summary><c>catalog/patterns.json</c>: what camouflage can pass for (camouflage spec, Decision 3).</summary>

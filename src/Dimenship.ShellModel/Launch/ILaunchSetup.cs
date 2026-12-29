@@ -36,11 +36,20 @@ public interface ILaunchSetup
 
     StratumDefinition Site { get; }
 
-    /// <summary>Why <paramref name="kind"/> cannot be chosen, or null.</summary>
-    string? KindLock(MissionKind kind);
+    /// <summary>Why <paramref name="kind"/> cannot be chosen, or null. The kind already chosen may have one too (<see cref="SiteLock"/>).</summary>
+    LaunchLock? KindLock(MissionKind kind);
 
-    /// <summary>Why <paramref name="site"/> cannot be chosen, or null.</summary>
-    string? SiteLock(StratumId site);
+    /// <summary>
+    /// Why <paramref name="site"/> cannot be chosen, or null. <b>The site already chosen may have one</b>: a site can close while the screen is
+    /// open over it, and it then stays chosen with its crew, and the setup is not <see cref="Ready"/>.
+    /// </summary>
+    LaunchLock? SiteLock(StratumId site);
+
+    /// <summary>
+    /// The ticks the location of <paramref name="site"/> is good for yet, or null where there is none to run out: a site that is always there, one
+    /// with no good location, and every site of a setup that sends no craft.
+    /// </summary>
+    long? ExpiresIn(StratumId site);
 
     /// <summary>Chooses a kind; false, and no change, for one that cannot be chosen.</summary>
     bool ChooseKind(MissionKind kind);

@@ -77,7 +77,7 @@ public class StoryFlagTests
     [TestCase("x")]
     [TestCase("Lawyer_Request")]
     [TestCase("")]
-    public void AFlagNoSiteWaitsFor_IsRefused(string flag)
+    public void AFlagNothingWaitsFor_IsRefused(string flag)
     {
         var engine = Vessel();
         var before = engine.Snapshot;
@@ -85,7 +85,7 @@ public class StoryFlagTests
         var result = engine.Execute(new RecordStoryFlag(flag));
 
         Assert.That(result, Is.InstanceOf<CommandRefused>());
-        Assert.That(((CommandRefused)result).Reason, Is.EqualTo($"No site waits for '{flag}'."));
+        Assert.That(((CommandRefused)result).Reason, Is.EqualTo($"No site or scan waits for '{flag}'."));
         Assert.That(engine.State.StoryFlags, Is.Empty);
         Assert.That(engine.Snapshot, Is.SameAs(before));
     }

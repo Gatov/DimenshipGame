@@ -178,7 +178,7 @@ public sealed class ProgressLedger
 
     /// <summary>
     /// One-shot tutorial marks. Story flags are not kept here: they are
-    /// <see cref="WorldState.StoryFlags"/>, which opens the sites that wait for them and is
+    /// <see cref="WorldState.StoryFlags"/>, which opens what waits for them and is
     /// drift-checked against the catalog's unlocks on every load. A story mark written here would open
     /// nothing and be checked by nothing.
     /// </summary>

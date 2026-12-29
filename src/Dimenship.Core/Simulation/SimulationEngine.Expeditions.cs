@@ -153,6 +153,13 @@ public sealed partial class SimulationEngine
             throw new ArgumentException(StoryLock.Refusal(stratum.Label));
         }
 
+        // Before the pad too: without coordinates no pad can go, and a craft already on its way there is
+        // told in the same words to the pad it left and to the other.
+        if (SiteLocation.Refusal(stratum, SiteLocation.Of(State, Catalog)) is { } refusal)
+        {
+            throw new ArgumentException(refusal);
+        }
+
         // Under way covers a craft preparing or unloading on the pad as well as one away from it:
         // one craft per pad, and a second launch would have none to fly.
         if (State.Missions.Missions.Any(m => m.Dock == dock && m.IsUnderWay))

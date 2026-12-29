@@ -10,20 +10,23 @@ internal static class Computers
 {
     /// <summary>
     /// The shipped computer's 23 micro-cores with <paramref name="inUse"/> of them taken, an open simulation's 8 among those when
-    /// one is <paramref name="open"/>.
+    /// one is <paramref name="open"/> and a working <paramref name="scan"/>'s 6.
     /// </summary>
-    public static WorldSnapshot With(long inUse, bool open = false, WorldSnapshot? on = null)
+    public static WorldSnapshot With(long inUse, bool open = false, WorldSnapshot? on = null, ScanReading? scan = null)
     {
         var snapshot = on ?? new Vessel().Engine.Snapshot;
         var simulation = open ? 8_000 : 0;
+        var research = scan is { Runs: true } ? 6_000 : 0;
         return snapshot with
         {
             Computer = snapshot.Computer! with
             {
                 Capacity = 23_000,
-                Facilities = inUse - simulation - 850,
+                Facilities = inUse - simulation - research - 850,
                 Programs = 850,
                 Simulation = simulation,
+                Scan = scan,
+                Research = research,
                 SimulationOpen = open,
                 SimulationNeeds = 8_000,
                 ResearchNeeds = 6_000,

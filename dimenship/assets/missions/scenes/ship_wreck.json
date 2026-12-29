@@ -1,0 +1,13 @@
+{
+  "notes": "Placement for the ship wreck's artwork (ship_wreck.svg), a small dark ship adrift in the void, seen side-on in a wide, thin strip. Coordinates are SVG user units in the artwork's own 1600x300 viewBox. The trip's timeline (SiteTimelines) draws a fight at 1 unit to a metre, counted from dock, where the Rift is drawn at 3 to 2: a fight goes every way round the ship and has to fit the strip's height. ship is therefore dock and the site's distance (strata.json, 250 m) to starboard, which SceneArtTests checks, so a retuned distance moves the drawing with it; the ring the drones guard is the site's and is drawn by the stage. viewHeight is the whole height, since what matters in a fight may be anywhere round the ship. landing is the centre of the dashed ring where the craft holds station, dock is just outside its open starboard cradle, where the bot in bay 1 leaves and unloads, and dock_2 is where bay 2's does. Placement only: who goes where, and when, is the trip's own.",
+  "scene": "ship_wreck",
+  "artwork": "ship_wreck.svg",
+  "canvas": { "width": 1600, "height": 300 },
+  "viewHeight": 300,
+  "places": {
+    "landing": { "x": 150, "y": 150 },
+    "dock": { "x": 230, "y": 150 },
+    "dock_2": { "x": 230, "y": 174 },
+    "ship": { "x": 480, "y": 150 }
+  }
+}

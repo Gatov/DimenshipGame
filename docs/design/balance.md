@@ -160,7 +160,7 @@ Every figure is a placeholder (content 0.7.0, `docs/superpowers/specs/2026-12-28
 | Emergency Dust Collector | 0.5 standing, 0.5 more at work, which is always |
 | A step of a facility's program | 0.05 |
 | A simulation | 8 |
-| Research, when there is some | 6 |
+| A scan for a site, while it works | 6 |
 | **The first computer has** | **23** |
 
 - **The capacity is worked out and not chosen.** Everything the demo leaves built, at work at once, uses 12.55. The larger of a simulation and research fits beside that with a
@@ -168,6 +168,9 @@ Every figure is a placeholder (content 0.7.0, `docs/superpowers/specs/2026-12-28
 - **It draws 0.3 MW to be on and 0.02 MW for each micro-core in use**, so 0.76 MW when full.
 - **The vessel has 11 MW, where it had 10**, to pay for the computer. At 10 MW a finished vessel would run one factory or reactor beside it at full load, where it ran three. At 11 MW it
   runs three, and micro-cores are what stops the fourth.
+- **A scan is 600 ticks of work, ten minutes, and the Ship Wreck's location is good for 14,400, four hours aboard** (content 0.9.0,
+  `docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md`, Decision 5). Both are placeholders. What is settled is the reason for the second: a first
+  location stays good long enough to build two armed bots without haste. Each site sets its own.
 
 ## Upgrades (planned, not built)
 
@@ -229,7 +232,7 @@ A bot is a frame and what is fitted to it (`docs/superpowers/specs/2026-12-25-bo
 
 - **Thrust is force over mass**, the frame's and the fittings' and not the load's, so the same thruster flies the lighter Surveyor faster, and a
   heavy core slows any bot.
-- **The weapons, the armour, every fitting's strength and the lost ship's drones are placeholders** (content 0.6.0, `docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`).
+- **The weapons, the armour, every fitting's strength and the ship wreck's drones are placeholders** (content 0.6.0, `docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`).
   No fight has been balanced or timed, so there is no reason to write here yet; the owner tunes them, and the reasons come with the numbers.
 - **The three power cores differ in what they cost the bot.** The Mk1 is the light, plain one, and runs any miner that can be built with one tool and
   one thruster. The Mk2 supplies the most and takes Technical Materials, which only mining makes. The Endurance Cell stands between them

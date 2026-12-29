@@ -554,11 +554,15 @@ public sealed partial class EventLogPanel : PanelBase
             EventCode.SpaceReady => ("SPACE", ShellPalette.StateOk),
             EventCode.ExpeditionReturned => ("BACK ", ShellPalette.StateOk),
             EventCode.BotEnrolled => ("BOT  ", ShellPalette.StateOk),
+            EventCode.SiteFound => ("FOUND", ShellPalette.StateOk),
             EventCode.ExpeditionLaunched => ("LAUNC", ShellPalette.TextPrimary),
             EventCode.ExpeditionCancelled => ("CANCL", ShellPalette.TextPrimary),
             EventCode.StoryFlagRecorded => ("STORY", ShellPalette.TextPrimary),
             EventCode.SpacePreparationStarted => ("PREP ", ShellPalette.TextPrimary),
             EventCode.AlertCleared => ("CLEAR", ShellPalette.TextPrimary),
+
+            // Ordinary text and not amber: nothing in the vessel waits for a location that ran out.
+            EventCode.LocationObsolete => ("OBSOL", ShellPalette.TextPrimary),
             EventCode.PowerCapReached => ("POWER", ShellPalette.StateWarn),
             EventCode.AlertRaised => ("ALERT", ShellPalette.StateWarn),
             EventCode.ExpeditionLost => ("LOST ", ShellPalette.StateFault),

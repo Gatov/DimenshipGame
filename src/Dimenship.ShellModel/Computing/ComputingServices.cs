@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.ShellModel.Missions;
@@ -12,11 +13,11 @@ namespace Dimenship.ShellModel.Computing;
 /// <param name="Does">One sentence on what a press does, or on why there is nothing to press yet.</param>
 /// <param name="Command">The words on its button.</param>
 /// <param name="Installed">
-/// Whether the service exists in this build. False is a service the vessel is drawn with before it exists: its button is
+/// Whether the vessel has the service. False is one it is drawn with before the story opens it: its button is
 /// disabled and says so, since a live button that did nothing would teach the player that buttons here do nothing.
 /// </param>
 /// <param name="Hold">
-/// Why an installed service has nothing to do right now, or null. It is the vessel's standing and not the build's, so
+/// Why an installed service cannot be pressed right now, or null. It is the vessel's standing and not the build's, so
 /// it is not in the table: <see cref="ComputingReport.For"/> gives it from the snapshot, as it does the two below.
 /// </param>
 public sealed record ComputingService(string Label, StageIcon Icon, string Does, string Command, bool Installed, ServiceHold? Hold = null)
@@ -34,8 +35,35 @@ public sealed record ComputingService(string Label, StageIcon Icon, string Does,
     /// </summary>
     public string Needs { get; init; } = string.Empty;
 
-    /// <summary>Whether it is keeping the computer busy now. Its command then ends it.</summary>
+    /// <summary>
+    /// Whether it is a simulation that stands open, which its command then closes. Never a scan, which no press ends: one at work is
+    /// <see cref="Works"/>.
+    /// </summary>
     public bool Running { get; init; }
+
+    /// <summary>
+    /// Whether the service is drawn as something that is there: it can be pressed, or it is at work now. A view that went by
+    /// <see cref="CanPress"/> alone would draw a scan under way, which no press stops, as faint as a service the vessel does not have.
+    /// </summary>
+    public bool IsLit => CanPress || Works;
+
+    /// <summary>
+    /// Whether it is a scan using its micro-cores now. Never a simulation: an open one is <see cref="Running"/> and can always be pressed, so
+    /// nothing asks this of one.
+    /// </summary>
+    public bool Works { get; init; }
+
+    /// <summary>
+    /// How far what the service has under way is, or what it waits for, under its command on the panel: <c>5:42 LEFT</c>. Null with nothing
+    /// under way. A string, as the two below are: two reports hold equal services only while no service holds a list.
+    /// </summary>
+    public string? Progress { get; init; }
+
+    /// <summary>What the service last found, <c>SHIP WRECK · COMBAT · 2 TO 4 DRONES</c>, or null before it found anything.</summary>
+    public string? Find { get; init; }
+
+    /// <summary>What the <see cref="Find"/> is still worth, <c>EXPIRES IN 2:50:00</c>. Null exactly when that is.</summary>
+    public string? FindState { get; init; }
 
     /// <summary>Whether a press does anything, which is when the button is enabled: no control is pressed to no effect.</summary>
     public bool CanPress => Installed && Hold is null;
@@ -51,8 +79,9 @@ public sealed record ComputingService(string Label, StageIcon Icon, string Does,
 }
 
 /// <summary>
-/// Why an installed service cannot be used yet: <paramref name="State"/> for its chip and the card's line
-/// (<c>NO FIELD YET</c>), <paramref name="Tip"/> for the disabled button's tooltip, which says what would change it.
+/// Why an installed service cannot be pressed now: <paramref name="State"/> for its chip and the card's line
+/// (<c>NO FIELD YET</c>), <paramref name="Tip"/> for the disabled button's tooltip, which says why, and what would change it where the
+/// player can.
 /// </summary>
 public sealed record ServiceHold(string State, string Tip);
 
@@ -61,14 +90,19 @@ public sealed record ServiceHold(string State, string Tip);
 /// service the panel has no button for.
 /// <para>
 /// It is a table in the shell's model and not content, because a service is a screen and a command of this build: an
-/// author who added a row would add a button nothing answers. The change that builds a service marks it installed
-/// here and wires its button in the same commit; a test holds that Research is not installed without that edit.
+/// author who added a row would add a button nothing answers. A row is the service as a vessel with nothing to tell has it. Research is not
+/// installed there, since a story opens it: <see cref="ResearchOf"/> says when.
 /// </para>
 /// </summary>
 public static class ComputingServices
 {
     /// <summary>The id the card is selected by. The vessel has one computer, so it names no instance.</summary>
     public const string NodeId = "computing";
+
+    /// <summary>
+    /// Research's word in the table, by which the panel knows whose box it is. Its button says it only until the story opens the scan.
+    /// </summary>
+    public const string Research = "RESEARCH";
 
     public static readonly StageIcon Icon = new("facility", "computing");
 
@@ -85,7 +119,7 @@ public static class ComputingServices
             "Research",
             new StageIcon("control", "search"),
             "Nothing to research yet.",
-            "RESEARCH",
+            Research,
             Installed: false),
     };
 
@@ -104,8 +138,44 @@ public static class ComputingServices
             : service with { Hold = hasField ? SimulationGate.Hold(snapshot) : NoFieldYet };
     }
 
-    /// <summary>Research, which does not exist yet and says what it will need (micro-cores spec, Decision 7).</summary>
-    public static ComputingService ResearchOf(ComputerReading computer) => All[1] with { Needs = NeedsOf(computer.ResearchNeeds) };
+    /// <summary>
+    /// Research as the vessel stands: a scan for a site
+    /// (<c>docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md</c>, Decisions 2 and 9). It is not installed until the story opens the
+    /// scan, and on content with no site to find, where every press would be refused.
+    /// <para>
+    /// <b>Only a scan under way turns its button off.</b> Too few micro-cores free do not, unlike Simulation's: a scan may be started and waits by
+    /// itself, and a button held for them would make the player watch for what the computer watches for. A location held does not either:
+    /// starting a scan does not take the old location away, so both are shown.
+    /// </para>
+    /// </summary>
+    public static ComputingService ResearchOf(WorldSnapshot snapshot, ComputerReading computer, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(computer);
+        ArgumentNullException.ThrowIfNull(catalog);
+        var service = All[1] with { Needs = NeedsOf(computer.ResearchNeeds) };
+        if (catalog.SiteToFind is null
+            || catalog.Computer(computer.Model) is not { } model
+            || StoryLock.ClosedBy(model.Scan, snapshot.StoryLocks, snapshot.StoryFlags) is not null)
+        {
+            return service;
+        }
+
+        var found = snapshot.Location is { } location && catalog.Stratum(location.Site) is { } site
+            ? (Site: ScanWords.Site(site), Worth: ScanWords.Worth(location, snapshot.Tick))
+            : ((string? Site, string? Worth))(null, null);
+        return service with
+        {
+            Installed = true,
+            Does = ScanWords.Does,
+            Command = ScanWords.Scan,
+            Hold = computer.Scan is { } scan ? ScanWords.UnderWay(scan) : null,
+            Works = computer.Scan is { Runs: true },
+            Progress = computer.Scan is { } underWay ? ScanWords.Progress(underWay, computer) : null,
+            Find = found.Site,
+            FindState = found.Worth,
+        };
+    }
 
     private static string NeedsOf(long milliCores) => $"NEEDS {CoreText.Figure(milliCores)} MICRO-CORES";
 }
