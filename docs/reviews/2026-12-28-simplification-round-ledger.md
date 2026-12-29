@@ -340,13 +340,11 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 
 ### Outside the catalog's files
 
-- **"An item's label, or its id when the catalog has lost it" is written seven times**, and was nine until component 11 had `SimulationEngine.Orders.cs` ask `EngineOrderWorld.LabelOf`: `RecipeLoss.cs:78`, `JobRecipe.cs:86`, `EngineOrderWorld.cs:200`,
-  `SimulationEngine.Expeditions.cs:187`, `CatalogWords.cs:18` and `31`, and `RoboticsScreen.cs:658`. Fix: `ContentCatalog.LabelOf(ItemId)`, as `WorldSnapshot.LabelOf` is for a facility. Few lines fewer, and seven
-  expressions with one name. Not done: the callers are of components 10, 12, 13, 14, 17 and 18, and no signature sends them there.
-- **A power sink is looked up by hand in three places**, `Resolver.Sinks` (`Resolver.cs:157`, on every tick and in every snapshot), `WorldSave.Checks.cs:633` and `JsonContentSource.Vessel.cs:447`: `Sinks` is the one list of the
-  catalog with no question of its own. Fix: `ContentCatalog.Sink(id)`, a line since this pass, and the loop inside a loop in `Resolver` goes. About five lines fewer. Not done: with component 12, whose loop is the gain.
-- **`StorageMath` keeps a set of the hangars beside the one it is handed** (`StorageMath.cs:50`, filled at `99`, read at `813`). Fix: ask `ItemAcceptance.IsHangar`, which only a test asks today. About nine lines fewer. The set
-  it is handed takes a hangar that any facility names and its own only a dock's, and the loader refuses the others. Not done: component 12.
+- **"An item's label, or its id when the catalog has lost it" is written six times**, and was nine until component 11 had `SimulationEngine.Orders.cs` ask `EngineOrderWorld.LabelOf` and component 12 found that a launch need not ask: `RecipeLoss.cs:78`,
+  `JobRecipe.cs:86`, `EngineOrderWorld.cs:200`, `CatalogWords.cs:18` and `31`, and `RoboticsScreen.cs:658`. Fix: `ContentCatalog.LabelOf(ItemId)`, as `WorldSnapshot.LabelOf` is for a facility. Few lines fewer, and six
+  expressions with one name. Not done: the callers are of components 10, 13, 14, 17 and 18, and no signature sends them there.
+- *Done with component 12:* a power sink was looked up by hand in three places. It is `ContentCatalog.Sink`, and the loop inside a loop in `Resolver.Sinks` is gone.
+- *Done with component 12:* `StorageMath` kept a set of the hangars beside the one it is handed, and an index of the pads. It asks `ItemAcceptance.IsHangar` and `Resolver.Facility`.
 - **`RuleText.Amount` strips a sign that `ItemQuantity.Plain` never writes** (`RuleText.cs:259`). Fix: `Plain`. No line fewer. Not done: component 2's file, and nothing here changed its signature. The two differ for a negative amount with
   a fraction, which `ProgramCheck` refuses.
 
@@ -411,9 +409,9 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 
 - **A program a bot keeps cannot be deleted either**: `Commands.DeleteProgram` (`Commands.cs:206`) names only a facility that runs it, and `DeleteProgram` (`SimulationEngine.Programs.cs:104`) refuses for both.
 - **An order has one job at most, and is complete at once by the stock at placing and not by its plan**: `Commands.PlaceOrder` (`Commands.cs:154`) speaks of jobs and rooms, and of what the plan covers. The engine's own comment has both right.
-- **The commissioning phase does build lines**: `CommissionFacilities` (`SimulationEngine.Production.cs:19`) says that nothing there does, and its first step, `FitSpaces`, lays a ready slot's.
-- **No command method is public**: `SimulationEngine.Space.cs:24` and `SimulationEngine.Expeditions.cs:50` and `262` say that theirs is. They are internal, for the kernel's own suite.
-- **A bot is more than an item by now**: the comment on expeditions (`SimulationEngine.Expeditions.cs:26`) says no robot is created until robots are designed.
+- *Done with component 12:* the comment on `CommissionFacilities` said that nothing there builds a line, and its first step lays a ready slot's.
+- **No command method is public**: `SimulationEngine.Space.cs:23` and `SimulationEngine.Expeditions.cs:49` and `260` say that theirs is. They are internal, for the kernel's own suite.
+- **A bot is more than an item by now**: the comment on expeditions (`SimulationEngine.Expeditions.cs:25`) says no robot is created until robots are designed.
 - **Three in the state name what is gone**: no priority reorders a queue (`State/VesselState.cs:353`), a pad's program has instructions (`375`), and there is neither a plan's task nor one queued by hand (`State/Orders.cs:121`).
 
 ### Outside these files
@@ -421,20 +419,51 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 - **A new bot's order is asked the same three questions in two places**: one unit of the design's frame, sent nowhere but home, and nothing wrong with the design, in `OrderPlanner.ForDesign` (`OrderPlanner.cs:223`) and again in
   `RequireBuildable` (`SimulationEngine.Orders.cs:182`). A refit's are `OrderPlanner.RefitFault`, which both ask. Fix: `DesignFault` takes the request and answers all three. About twelve lines fewer. Not done: `OrderPlanner` is of
   component 10, and no signature here sends a change there.
-- **A run is begun alike by two methods of one name**, a room's (`SimulationEngine.Rooms.cs:487`) and a passive source's (`SimulationEngine.Production.cs:165`): the inputs withdrawn, the run in hand, its lots, the attempt recorded. Fix:
-  one beginning for both. About eight lines fewer. Not done: component 12, and the events and the first start differ, so each keeps an end of its own.
-- **`SimulationEngine.Production.cs` asks a few things twice**: `StepProducer` looks up the run in hand for each of its two questions (`83`, `93`), which `StepRoom` does once since this pass; `StartStandingRun` sets the run in hand
-  (`120`) that `StartRun` sets again (`175`); `TryDeposit` asks whether the storage is there (`275`) before `Fits`, which is false for one that is not. And `CommissionFacilities` passes a facility over in four steps that are one
-  condition. About fifteen lines fewer in all. Not done: component 12.
-- **The refusal of a launch short of bots looks one item up twice**, for its label and for itself (`SimulationEngine.Expeditions.cs:187`). Fix: with `ContentCatalog.LabelOf`, section 8. Not done: component 12.
+- **A run is begun alike by two methods of one name**, a room's (`SimulationEngine.Rooms.cs:487`) and a passive source's (`SimulationEngine.Production.cs:139`): the inputs withdrawn, the run in hand, its lots, the attempt recorded. Fix:
+  one beginning for both. Not done: component 12 counted it, and it is no line fewer. Between the withdrawal and the run in hand a room also takes the bot a refit is for, and the events and the first start differ, so a third
+  method would stand beside two that keep most of what they have.
+- *Done with component 12:* `SimulationEngine.Production.cs` asked a few things twice: which run is in hand, whether the storage is there, and why a facility is passed over.
+- *Done with component 12:* the refusal of a launch short of bots looked one item up twice. No `LabelOf` was wanted, since the refusal cannot be worded for an item the catalog has lost.
 
 ### Inside them, and left
 
 - **"Refuse it if there is a fault" is an `if` and a `throw` in four places** (`SimulationEngine.Orders.cs:42`, `194` and `213`, `SimulationEngine.Programs.cs:180`) and a fifth in `.Hauls`. Fix: a method that throws what it is given
   unless that is null. About four lines fewer. Not done: a command's checks are read for where it can end, and there the `throw` would be out of sight.
 
+## 12. The engine's phases and storage
+
+### Faults, which a pass may not mend
+
+- **A storage may be saved with one item in its stock twice, and is then read in two ways.** The load takes it (`State/Save/WorldSave.Restore.cs:503`). `StorageMath.Available` reads the first of the two entries and a deposit writes that
+  one, while the room of the storage counts both, and what is aboard for the item with each (`StorageMath.OccupancyAfter`). No game writes such a save. Read in the code and not played. Fix: the load refuses it, with the ids of section 1.
+  Not done: it refuses what loads today.
+
+### Comments
+
+Not done, both of them: a comment is edited where its code is, and none of this code changed.
+
+- **A belt does not freeze before a hangar that keeps room for a bot away** (`SimulationEngine.Expeditions.cs:21`). The new bot waits in the factory, as `StorageMath.ReturningVolume` has it, since a line loads only what will land.
+- **Bulkheads come by an order and not by a plan, and there is a rank and no priority** (`SimulationEngine.Space.cs:11`).
+
+### Outside these files
+
+- **What a transfer has still to load, and still to land, is worked out wherever it is asked**: its quantity less what it has loaded, or moved, and never below nothing. `StorageMath.cs:364`, `445` and `467`, `Needs.cs:105`,
+  `SnapshotBuilder.cs:317` and `HeldStock.cs:63`. Fix: two properties of `TaskInstance`. Not done: `TaskInstance` is of component 13.
+- **A task is finished in five places, by its state and its tick together**: `SimulationEngine.Hauls.cs:101`, `.Orders.cs:396`, `.Rooms.cs:573` and `586`, and `.Transport.cs:111`. One that set the state and forgot the tick would be
+  saved so. Fix: `TaskInstance.Finish(tick)`. Five lines fewer. Not done: as above.
+- **The engine keeps an index of the facilities that the resolver has too** (`SimulationEngine.cs:27`, `72`). Fix: `Resolver.Facility`, which is there since this pass. About four lines fewer. Not done: half of its readers are in `.Orders`
+  and `.Programs`, of component 11.
+- **Every tick makes a dictionary of what the vessel holds of each item** (`SimulationEngine.cs:147`), to say at its end what has changed (`252`). Fix: write the total taken off into `_lastDelta` at the start, and add the new one at the end.
+  Three lines fewer. Not done: component 11's file, and a tick that throws would leave a delta that is none.
+
+### Inside them, and left
+
+- **What the runs in progress will put down is asked by tests alone** (`StorageMath.Pending`, `StorageMath.cs:163`), and with it go `RunsPendingAt`, `WorkingOutOf` and the index behind them. Its comment has the co-input rules keep room by
+  it. A room's fit is `RoomFit`'s since the room programs, and a passive source asks `RunFits` when it starts. About sixty lines. Not done: two tests assert it (`StorageMathTests.cs:200`, `JobRecipeTests.cs:264`), and nothing that remains
+  says what they say.
+
 ## The moves X1 to X3
 
 - **`dimenship/scripts/ui/panels/OverviewFocus.cs.uid` belongs to no script.** Godot ignores it. Fix: delete it, with component 26, whose folder it is in.
-- **`SimulationEngine.Expeditions.cs` and `.Space.cs` import `Dimenship.Core.Production`, and a few tests a namespace, that they do not use.** They did before the moves, which took out only
-  what the moves left over. Fix: with the components whose files they are.
+- **A few tests import a namespace that they do not use.** They did before the moves, which took out only what the moves left over. Fix: with step L2, whose files they are. The two of the kernel, `SimulationEngine.Expeditions.cs`
+  and `.Space.cs`, went with component 12.

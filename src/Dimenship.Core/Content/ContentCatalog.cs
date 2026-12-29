@@ -95,6 +95,8 @@ public sealed record ContentCatalog(
 
     public StorageArchetype? Storage(StorageArchetypeId id) => Find(Storages, id, static a => a.Id);
 
+    public PowerSinkDefinition? Sink(PowerSinkId id) => Find(Sinks, id, static s => s.Id);
+
     public ReactorArchetype? Reactor(ReactorArchetypeId id) => Find(Reactors, id, static a => a.Id);
 
     public StratumDefinition? Stratum(StratumId id) => Find(Strata, id, static s => s.Id);

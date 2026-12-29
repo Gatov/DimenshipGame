@@ -361,7 +361,7 @@ the `Trips/FieldTrip` files fly the trip.
 - **`CancelExpedition` works only while `Preparing`**, the one phase in which nothing has left the pad. The whole crew goes back
   to the hangar and always fits, since its room is kept from the launch on.
 - **A return splits, and each part lands whole or not at all at its own destination**: the bots in the pad's hangar
-  (`ReturnedBots`), because a pad's hold accepts no bot, and the yield in the pad's hold (`ReturnedYield`). **Both or neither**:
+  (`ReturnedBots`), because a pad's hold accepts no bot, and the yield in the pad's hold (`Resolver.YieldsOf`). **Both or neither**:
   one that does not fit reads `Unloading`, deposits nothing and is tried again each tick. **Each part's room is reserved at its
   own destination from the launch on** (`StorageMath.ReturningVolume`), so play never waits there, and a feed into the pad
   waits at its source instead. `Unload`'s comment says why the landing itself counts no reservation.

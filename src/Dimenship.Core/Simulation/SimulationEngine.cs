@@ -42,11 +42,12 @@ public sealed partial class SimulationEngine
     private bool _starvedThisTick;
 
     /// <summary>
-    /// This tick's power decisions for runs already in progress, keyed by task. Scratch for one
+    /// This tick's power decisions for runs already in progress, keyed by task: null for a run granted its charge, and the
+    /// reserve that was left for one refused it (<see cref="PowerRefused"/>). Scratch for one
     /// tick, cleared before the next, never saved: it is derived entirely from the state at the
     /// start of the production phase.
     /// </summary>
-    private readonly Dictionary<TaskId, (bool Granted, long Reserve)> _powerGrants = new();
+    private readonly Dictionary<TaskId, long?> _powerGrants = new();
 
     /// <summary>Power granted to runs in progress that have not yet stepped this tick.</summary>
     private long _reservedPower;

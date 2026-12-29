@@ -444,7 +444,7 @@ public sealed partial class JsonContentSource
             var sinks = new List<PowerSinkDefinition>();
             foreach (var (name, at) in read.Each(file.Sinks, "sinks"))
             {
-                if (catalog.Sinks.FirstOrDefault(s => s.Id.Value == name) is { } sink)
+                if (catalog.Sink(new PowerSinkId(name)) is { } sink)
                 {
                     sinks.Add(sink);
                 }

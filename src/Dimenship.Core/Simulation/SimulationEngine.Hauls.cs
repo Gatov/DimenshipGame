@@ -165,21 +165,9 @@ public sealed partial class SimulationEngine
         }
 
         var item = order.Goal.Item;
-        var toSend = order.Goal.Quantity - order.Delivered;
-        foreach (var task in State.Tasks.All)
-        {
-            if (!task.IsFinished
-                && task.Purpose == HaulPurpose.Delivery
-                && task.ForOrder == order.Id
-                && task.Transfer.Quantity is { } quantity)
-            {
-                toSend -= Math.Max(0, quantity - task.MovedQuantity);
-            }
-        }
-
         var line = HaulLine(State.Vessel.Hold, destination);
         var free = _storage.Free(State.Vessel.Hold, item) - tally.Taken(item);
-        var send = Math.Min(toSend, Math.Min(free, _storage.RoomToSend(destination, item, tally.BoundFor(destination))));
+        var send = Math.Min(_storage.StillToSend(order), Math.Min(free, _storage.RoomToSend(destination, item, tally.BoundFor(destination))));
         return new OrderSends(order, free, line is null ? 0 : Math.Max(0, send), line);
     }
 
@@ -237,7 +225,7 @@ public sealed partial class SimulationEngine
 
         foreach (var id in order.Jobs)
         {
-            if (State.Tasks.Task(id) is { } job && job.LotsDone < (job.Lots ?? 0))
+            if (State.Tasks.Task(id) is { } job && RoomList.LotsLeft(job) > 0)
             {
                 return false;
             }
@@ -250,7 +238,7 @@ public sealed partial class SimulationEngine
     /// Unloads a Launch Pad's hold (<see cref="Simulation.UnloadPad"/>; Decision 7, the player's
     /// press): one <see cref="HaulPurpose.Unload"/> haul per item in it, the whole of what is there, on
     /// the fastest built line home to storage. Each loads only what storage can take
-    /// (<see cref="CanLoad"/>), so a full storage makes it wait at the pad, reading
+    /// (<see cref="WhyNotLoad"/>), so a full storage makes it wait at the pad, reading
     /// <see cref="PostponeReason.DestinationFull"/>, and nothing is lost; ejecting resumes it.
     /// <para>
     /// A second press while one is unloading is refused: what a press sends home is what the hold
@@ -281,36 +269,5 @@ public sealed partial class SimulationEngine
         {
             Haul(line, HaulPurpose.Unload, stored, pad.LocalStorage, State.Vessel.Hold, null, null);
         }
-    }
-
-    /// <summary>
-    /// Credits cargo landed for a haul, and finishes it when the last unit is in: no event, and forgotten
-    /// from the registry at once rather than retired (see the type's remarks). Cargo of an order's goal
-    /// landing where the order sends it counts toward <see cref="Order.Delivered"/>.
-    /// </summary>
-    private void CreditHaul(TransportInstance hauler, TaskInstance task, long quantity)
-    {
-        task.MovedQuantity += quantity;
-
-        if (task.ForOrder is { } id && State.Orders.Find(id) is { } order
-            && task.Transfer.Item == order.Goal.Item && DeliversTo(order) == task.Transfer.To)
-        {
-            order.Delivered += quantity;
-        }
-
-        if (task.Transfer.Quantity is not { } target || task.MovedQuantity < target)
-        {
-            return;
-        }
-
-        task.State = TaskState.Complete;
-        task.CompletedAtTick = State.Clock.Tick;
-        if (hauler.Current == task.Id)
-        {
-            hauler.Current = null;
-        }
-
-        hauler.Queue.Remove(task.Id);
-        State.Tasks.Forget(task.Id);
     }
 }

@@ -1,4 +1,3 @@
-using Dimenship.Core.Programs;
 using Dimenship.Core.Production;
 using Dimenship.Core.State;
 
@@ -16,7 +15,7 @@ public sealed partial class SimulationEngine
     /// <summary>
     /// After transport, before production: unbuilt facilities whose local storage holds a whole
     /// construction unit become Built. Local storage stands in for an upgrade socket until sockets
-    /// exist — nothing here builds a line.
+    /// exist.
     /// <para>
     /// A slot whose space is not <see cref="SpaceState.Ready"/> is passed over, with its unit left
     /// in the buffer: commissioning a facility into bare hull would build a machine in a place the
@@ -34,22 +33,9 @@ public sealed partial class SimulationEngine
 
         foreach (var facility in State.Vessel.Facilities)
         {
-            if (facility.Built)
-            {
-                continue;
-            }
-
-            if (facility.Space.State != SpaceState.Ready)
-            {
-                continue;
-            }
-
-            if (Archetype(facility).ConstructionUnit is not { } unit)
-            {
-                continue;
-            }
-
-            if (Free(facility.LocalStorage, unit) < WholeConstructionUnit)
+            if (facility is not { Built: false, Space.State: SpaceState.Ready }
+                || Archetype(facility).ConstructionUnit is not { } unit
+                || Free(facility.LocalStorage, unit) < WholeConstructionUnit)
             {
                 continue;
             }
@@ -78,25 +64,24 @@ public sealed partial class SimulationEngine
     {
         executor.BlockReason = null;
 
-        // A finished run whose output would not fit holds the facility. Neither the work nor the
-        // consumed inputs are lost; the run is deposited as soon as room appears.
-        if (CurrentOf(executor) is { RunAwaitingDeposit: true } holding)
+        switch (CurrentOf(executor))
         {
-            if (TryDeposit(executor, holding))
-            {
-                executor.Status = ExecutorStatus.RunningTask;
-            }
+            // A finished run whose output would not fit holds the facility. Neither the work nor the
+            // consumed inputs are lost; the run is deposited as soon as room appears.
+            case { RunAwaitingDeposit: true } holding:
+                if (TryDeposit(executor, holding))
+                {
+                    executor.Status = ExecutorStatus.RunningTask;
+                }
 
-            return;
+                break;
+            case { RunActive: true } running:
+                AdvanceRun(executor, running);
+                break;
+            default:
+                StartStandingRun(executor);
+                break;
         }
-
-        if (CurrentOf(executor) is { RunActive: true } running)
-        {
-            AdvanceRun(executor, running);
-            return;
-        }
-
-        StartStandingRun(executor);
     }
 
     /// <summary>
@@ -115,9 +100,8 @@ public sealed partial class SimulationEngine
 
         // Always a full run: nobody asks a passive source for an amount, so there is none to keep to.
         var lots = _resolve.Shape(executor, standing.Job).FullRun;
-        if (CanStart(executor, standing, lots, out var reason))
+        if (WhyNotStart(executor, standing, lots) is not { } reason)
         {
-            executor.Current = standing.Id;
             StartRun(executor, standing, lots);
             return;
         }
@@ -133,33 +117,23 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Whether a run of so many lots can start now: every input in the facility's buffer, and room there for its output
-    /// beside the stock and every cargo aboard a line bound for it, so a run that starts can always put
+    /// Why a run of so many lots cannot start now, or null when it can: every input is in the facility's buffer, and room there
+    /// for its output beside the stock and every cargo aboard a line bound for it, so a run that starts can always put
     /// its output down. Room is checked before anything is consumed: a facility that cannot place its
     /// output must not shred its input for nothing.
     /// </summary>
-    private bool CanStart(FacilityInstance executor, TaskInstance task, int lots, out PostponeReason reason)
+    private PostponeReason? WhyNotStart(FacilityInstance executor, TaskInstance task, int lots)
     {
         var schematic = JobRecipe.Of(Catalog, task.Job);
-        var storage = executor.LocalStorage;
-
         foreach (var input in schematic.Inputs)
         {
-            if (Available(storage, input.Item) < lots * input.Quantity)
+            if (Available(executor.LocalStorage, input.Item) < lots * input.Quantity)
             {
-                reason = PostponeReason.InsufficientInputMaterial;
-                return false;
+                return PostponeReason.InsufficientInputMaterial;
             }
         }
 
-        if (!_storage.RunFits(storage, schematic, lots))
-        {
-            reason = PostponeReason.DestinationFull;
-            return false;
-        }
-
-        reason = PostponeReason.SafetyLock;
-        return true;
+        return _storage.RunFits(executor.LocalStorage, schematic, lots) ? null : PostponeReason.DestinationFull;
     }
 
     private void StartRun(FacilityInstance executor, TaskInstance task, int lots)
@@ -221,15 +195,14 @@ public sealed partial class SimulationEngine
     /// </summary>
     private long? PowerRefused(TaskInstance task, long charge)
     {
-        if (_powerGrants.Remove(task.Id, out var grant))
+        if (_powerGrants.Remove(task.Id, out var refused))
         {
-            if (grant.Granted)
+            if (refused is null)
             {
                 _reservedPower -= charge;
-                return null;
             }
 
-            return grant.Reserve;
+            return refused;
         }
 
         if (State.Vessel.Energy.DrawLastTick + _reservedPower + charge > State.Vessel.Energy.Capacity)
@@ -272,8 +245,7 @@ public sealed partial class SimulationEngine
         // a defensive path. Ignoring the cargo would let a deposit take room a head is about to land
         // in; comparing a quantity with a floored room instead would refuse by a rounding unit
         // exactly where the start check, flooring each holding once, said yes.
-        if (_storage.Find(storage) is null
-            || !_storage.Fits(storage, new[] { output }, countAboard: true))
+        if (!_storage.Fits(storage, new[] { output }, countAboard: true))
         {
             task.RunAwaitingDeposit = true;
             Postpone(executor, task, PostponeReason.DestinationFull, new Dictionary<string, long>
@@ -299,20 +271,15 @@ public sealed partial class SimulationEngine
         return true;
     }
 
-    private static EventCategory CategoryFor(PostponeReason reason) =>
-        reason == PostponeReason.InsufficientEnergy ? EventCategory.Power : EventCategory.Production;
-
-    private void Postpone(FacilityInstance executor, TaskInstance task, PostponeReason reason) =>
-        Postpone(executor, task, reason, SimEvent.NoData);
-
     private void Postpone(
         FacilityInstance executor,
         TaskInstance task,
         PostponeReason reason,
-        IReadOnlyDictionary<string, long> data)
+        IReadOnlyDictionary<string, long>? data = null)
     {
         executor.BlockReason = reason;
-        PostponeTask(executor.Id, task, reason, CategoryFor(reason), data);
+        var category = reason == PostponeReason.InsufficientEnergy ? EventCategory.Power : EventCategory.Production;
+        PostponeTask(executor.Id, task, reason, category, data);
     }
 
     /// <summary>

@@ -166,7 +166,7 @@ These two edit `DemoOverlay`, so they wait until `claude/demo-beat-9-c1289e` is 
 | [x] | 9 | **Trips** | 3,633 | K | Needs P1. `FieldTrip` is five files over 18 shared fields; `FieldRun.Of` is four overloads, two of them only to pass a trace |
 | [x] | 10 | **Orders and rooms** | 3,162 | K | `RoomHelp` has three methods of 19 branches; `IsEmpty` is written here and in the engine; `IsRoom` is asked upward by `Resolver` |
 | [x] | 11 | **The engine's commands** | 2,446 | K | `Dispatch` 89 lines, `PlaceOrder` 96 |
-| [ ] | 12 | **The engine's phases and storage** | 3,423 | K | `Room` and `RoomForHaul` are one sum with one term between them; `Knows` and `SlotsBoundFor` look unused |
+| [x] | 12 | **The engine's phases and storage** | 3,423 | K | `Room` and `RoomForHaul` are one sum with one term between them; `Knows` and `SlotsBoundFor` look unused |
 | [ ] | 13 | **State and jobs** | 3,575 | K | `ScenarioSeeder.Seed` is 180 lines; `RuleId` is unused |
 | [ ] | 14 | **The snapshot and its readings** | 4,550 | K | `SnapshotBuilder.Build` is 166 lines; members of `RecipeOrder` and `ItemTiers` look used only by tests |
 | [ ] | 15 | **Stage and motion** (Shell) | 3,742 | M | Mostly small and sound; `CleanerErrand` and `CovertActors` need each other |

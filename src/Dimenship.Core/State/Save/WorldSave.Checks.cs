@@ -629,7 +629,7 @@ public static partial class WorldSave
     {
         foreach (var (sink, at) in Entries(state.Vessel.Sinks, "vessel.sinks"))
         {
-            if (catalog.Sinks.All(s => s.Id != sink))
+            if (catalog.Sink(sink) is null)
             {
                 errors.Add(at, $"no power sink '{sink}' in the catalog loaded.");
             }
