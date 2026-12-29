@@ -56,7 +56,9 @@ public sealed partial class FacilityCanvas : ScrollContainer
     {
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         SizeFlagsVertical = SizeFlags.ExpandFill;
-        _ladder = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+
+        // Down the whole canvas, so what stands on an empty one stands in the middle of it.
+        _ladder = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
 
         // Zero, so a branch's vertical rule is continuous down its body.
         _ladder.AddThemeConstantOverride("separation", 0);
@@ -87,7 +89,7 @@ public sealed partial class FacilityCanvas : ScrollContainer
 
         if (draft.Rules.Count == 0)
         {
-            _ladder.AddChild(ShellTheme.Text("NO RULES: this program does nothing.", ShellTheme.Note));
+            _ladder.AddChild(new EmptyPrompt("NO RULES: this program does nothing.", FacilityEditor.AddRuleText, () => Change(e => e.AddRule())));
         }
 
         for (var i = 0; i < draft.Rules.Count; i++)

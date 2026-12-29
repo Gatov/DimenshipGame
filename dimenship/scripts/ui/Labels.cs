@@ -5,6 +5,7 @@ using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel;
+using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 
 namespace Dimenship.Ui;
@@ -19,11 +20,22 @@ public static class Labels
 
     /// <summary>
     /// The command that takes the player to the Launch Pad to use (<see cref="ShellActions.GoToLaunchPadRequested"/>).
-    /// Its words are fixed here because the campaign's lawyer plate carries them as a button, and
-    /// the Debug menu's entry is the same command. The demo's directives do not carry it (launch
-    /// holoscreen spec, Decision 3).
+    /// Its words are fixed here because the campaign's lawyer plate and the demo's directives carry
+    /// them as a button, and the Debug menu's entry is the same command.
     /// </summary>
     public const string GoToLaunchPad = "GO TO LAUNCH PAD";
+
+    /// <summary>
+    /// The button that takes the player to where a directive's step is done. It never begins with the screen's own name: the
+    /// rehearsal finds a button by its first words, and would press this one for the rail's.
+    /// </summary>
+    public static string GoTo(StepScreen screen) => screen.Kind switch
+    {
+        StepScreenKind.LaunchPad => GoToLaunchPad,
+        StepScreenKind.Robotics => "OPEN ROBOTICS",
+        StepScreenKind.Programs => "OPEN PROGRAMS",
+        _ => throw new System.ArgumentOutOfRangeException(nameof(screen), screen.Kind, "No screen of the shell."),
+    };
 
     /// <summary>
     /// The caption of the button under a room's WAIT line (<see cref="RoomControls"/>, issue #80): <c>INSPECT

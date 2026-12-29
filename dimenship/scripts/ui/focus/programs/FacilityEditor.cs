@@ -15,6 +15,9 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class FacilityEditor : HSplitContainer
 {
+    /// <summary>The words of the command under the rules and of the large one on an empty canvas.</summary>
+    public const string AddRuleText = "+ ADD RULE";
+
     private readonly ProgramScreen _screen;
     private readonly SubjectGate<ProgramId> _delete = new();
 
@@ -131,6 +134,9 @@ public sealed partial class FacilityEditor : HSplitContainer
         _note.AddThemeColorOverride("font_color", refused is null ? ShellPalette.TextDim : ShellPalette.StateFault);
 
         _canvas.Refresh(snapshot, afresh);
+
+        // An empty canvas has the command in its middle (EmptyPrompt).
+        _rules.Visible = draft.Rules.Count > 0;
         var faults = draft.Faults(_screen.Catalog);
         _faulty = faults.Count > 0;
         var faultShown = _canvas.ShowFaults(faults);
@@ -242,7 +248,7 @@ public sealed partial class FacilityEditor : HSplitContainer
     private void AddRules()
     {
         ShellTheme.Clear(_rules);
-        _rules.AddChild(Ladder.Button("+ ADD RULE", () => Press(() => _screen.Edit(e => e.AddRule()))));
+        _rules.AddChild(Ladder.Button(AddRuleText, () => Press(() => _screen.Edit(e => e.AddRule()))));
     }
 
     private void Press(Action press)

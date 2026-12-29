@@ -70,6 +70,29 @@ public class RoboticsScreenTests
 
     private BotState Bot(BotId id) => Engine.Snapshot.Bots.Single(b => b.Id == id);
 
+    /// <summary>NEW BOT has the middle of the screen only while there is no bot, no order for one and no design.</summary>
+    [Test]
+    public void NothingYet_IsNoBot_NoOrder_AndNoDraft()
+    {
+        Open();
+        Assert.That(_screen.NothingYet, Is.True);
+
+        _screen.NewBot();
+        Assert.That(_screen.NothingYet, Is.False, "one is being designed");
+        _screen.Discard();
+        Assert.That(_screen.NothingYet, Is.True);
+
+        _screen.NewBot();
+        _screen.AutoFit(Runs.Mining);
+        _screen.Press();
+        Assert.That(_screen.Press(), Is.True, "fixture: the order is placed");
+        See();
+        Assert.That((_screen.Card, _screen.NothingYet), Is.EqualTo(((BotCard?)null, false)), "one is on order");
+
+        Open(Runs.MinerBuild);
+        Assert.That(_screen.NothingYet, Is.False);
+    }
+
     private void Fit(string socket, FittingId? fitting)
     {
         _screen.PickSocket(socket);

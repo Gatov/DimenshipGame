@@ -467,6 +467,11 @@ public static class ShellPalette
     /// <summary>A command button's least width; see <see cref="ActionButtonHeight"/>.</summary>
     public const int ActionButtonWidth = 150;
 
+    /// <summary>The one command of an empty view (<see cref="EmptyPrompt"/>), which has the middle of it to itself.</summary>
+    public const int LargeButtonHeight = 56;
+
+    public const int LargeButtonWidth = 240;
+
     /// <summary>
     /// A story plate's sentences. The plate is the one screen with nothing on it but a drawing and
     /// its words, and at body size in the prose face the words were the hardest text in the game to

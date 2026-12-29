@@ -42,7 +42,7 @@ namespace Dimenship.Ui;
 /// so a row's own modulate is enough to hide it.
 /// </para>
 /// <para>
-/// It renders and nothing else. The two buttons raise events and the overlay asks the director,
+/// It renders and nothing else. The buttons raise events and the overlay asks the director,
 /// so what a press does to the sequence is decided in one place; a panel that called
 /// <see cref="DemoDirector.Acknowledge"/> itself would leave the overlay showing a stage the
 /// director had already left.
@@ -111,7 +111,9 @@ public sealed partial class BriefingPanel : PanelContainer
     private readonly VBoxContainer _objectives;
     private readonly Label _hint;
     private readonly Button _hintButton;
+    private readonly Button _goTo;
     private readonly Button _acknowledge;
+    private Beat? _bound;
 
     public BriefingPanel()
     {
@@ -212,6 +214,13 @@ public sealed partial class BriefingPanel : PanelContainer
 
         buttons.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
 
+        // Beside ACKNOWLEDGE and never in its place: Enter still only acknowledges, which is the presenter's route.
+        buttons.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
+        _goTo = new Button { Visible = false };
+        ShellTheme.ApplySecondary(_goTo);
+        _goTo.Pressed += () => ScreenRequested?.Invoke();
+        buttons.AddChild(_goTo);
+
         _acknowledge = new Button { Text = "ACKNOWLEDGE" };
         ShellTheme.ApplyProjected(_acknowledge);
         _acknowledge.Pressed += () => Acknowledged?.Invoke();
@@ -297,6 +306,9 @@ public sealed partial class BriefingPanel : PanelContainer
     /// <summary>ACKNOWLEDGE was pressed.</summary>
     public event Action? Acknowledged;
 
+    /// <summary>The button to the first open step's screen was pressed.</summary>
+    public event Action? ScreenRequested;
+
     /// <summary>
     /// Lays the panel out for <paramref name="beat"/>. Called when the beat changes and never per
     /// snapshot, because only here does the number of body lines and checklist rows change.
@@ -316,6 +328,7 @@ public sealed partial class BriefingPanel : PanelContainer
 
         BindArt(beat.Art);
         _checklist.Bind(beat);
+        _bound = beat;
         _objectives.Visible = beat.Objectives.Count > 0;
     }
 
@@ -407,6 +420,7 @@ public sealed partial class BriefingPanel : PanelContainer
     public void Refresh(IReadOnlyList<bool> ticks, bool hintShown, bool hasHint, long? tick)
     {
         _checklist.Refresh(ticks);
+        ObjectiveTracker.ShowGoTo(_goTo, _bound?.ScreenFor(ticks));
 
         DemoOverlay.SetShown(_hint, hintShown && hasHint);
 
