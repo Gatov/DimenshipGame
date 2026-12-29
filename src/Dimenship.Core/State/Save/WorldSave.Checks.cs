@@ -28,6 +28,8 @@ public static partial class WorldSave
         CheckPreparation(state, catalog, errors);
         CheckTransports(state, catalog, errors);
         CheckSinks(state, catalog, errors);
+        CheckComputer(state, catalog, errors);
+        CheckLine(state, errors);
         CheckTasks(state, catalog, errors);
         CheckRefits(state, errors);
         CheckMissions(state, catalog, errors);
@@ -167,6 +169,17 @@ public static partial class WorldSave
         foreach (var route in scenario.Routes.Where(r => !transports.Contains(r.Id)))
         {
             errors.Add("vessel.transports", $"the scenario has a route '{route.Id}' this save does not.");
+        }
+
+        // Whether the vessel has a computer is the scenario's to say too. Which one it is, is not compared: an upgrade
+        // changes it in play.
+        if (state.Vessel.Computer is null != scenario.Computing is null)
+        {
+            errors.Add(
+                "vessel.computer",
+                state.Vessel.Computer is null
+                    ? $"this save has no computer, and scenario '{scenario.Id}' has one."
+                    : $"this save has a computer, and scenario '{scenario.Id}' has none.");
         }
 
         // Story locks are the scenario's to say, as a dock's hangar is. A save that disagreed would
@@ -546,6 +559,47 @@ public static partial class WorldSave
             foreach (var line in preparation.LinesLeftUnbuilt.Where(l => state.Vessel.Transports.All(t => t.Id != l)))
             {
                 errors.Add("vessel.preparation.linesLeftUnbuilt", $"names no line '{line}' aboard.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// A computer the catalog lost is listed and never taken for none: the vessel would then have no limit, and draw nothing
+    /// for it, with nothing said.
+    /// </summary>
+    private static void CheckComputer(WorldState state, ContentCatalog catalog, List<SaveError> errors)
+    {
+        if (state.Vessel.Computer is { } computer && catalog.Computer(computer.Model) is null)
+        {
+            errors.Add("vessel.computer", $"no computer '{computer.Model}' in the catalog loaded.");
+        }
+    }
+
+    /// <summary>
+    /// A room's place in the line for the computer is the tick its batch asked, so one no play could leave is reported: a tick
+    /// from before the world or after the save would put a room ahead of, or behind, every other, and one on a batch that waits for
+    /// nothing would hold the line for ever. A facility that is no room has no batch to ask with, which <c>CheckBatches</c> holds.
+    /// </summary>
+    private static void CheckLine(WorldState state, List<SaveError> errors)
+    {
+        foreach (var (facility, at) in Entries(state.Vessel.Facilities, "vessel.facilities"))
+        {
+            if (facility.Batch is not { AskedAtTick: { } asked } batch)
+            {
+                continue;
+            }
+
+            var problem =
+                state.Vessel.Computer is null ? "on a vessel with no computer to wait for."
+                : batch.StartedLots > 0 ? "on a batch with a run started, which waits for nothing."
+                : null;
+            var fault = problem is not null ? $"is {asked} {problem}"
+                : asked < 0 ? $"is {asked}, before the world began."
+                : asked > state.Clock.Tick ? $"is {asked}, and the save is from tick {state.Clock.Tick}."
+                : null;
+            if (fault is not null)
+            {
+                errors.Add($"{at}.batch.askedAtTick", fault);
             }
         }
     }

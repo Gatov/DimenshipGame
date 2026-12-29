@@ -140,6 +140,9 @@ public static partial class WorldSave
                 Started = preparation.Started,
             }
             : null,
+        Computer = vessel.Computer is { } computer
+            ? new ComputerDto { Model = computer.Model.Value, SimulationOpen = computer.SimulationOpen, PowerDrawLastTick = computer.PowerDrawLastTick }
+            : null,
     };
 
     private static FacilityDto Capture(FacilityInstance f) => new()
@@ -168,7 +171,7 @@ public static partial class WorldSave
         Utilization = Capture(f.Utilization),
         Program = f.Program?.Value,
         Batch = f.Batch is { } batch
-            ? new BatchDto { Job = batch.Job.Value, Lots = batch.Lots, StartedLots = batch.StartedLots }
+            ? new BatchDto { Job = batch.Job.Value, Lots = batch.Lots, StartedLots = batch.StartedLots, AskedAtTick = batch.AskedAtTick }
             : null,
         ProgramTasks = f.Standing.Select(t => new ProgramTaskDto { Recipe = t.Recipe.Value, Lots = t.Lots }).ToList(),
         PendingScrap = f.PendingScrap,

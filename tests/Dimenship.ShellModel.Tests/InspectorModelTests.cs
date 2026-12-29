@@ -37,7 +37,7 @@ public class InspectorModelTests
     }
 
     [Test]
-    public void TheComputer_ShowsItsReport_AndNoRows()
+    public void TheComputer_ShowsItsReport_AndUnderItWhereTheMicroCoresGo()
     {
         var view = Show(new Vessel(), GraphNodeKind.Computing, ComputingServices.NodeId);
 
@@ -45,9 +45,23 @@ public class InspectorModelTests
         Assert.That((view.Title, view.Subtitle), Is.EqualTo(("Central Computing", "VESSEL COMPUTER")));
         Assert.That(view.Icon, Is.EqualTo(new StageIcon("facility", "computing")));
         Assert.That(view.Rows, Is.Empty);
-        Assert.That(view.Tail, Is.Empty);
+        Assert.That(Names(view.Tail), Is.EqualTo(new[] { "FACILITIES", "PROGRAMS", "SIMULATION" }));
+        Assert.That(view.Tail.Select(r => r.Value), Is.EqualTo(new[] { view.Computing!.Facilities, view.Computing.Programs, "0.0" }));
+        Assert.That(view.Tail.Select(r => r.Icon), Is.All.Not.Null);
+        Assert.That(view.Tail[2].Colour, Is.EqualTo(RowColour.Faint), "none is open");
         Assert.That(view.Computing, Is.EqualTo(ComputingReport.For(Vessel.Scenario, new Vessel().Engine.Snapshot, Vessel.Catalog)));
         Assert.That(view.Computing, Is.Not.Null);
+    }
+
+    [Test]
+    public void AnOpenSimulation_ShowsWhatItTakes()
+    {
+        var vessel = new Vessel();
+        Assert.That(vessel.Engine.Execute(new OpenSimulation()), Is.InstanceOf<CommandAccepted>());
+
+        var row = Row(Show(vessel, GraphNodeKind.Computing, ComputingServices.NodeId), "SIMULATION");
+
+        Assert.That((row.Value, row.Colour), Is.EqualTo(("8.0", RowColour.Primary)));
     }
 
     /// <summary>A selection outlives the world it was made in, so one may name a computer this vessel does not have.</summary>
@@ -147,10 +161,54 @@ public class InspectorModelTests
         var view = Facility(vessel, "factory_a");
 
         Assert.That(view.Subject, Is.EqualTo(InspectorSubject.Room));
-        Assert.That(Names(view.Rows).Take(4), Is.EqualTo(new[] { "STATUS", "SETUP", "POWER", "RUN" }));
+        Assert.That(Names(view.Rows).Take(5), Is.EqualTo(new[] { "STATUS", "SETUP", "POWER", "MICRO-CORES", "RUN" }));
         Assert.That(Row(view, "STATUS"), Has.Property("Colour").EqualTo(RowColour.Warn)
             .And.Property("Value").EqualTo(RoomReport.For(vessel.Engine.Snapshot, Vessel.Catalog, room)!.Wait));
         Assert.That(view.Tail[0], Has.Property("Name").EqualTo("LOCAL STORAGE").And.Property("IsHeading").True, "its storage is under its controls");
+    }
+
+    /// <summary>
+    /// With two decimals, and the program's share beside it, so that a player who takes one step out of a program sees what it saved
+    /// (micro-cores spec, Decision 9).
+    /// </summary>
+    [Test]
+    public void AFacility_SaysWhatItUsesOfTheComputer_AndWhatItsProgramDoes()
+    {
+        var vessel = new Vessel();
+        var plan = vessel.Engine.PlanOrder(new OrderRequest(new ItemAmount(new ItemId("component"), 1_000)));
+        Assert.That(vessel.Engine.Execute(new PlaceOrder(plan)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(Row(Facility(vessel, "factory_a"), "MICRO-CORES").Value, Is.EqualTo("1.25 · PROGRAM 0.25"));
+
+        for (var i = 0; i < 2_000 && vessel.Engine.Snapshot.Executor(FactoryA)!.RunTicksTotal == 0; i++)
+            vessel.Tick();
+        Assert.That(vessel.Engine.Snapshot.Executor(FactoryA)!.RunTicksTotal, Is.Positive, "fixture: its run has begun");
+
+        var row = Row(Facility(vessel, "factory_a"), "MICRO-CORES");
+        Assert.That((row.Value, row.Icon), Is.EqualTo(("5.25 · PROGRAM 0.25", (StageIcon?)new StageIcon("facility", "computing"))));
+    }
+
+    /// <summary>The extractor runs no program, and a share of one would send the player looking for it.</summary>
+    [Test]
+    public void AFacilityNoProgramRuns_SaysOnlyItsOwnShare()
+    {
+        var vessel = new Vessel();
+        var source = vessel.Engine.Snapshot.Executors.Single(e => e.Built && e.Program is null);
+
+        Assert.That(Row(Facility(vessel, source.Id.Value), "MICRO-CORES").Value, Is.EqualTo("1.00"));
+    }
+
+    [Test]
+    public void NothingElse_SpeaksOfMicroCores()
+    {
+        var vessel = new Vessel();
+        Assert.That(Names(Show(vessel, GraphNodeKind.Transport, vessel.Engine.Snapshot.Transports[0].Id.Value).Rows), Has.None.EqualTo("MICRO-CORES"));
+        Assert.That(Names(Facility(vessel, "dock_b").Rows), Has.None.EqualTo("MICRO-CORES"), "an unbuilt slot uses none");
+
+        var snapshot = vessel.Engine.Snapshot;
+        var bare = snapshot with { Computer = null, Executors = snapshot.Executors.Select(e => e with { Cores = null }).ToList() };
+        var view = new InspectorModel(Vessel.Catalog, Vessel.Scenario, vessel.Engine.PlanOrder)
+            .For(bare, new GraphSelection(GraphNodeKind.Executor, FactoryA.Value));
+        Assert.That(Names(view.Rows.Concat(view.Tail)), Has.None.EqualTo("MICRO-CORES"), "a vessel with no computer");
     }
 
     private static readonly ExecutorId FactoryA = new("factory_a");
@@ -262,7 +320,7 @@ public class InspectorModelTests
         var view = Facility(vessel, "dock_a");
 
         Assert.That(view.Subject, Is.EqualTo(InspectorSubject.Pad));
-        Assert.That(view.Rows.Select(r => (r.Name, r.Value)).Where(r => r.Name != "POWER"), Is.EqualTo(new[]
+        Assert.That(view.Rows.Select(r => (r.Name, r.Value)).Where(r => r.Name is not ("POWER" or "MICRO-CORES")), Is.EqualTo(new[]
         {
             ("STATUS", "Craft away"), ("PAD HOLD", string.Empty), ("—", "EMPTY"),
         }));

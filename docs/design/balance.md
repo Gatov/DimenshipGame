@@ -93,7 +93,7 @@ programs design, Decision 8). It was three steps, the metal formed into a Plate 
 reactor and finished; the four treatment lines went with the hardening, and with them their standing
 draw of 200 each: the vessel built out drew 9,000 where it had drawn 9,800, and the unfinished vessel's
 opening 5,950 where it had drawn 6,350. The line from the hangar to each factory, by which a bot goes to
-its refit, has since added 100 each: 9,300 built out, of 10,000, and 6,050 at the opening.
+its refit, has since added 100 each: 9,300 built out, and 6,050 at the opening, before the computer (below).
 
 ## Scrap
 
@@ -148,6 +148,26 @@ less, and takes as long. What moved when this was built is in `docs/reviews/2026
   at double the draw. It is half as fast now, at the ordinary draw. The owner wants no exception, and tunes later.
 - **Energy is the reason for a small run.** A tiny, delicate product gets a high energy, and its full run follows.
 - **There is no work beside energy.** It was a third of the energy everywhere but for Void Dust and its collector, so it said nothing of its own.
+
+## The computer
+
+Every figure is a placeholder (content 0.7.0, `docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md`). Only the reasons for them are settled.
+
+| | Micro-cores |
+|---|---:|
+| Factory, Matter Reactor | 1 standing, 4 more at work |
+| Launch Pad | 0.5 standing |
+| Emergency Dust Collector | 0.5 standing, 0.5 more at work, which is always |
+| A step of a facility's program | 0.05 |
+| A simulation | 8 |
+| Research, when there is some | 6 |
+| **The first computer has** | **23** |
+
+- **The capacity is worked out and not chosen.** Everything the demo leaves built, at work at once, uses 12.55. The larger of a simulation and research fits beside that with a
+  tenth to spare, and both together do not. That allows 22.605 to 23.604, and `ComputerSizeTests` fails when a change to any of these leaves it.
+- **It draws 0.3 MW to be on and 0.02 MW for each micro-core in use**, so 0.76 MW when full.
+- **The vessel has 11 MW, where it had 10**, to pay for the computer. At 10 MW a finished vessel would run one factory or reactor beside it at full load, where it ran three. At 11 MW it
+  runs three, and micro-cores are what stops the fourth.
 
 ## Upgrades (planned, not built)
 

@@ -1,6 +1,6 @@
 {
-  "saveVersion": 19,
-  "contentVersion": "0.6.0",
+  "saveVersion": 20,
+  "contentVersion": "0.7.0",
   "savedAtTick": 1221,
   "state": {
     "scenarioId": "campaign",
@@ -4761,8 +4761,8 @@
         "stabilization_field"
       ],
       "energy": {
-        "capacity": 10000,
-        "drawLastTick": 6211,
+        "capacity": 11000,
+        "drawLastTick": 6602,
         "capHits": 0,
         "starvedTicks": 0
       },
@@ -4779,6 +4779,11 @@
           "factory_link_bc"
         ],
         "started": 0
+      },
+      "computer": {
+        "model": "central_computing_mk1",
+        "simulationOpen": false,
+        "powerDrawLastTick": 391
       }
     },
     "tasks": {

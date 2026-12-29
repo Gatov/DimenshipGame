@@ -138,6 +138,14 @@ public sealed partial class SimulationEngine
                 UnloadPad(unload.Pad);
                 return Done();
 
+            case Simulation.OpenSimulation:
+                OpenSimulation();
+                return Done();
+
+            case Simulation.CloseSimulation:
+                CloseSimulation();
+                return Done();
+
             default:
                 throw new ArgumentException($"Unknown command '{command.GetType().Name}'.", nameof(command));
         }

@@ -4,6 +4,7 @@ using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Computing;
 
 namespace Dimenship.ShellModel.Inspector;
 
@@ -60,6 +61,7 @@ public sealed partial class InspectorModel
     {
         Standing(rows, ExecutorCondition.For(snapshot, catalog, pad.Id), PadMissions.For(snapshot, pad.Id).UnderWay, pad);
         PowerDraw(rows, pad);
+        MicroCores(rows, pad);
         rows.Heading("PAD HOLD", StorageIcon);
         Contents(rows, snapshot, pad.LocalStorage, presentOnly: true);
         return InspectorSubject.Pad;
@@ -75,6 +77,7 @@ public sealed partial class InspectorModel
         rows.Add("SETUP", StandingWords.Setup(condition, _words),
             icon: condition.Setup is { } setup && MadeBy(setup) is { } made ? ItemIcon(made) : null);
         PowerDraw(rows, executor);
+        MicroCores(rows, executor);
 
         if (condition.Standing == ExecutorStanding.ChangingOver)
         {
@@ -124,4 +127,18 @@ public sealed partial class InspectorModel
 
     private static void PowerDraw(Rows rows, ExecutorState executor) =>
         rows.Add("POWER", $"{Units.Format(executor.PowerDraw)} MW", icon: EnergyIcon);
+
+    /// <summary>
+    /// What it uses of the vessel's computer, its program's share beside the whole, so that a player who trims a program sees what that
+    /// saved (micro-cores spec, Decision 9). With two decimals, since one step of a program is 0.05. No row on a vessel with no computer,
+    /// and no share for a facility no program may touch.
+    /// </summary>
+    private static void MicroCores(Rows rows, ExecutorState executor)
+    {
+        if (executor.Cores is { } cores)
+        {
+            var program = executor.Program is null ? string.Empty : $" · PROGRAM {CoreText.Fine(cores.Program)}";
+            rows.Add("MICRO-CORES", CoreText.Fine(cores.Total) + program, icon: ComputingServices.Icon);
+        }
+    }
 }

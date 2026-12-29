@@ -132,7 +132,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   field: the player may eject any item in storage (room programs spec, Decision 5), so content marks none. A
   bulkhead is one factory run of 800 kg of Basic Metals and four Components.
   `hangar_link`'s `standingPowerDraw` is 100 and the vessel's energy
-  capacity stays 10,000: the power budget is the owner's balance knob, and a new line does not move it.
+  capacity did not move for it: the power budget is the owner's balance knob, and a new line does not move it.
 - **A scenario may open with bots** (`bots`; bot equipment spec, Decision 1): each names its `hangar`, its `frame`, and either a `purpose`, whose basic set it takes, or
   its own `fittings`, never both. A bot in a storage's `initial` is refused, since stock says nothing of what is fitted, and so is anything else in a hangar's.
 - `catalog/programs.json` holds the **programs** (`2026-12-18-facility-programs-design.md`), read into
@@ -193,11 +193,14 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `hangar`, are refused when the narrow card's column lies outside the span, because the shell joins
   those two by a straight stub and the stub would miss. Two rows apart is not held. So a facility
   added at a new column fails the load until both spans are lengthened, which is the reminder.
-- **A scenario's `computing` is the vessel's computer, and the kernel never reads it** (optional; a vessel field, so
-  refused beside `basedOn`): `column`, `row` and `badge` as any card's, with no `span`, and `compute` and `powerDraw`,
-  both required, whole and positive, in milli-units. Its cell is held to the "both sit at" rule. `powerDraw` is shown
-  and not drawn: a real draw is a sink in `sinks`, and the figure leaves the entry the day one is named
-  (`docs/superpowers/specs/2026-12-26-central-computing-card-design.md`, Decisions 2 and 3).
+- **`catalog/computers.json` holds the computers** (`docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md`, Decision 2): `capacity`, `perProgramStep`,
+  `simulation` and `research` in thousandths of a micro-core, and `powerDraw` and `powerPerCore`, the draw to be on and for each whole micro-core in use.
+  The first one's capacity follows a rule (Decision 8) that `ComputerSizeTests` holds, and its message says which capacities are allowed.
+- **A scenario's `computing` is the vessel's computer** (optional; a vessel field, so refused beside `basedOn`): `column`, `row` and `badge` as any
+  card's, with no `span`, and `model`, a computer's id. Its cell is held to the "both sit at" rule. The loader counts a full computer's draw in its check
+  that what stands fits `energyCapacity`.
+- **`coresStanding` and `coresWorking` are required on every facility**: what it uses once built, and what it adds at work. `coresWorking` is 0 on a mission dock, which is never at work,
+  and above 0 on all else.
 - Adding an item, facility, schematic or scenario means editing JSON in `dimenship/content/`, not
   C#. The vessel is content; there is no longer a hand-written `WorldDefinition` to construct one
   from.

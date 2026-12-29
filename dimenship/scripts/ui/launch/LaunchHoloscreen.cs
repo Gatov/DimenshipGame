@@ -193,6 +193,9 @@ public sealed partial class LaunchHoloscreen : Control
     /// </summary>
     public event Action<SimulatedTrip>? Simulated;
 
+    /// <summary>Whether this is a simulation's setup and not a launch: the shell holds either in one place, and only one keeps the computer busy.</summary>
+    public bool IsSimulation => _simulation is not null;
+
     /// <summary>The screen has gone: CANCEL, Esc, a launch or the caller. The caller gives the keyboard back.</summary>
     public event Action? Closed;
 

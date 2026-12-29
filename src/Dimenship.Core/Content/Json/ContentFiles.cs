@@ -48,7 +48,7 @@ public sealed record PlacementDto
 }
 
 /// <summary>
-/// A scenario's <c>computing</c> entry: the cell of the vessel's computer and the two figures its card shows. A cell
+/// A scenario's <c>computing</c> entry: the cell of the vessel's computer and the id of the computer it is. A cell
 /// written out rather than a <see cref="PlacementDto"/>, so a <c>span</c> is an unknown field here: the card's rows
 /// are laid out for one cell.
 /// </summary>
@@ -61,9 +61,7 @@ public sealed record ComputingDto
 
     public string? Badge { get; init; }
 
-    public long? Compute { get; init; }
-
-    public long? PowerDraw { get; init; }
+    public string? Model { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -144,6 +142,12 @@ public sealed record FacilityDto
     public long? SwitchOverTicks { get; init; }
 
     public long? BufferPermille { get; init; }
+
+    /// <summary>Required: the thousandths of a micro-core it uses once built.</summary>
+    public long? CoresStanding { get; init; }
+
+    /// <summary>Required: what it uses beside that while it works, which is 0 on a <c>mission_dock</c> alone.</summary>
+    public long? CoresWorking { get; init; }
 
     public bool? Commandable { get; init; }
 
@@ -767,6 +771,37 @@ public sealed record ThrusterDto
     public long? Force { get; init; }
 
     public long? TurnTicks { get; init; }
+}
+
+/// <summary><c>catalog/computers.json</c>: the computers a vessel may have (micro-cores spec, Decision 2).</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ComputersFile
+{
+    public IReadOnlyList<ComputerDto>? Computers { get; init; }
+
+    public string? Notes { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ComputerDto
+{
+    public string? Id { get; init; }
+
+    public string? Label { get; init; }
+
+    public long? Capacity { get; init; }
+
+    public long? PowerDraw { get; init; }
+
+    public long? PowerPerCore { get; init; }
+
+    public long? PerProgramStep { get; init; }
+
+    public long? Simulation { get; init; }
+
+    public long? Research { get; init; }
+
+    public string? Notes { get; init; }
 }
 
 /// <summary><c>catalog/purposes.json</c>: the work a tool does (bot equipment spec, Decision 1).</summary>

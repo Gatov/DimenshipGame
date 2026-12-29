@@ -7,6 +7,7 @@ using Dimenship.Core.State;
 using Dimenship.Rehearsal;
 using Dimenship.Shell;
 using Dimenship.ShellModel;
+using Dimenship.ShellModel.Computing;
 using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
 using Dimenship.ShellModel.Story;
@@ -164,11 +165,22 @@ public sealed partial class ShellRoot : Control
         DeliverToZones(_driver.Snapshot);
         _actions.FocusRequested(OverviewId);
         ClearParkedSession();
+
+        // Once more, now that the old world's chart is gone: the graph's card was handed the new world while that chart was still
+        // parked, and a jump lands paused, so no tick would come to correct it.
+        DeliverToZones(_driver.Snapshot);
     }
 
     private void DeliverToZones(WorldSnapshot snapshot)
     {
         _lastSnapshot = snapshot;
+
+        // First, so the chart fills whatever is on screen, and a view that draws it draws it with this snapshot in it.
+        if (snapshot.Computer is { } computer)
+        {
+            _context.Parked.Get<BusyChart>().Observe(snapshot.Tick, computer.InUse, computer.Capacity);
+        }
+
         _centre.Deliver(snapshot);
         _inspector.Deliver(snapshot);
         _console.Deliver(snapshot);
@@ -228,6 +240,9 @@ public sealed partial class ShellRoot : Control
             OpenIntro(GlassPace.First);
         }
 
+        // Before the snapshot is read, so the frame that forgets a simulation already draws its micro-cores free.
+        CloseForgottenSimulation();
+
         // Snapshots are replaced wholesale rather than mutated, so reference inequality is an
         // exact change test — no dirty flags, no per-field comparison.
         var snapshot = _driver.Snapshot;
@@ -239,6 +254,22 @@ public sealed partial class ShellRoot : Control
         }
 
         OfferLawyerPlate();
+    }
+
+    /// <summary>
+    /// Tells the kernel that the open simulation is over once nothing of it is left (<see cref="SimulationGate.IsForgotten"/>), and the one
+    /// place that does. Asked every frame and not on a new snapshot, because a simulation is closed while the game is paused too.
+    /// What plays is the parked model's and not the panel's, which is freed when the console shows another.
+    /// </summary>
+    private void CloseForgottenSimulation()
+    {
+        if (SimulationGate.IsForgotten(
+                _driver.Snapshot,
+                setupOpen: _launch is { IsSimulation: true },
+                playing: _context.Parked.Find<MissionMonitorModel>()?.Simulation is not null))
+        {
+            _actions.Execute(new CloseSimulation());
+        }
     }
 
     /// <summary>
@@ -387,6 +418,21 @@ public sealed partial class ShellRoot : Control
 
         LaunchRequested = OpenLaunch,
         SimulationRequested = OpenSimulation,
+
+        // It ends what is on screen and sends nothing: the kernel is told where every other way out is.
+        SimulationClosed = () =>
+        {
+            if (_launch is { IsSimulation: true } setup)
+            {
+                setup.Close();
+            }
+
+            // Only a simulation's: the replay of a real trip stands in the same place and is none of the computer's.
+            if (_context.Parked.Find<MissionMonitorModel>() is { Simulation: not null } monitor)
+            {
+                monitor.CloseReplay();
+            }
+        },
 
         MissionRequested = mission =>
         {
@@ -675,7 +721,11 @@ public sealed partial class ShellRoot : Control
     /// </para>
     /// <para>
     /// RUN SIMULATION closes it and plays the trip in the Missions panel, opening the console on that panel as a trip's
-    /// link in the log does. No command is sent on the way.
+    /// link in the log does.
+    /// </para>
+    /// <para>
+    /// The kernel is told that a simulation is open unless one already is (micro-cores spec, Decision 6), and nothing opens when it
+    /// refuses. The buttons are off while it would, so a refusal is a link pressed in the frame its micro-cores went.
     /// </para>
     /// </summary>
     private void OpenSimulation(MissionId? trip)
@@ -687,6 +737,12 @@ public sealed partial class ShellRoot : Control
 
         var catalog = _context.Catalog;
         if (trip is { } asked ? PastFields.Of(asked, snapshot, catalog) is null : PastFields.Of(snapshot, catalog).Count == 0)
+        {
+            return;
+        }
+
+        // Asked of the driver and not of the snapshot last delivered, which a command this frame may have left behind.
+        if (_driver.Snapshot.Computer is not { SimulationOpen: true } && _actions.Execute(new OpenSimulation()) is CommandRefused)
         {
             return;
         }

@@ -46,6 +46,7 @@ public sealed partial class JsonContentSource : IContentSource
         "targets.json",
         "fittings.json",
         "purposes.json",
+        "computers.json",
     };
 
     private static readonly Regex IdPattern = new(ContentCatalog.IdPattern, RegexOptions.Compiled);
@@ -114,6 +115,7 @@ public sealed partial class JsonContentSource : IContentSource
         var targets = Parse(catalogFiles["targets.json"], ContentJsonContext.Default.TargetKindsFile, errors);
         var fittings = Parse(catalogFiles["fittings.json"], ContentJsonContext.Default.FittingsFile, errors);
         var purposes = Parse(catalogFiles["purposes.json"], ContentJsonContext.Default.PurposesFile, errors);
+        var computers = Parse(catalogFiles["computers.json"], ContentJsonContext.Default.ComputersFile, errors);
 
         var scenarioSources = new List<(string Path, ScenarioFile File)>();
         foreach (var relative in scenarioFiles)
@@ -133,7 +135,7 @@ public sealed partial class JsonContentSource : IContentSource
 
         var catalog = Link(
             version!, items!, schematics!, facilities!, transports!, storages!, sinks!, reactors!,
-            programs!, strata!, targets!, fittings!, purposes!, catalogFiles, errors);
+            programs!, strata!, targets!, fittings!, purposes!, computers!, catalogFiles, errors);
 
         var scenarios = LinkScenarios(catalog, scenarioSources, errors);
 
@@ -222,6 +224,7 @@ public sealed partial class JsonContentSource : IContentSource
         TargetKindsFile targets,
         FittingsFile fittings,
         PurposesFile purposes,
+        ComputersFile computers,
         IReadOnlyDictionary<string, string> paths,
         List<ContentError> errors)
     {
@@ -243,6 +246,7 @@ public sealed partial class JsonContentSource : IContentSource
         var storageList = LinkStorages(storages, paths["storages.json"], errors);
         var sinkList = LinkSinks(sinks, paths["sinks.json"], errors);
         var reactorList = LinkReactors(reactors, paths["reactors.json"], known, errors);
+        var computerList = LinkComputers(computers, paths["computers.json"], errors);
         var stratumList = LinkStrata(strata, paths["strata.json"], known, scrap, purposeList, facilityList, kindList, errors);
         CheckPieceWeights(itemList, schematicList, paths["items.json"], errors);
         CheckLots(itemList, schematicList, paths["schematics.json"], errors);
@@ -271,6 +275,7 @@ public sealed partial class JsonContentSource : IContentSource
             Fittings = fittingList,
             Purposes = purposeList,
             SwarmPrograms = swarmList,
+            Computers = computerList,
         };
     }
 
@@ -748,6 +753,8 @@ public sealed partial class JsonContentSource : IContentSource
             var draw = NonNegative(dto.StandingPowerDraw, path, $"{at}.standingPowerDraw", errors);
             var switchOver = NonNegative(dto.SwitchOverTicks, path, $"{at}.switchOverTicks", errors);
             var buffer = Positive(dto.BufferPermille, path, $"{at}.bufferPermille", errors);
+            var coresStanding = NonNegative(dto.CoresStanding, path, $"{at}.coresStanding", errors);
+            var coresWorking = CoresWorking(dto.CoresWorking, type, path, $"{at}.coresWorking", errors);
             var commandable = Flag(dto.Commandable, path, $"{at}.commandable", errors);
             var purpose = Required(dto.Purpose, path, $"{at}.purpose", errors);
 
@@ -814,6 +821,7 @@ public sealed partial class JsonContentSource : IContentSource
 
             if (id is null || label is null || type is null || draw is null
                 || switchOver is null || buffer is null || commandable is null || purpose is null
+                || coresStanding is null || coresWorking is null
                 || (type != FacilityType.MissionDock && run is null)
                 || (type == FacilityType.MissionDock && (craftHold is null || craftBays is null)))
             {
@@ -822,7 +830,80 @@ public sealed partial class JsonContentSource : IContentSource
 
             result.Add(new FacilityArchetype(
                 new FacilityArchetypeId(id), label, type.Value, run, draw.Value,
-                switchOver.Value, buffer.Value, commandable.Value, constructionUnit, purpose, craftHold, craftBays));
+                switchOver.Value, buffer.Value, commandable.Value, constructionUnit, purpose, craftHold, craftBays)
+            {
+                CoresStanding = coresStanding.Value,
+                CoresWorking = coresWorking.Value,
+            });
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// What a facility uses of the computer while it works (micro-cores spec, Decision 2). A dock says 0, since it is never
+    /// working and any other number would be one nobody reads; every other type says more, since one that worked for nothing
+    /// would never wait and the computer's limit would not hold for it.
+    /// </summary>
+    private static long? CoresWorking(long? value, FacilityType? type, string path, string at, List<ContentError> errors)
+    {
+        if (type != FacilityType.MissionDock)
+        {
+            return Positive(value, path, at, errors);
+        }
+
+        if (value > 0)
+        {
+            errors.Add(new ContentError(path, at, $"is {value}; a mission_dock is never working, so it has to be 0."));
+            return null;
+        }
+
+        return NonNegative(value, path, at, errors);
+    }
+
+    /// <summary>
+    /// The computers in file order, which may be none: a vessel may have no computer. Neither service may need more than the
+    /// computer has, or its button would stay off for a reason no player could do anything about.
+    /// </summary>
+    private static IReadOnlyList<ComputerDefinition> LinkComputers(ComputersFile file, string path, List<ContentError> errors)
+    {
+        var result = new List<ComputerDefinition>();
+        var seen = new HashSet<string>();
+
+        for (var i = 0; i < (file.Computers?.Count ?? 0); i++)
+        {
+            var dto = file.Computers![i];
+            var at = $"computers[{i}]";
+            var id = Id(dto.Id, path, at, seen, errors);
+            var label = Required(dto.Label, path, $"{at}.label", errors);
+            var capacity = Positive(dto.Capacity, path, $"{at}.capacity", errors);
+            var draw = NonNegative(dto.PowerDraw, path, $"{at}.powerDraw", errors);
+            var perCore = NonNegative(dto.PowerPerCore, path, $"{at}.powerPerCore", errors);
+            var perStep = NonNegative(dto.PerProgramStep, path, $"{at}.perProgramStep", errors);
+            var simulation = Need(dto.Simulation, "simulation");
+            var research = Need(dto.Research, "research");
+
+            if (id is null || label is null || capacity is null || draw is null || perCore is null || perStep is null
+                || simulation is null || research is null)
+            {
+                continue;
+            }
+
+            result.Add(new ComputerDefinition(
+                new ComputerId(id), label, capacity.Value, draw.Value, perCore.Value, perStep.Value, simulation.Value, research.Value));
+
+            long? Need(long? value, string field)
+            {
+                var need = Positive(value, path, $"{at}.{field}", errors);
+                if (need > capacity)
+                {
+                    errors.Add(new ContentError(
+                        path, $"{at}.{field}", $"needs {need} and the computer has {capacity}, so it could never start."));
+                    return null;
+                }
+
+                return need;
+            }
         }
 
         return result;

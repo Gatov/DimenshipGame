@@ -167,7 +167,7 @@ public class AftermathTests
         var (engine, trip, _) = Lost();
 
         Assert.That(PastFields.Offers(trip, Catalog), Is.False);
-        Assert.That(TripLog.CanSimulate(trip, Catalog), Is.False);
+        Assert.That(TripLog.CanSimulate(trip, engine.Snapshot, Catalog), Is.False);
         Assert.That(PastFields.Of(engine.Snapshot, Catalog), Is.Empty);
         Assert.That(PastFields.Latest(engine.Snapshot, Catalog), Is.Null);
     }
@@ -184,7 +184,7 @@ public class AftermathTests
         var engine = Enumerable.Range(0, 12).Select(AtTheLostShip).FirstOrDefault(e => e.Snapshot.Missions.Single().Run!.Report.Any(Hurt))
             ?? throw new AssertionException("fixture: nothing broke in twelve fights");
         var trip = engine.Snapshot.Missions.Single();
-        Assert.That(TripLog.CanSimulate(trip, Shipped.Catalog), Is.False);
+        Assert.That(TripLog.CanSimulate(trip, engine.Snapshot, Shipped.Catalog), Is.False);
         var model = new MissionMonitorModel(MissionMonitorModel.PadsOf(engine.Snapshot));
         model.Open(trip, Shipped.Catalog, engine.Snapshot);
         var lanes = model.Lanes!;

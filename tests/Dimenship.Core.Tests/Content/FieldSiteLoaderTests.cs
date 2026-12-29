@@ -20,8 +20,8 @@ public class FieldSiteLoaderTests
 
     private static MemoryContentFileSystem Broken(string find, string replace) => Valid().Edit(ContentTree.Strata, find, replace);
 
-    private static MemoryContentFileSystem WithCraftHold(MemoryContentFileSystem tree, long hold) => tree
-        .Edit(ContentTree.Facilities, "\"type\": \"extractor\",\n      \"runTicks\": 16,\n      \"runEnergy\": 200,", $"\"type\": \"mission_dock\", \"craftHold\": {hold}, \"craftBays\": 2,");
+    private static MemoryContentFileSystem WithCraftHold(MemoryContentFileSystem tree, long hold) =>
+        ContentTree.WithDock(tree, $"\"craftHold\": {hold}, \"craftBays\": 2");
 
     private static string Messages(ContentLoadResult result) => string.Join("\n", result.Errors.Select(e => e.ToString()));
 

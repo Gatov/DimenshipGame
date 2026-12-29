@@ -71,6 +71,12 @@ internal sealed record RandomPlayResult(
     /// <summary>How many fittings fights broke of bots that came home, and how many of those were made whole or taken out again.</summary>
     public (int Broken, int Mended) Parts { get; init; }
 
+    /// <summary>
+    /// What the computer was asked: simulations <c>opened</c>, <c>closed</c> and <c>refused</c> for want of micro-cores, and the ticks a room
+    /// <c>waited</c> in and those in which <c>several</c> did.
+    /// </summary>
+    public IReadOnlyDictionary<string, int> Computer { get; init; } = new Dictionary<string, int>();
+
     /// <summary>What <see cref="BotMoves"/> calls a <c>hold</c> or a <c>cancel</c> tried on a refit, and what came of it.</summary>
     public static string Tried(string what, RefitStage stage, bool accepted) => $"{what} {(accepted ? "accepted" : "refused")} {stage}";
 }
@@ -83,7 +89,8 @@ internal sealed record RandomPlayResult(
 /// eject, set, clone, change or delete a program, launch, unload, recycle Scrap, start a slot's space, or queue the part a
 /// stopped room says nobody is making. In two sessions of three Factory Alpha starts on a program that makes parts.
 /// Refusals are expected and ignored, but a refusal must change nothing.
-/// Beside that, on ticks and numbers of its own, it gives a bot a program of its kind, which is refused exactly when the bot is
+/// On ticks and numbers of its own it also opens and closes a simulation, which is refused exactly when <see cref="CoreWitness"/> says so.
+/// Beside that, on others, it gives a bot a program of its kind, which is refused exactly when the bot is
 /// away, sets what a new bot starts on, or tries to delete a program a bot keeps, which is always refused. In a session that
 /// sends the bots out it also orders new ones and refits, and holds, releases and cancels the refits wherever they stand,
 /// which must be refused exactly while the bot is away for that refit. Whether it is, is <see cref="BotWitness"/>'s to say.
@@ -97,7 +104,7 @@ internal sealed record RandomPlayResult(
 /// A fourth is an outcome rather than a derivation: an item a room said nobody was making must not then
 /// reach storage from what was already aboard or in hand when it said so (<see cref="NothingSaidMissingArrives"/>).
 /// And the roster of bots agrees with every hangar's stock (<see cref="Roster.Fault"/>), and with who left, was made and came
-/// home by what moved (<see cref="BotWitness.Follow"/>).
+/// home by what moved (<see cref="BotWitness.Follow"/>). And the computer's line was kept (<see cref="CoreWitness.Judge"/>).
 /// </para>
 /// <para>
 /// <b>Then it finishes</b> with only the remedies the design allows ("Why it cannot stall by itself"):
@@ -137,6 +144,9 @@ internal sealed class RandomPlayer
 
     /// <summary>How much longer Factory Alpha's line to the hangar is on <see cref="PlayedVessel.TwoBotFactories"/>.</summary>
     public const long LongerWayHome = 240;
+
+    /// <summary>The longest the player leaves a simulation open, or none, before it presses again.</summary>
+    private const int SimulationTicks = 600;
 
     /// <summary>How long after its last order a session may take to bring every bot home, a trip's flight included.</summary>
     private const long HomeLimit = 5_000;
@@ -180,6 +190,11 @@ internal sealed class RandomPlayer
     /// failure was recorded for.
     /// </summary>
     private readonly Random _botRandom;
+
+    /// <summary>The numbers of the simulations it opens and closes: a stream of its own, for the same reason.</summary>
+    private readonly Random _simulationRandom;
+    private readonly CoreWitness _cores = new();
+    private readonly Dictionary<string, int> _computer = new();
     private readonly Dictionary<string, int> _botMoves = new();
 
     /// <summary>
@@ -232,6 +247,7 @@ internal sealed class RandomPlayer
         _seed = seed;
         _random = new Random(seed);
         _botRandom = new Random(seed + 1_000_000);
+        _simulationRandom = new Random(seed + 2_000_000);
         _engine = vessel switch
         {
             PlayedVessel.Stocked => WithFactoryBetaOnEvenSeeds(seed),
@@ -303,6 +319,7 @@ internal sealed class RandomPlayer
         _seed = 0;
         _random = new Random(0);
         _botRandom = new Random(0);
+        _simulationRandom = new Random(0);
         _engine = engine;
         _witness = new BotWitness(_engine);
         _ledger = new MaterialLedger(_engine);
@@ -399,6 +416,7 @@ internal sealed class RandomPlayer
 
             var nextAction = (long)_random.Next(1, 61);
             var nextBotAction = (long)_botRandom.Next(1, 61);
+            var nextSimulation = (long)_simulationRandom.Next(1, SimulationTicks + 1);
             for (var tick = 1L; tick <= ticks; tick++)
             {
                 if (saveAt is { } from && (_sendsBots ? tick >= from && AtAStageNotSaved() : tick == from))
@@ -426,6 +444,16 @@ internal sealed class RandomPlayer
                     nextBotAction = State.Clock.Tick + _botRandom.Next(1, 61);
                 }
 
+                if (State.Clock.Tick >= nextSimulation)
+                {
+                    if (OpenOrCloseASimulation() is { } simulationFault)
+                    {
+                        return Failed(simulationFault);
+                    }
+
+                    nextSimulation = State.Clock.Tick + _simulationRandom.Next(1, SimulationTicks + 1);
+                }
+
                 if (_sendsBots && TryWhatPasses() is { } passed)
                 {
                     return Failed(passed);
@@ -438,6 +466,11 @@ internal sealed class RandomPlayer
             }
 
             var played = WorldSave.Write(Catalog, State);
+            if (State.Vessel.Computer is { SimulationOpen: true } && (!Do(new CloseSimulation(), out var unclosed) || unclosed is not null))
+            {
+                return Failed(unclosed ?? "the open simulation would not close");
+            }
+
             var left = (finish ? Finish() : null) ?? (_sendsBots ? BringTheBotsHome() : null);
             return left is not null
                 ? Failed(left) with { PlayedSave = played }
@@ -447,6 +480,7 @@ internal sealed class RandomPlayer
                     BotMoves = _botMoves,
                     Bots = (_witness.Ever, State.Bots.Bots.Count(b => b.Hangar is not null), _witness.Lost),
                     Parts = _witness.Parts,
+                    Computer = new Dictionary<string, int>(_computer) { ["waited"] = _cores.Waited.Any, ["several"] = _cores.Waited.Several },
                 };
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -470,6 +504,23 @@ internal sealed class RandomPlayer
         if (Do(new AddProgram(FacilityType.Factory, name, rules), out var fault) && fault is null)
         {
             Do(new SetRoomProgram(DefaultVessel.FactoryA, State.Programs.Written[^1].Id), out fault);
+        }
+
+        return fault;
+    }
+
+    /// <summary>
+    /// Opens a simulation, or closes the one that is open, and one time in four asks for the other of the two, which has to be refused.
+    /// </summary>
+    private string? OpenOrCloseASimulation()
+    {
+        var open = State.Vessel.Computer is { SimulationOpen: true };
+        Command command = open == (_simulationRandom.Next(4) == 0) ? new OpenSimulation() : new CloseSimulation();
+        var accepted = Do(command, out var fault);
+        var came = accepted ? command is OpenSimulation ? "opened" : "closed" : command is OpenSimulation && !open ? "refused" : null;
+        if (came is not null)
+        {
+            _computer[came] = _computer.GetValueOrDefault(came) + 1;
         }
 
         return fault;
@@ -499,9 +550,11 @@ internal sealed class RandomPlayer
         _askedBefore = RoomsAsked();
         var hauls = HaulsNow();
         var asked = NeedsNow();
+        _cores.Look(_engine);
         var home = _witness.CameHome;
         var fault = _ledger.StepAndCheck() ?? _witness.Follow(_engine, MadeThisTick().Select(j => j.Task)) ?? NoStorageIsOverFull()
-            ?? EveryIdleRoomNamesATrueCause() ?? NothingSaidMissingArrives(hauls) ?? NoBatchPassesItsSize(asked) ?? Roster.Fault(_engine);
+            ?? EveryIdleRoomNamesATrueCause() ?? NothingSaidMissingArrives(hauls) ?? NoBatchPassesItsSize(asked) ?? Roster.Fault(_engine)
+            ?? _cores.Judge(_engine);
         for (; home < _witness.CameHome; home++)
         {
             CountBotMove("home from a refit");
@@ -938,6 +991,9 @@ internal sealed class RandomPlayer
 
             case RoomWait.NoPower:
                 return null;
+
+            case RoomWait.NoCores:
+                return CoreWitness.FalseWait(_engine, room);
 
             default:
                 return $"{room.Wait} is not a wait random play knows";
@@ -1547,7 +1603,8 @@ internal sealed class RandomPlayer
     };
 
     /// <summary>
-    /// Whether a command has to be refused, by what this player watched happen, or null for one it does not judge. A hold and a
+    /// Whether a command has to be refused, by what this player watched happen, or null for one it does not judge. A
+    /// simulation is refused by <see cref="CoreWitness"/>'s own sum of what is in use. A hold and a
     /// cancel of an unfinished order are refused while the order's bot is away for it, a hold of one held already and a release
     /// of one that is not; a launch is refused that names a bot whose refit is ordered or that is away for one.
     /// </summary>
@@ -1556,6 +1613,8 @@ internal sealed class RandomPlayer
         HoldOrder hold when State.Orders.Find(hold.Order) is { IsFinished: false } order => order.Held || _witness.HasLeftFor(_engine, order),
         CancelOrder cancel when State.Orders.Find(cancel.Order) is { IsFinished: false } order => _witness.HasLeftFor(_engine, order),
         ReleaseOrder release when State.Orders.Find(release.Order) is { IsFinished: false } order => !order.Held,
+        OpenSimulation => !CoreWitness.MayOpen(_engine),
+        CloseSimulation => State.Vessel.Computer is not { SimulationOpen: true },
         LaunchExpedition launch when launch.Bots.Any(b => _witness.IsAwayAtAFactory(b) || WaitsForARefit(b)) => true,
         _ => null,
     };

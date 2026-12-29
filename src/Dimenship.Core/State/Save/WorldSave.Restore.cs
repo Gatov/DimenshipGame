@@ -31,6 +31,14 @@ public static partial class WorldSave
             Hold = new StorageId(read.Text(vesselDto.Hold, "vessel.hold")),
             Energy = Restore(vesselDto.Energy, "vessel.energy", read),
             Preparation = Restore(vesselDto.Preparation, "vessel.preparation", read),
+            Computer = vesselDto.Computer is { } computer
+                ? new ComputerInstance
+                {
+                    Model = new ComputerId(read.Text(computer.Model, "vessel.computer.model")),
+                    SimulationOpen = read.Value(computer.SimulationOpen, "vessel.computer.simulationOpen"),
+                    PowerDrawLastTick = read.Value(computer.PowerDrawLastTick, "vessel.computer.powerDrawLastTick"),
+                }
+                : null,
         };
 
         RestoreStorages(vesselDto, vessel, read);
@@ -530,6 +538,7 @@ public static partial class WorldSave
                         Job = new TaskId(read.Value(batch.Job, $"{at}.batch.job")),
                         Lots = read.Value(batch.Lots, $"{at}.batch.lots"),
                         StartedLots = read.Value(batch.StartedLots, $"{at}.batch.startedLots"),
+                        AskedAtTick = batch.AskedAtTick,
                     }
                     : null,
                 PendingScrap = read.Value(f.PendingScrap, $"{at}.pendingScrap"),

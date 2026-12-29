@@ -41,6 +41,7 @@ public static class StageIcons
     private static readonly StageIcon Incoming = new("status", "incoming");
     private static readonly StageIcon Outgoing = new("status", "outgoing");
     private static readonly StageIcon Commissioning = new("status", "commissioning");
+    private static readonly StageIcon Computer = new("facility", "computing");
 
     /// <summary>
     /// A built facility's stage. A pad with a craft under way is busy whatever its condition says (it
@@ -137,6 +138,7 @@ public static class StageIcons
             [RoomWait.MissingMaterial] = (Queue, null),
             [RoomWait.StorageFull] = (Capacity, null),
             [RoomWait.NoPower] = (Energy, null),
+            [RoomWait.NoCores] = (Computer, "MICRO-CORES"),
             [RoomWait.GoodsLeaving] = (Outgoing, "LEAVING"),
             [RoomWait.NothingNeeded] = (Idle, null),
 

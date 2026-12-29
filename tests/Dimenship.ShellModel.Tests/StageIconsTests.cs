@@ -23,6 +23,15 @@ public class StageIconsTests
         Assert.That(StageIcons.ShortWord(unknown), Is.Null);
     }
 
+    /// <summary>Both are throttled, and only the wait says which, so neither may be drawn as the other.</summary>
+    [Test]
+    public void AWaitForMicroCores_HasTheComputersIcon_AndNotPowers()
+    {
+        Assert.That(StageIcons.For(RoomWait.NoCores), Is.EqualTo(new StageIcon("facility", "computing")));
+        Assert.That(StageIcons.ShortWord(RoomWait.NoCores), Is.EqualTo("MICRO-CORES"));
+        Assert.That(StageIcons.For(RoomWait.NoPower), Is.EqualTo(new StageIcon("status", "energy")));
+    }
+
     [TestCase(RoomWait.RecipeLocked)]
     [TestCase(RoomWait.NoLoadRule)]
     [TestCase(RoomWait.SourceNotNamed)]

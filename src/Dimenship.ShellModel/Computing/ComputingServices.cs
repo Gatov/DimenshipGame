@@ -1,3 +1,5 @@
+using Dimenship.Core.Presentation;
+using Dimenship.Core.Simulation;
 using Dimenship.ShellModel.Missions;
 
 namespace Dimenship.ShellModel.Computing;
@@ -15,7 +17,7 @@ namespace Dimenship.ShellModel.Computing;
 /// </param>
 /// <param name="Hold">
 /// Why an installed service has nothing to do right now, or null. It is the vessel's standing and not the build's, so
-/// it is not in the table: <see cref="ComputingReport.For"/> gives it from the snapshot.
+/// it is not in the table: <see cref="ComputingReport.For"/> gives it from the snapshot, as it does the two below.
 /// </param>
 public sealed record ComputingService(string Label, StageIcon Icon, string Does, string Command, bool Installed, ServiceHold? Hold = null)
 {
@@ -26,11 +28,20 @@ public sealed record ComputingService(string Label, StageIcon Icon, string Does,
     /// <summary>Why a button that is not installed cannot be pressed, for its tooltip.</summary>
     public const string NotInstalledTip = "Not installed yet.";
 
+    /// <summary>
+    /// What it needs of the computer, <c>NEEDS 8 MICRO-CORES</c>, under its sentence on the panel. Empty in the table, since it is the
+    /// vessel's own computer that says.
+    /// </summary>
+    public string Needs { get; init; } = string.Empty;
+
+    /// <summary>Whether it is keeping the computer busy now. Its command then ends it.</summary>
+    public bool Running { get; init; }
+
     /// <summary>Whether a press does anything, which is when the button is enabled: no control is pressed to no effect.</summary>
     public bool CanPress => Installed && Hold is null;
 
     /// <summary>The chip beside the service's name.</summary>
-    public string State => !Installed ? NotInstalled : Hold?.State ?? Ready;
+    public string State => !Installed ? NotInstalled : Running ? SimulationWords.Running : Hold?.State ?? Ready;
 
     /// <summary>Why the button cannot be pressed, for its tooltip, or null when it can.</summary>
     public string? Tip => !Installed ? NotInstalledTip : Hold?.Tip;
@@ -82,10 +93,19 @@ public static class ComputingServices
     public static readonly ServiceHold NoFieldYet = new(SimulationWords.NoFieldYet, SimulationWords.NoFieldYetTip);
 
     /// <summary>
-    /// The table on a vessel with no field to fly: Simulation held, the rest as they are. Made once, like
-    /// <see cref="All"/>, so two reports of an unchanged vessel hold the same list and compare equal; a list made on
-    /// each read would make every report a new one, and a view that redraws on a changed report would redraw every tick.
+    /// Simulation as the vessel stands (micro-cores spec, Decision 6). An open one can always be closed. Else it is held for the first
+    /// thing it lacks, a field before the micro-cores: a player who freed some and had nothing to fly would have held an order for nothing.
     /// </summary>
-    public static IReadOnlyList<ComputingService> BeforeAnyField { get; } =
-        All.Select((service, i) => i == 0 ? service with { Hold = NoFieldYet } : service).ToArray();
+    public static ComputingService SimulationOf(WorldSnapshot snapshot, ComputerReading computer, bool hasField)
+    {
+        var service = All[0] with { Needs = NeedsOf(computer.SimulationNeeds) };
+        return computer.SimulationOpen
+            ? service with { Running = true, Command = SimulationWords.Close }
+            : service with { Hold = hasField ? SimulationGate.Hold(snapshot) : NoFieldYet };
+    }
+
+    /// <summary>Research, which does not exist yet and says what it will need (micro-cores spec, Decision 7).</summary>
+    public static ComputingService ResearchOf(ComputerReading computer) => All[1] with { Needs = NeedsOf(computer.ResearchNeeds) };
+
+    private static string NeedsOf(long milliCores) => $"NEEDS {CoreText.Figure(milliCores)} MICRO-CORES";
 }

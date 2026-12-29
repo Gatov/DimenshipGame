@@ -38,6 +38,15 @@ public class ScenarioSeederTests
     }
 
     [Test]
+    public void TheVesselsComputer_IsTheScenarios_WithNoSimulationOpen()
+    {
+        var computer = Shipped.State().Vessel.Computer!;
+
+        Assert.That((computer.Model, computer.SimulationOpen), Is.EqualTo((new ComputerId("central_computing_mk1"), false)));
+        Assert.That(ScenarioSeeder.Seed(Shipped.Catalog, Shipped.DefaultVessel with { Computing = null }).Vessel.Computer, Is.Null);
+    }
+
+    [Test]
     public void OpeningStock_IsCopiedIntoTheInstance_NotReadBackFromContent()
     {
         var state = Shipped.State();

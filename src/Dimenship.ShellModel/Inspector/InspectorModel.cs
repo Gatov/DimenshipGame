@@ -92,14 +92,22 @@ public sealed partial class InspectorModel(ContentCatalog catalog, Scenario scen
     }
 
     /// <summary>
-    /// The computer has no rows: everything it shows is in its report, which the section draws as tiles and boxes.
+    /// The computer: its report, which the section draws as tiles, a chart and boxes, and under the chart the rows that say where the
+    /// micro-cores go (micro-cores spec, Decision 9).
     /// </summary>
-    private static InspectorView Computer(ComputingReport report) =>
-        new(InspectorSubject.Computing, ComputingReport.Title, ComputingReport.Subtitle, ComputingServices.Icon,
-            Array.Empty<InspectorRow>(), Array.Empty<InspectorRow>())
+    private static InspectorView Computer(ComputingReport report)
+    {
+        var rows = new Rows();
+        rows.Controls();
+        rows.Add(ComputingReport.FacilitiesCaption, report.Facilities, icon: new("facility", "factory"));
+        rows.Add(ComputingReport.ProgramsCaption, report.Programs, icon: QueueIcon);
+        rows.Add(ComputingReport.SimulationCaption, report.Simulation, report.SimulationOpen ? RowColour.Primary : RowColour.Faint,
+            icon: report.Simulating.Icon);
+        return rows.View(InspectorSubject.Computing, ComputingReport.Title, ComputingReport.Subtitle, ComputingServices.Icon) with
         {
             Computing = report,
         };
+    }
 
     private static StageIcon ItemIcon(ItemId item) => new("item", item.Value);
 

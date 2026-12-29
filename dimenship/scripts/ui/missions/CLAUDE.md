@@ -200,7 +200,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   asked again on every snapshot), disabled with the kernel's reason as its tooltip; a GIVE button clips and shares the
   row's spare width with the scrub, so a long program name cannot widen the console. A real trip's replay offers
   SIMULATE where its line in the log does (`TripLog.CanSimulate`, asked of the trip as the vessel has it and not of the
-  replay's record, which is not home until its end).
+  replay's record, which is not home until its end), disabled with `SimulationGate`'s tip while the computer's micro-cores
+  are not free. CHANGE CREW is never held, since the open simulation has its own.
 - **A replay stands its trip's lanes under the picture, a flown trip's and a simulation's alike** (trip simulation spec,
   Decisions 13 to 15; look A of `docs/art/trip-simulation/`, `lanes-built-*` as built). `ReplayLanesView` draws a
   `ReplayLanes` and decides nothing: what a bot did and when is ShellModel's, every word `ReplayWords`', where a lane, a

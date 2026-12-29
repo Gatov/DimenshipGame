@@ -404,7 +404,8 @@ public sealed partial class SimulationEngine
     /// <summary>
     /// A room's own step, in production's place: a changeover counts down; Scrap a cancel left is put
     /// down (<see cref="PutDownScrap"/>); a run whose output would not fit tries again to put it down; a run in progress works; and otherwise the next run of its batch
-    /// starts once all it takes is in the room, not counting what is already sent home, and is worked the same tick. It answers the wait only the step can know, since a run that
+    /// starts once all it takes is in the room, not counting what is already sent home, and, for the batch's first, once the
+    /// computer has the micro-cores for it (<see cref="MayStart"/>), and is worked the same tick. It answers the wait only the step can know, since a run that
     /// finished or had no power leaves nothing in the state to know it by, or null when it did nothing and why is read
     /// off the room as it stands (<see cref="RoomWaits.Stood"/>).
     /// </summary>
@@ -443,25 +444,51 @@ public sealed partial class SimulationEngine
         }
 
         room.Current = null;
-        return room.Batch is { } batch && batch.Unstarted > 0
-            && State.Tasks.Task(batch.Job) is { } next
-            && _resolve.Shape(room, next.Job).NextRun(batch.Unstarted) is var lots && IsInRoom(room, next, lots)
-                ? StartRun(room, next, batch, lots)
-                : null;
+        if (room.Batch is not { Unstarted: > 0 } batch || State.Tasks.Task(batch.Job) is not { } next)
+        {
+            return null;
+        }
+
+        var lots = _resolve.Shape(room, next.Job).NextRun(batch.Unstarted);
+        if (!IsInRoom(room, next, lots))
+        {
+            return null;
+        }
+
+        if (!MayStart(room, batch))
+        {
+            // What a cancel left here may be enough for the run and still go home as this tick ends. A place in the line got with
+            // that would be held with nothing to run, and nobody behind it could start, so the batch asks again with its own.
+            if (!IsInRoom(room, next, lots, staying: true))
+            {
+                batch.AskedAtTick = null;
+                return null;
+            }
+
+            PostponeTask(room.Id, next, PostponeReason.ComputeDeferred, EventCategory.Production);
+            return RoomWait.NoCores;
+        }
+
+        return StartRun(room, next, batch, lots);
     }
 
-    /// <summary>Whether the inputs of a run of so many lots are all in the room, and the bot of a refit whole, not counting what is already on its way home.</summary>
-    private bool IsInRoom(FacilityInstance room, TaskInstance job, int lots)
+    /// <summary>
+    /// Whether the inputs of a run of so many lots are all in the room, and the bot of a refit whole, not counting what is already on its way home,
+    /// nor, for what is <paramref name="staying"/>, what this tick will send there as it ends.
+    /// </summary>
+    private bool IsInRoom(FacilityInstance room, TaskInstance job, int lots, bool staying = false)
     {
-        if (JobRecipe.Bot(job.Job) is { } bot
-            && Available(room.LocalStorage, bot) - _storage.Leaving(room.LocalStorage, bot) < Units.MilliPerUnit)
+        long Here(ItemId item) =>
+            Available(room.LocalStorage, item) - _storage.Leaving(room.LocalStorage, item) - (staying ? _storage.ToSendHome(room, item) : 0);
+
+        if (JobRecipe.Bot(job.Job) is { } bot && Here(bot) < Units.MilliPerUnit)
         {
             return false;
         }
 
         foreach (var input in JobRecipe.Of(Catalog, job.Job).Inputs)
         {
-            if (Available(room.LocalStorage, input.Item) - _storage.Leaving(room.LocalStorage, input.Item) < lots * input.Quantity)
+            if (Here(input.Item) < lots * input.Quantity)
             {
                 return false;
             }
@@ -491,6 +518,7 @@ public sealed partial class SimulationEngine
         job.BeginRun(lots);
         job.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.Started, null);
         batch.StartedLots += lots;
+        batch.AskedAtTick = null;
 
         if (job.FirstStartedAtTick is null)
         {

@@ -37,6 +37,7 @@ public class WaitTextTests
     [TestCase(RoomWait.NoOrderedWorkRule, "NO RULE TAKES QUEUED WORK")]
     [TestCase(RoomWait.SourceNotNamed, "NAME A SOURCE TO LOAD")]
     [TestCase(RoomWait.NoPower, "NO POWER")]
+    [TestCase(RoomWait.NoCores, "WAITING FOR MICRO-CORES")]
     [TestCase(RoomWait.GoodsLeaving, "FINISHED GOODS ARE LEAVING")]
     [TestCase(RoomWait.None, "WORKING")]
     public void EachWait_ReadsInThePlayersWords(RoomWait wait, string text)
@@ -44,7 +45,6 @@ public class WaitTextTests
         Assert.That(Plain(Room(wait)), Is.EqualTo(text));
     }
 
-    [TestCase(RoomWait.NoPower)]
     [TestCase(RoomWait.WaitingForDelivery)]
     [TestCase(RoomWait.StorageFull)]
     [TestCase(RoomWait.ChangingOver)]
@@ -53,6 +53,16 @@ public class WaitTextTests
     {
         // Fix round 1, item 8: TIME read SHORT OF POWER beside a wait line reading NO POWER.
         Assert.That(WaitText.Time(UtilizationWindow.CategoryOf(wait)), Is.EqualTo(Plain(Room(wait))));
+    }
+
+    /// <summary>One share counts two waits, so it names both, each as its wait line does.</summary>
+    [TestCase(RoomWait.NoPower, "NO POWER")]
+    [TestCase(RoomWait.NoCores, "MICRO-CORES")]
+    public void TheThrottledShare_NamesBothWaitsItCounts(RoomWait wait, string name)
+    {
+        Assert.That(WaitText.Time(UtilizationWindow.CategoryOf(wait)), Is.EqualTo("NO POWER OR MICRO-CORES"));
+        Assert.That(Plain(Room(wait)), Does.Contain(name));
+        Assert.That("NO POWER OR MICRO-CORES", Does.Contain(name));
     }
 
     [Test]
@@ -523,6 +533,7 @@ public class WaitTextTests
     [TestCase(RoomWait.SourceNotNamed)]
     [TestCase(RoomWait.NoOrderedWorkRule)]
     [TestCase(RoomWait.NoPower)]
+    [TestCase(RoomWait.NoCores)]
     [TestCase(RoomWait.WaitingForDelivery)]
     [TestCase(RoomWait.ChangingOver)]
     [TestCase(RoomWait.None)]

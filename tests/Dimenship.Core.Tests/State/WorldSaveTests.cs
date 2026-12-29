@@ -1552,7 +1552,7 @@ public class WorldSaveTests
         // The owner's decision: the room programs change what a room and an order are, and a version 6
         // world has plans, claims and queues no order could be made from. Nothing upgrades it.
         var catalog = Shipped.Catalog;
-        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(19));
+        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(20));
         var written = WorldSave.Write(catalog, Busy().State)
             .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", "\"saveVersion\": 6");
 
@@ -1564,7 +1564,7 @@ public class WorldSaveTests
         Assert.That(refusal.Path, Is.EqualTo("saveVersion"));
         Assert.That(
             refusal.Message,
-            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 19 only."));
+            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 20 only."));
     }
 
     /// <summary>
@@ -1584,7 +1584,7 @@ public class WorldSaveTests
 
         Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
         {
-            ("saveVersion", "This save is version 11. This build plays by new production rules and reads version 19 only."),
+            ("saveVersion", "This save is version 11. This build plays by new production rules and reads version 20 only."),
         }));
     }
 
@@ -1608,7 +1608,7 @@ public class WorldSaveTests
         Assert.That(result.State, Is.Null);
         Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
         {
-            ("saveVersion", "This save is version 16. This build plays by new production rules and reads version 19 only."),
+            ("saveVersion", "This save is version 16. This build plays by new production rules and reads version 20 only."),
         }));
     }
 
@@ -1630,7 +1630,7 @@ public class WorldSaveTests
         Assert.That(result.State, Is.Null);
         Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
         {
-            ("saveVersion", "This save is version 12. This build plays by new production rules and reads version 19 only."),
+            ("saveVersion", "This save is version 12. This build plays by new production rules and reads version 20 only."),
         }));
     }
 
@@ -1646,6 +1646,7 @@ public class WorldSaveTests
     [TestCase(16)]
     [TestCase(17)]
     [TestCase(18)]
+    [TestCase(19)]
     public void AnyOlderSave_IsRefused_InTheSameWords(int version)
     {
         var catalog = Shipped.Catalog;
@@ -1659,8 +1660,85 @@ public class WorldSaveTests
             Is.EqualTo(new[]
             {
                 ("saveVersion",
-                    $"This save is version {version}. This build plays by new production rules and reads version 19 only."),
+                    $"This save is version {version}. This build plays by new production rules and reads version 20 only."),
             }));
+    }
+
+    // ---- the vessel's computer (version 20) ----------------------------------------------------
+
+    [Test]
+    public void TheComputer_AndAnOpenSimulation_ComeBackFromASave()
+    {
+        var catalog = Shipped.Catalog;
+        var state = Shipped.ReadyState();
+        state.Vessel.Computer!.SimulationOpen = true;
+        var written = WorldSave.Write(catalog, state);
+
+        var loaded = Load(written, catalog);
+
+        Assert.That(
+            (loaded.Vessel.Computer!.Model, loaded.Vessel.Computer.SimulationOpen),
+            Is.EqualTo((new ComputerId("central_computing_mk1"), true)));
+        Assert.That(WorldSave.Write(catalog, loaded), Is.EqualTo(written));
+    }
+
+    [Test]
+    public void AVesselWithNoComputer_WritesNone_AndLoads()
+    {
+        var world = CoreVessel.Of(1);
+        var written = WorldSave.Write(world.Catalog(), world.State());
+
+        var read = WorldSave.Read(written, world.Catalog(), new[] { world.Scenario() });
+
+        Assert.That(written, Does.Not.Contain("\"computer\""));
+        Assert.That(read.Errors, Is.Empty);
+        Assert.That(read.State!.Vessel.Computer, Is.Null);
+    }
+
+    [TestCase("lost", "no computer 'lost' in the catalog loaded.")]
+    [TestCase(null, "this save has no computer, and scenario 'default_vessel' has one.")]
+    public void AComputerThatIsNotTheVessels_IsDrift(string? model, string says)
+    {
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(Shipped.Catalog, Shipped.ReadyState()))!;
+        var vessel = tree["state"]!["vessel"]!.AsObject();
+        if (model is null)
+        {
+            vessel.Remove("computer");
+        }
+        else
+        {
+            vessel["computer"]!["model"] = model;
+        }
+
+        var result = WorldSave.Read(tree.ToJsonString(), Shipped.Catalog, Scenarios);
+
+        Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[] { ("vessel.computer", says) }));
+    }
+
+    [Test]
+    public void AComputer_WhereTheScenarioHasNone_IsDrift()
+    {
+        var written = WorldSave.Write(Shipped.Catalog, Shipped.ReadyState());
+
+        var result = WorldSave.Read(written, Shipped.Catalog, new[] { Shipped.ReadyHull with { Computing = null } });
+
+        Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
+        {
+            ("vessel.computer", "this save has a computer, and scenario 'default_vessel' has none."),
+        }));
+    }
+
+    [TestCase("model")]
+    [TestCase("simulationOpen")]
+    [TestCase("powerDrawLastTick")]
+    public void AComputerWithoutAField_IsRefused(string field)
+    {
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(Shipped.Catalog, Shipped.ReadyState()))!;
+        tree["state"]!["vessel"]!["computer"]!.AsObject().Remove(field);
+
+        var result = WorldSave.Read(tree.ToJsonString(), Shipped.Catalog, Scenarios);
+
+        Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[] { ($"vessel.computer.{field}", "is required.") }));
     }
 
     [Test]

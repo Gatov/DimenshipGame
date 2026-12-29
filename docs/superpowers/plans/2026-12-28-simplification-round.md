@@ -86,7 +86,8 @@ specs). The history is at most 7 KB of the 75, so most of the gain has to come f
 
 ## The components
 
-Sizes are of `master` at `d1e95ab`, and those of components 3 and 4 at `98b0449`. *Net* is what proves a pass changed nothing:
+Sizes of the components done are of `master` at `d1e95ab`, and of components 3 and 4 at `98b0449`. Those of the components to come are of the merge
+with `master` at `8796eda` (2026-12-29), which brought the computer's micro-cores. *Net* is what proves a pass changed nothing:
 
 - **K**, the kernel: the quick and the Medium tests of all four suites, and `tools/replay-diff.sh`.
 - **M**, models and shell types: the quick tests of all four suites.
@@ -149,20 +150,20 @@ These two edit `DemoOverlay`, so they wait until `claude/demo-beat-9-c1289e` is 
 
 | | # | Component | Lines | Net | Look here first |
 | :-- | --: | :--- | --: | :-- | :--- |
-| [ ] | 7 | **The content loader** | 4,616 | K | Every section repeats one loop (`dto`, `at`, `before`, `Id`, `Label`); a frame and a fitting read six fields the same way |
-| [ ] | 8 | **The catalog** | 1,882 | K | Small types, mostly sound; `StoryLock.IsOpen` is used only by tests |
-| [ ] | 9 | **Trips** | 3,560 | K | Needs P1. `FieldTrip` is five files over 18 shared fields; `FieldRun.Of` is four overloads, two of them only to pass a trace |
-| [ ] | 10 | **Orders and rooms** | 3,153 | K | `RoomHelp` has three methods of 19 branches; `IsEmpty` is written here and in the engine; `IsRoom` is asked upward by `Resolver` |
-| [ ] | 11 | **The engine's commands** | 2,385 | K | `Dispatch` 89 lines, `PlaceOrder` 96 |
-| [ ] | 12 | **The engine's phases and storage** | 3,206 | K | `Room` and `RoomForHaul` are one sum with one term between them; `Knows` and `SlotsBoundFor` look unused |
-| [ ] | 13 | **State and jobs** | 3,541 | K | `ScenarioSeeder.Seed` is 180 lines; `RuleId` is unused |
-| [ ] | 14 | **The snapshot and its readings** | 4,480 | K | `SnapshotBuilder.Build` is 166 lines; members of `RecipeOrder` and `ItemTiers` look used only by tests |
+| [ ] | 7 | **The content loader** | 4,742 | K | Every section repeats one loop (`dto`, `at`, `before`, `Id`, `Label`); a frame and a fitting read six fields the same way |
+| [ ] | 8 | **The catalog** | 1,936 | K | Small types, mostly sound; `StoryLock.IsOpen` is used only by tests |
+| [ ] | 9 | **Trips** | 3,633 | K | Needs P1. `FieldTrip` is five files over 18 shared fields; `FieldRun.Of` is four overloads, two of them only to pass a trace |
+| [ ] | 10 | **Orders and rooms** | 3,162 | K | `RoomHelp` has three methods of 19 branches; `IsEmpty` is written here and in the engine; `IsRoom` is asked upward by `Resolver` |
+| [ ] | 11 | **The engine's commands** | 2,446 | K | `Dispatch` 89 lines, `PlaceOrder` 96 |
+| [ ] | 12 | **The engine's phases and storage** | 3,423 | K | `Room` and `RoomForHaul` are one sum with one term between them; `Knows` and `SlotsBoundFor` look unused |
+| [ ] | 13 | **State and jobs** | 3,575 | K | `ScenarioSeeder.Seed` is 180 lines; `RuleId` is unused |
+| [ ] | 14 | **The snapshot and its readings** | 4,550 | K | `SnapshotBuilder.Build` is 166 lines; members of `RecipeOrder` and `ItemTiers` look used only by tests |
 | [ ] | 15 | **Stage and motion** (Shell) | 3,742 | M | Mostly small and sound; `CleanerErrand` and `CovertActors` need each other |
-| [ ] | 17 | **Launch and Robotics models** | 2,612 | M | `LaunchComposer` and `SimulationComposer` share a contract and some text; B6: `WaitingForRefit` belongs in `BotPlace` |
-| [ ] | 18 | **Programs, inspector and words** (models) | 3,594 | M | `ProgramBlocks.Slots` and `.With` branch over the same steps; `StandingWords.Category` repeats `ExecutorCondition`'s |
+| [ ] | 17 | **Launch and Robotics models** | 2,643 | M | `LaunchComposer` and `SimulationComposer` share a contract and some text; B6: `WaitingForRefit` belongs in `BotPlace` |
+| [ ] | 18 | **Programs, inspector and words** (models) | 3,829 | M | `ProgramBlocks.Slots` and `.With` branch over the same steps; `StandingWords.Category` repeats `ExecutorCondition`'s |
 | [ ] | 20 | **Theme and small controls** (Godot) | 2,407 | G | `Tile` and `Panel` are one body; unused: `VerticalDivider`, and three words in `Labels` |
-| [ ] | 21 | **Programs and Robotics screens** (Godot) | 3,860 | G | The rename field is written in `FacilityEditor` and in `BotCardView` |
-| [ ] | 23 | **The mission scene** (Godot) | 3,955 | G | B7: `MissionScene`, 65 fields; the fight's nested `FightLayer` is new |
+| [ ] | 21 | **Programs and Robotics screens** (Godot) | 3,870 | G | The rename field is written in `FacilityEditor` and in `BotCardView` |
+| [ ] | 23 | **The mission scene** (Godot) | 3,976 | G | B7: `MissionScene`, 65 fields; the fight's nested `FightLayer` is new |
 
 ### Wave 3: after `claude/demo-beat-9-c1289e` is merged, and X4 and X5
 
@@ -170,12 +171,12 @@ The branch edits files of components 16, 19, 24, 25 and 26. Component 22 is not 
 
 | | # | Component | Lines | Net | Look here first |
 | :-- | --: | :--- | --: | :-- | :--- |
-| [ ] | 16 | **Mission models** | 4,009 | M | `MissionMonitorModel`, `PastFields` and `TripLog` need each other; `FightStage` is new |
-| [ ] | 19 | **The demo and its autopilot** | 3,899 | G | `DemoPlaythrough.Run` is one method of 286 lines and 51 branches, the largest in the code |
-| [ ] | 22 | **The launch screen** (Godot) | 3,797 | G | After X4. B7: `LaunchHoloscreen`, 59 fields; four loops that empty a container by hand |
-| [ ] | 24 | **The Mission Monitor** (Godot) | 2,666 | G | `MissionFeedView`, 40 fields; the feed and the card bind a timeline the same way |
-| [ ] | 25 | **The demo's glass and the intro** (Godot) | 3,984 | G | After X4; `BriefingPanel`'s constructor is 112 lines |
-| [ ] | 26 | **Panels and inspector** (Godot) | 3,313 | G | `OrderCards.Redraw` 90 lines and `Fill` with 20 branches |
+| [ ] | 16 | **Mission models** | 4,078 | M | `MissionMonitorModel`, `PastFields` and `TripLog` need each other; `FightStage` is new |
+| [ ] | 19 | **The demo and its autopilot** | 3,900 | G | `DemoPlaythrough.Run` is one method of 286 lines and 51 branches, the largest in the code |
+| [ ] | 22 | **The launch screen** (Godot) | 3,800 | G | After X4. B7: `LaunchHoloscreen`, 59 fields; four loops that empty a container by hand |
+| [ ] | 24 | **The Mission Monitor** (Godot) | 2,673 | G | `MissionFeedView`, 40 fields; the feed and the card bind a timeline the same way |
+| [ ] | 25 | **The demo's glass and the intro** (Godot) | 3,988 | G | After X4; `BriefingPanel`'s constructor is 112 lines |
+| [ ] | 26 | **Panels and inspector** (Godot) | 3,387 | G | `OrderCards.Redraw` 90 lines and `Fill` with 20 branches |
 
 ### After the components
 
@@ -184,7 +185,9 @@ The branch edits files of components 16, 19, 24, 25 and 26. Component 22 is not 
 - [ ] **L2: the tests' own helpers.** `RandomPlayer` (3,099 lines), `WorldBuilder` and the ledgers beside them, by the same brief. The
       other tests are left out on purpose: 60,000 lines of them guard this round, and a guard is not rewritten while it is on
       duty.
-- [ ] **L3: the map again.** Measure what the review measured, and write what changed at the end of this plan. The program that
+- [ ] **L3: what came in behind the passes.** A component is read once, and `master` goes on. The micro-cores added about 310 lines to components 1, 2, 5
+      and 6 after their pass, `BusyChartView.cs` whole among them. Read what every later merge added to a component that was done, by the same brief, in one go.
+- [ ] **L4: the map again.** Measure what the review measured, and write what changed at the end of this plan. The program that
       measured it was a throwaway outside the repository, so it is written again.
 
 ---
@@ -202,11 +205,11 @@ file is followed to its new place.
 5 dimenship/scripts/ui/focus/*.cs
 6 dimenship/scripts/*.cs dimenship/scripts/ui/{AudioBuses,LayoutController,LayoutStore,MusicPlayer,PanelBase,PanelRegistry,Rail,Settings,SettingsApplier,SettingsOverlay,SettingsStore,ShellActions,ShellContext,ShellRoot,SimulationDriver,StatusBar,UserFile,Zone}.cs
 7 src/Dimenship.Core/Content/JsonContentSource*.cs src/Dimenship.Core/Content/Json/{ContentFiles,ContentJsonContext}.cs src/Dimenship.Core/Content/{ContentLoad,DirectoryContentFileSystem}.cs
-8 src/Dimenship.Core/Content/{Archetypes,BotAcceptance,BotBuild,BotDesignation,BotOutcome,BotParts,BotReading,ContentCatalog,ContentIds,ItemAcceptance,Scenario,StoryLock,TargetKinds,WeaponPart}.cs
+8 src/Dimenship.Core/Content/{Archetypes,BotAcceptance,BotBuild,BotDesignation,BotOutcome,BotParts,BotReading,ComputerDefinition,ContentCatalog,ContentIds,ItemAcceptance,Scenario,StoryLock,TargetKinds,WeaponPart}.cs
 9 src/Dimenship.Core/Content/{FieldTrip*,FieldRun,FieldRules,FieldTrace,Flight,Steering,SwarmRules,BotDamage,RunNote,SeededSequence,SiteWork}.cs
 10 src/Dimenship.Core/Orders/*.cs src/Dimenship.Core/Simulation/{Bookings,Needs,RoomCall,RoomFit,RoomHelp,HelpReading,RoomWaits,RoomWaitTable,WaitingLoop,EngineOrderWorld}.cs
 11 src/Dimenship.Core/Simulation/{SimulationEngine,SimulationEngine.Commands,SimulationEngine.Orders,SimulationEngine.Rooms,SimulationEngine.Programs,SimulationEngine.Bots,Commands}.cs
-12 src/Dimenship.Core/Simulation/{SimulationEngine.Production,SimulationEngine.Transport,SimulationEngine.Hauls,SimulationEngine.Power,SimulationEngine.Space,SimulationEngine.Expeditions,StorageMath,Resolver,IntMath}.cs
+12 src/Dimenship.Core/Simulation/{SimulationEngine.Production,SimulationEngine.Transport,SimulationEngine.Hauls,SimulationEngine.Power,SimulationEngine.Space,SimulationEngine.Expeditions,SimulationEngine.Cores,CoreUse,StorageMath,Resolver,IntMath}.cs
 13 src/Dimenship.Core/State/*.cs src/Dimenship.Core/Production/*.cs src/Dimenship.Core/Simulation/{Ids,Quantities,Units,SimEvent}.cs
 14 src/Dimenship.Core/Presentation/*.cs src/Dimenship.Core/Simulation/{WorldSnapshot,SnapshotBuilder}.cs
 15 src/Dimenship.Shell/{BackdropMotion,CleanerGait,CovertActors,CuttingDust,DomeShape,DoorErrand,FieldBackdrop,FieldReveal,FrameClock,Glass*,Hover*,Layout*,MissionGlyphs,ModalStack,Nebula*,Panel*,ParkedState,Plate*,PointOfInterest,ReplayLaneLayout,Rock*,ScreenSizes,Settings*,ShellMath,Stage*,ThrusterPuffs,ZoneKind}.cs

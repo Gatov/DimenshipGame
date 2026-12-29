@@ -15,7 +15,8 @@ namespace Dimenship.ShellModel.Inspector;
 /// <param name="Title">The heading, upper-cased where it is drawn.</param>
 /// <param name="Rows">The rows above the section's own controls.</param>
 /// <param name="Tail">
-/// The rows under them: a room's LOCAL STORAGE under its time, and the main hold's ELSEWHERE ABOARD under its EJECT.
+/// The rows under them: a room's LOCAL STORAGE under its time, the main hold's ELSEWHERE ABOARD under its EJECT, and what uses the
+/// computer under its chart.
 /// </param>
 public sealed record InspectorView(
     InspectorSubject Subject,
@@ -38,8 +39,8 @@ public sealed record InspectorView(
     public string? WayOut { get; init; }
 
     /// <summary>
-    /// What the vessel's computer says, for <see cref="InspectorSubject.Computing"/>, and null for anything else. It is
-    /// no list of rows: its figures are drawn as tiles and its services as boxes with a button each, which a row cannot be.
+    /// What the vessel's computer says, for <see cref="InspectorSubject.Computing"/>, and null for anything else. Beside its rows and
+    /// not in them: its figures are drawn as tiles and its services as boxes with a button each, which a row cannot be.
     /// </summary>
     public ComputingReport? Computing { get; init; }
 }
@@ -80,7 +81,7 @@ public enum InspectorSubject
     /// </summary>
     Readings,
 
-    /// <summary>The vessel's computer: two figures and a button a service (<see cref="InspectorView.Computing"/>).</summary>
+    /// <summary>The vessel's computer: how busy it is and on what, and a button a service (<see cref="InspectorView.Computing"/>).</summary>
     Computing,
 }
 

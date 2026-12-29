@@ -148,6 +148,7 @@ public class ExecutorConditionTests
     [TestCase(RoomWait.ChangingOver, Tone.Routine)]
     [TestCase(RoomWait.MissingMaterial, Tone.Attention)]
     [TestCase(RoomWait.NoPower, Tone.Attention)]
+    [TestCase(RoomWait.NoCores, Tone.Attention)]
     [TestCase(RoomWait.NoOrderedWorkRule, Tone.Attention)]
     [TestCase(RoomWait.RecipeLocked, Tone.Attention)]
     [TestCase(RoomWait.StorageFull, Tone.Fault)]

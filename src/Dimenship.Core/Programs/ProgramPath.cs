@@ -172,6 +172,38 @@ public static class ProgramPath
         return false;
     }
 
+    /// <summary>
+    /// How long a program is: each condition and each action, once. A rule's name and an <c>else</c> are none, or the
+    /// player would save on the computer by leaving rules unnamed
+    /// (<c>docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md</c>, Decision 3). A target is one action with whatever stages pick
+    /// it. Counted without the paths <see cref="All"/> writes, because the kernel asks it of every facility each tick.
+    /// </summary>
+    public static int Steps(FacilityProgram program)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        var steps = 0;
+        foreach (var rule in program.Rules)
+        {
+            steps += Count(rule.Body);
+        }
+
+        return steps;
+    }
+
+    private static int Count(IReadOnlyList<RuleStep> steps)
+    {
+        var count = steps.Count;
+        foreach (var step in steps)
+        {
+            if (step is Branch branch)
+            {
+                count += Count(branch.Then) + (branch.Else is { } otherwise ? Count(otherwise) : 0);
+            }
+        }
+
+        return count;
+    }
+
     /// <summary>Every step of the rules with its path, in the order the text has them.</summary>
     public static IEnumerable<(string Path, RuleStep Step)> All(IReadOnlyList<ProgramRule> rules)
     {

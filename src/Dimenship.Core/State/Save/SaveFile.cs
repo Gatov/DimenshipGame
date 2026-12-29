@@ -122,6 +122,22 @@ public sealed record VesselDto
     /// not a gap; a space that is not ready on such a vessel is reported instead.
     /// </summary>
     public PreparationDto? Preparation { get; init; }
+
+    /// <summary>
+    /// The vessel's computer (version 20). Null on a vessel with none, which is a value and not a gap; where the scenario
+    /// says otherwise it is reported.
+    /// </summary>
+    public ComputerDto? Computer { get; init; }
+}
+
+/// <summary>The vessel's computer: its model, whether a simulation is open on it and what the last tick charged for it (version 20). What is in use is worked out and never written.</summary>
+public sealed record ComputerDto
+{
+    public string? Model { get; init; }
+
+    public bool? SimulationOpen { get; init; }
+
+    public long? PowerDrawLastTick { get; init; }
 }
 
 /// <summary>
@@ -304,6 +320,9 @@ public sealed record BatchDto
     public int? Lots { get; init; }
 
     public int? StartedLots { get; init; }
+
+    /// <summary>The tick it asked the computer for its micro-cores (version 20). Null on one that has not, or has started, which is a value and not a gap.</summary>
+    public long? AskedAtTick { get; init; }
 }
 
 public sealed record TransportDto

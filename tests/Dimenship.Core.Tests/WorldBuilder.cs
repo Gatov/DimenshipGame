@@ -65,6 +65,7 @@ internal sealed class WorldBuilder
     private long _energyCapacity = 1_000_000;
     private int _cell;
     private bool _storyLocks;
+    private ComputerDefinition? _computer;
     private ScenarioUnfinished? _unfinished;
 
     /// <summary>
@@ -95,6 +96,15 @@ internal sealed class WorldBuilder
     public WorldBuilder Energy(long capacity)
     {
         _energyCapacity = capacity;
+        return this;
+    }
+
+    /// <summary>The vessel's computer. With none, which is what a world has unless a test says otherwise, no micro-core is counted.</summary>
+    public WorldBuilder Computer(
+        long capacity, long powerDraw = 0, long powerPerCore = 0, long perProgramStep = 0, long simulation = 1000, long research = 1000)
+    {
+        _computer = new ComputerDefinition(
+            new ComputerId("computer"), "Computer", capacity, powerDraw, powerPerCore, perProgramStep, simulation, research);
         return this;
     }
 
@@ -321,7 +331,9 @@ internal sealed class WorldBuilder
         string purpose = "Test facility.",
         long? craftHold = null,
         StorageId? hangar = null,
-        int? craftBays = null)
+        int? craftBays = null,
+        long coresStanding = 0,
+        long coresWorking = 0)
     {
         var archetype = new FacilityArchetypeId($"{id.Value}_kind");
         if (constructionUnit is { } built)
@@ -333,7 +345,11 @@ internal sealed class WorldBuilder
             archetype, id.Value, type, type == FacilityType.MissionDock ? null : new MachineRun(runTicks, runEnergy ?? DearestRecipe), standingDraw, switchOverTicks,
             BufferPermille: StorageArchetype.FullHold, commandable, constructionUnit, purpose, craftHold,
             // A dock authors its bays, as the loader requires, so a test-built one is no exception.
-            craftBays ?? (type == FacilityType.MissionDock ? 2 : null)));
+            craftBays ?? (type == FacilityType.MissionDock ? 2 : null))
+        {
+            CoresStanding = coresStanding,
+            CoresWorking = coresWorking,
+        });
 
         _facilities.Add(new ScenarioFacility(
             id, archetype, null, storage ?? Hold, initialSchematic, builtAtStart, Cell())
@@ -432,6 +448,7 @@ internal sealed class WorldBuilder
             Fittings = _fittings,
             Purposes = _purposes,
             SwarmPrograms = _swarmPrograms,
+            Computers = _computer is null ? Array.Empty<ComputerDefinition>() : new[] { _computer },
             Scrap = _scrap,
         };
 
@@ -499,6 +516,7 @@ internal sealed class WorldBuilder
         {
             StoryLocks = _storyLocks,
             Unfinished = _unfinished,
+            Computing = _computer is null ? null : new ScenarioComputing(new NodePlacement(-2, 0, "C"), _computer.Id),
             Bots = _storages.SelectMany(s => s.Initial.SelectMany(i =>
                 Enumerable.Repeat(i.Item, (int)WholeBots(s, i)).Select(kind => new ScenarioBot(s.Id, Simulation.Roster.Usual(Catalog(), kind))))).ToList(),
         };
