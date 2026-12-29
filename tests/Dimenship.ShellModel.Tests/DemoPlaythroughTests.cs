@@ -33,7 +33,7 @@ public class DemoPlaythroughTests
 
         Assert.That(PublisherDemo.DemoIsOver(director), Is.True, $"stuck on {director.Current.Id}");
         Assert.That(entered, Is.EqualTo(PublisherDemo.Beats.Take(PublisherDemo.DemoBeatCount).Select((b, i) => (i, b.Id))),
-            "the campaign's lesson after the reply is no beat of the demo's, and has no checkpoint");
+            "the campaign's lessons after the reply are no beats of the demo's, and have no checkpoints");
         Assert.That(transitions, Has.Count.EqualTo(PublisherDemo.DemoBeatCount));
         Assert.That(transitions[0], Is.EqualTo("tick 0: intro -> build_pad"));
         Assert.That(transitions[^1], Does.EndWith("reply -> share_field"));

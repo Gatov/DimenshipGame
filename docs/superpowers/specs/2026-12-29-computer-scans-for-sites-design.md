@@ -212,11 +212,11 @@ changes**.
 > **Take the ship wreck**
 >
 > *A small ship that never had a crew, and its own drones guard it. The coordinates get worse with time, but there is time enough to
-> build two bots and arm them.*
+> build two armed bots (each a Hauler for Fighting drones).*
 
 | Step | Hint |
 |---|---|
-| Two bots carry a weapon | On Robotics, press NEW BOT and fit a weapon. |
+| Two bots carry a weapon | Open Robotics and press NEW BOT, then HAULER. Press AUTO FIT and choose Fighting drones, then press ASSEMBLE and CONFIRM ASSEMBLE. Do it twice. |
 | A crew comes home from the ship wreck | LAUNCH to COMBAT with both. If nobody comes home, build again and scan for another wreck. |
 
 As on every directive, a button beside ACKNOWLEDGE and on the tracker takes the player to the screen the open step is done on: Central Computing for
@@ -258,7 +258,8 @@ refuse a campaign. Such a scan ends on the next tick it works. The demo's checkp
 3. **What the drones' AI leads to**: the ticket's second half, where salvaged drones give the computer a task that finds the next site. It waits
    for a second site (#148), and needs a ticket.
 4. **The publisher's demo.** Whether it ends on a scan and a fight is the owner's, later. Nothing here may make that harder: the scan's length
-   and the location's are content, and the two lessons are ordinary beats.
+   and the location's are content, and the two lessons are ordinary beats. One thing would have to change: the presenter's fast-forward
+   (`FastForward.SomethingUnderWay`) does not count a scan as something under way, and must if the demo ever shows one.
 
 5. **A knowledge base in the game**, with the lore and explanations for players who want them: why coordinates go stale, what a faster
    stratum is. The owner's idea ("we may add"), undecided, with no ticket yet. Nothing here waits for it.

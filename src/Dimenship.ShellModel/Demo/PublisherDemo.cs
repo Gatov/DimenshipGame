@@ -113,7 +113,7 @@ public static class PublisherDemo
     // Those lessons' hints (computer scans spec, Decision 11), shown as the others' are.
     private const string ScanHint = "Click Central Computing and press SCAN FOR SITES.";
     private const string ScanWaitsHint = "The scan uses micro-cores nothing else needs. If it waits, hold an order.";
-    private const string ArmHint = "On Robotics, press NEW BOT and fit a weapon.";
+    private const string ArmHint = "Open Robotics and press NEW BOT, then HAULER. Press AUTO FIT and choose Fighting drones, then press ASSEMBLE and CONFIRM ASSEMBLE. Do it twice.";
     private const string FightHint = "LAUNCH to COMBAT with both. If nobody comes home, build again and scan for another wreck.";
 
     // Where the steps are done, for the button on the briefing and the tracker (Objective.Screen).
@@ -282,7 +282,7 @@ public static class PublisherDemo
             "missions/scenes/ship_wreck.svg") with { RecordsFlag = ScanFlag },
 
         Directive(11, "ship_wreck", "Take the ship wreck",
-            new[] { "A small ship that never had a crew, and its own drones guard it. The coordinates get worse with time, but there is time enough to build two bots and arm them." },
+            new[] { "A small ship that never had a crew, and its own drones guard it. The coordinates get worse with time, but there is time enough to build two armed bots (each a Hauler for Fighting drones)." },
             new[]
             {
                 new Objective("Two bots carry a weapon", d => Fighters(d.Snapshot) >= CrewOfTwo, Hint: ArmHint, Screen: InRobotics),

@@ -390,11 +390,11 @@ first step and item 3's scan and first fight are built**, as DIRECTIVES 9, 10 an
    **Take the ship wreck**
 
    *A small ship that never had a crew, and its own drones guard it. The coordinates get worse with time, but there is time enough to
-   build two bots and arm them.*
+   build two armed bots (each a Hauler for Fighting drones).*
 
    | Step | Hint under it |
    |---|---|
-   | Two bots carry a weapon | On Robotics, press NEW BOT and fit a weapon. |
+   | Two bots carry a weapon | Open Robotics and press NEW BOT, then HAULER. Press AUTO FIT and choose Fighting drones, then press ASSEMBLE and CONFIRM ASSEMBLE. Do it twice. |
    | A crew comes home from the ship wreck | LAUNCH to COMBAT with both. If nobody comes home, build again and scan for another wreck. |
 
    Neither can fail for good: the Rift is always there and always safe, and a scan can always be run again. The words are drafts for the

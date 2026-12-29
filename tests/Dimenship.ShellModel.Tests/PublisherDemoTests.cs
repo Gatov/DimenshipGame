@@ -310,11 +310,11 @@ public class PublisherDemoTests
         }));
         Assert.That(wreck.Body, Is.EqualTo(new[]
         {
-            "A small ship that never had a crew, and its own drones guard it. The coordinates get worse with time, but there is time enough to build two bots and arm them.",
+            "A small ship that never had a crew, and its own drones guard it. The coordinates get worse with time, but there is time enough to build two armed bots (each a Hauler for Fighting drones).",
         }));
         Assert.That(wreck.Objectives.Select(o => (o.Text, o.Hint, o.Suggested)), Is.EqualTo(new (string, string?, bool)[]
         {
-            ("Two bots carry a weapon", "On Robotics, press NEW BOT and fit a weapon.", false),
+            ("Two bots carry a weapon", "Open Robotics and press NEW BOT, then HAULER. Press AUTO FIT and choose Fighting drones, then press ASSEMBLE and CONFIRM ASSEMBLE. Do it twice.", false),
             ("A crew comes home from the ship wreck", "LAUNCH to COMBAT with both. If nobody comes home, build again and scan for another wreck.", false),
         }));
 
@@ -629,6 +629,32 @@ public class PublisherDemoTests
 
         Assert.That(BeatOf(beat).Title, Is.EqualTo($"Assemble {name.ToLowerInvariant()} (a {f} for {p})"));
         Assert.That(BeatOf(beat).Objectives[^1].Text, Is.EqualTo($"{name} is assembled"));
+    }
+
+    /// <summary>
+    /// The lesson of the first fight is the first to ask for a fighter, so it says which bot that is as the two before it do, in its body
+    /// since its title is the wreck's. Its hint is walked on the Robotics screen, word by word, so a label renamed in the catalog fails here
+    /// and does not send the player to look for a choice that is gone.
+    /// </summary>
+    [Test]
+    public void TheFirstFight_SaysWhichBotToBuild_InTheScreensWords()
+    {
+        var (hauler, combat) = (new ItemId("hauler"), new PurposeId("combat"));
+        var (f, p) = (Vessel.Catalog.Item(hauler)!.Label, Vessel.Catalog.Purpose(combat)!.Label);
+
+        Assert.That(BeatOf("ship_wreck").Body.Single(), Does.EndWith($"to build two armed bots (each a {f} for {p})."));
+
+        var (_, robotics) = AtRobotics();
+        robotics.NewBot();
+        var frame = robotics.Card!.Frames.Single(c => c.Frame == hauler).Label;
+        robotics.UseFrame(hauler);
+        var purpose = robotics.AutoFits.Single(a => a.Id == combat).Label;
+        Assert.That(robotics.AutoFit(combat), Is.True, "AUTO FIT arms it");
+        var button = robotics.Card!.Strip.Button!;
+
+        Assert.That(BeatOf("ship_wreck").Objectives[0].Hint, Is.EqualTo(
+            $"Open Robotics and press {RoboticsScreen.NewBotName}, then {frame}. Press {CardWords.AutoFit} and choose {purpose}, "
+            + $"then press {button.Text} and {button.Confirm}. Do it twice."));
     }
 
     [Test]

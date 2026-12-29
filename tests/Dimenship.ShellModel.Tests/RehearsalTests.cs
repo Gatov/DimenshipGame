@@ -56,7 +56,7 @@ public class RehearsalTests
     {
         Assert.That(RehearsalTargets.D1.SelectMany(t => t.BeatIds),
             Is.EquivalentTo(PublisherDemo.Beats.Take(PublisherDemo.DemoBeatCount).Select(b => b.Id).Distinct()),
-            "the demo's beats, and not the campaign's lesson after the reply, which the rehearsal never plays");
+            "the demo's beats, and not the campaign's lessons after the reply, which the rehearsal never plays");
     }
 
     [Test]

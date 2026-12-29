@@ -22,7 +22,7 @@ public class CheckpointChoiceTests
 
         foreach (var (beat, index) in PublisherDemo.Beats.Take(PublisherDemo.DemoBeatCount).Select((b, i) => (b, i)))
             Assert.That(CheckpointChoice.For(entries, beat.Id), Is.EqualTo(new CheckpointEntry(index, beat.Id)));
-        Assert.That(entries, Has.Count.EqualTo(PublisherDemo.DemoBeatCount), "the campaign's lesson after the reply has none");
+        Assert.That(entries, Has.Count.EqualTo(PublisherDemo.DemoBeatCount), "the campaign's lessons after the reply have none");
     }
 
     [Test]
