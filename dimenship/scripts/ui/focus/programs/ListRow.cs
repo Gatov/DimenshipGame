@@ -25,7 +25,6 @@ public sealed partial class ListRow : PanelContainer
     private readonly Action? _pressed;
 
     private bool _hovered;
-    private bool _focused;
 
     public ListRow(string name, string note, string? under, bool active, Action? pressed)
     {
@@ -49,22 +48,27 @@ public sealed partial class ListRow : PanelContainer
         top.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         column.AddChild(top);
 
-        var name = Text(_name, _pressed is null ? ShellPalette.TextFaint : ShellPalette.TextTitle, ShellPalette.FontBody);
+        var name = Text(_name, ShellTheme.Strong);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        if (_pressed is null)
+        {
+            name.AddThemeColorOverride("font_color", ShellPalette.TextFaint);
+        }
+
         top.AddChild(name);
-        var note = Text(_note, _pressed is null ? ShellPalette.TextFaint : ShellPalette.TextDim, ShellPalette.FontMicro);
+        var note = Text(_note, _pressed is null ? ShellTheme.Note : ShellTheme.Caption);
         note.TextOverrunBehavior = TextServer.OverrunBehavior.NoTrimming;
         top.AddChild(note);
 
         if (_under is not null)
         {
-            column.AddChild(Text(_under, ShellPalette.TextDim, ShellPalette.FontMicro));
+            column.AddChild(Text(_under, ShellTheme.Caption));
         }
 
-        MouseEntered += () => Set(ref _hovered, true);
-        MouseExited += () => Set(ref _hovered, false);
-        FocusEntered += () => Set(ref _focused, true);
-        FocusExited += () => Set(ref _focused, false);
+        MouseEntered += () => Hover(true);
+        MouseExited += () => Hover(false);
+        FocusEntered += Apply;
+        FocusExited += Apply;
 
         Apply();
     }
@@ -91,31 +95,21 @@ public sealed partial class ListRow : PanelContainer
         }
     }
 
-    private static Label Text(string text, Color colour, int size)
+    private static Label Text(string text, string style)
     {
-        var label = new Label
-        {
-            Text = text,
-            MouseFilter = MouseFilterEnum.Ignore,
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-        };
-        label.AddThemeColorOverride("font_color", colour);
-        label.AddThemeFontSizeOverride("font_size", size);
+        var label = ShellTheme.Text(text, style);
+        label.MouseFilter = MouseFilterEnum.Ignore;
+        label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         return label;
     }
 
-    private void Set(ref bool state, bool value)
+    private void Hover(bool hovered)
     {
-        if (state == value)
-        {
-            return;
-        }
-
-        state = value;
+        _hovered = hovered;
         Apply();
     }
 
     private void Apply() => AddThemeStyleboxOverride("panel", ShellTheme.Block(
         _active || (_hovered && _pressed is not null) ? ShellPalette.BgGlassHover : ShellPalette.BgPanel,
-        highlighted: _active || _focused));
+        highlighted: _active || HasFocus()));
 }

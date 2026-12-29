@@ -161,6 +161,9 @@ Each was seen on the starting commit (`6e38026`), and no file the game ships has
   `FrameArtSerializer.Check`. Fix: one loader for the three. It would want one result record too, an `ArtLoadResult<T>` for `FrameArtLoadResult`,
   `SceneArtLoadResult` and `RigLoadResult`, which are the same record of three types. Not done: the callers are components 21, 22 and 23, and here
   alone the shared result was eight lines fewer for a loader with two type parameters and a delegate.
+  Component 21 looked again at `FrameArtLibrary.cs:46` and left it. What the three share is the start (the file is there, it reads, it is checked) and the end (name, push, withhold). The middle differs: a frame's drawing is
+  named by `BotArt.Drawing` and not by its sidecar, is looked for even where the sidecar is missing, and is worded by its whole path. No caller names the three result records, only `SceneArtSerializerTests.cs:173` does. With
+  one of the three callers in hand a helper only added lines, so it is for whichever of components 22 and 23 comes last.
 - *Done with component 5:* `BaseGraphFocus.Magnification` was `GraphCamera.View.Scale` written again.
 
 ### Inside them, and left
@@ -665,6 +668,42 @@ Both were read in the code of the starting commit (`a0ff4ca`) and not seen in th
   else.
 - **Style boxes are made anew at each call, and stay so.** `ProgramButton`, `BlockView`, `ApplyGlassEntry`, `CardMarked` and `LaunchHoloscreen.cs:918` each change the box they are given, so one box for all would change every control that wears it. The
   callers make theirs once or when a state changes, and `NodeCard` and `MissionFeedView` keep them.
+
+## 21. Programs and Robotics screens
+
+### Faults, which a pass may not mend
+
+All were read in the code of the starting commit (`944e61a`) and none was seen in the running game. The one of section 18, a step dragged down into an `if` below it, shows on this screen: the error is thrown while the drag is still over the
+block, from `BlockView._CanDropData` or `BlockDropStrip._CanDropData`.
+
+- **Tab leaves the stage from the box that was last when the frame was first shown.** `BotStage.Rebuild` (`robotics/BotStage.cs:138`) gives `TabbedOut` to the last box that fits, and `Show` rebuilds only for another frame or other
+  sockets. Whether a box fits also follows what the story has put on offer (`SocketBoxes.Of`), so a socket that opens while the frame stays on the card changes which box is last and not which box Tab leaves from. Fix: give it on every `Show`, beside
+  what the box holds. Not done: it changes where a key goes.
+- **A number being typed while the canvas is made again is given in the middle of it.** `FacilityCanvas.Refresh` empties `_slots` and then frees the blocks, the number's box loses the focus and gives what was typed, and `Pick`
+  (`programs/FacilityCanvas.cs:377`) has already changed the draft when it finds its block gone from `_slots` and throws a `KeyNotFoundException`. A press anywhere takes the focus first and is safe, so what is left is a recipe that unlocks while the player
+  types (`ProgramsFocus.OnSnapshot`). The rest of the redraw then goes on from rules it did not start with. Fix: let go of the focus before anything is emptied. Not done: it changes when a number is given. That `SpinBox` gives its
+  text as it leaves the tree is from memory and was not looked up.
+
+### Outside these files
+
+- **A label that wraps is set up by hand in some thirty places** in 17 files of components 5, 20, 22 and 24 to 26, half of them under `panels/`. Fix: `ShellTheme.Wrapped`, which this pass made of the three copies in
+  its own files. A line saved at each. Not done: those components.
+- **A refusal is put on its line by hand in three more places**: `panels/EjectControls.cs:153`, `panels/OrderCards.cs:480` and `panels/inspector/Sections.cs:146`. Fix: `ShellTheme.Say`, the same two lines. Not done: component 26.
+- **A frame's entry carries its drawing's source, and nobody reads it for a frame.** `FrameArtLibrary.Read` puts the text in `FrameArtEntry.Svg` (`widgets/FrameArtEntry.cs:10`), and the card draws `BotArt.Picture` through `DemoArtLibrary`, the frame with its tool on
+  it. Only the craft's entry is asked for it (`launch/FlightPlanStage.cs:426`). Fix: the field goes to the craft's library. Not done: the record is component 22's.
+- **The space between a row's or a column's controls is set by its theme name in 159 places.** Fix: two factories on `ShellTheme` that take the space, `FacilityEditor.Line` and `BotCardView.Line` being two already. Not done: it touches every screen, and is a step of its own if it is one.
+- **An item's row, an icon beside words that wrap, is made in `robotics/CardStripView.cs:110` and in `panels/MakeControls.cs:239`.** The two differ in where the icon stands. Not done: component 26, and which of the two is meant changes what is drawn.
+
+### Inside them, and left
+
+- **What the program editor says is put together in Godot code no test reaches** (`programs/FacilityEditor.cs:101` to `141`): whom a program is run by, RUN ON or GIVE TO ALL, why DELETE is held, the four sentences of the note, and the reason line with its
+  colour. The notes of the Robotics screen ask for the opposite, and `RoboticsScreen` does it. Fix: readings on `ProgramScreen`, with their tests. Not done: more to read, and a change of its own.
+- **A palette entry has a corner nobody writes in** (`programs/PaletteEntry.cs:44`): its one caller gives the empty string. Fix: the parameter and its label go. Not done: the label is a control in the tree.
+- **`+ ADD RULE` is made again whenever the blocks on offer change** (`FacilityEditor.AddRules`), though nothing about it changes. Fix: make it once with the rest, about eight lines fewer with the row it stands in. Not done: a button that lives on keeps the focus the old one lost.
+- **Four controls keep what they were made with in fields only to build themselves in `_Ready`** (`BlockView`, `BlockDropStrip`, `ListRow`, `PaletteEntry`). Fix: build in the constructor, as `ConfirmRow` does, about fifteen lines fewer. Not done: signals would be joined and children
+  stand in the tree at another moment.
+- **The stage is laid out whole on every snapshot, and a roster row makes its style box anew** (`BotStage.Show`, `robotics/RosterList.cs:171`). Fix: only when the size, the frame or what is picked has changed, and when the row's look has. Not done: nobody has measured either.
+- **A rule's name is typed in a box of its own and not in `Ladder.WireRename`'s** (`FacilityCanvas.BeginRename`). It looks like a third copy and is not: the box is made for the one time and freed, leaving it gives the name where the other two drop it, and the name it had sends nothing.
 
 ## The moves X1 to X3
 

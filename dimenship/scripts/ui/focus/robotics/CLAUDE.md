@@ -16,7 +16,7 @@ and tested in `src/Dimenship.ShellModel/Robotics/`; read their notes in `src/Dim
   (`ShellTheme.Rows`), and a take is deferred, because it remakes the list. A menu answers from what it offered as it
   opened, never from the list as it stands by then.
 - **Space is the pause.** Whatever keeps the focus here leaves it alone (`LeavesSpace`), and buttons let go of the focus as
-  they are pressed (`Ladder.OnPress`).
+  they are pressed (`Ladder.Button`, `Ladder.OnPress`).
 - **Boxes stand where the sidecar puts them and are never moved.** `BotArtTests` holds every frame's boxes clear of each other
   from `BotArt.SmallestStage` up, and the stage's minimum size is that same constant. No test measures a font, so `BotStage`
   logs a warning when a box stands taller than `StageGeometry.BoxHeight`.

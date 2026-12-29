@@ -55,7 +55,7 @@ and tested in `src/Dimenship.ShellModel/Programs/` (`ProgramScreen`, `ProgramEdi
 - **A list left empty is unfinished, not wrong** (`ProgramFault.IsEmptyList`): its block is outlined in `StateWarn` and the line beside APPLY reads in it, as NOT APPLIED does, while a fault written wrong is `StateFault` and is named first. APPLY waits for both. A rule outlined in red the moment + ADD RULE made it read as a mistake on the presenter's path.
 - **APPLY is enabled while a number is being typed** (`SlotControl`'s `typing`), because the box gives its number when
   it loses the focus, which is the press on APPLY itself: a disabled button would swallow the first press.
-- **A button here is wired through `Ladder.OnPress`**, which lets go of the focus as it is pressed. Space pauses the game
+- **A button here is made by `Ladder.Button`**, which lets go of the focus as it is pressed (`Ladder.OnPress`). Space pauses the game
   everywhere, and a button that kept the focus took it as a second press (another copy, or a confirmed DELETE). It still
   takes the focus first, which APPLY needs.
 - **Ctrl+Z and Ctrl+Y are the program's while a number's box has nothing typed in it** (`NumberBox.Typing`), because

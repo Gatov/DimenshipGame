@@ -59,7 +59,7 @@ public sealed partial class FacilityEditor : HSplitContainer
 
         column.AddChild(Header());
         column.AddChild(Runners());
-        _note = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, ThemeTypeVariation = ShellTheme.Prose };
+        _note = ShellTheme.Wrapped(string.Empty, ShellTheme.Prose);
         _note.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
         column.AddChild(_note);
         column.AddChild(ShellTheme.Divider());
@@ -173,20 +173,7 @@ public sealed partial class FacilityEditor : HSplitContainer
             MaxLength = ProgramCheck.LongestName,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
-        _rename.TextSubmitted += text =>
-        {
-            EndRename();
-            Press(() => _screen.Rename(text));
-        };
-        _rename.FocusExited += EndRename;
-        _rename.GuiInput += @event =>
-        {
-            if (@event is InputEventKey { Pressed: true, Keycode: Key.Escape })
-            {
-                _rename.AcceptEvent();
-                EndRename();
-            }
-        };
+        Ladder.WireRename(_rename, _name, text => Press(() => _screen.Rename(text)));
         row.AddChild(_rename);
 
         _builtIn = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
@@ -194,16 +181,9 @@ public sealed partial class FacilityEditor : HSplitContainer
         _builtIn.AddChild(ShellTheme.Text("BUILT-IN", ShellTheme.Micro));
         row.AddChild(_builtIn);
 
-        _renameButton = Command("RENAME", () =>
-        {
-            _rename.Text = _name.Text;
-            _name.Visible = false;
-            _rename.Visible = true;
-            _rename.GrabFocus();
-            _rename.SelectAll();
-        });
+        _renameButton = Ladder.Button("RENAME", () => Ladder.BeginRename(_rename, _name));
         row.AddChild(_renameButton);
-        _cloneButton = Command("CLONE", () => Press(() => _screen.Clone()));
+        _cloneButton = Ladder.Button("CLONE", () => Press(() => _screen.Clone()));
         row.AddChild(_cloneButton);
         _deleteRow = new ConfirmRow(wide: false);
         _deleteRow.Pressed += () =>
@@ -229,23 +209,18 @@ public sealed partial class FacilityEditor : HSplitContainer
     {
         var row = Line();
         row.AddChild(ShellTheme.Text("RUN BY", ShellTheme.Caption));
-        _runBy = new Label
-        {
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            ThemeTypeVariation = ShellTheme.Micro,
-        };
+        _runBy = ShellTheme.Wrapped(string.Empty, ShellTheme.Micro);
+        _runBy.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.AddChild(_runBy);
-        _run = Command(string.Empty, () => Press(() => _screen.Run()));
+        _run = Ladder.Button(string.Empty, () => Press(() => _screen.Run()));
         row.AddChild(_run);
 
         // Under the button, whom it does not reach: a bot takes a program only in the hangar.
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
         column.AddChild(row);
-        _away = ShellTheme.Text(string.Empty, ShellTheme.Micro);
+        _away = ShellTheme.Wrapped(string.Empty, ShellTheme.Micro);
         _away.HorizontalAlignment = HorizontalAlignment.Right;
-        _away.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         column.AddChild(_away);
         return column;
     }
@@ -253,17 +228,13 @@ public sealed partial class FacilityEditor : HSplitContainer
     private Control Footer()
     {
         var row = Line();
-        _reason = new Label
-        {
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            VerticalAlignment = VerticalAlignment.Center,
-            ThemeTypeVariation = ShellTheme.Micro,
-        };
+        _reason = ShellTheme.Wrapped(string.Empty, ShellTheme.Micro);
+        _reason.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _reason.VerticalAlignment = VerticalAlignment.Center;
         row.AddChild(_reason);
-        _revert = Command("REVERT", () => Press(() => _screen.Edit(e => e.Revert())), ShellTheme.ApplySecondary);
+        _revert = Ladder.Button("REVERT", () => Press(() => _screen.Edit(e => e.Revert())), ShellTheme.ApplySecondary);
         row.AddChild(_revert);
-        _apply = Command("APPLY", () => Press(() => _screen.Apply()), ShellTheme.ApplyPrimary);
+        _apply = Ladder.Button("APPLY", () => Press(() => _screen.Apply()), ShellTheme.ApplyPrimary);
         row.AddChild(_apply);
         return row;
     }
@@ -271,14 +242,7 @@ public sealed partial class FacilityEditor : HSplitContainer
     private void AddRules()
     {
         ShellTheme.Clear(_rules);
-
-        _rules.AddChild(Command("+ ADD RULE", () => Press(() => _screen.Edit(e => e.AddRule()))));
-    }
-
-    private void EndRename()
-    {
-        _rename.Visible = false;
-        _name.Visible = true;
+        _rules.AddChild(Ladder.Button("+ ADD RULE", () => Press(() => _screen.Edit(e => e.AddRule()))));
     }
 
     private void Press(Action press)
@@ -292,15 +256,5 @@ public sealed partial class FacilityEditor : HSplitContainer
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         return row;
-    }
-
-    /// <param name="look">The look of a command; null for the small controls, which wear the glass.</param>
-    private static Button Command(string text, Action pressed, Action<Button>? look = null)
-    {
-        var button = new Button { Text = text };
-        button.AddThemeColorOverride("font_disabled_color", ShellPalette.TextFaint);
-        (look ?? ShellTheme.ApplyGlass)(button);
-        Ladder.OnPress(button, pressed);
-        return button;
     }
 }

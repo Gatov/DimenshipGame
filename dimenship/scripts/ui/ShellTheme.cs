@@ -116,6 +116,21 @@ public static class ShellTheme
     public static Label Text(string text, string variation) =>
         new() { Text = text, ThemeTypeVariation = variation };
 
+    /// <summary>A label that wraps, for wherever a line asking for its whole width would widen what it stands in past its zone.</summary>
+    public static Label Wrapped(string text, string variation)
+    {
+        var label = Text(text, variation);
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        return label;
+    }
+
+    /// <summary>Puts words on a line, and hides the line while there are none: an empty label still holds its height open in a column.</summary>
+    public static void Say(Label line, string? words)
+    {
+        line.Text = words ?? string.Empty;
+        line.Visible = words is not null;
+    }
+
     /// <summary>
     /// Empties a container to be filled again. Removed now and freed later: <c>QueueFree</c> is deferred, so a child
     /// left in place would still be laid out beside the ones replacing it for a frame.
@@ -150,9 +165,8 @@ public static class ShellTheme
     /// <summary>The line a control shows the kernel's refusal on, hidden until there is one.</summary>
     public static Label RefusalLine()
     {
-        var line = Text(string.Empty, Prose);
+        var line = Wrapped(string.Empty, Prose);
         line.Visible = false;
-        line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         line.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
         line.AddThemeColorOverride("font_color", ShellPalette.StateFault);
         return line;

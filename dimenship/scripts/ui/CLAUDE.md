@@ -82,7 +82,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `ShellTheme.Prose` (Sans Condensed Regular), and those stay rare. A label's colour and size are
   one of six named styles set the same way (R6): `Caption` (dim, micro), `Note` (faint, micro),
   `Micro` (primary, micro), `Tag` (title, micro), `Strong` (title, body) and `Heading` (title,
-  heading), built in `ShellTheme.Build`. `ShellTheme.Text(text, style)` is the label factory. A
+  heading), built in `ShellTheme.Build`. `ShellTheme.Text(text, style)` is the label factory, `Wrapped` the
+  same for a line that wraps, and `Say` puts words on a line that is hidden while it has none. A
   colour that changes with state stays an override set where the state is read, and an override
   wins over the style beneath it; a `font_size` of `FontBody` is the theme default and is never
   set by hand. A label can carry one variation, so a `Value` reading keeps its colour and size as

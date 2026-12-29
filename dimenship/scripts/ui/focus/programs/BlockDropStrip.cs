@@ -47,14 +47,7 @@ public sealed partial class BlockDropStrip : PanelContainer
 
         // Said in words, not implied by an empty space: a branch with nothing in it commands
         // nothing, and the player should be able to tell that from the canvas alone.
-        var label = new Label
-        {
-            Text = "EMPTY — DROP A BLOCK HERE",
-            MouseFilter = MouseFilterEnum.Ignore,
-            VerticalAlignment = VerticalAlignment.Center,
-            ThemeTypeVariation = ShellTheme.Note,
-        };
-        AddChild(label);
+        AddChild(BlockView.Word("EMPTY — DROP A BLOCK HERE", ShellTheme.Note));
     }
 
     public override bool _CanDropData(Vector2 atPosition, Variant data)

@@ -47,10 +47,7 @@ public sealed partial class RosterList : VBoxContainer
         _count = ShellTheme.Text(string.Empty, ShellTheme.Value);
         _count.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         foot.AddChild(_count);
-        var add = new Button { Text = RoboticsScreen.NewBotName };
-        ShellTheme.ApplyGlass(add);
-        Ladder.OnPress(add, () => NewBot());
-        foot.AddChild(add);
+        foot.AddChild(Ladder.Button(RoboticsScreen.NewBotName, NewBot));
     }
 
     /// <param name="outlined">The order just placed, so the player sees where the press went.</param>
@@ -121,10 +118,8 @@ public sealed partial class RosterList : VBoxContainer
             _outlined = outlined;
             _name.Text = row.Name;
             _where.Text = row.Where;
-            _progress.Text = row.Progress ?? string.Empty;
-            _progress.Visible = row.Progress is not null;
-            _damage.Text = row.Damage ?? string.Empty;
-            _damage.Visible = row.Damage is not null;
+            ShellTheme.Say(_progress, row.Progress);
+            ShellTheme.Say(_damage, row.Damage);
             FocusMode = CanPick ? FocusModeEnum.All : FocusModeEnum.None;
             MouseDefaultCursorShape = CanPick ? CursorShape.PointingHand : CursorShape.Arrow;
 
@@ -162,9 +157,8 @@ public sealed partial class RosterList : VBoxContainer
 
         private static Label Line(string style)
         {
-            var label = ShellTheme.Text(string.Empty, style);
+            var label = ShellTheme.Wrapped(string.Empty, style);
             label.MouseFilter = MouseFilterEnum.Ignore;
-            label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             return label;
         }
 
