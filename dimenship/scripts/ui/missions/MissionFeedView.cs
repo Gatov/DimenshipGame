@@ -814,12 +814,12 @@ public sealed partial class MissionFeedView : Control
             var font = GetThemeDefaultFont();
             var size = ShellPalette.FontMicro;
             var wide = (Size.X - (2 * ReplayLaneLayout.VerboseInsetX) - ((_plan.Columns - 1) * ReplayLaneLayout.VerboseGap)) / _plan.Columns;
-            var baseline = (ReplayLaneLayout.VerboseLine + font.GetAscent(size) - font.GetDescent(size)) / 2f;
+            var baseline = (ReplayLaneLayout.TextLine + font.GetAscent(size) - font.GetDescent(size)) / 2f;
             for (var i = 0; i < _cells.Count; i++)
             {
                 var at = new Vector2(
                     ReplayLaneLayout.VerboseInsetX + ((i / _plan.Rows) * (wide + ReplayLaneLayout.VerboseGap)),
-                    ReplayLaneLayout.VerboseInsetY + ((i % _plan.Rows) * ReplayLaneLayout.VerboseLine) + baseline);
+                    ReplayLaneLayout.VerboseInsetY + ((i % _plan.Rows) * ReplayLaneLayout.TextLine) + baseline);
                 DrawString(font, at, _cells[i].Text, HorizontalAlignment.Left, Mathf.Max(1f, wide), size, Colour(_cells[i].Tone));
             }
         }

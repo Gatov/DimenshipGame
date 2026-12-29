@@ -129,7 +129,7 @@ public sealed partial class CovertStage : Control
 
     /// <summary>The bot and what it films, along x, for a viewer to hold in view (<see cref="CovertActors.InView"/>); null when the bot alone is followed.</summary>
     public (int From, int To)? InView =>
-        _trip is null || _pose?.Covert is null ? null : CovertActors.InView(_flight, _walk, _trip.Errand, _trip.Recording.Start, _permille);
+        _reading is { } reading ? CovertActors.InView(reading.Bot.X, _walk, _trip!.Errand, _trip.Recording.Start, _permille) : null;
 
     /// <summary>Whether the bot is drawn: false where it is too small to read and the scene's locator stands in for it.</summary>
     public bool BotShown

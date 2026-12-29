@@ -63,7 +63,7 @@ public class ReplayLaneLayoutTests
     {
         var two = ReplayLaneLayout.Height(2);
 
-        Assert.That(ReplayLaneLayout.SentenceLine, Is.GreaterThanOrEqualTo(ReplayLaneLayout.LegendLine), "a line of the smallest text fits it");
+        Assert.That(ReplayLaneLayout.SentenceLine, Is.GreaterThanOrEqualTo(ReplayLaneLayout.TextLine), "a line of the smallest text fits it");
         Assert.That(ReplayLaneLayout.HeightIn(ReplayLaneLayout.SceneLeast + two, 2), Is.Zero, "room for the lanes alone is not enough");
         Assert.That(ReplayLaneLayout.HeightIn(ReplayLaneLayout.SceneLeast + two + ReplayLaneLayout.SentenceLine, 2), Is.EqualTo(two),
             "and the height answered is the lanes' own, the sentence's beside it");

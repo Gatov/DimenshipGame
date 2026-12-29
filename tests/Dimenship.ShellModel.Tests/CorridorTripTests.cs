@@ -206,10 +206,10 @@ public class CorridorTripTests
         var onTheDoor = Errand.Middle - CovertActors.DoorReach;
         for (var p = (double)Her.Enters; p <= Her.Leaves; p += 0.25)
         {
-            Assert.That(CleanerErrand.Middle(Walk, Errand, p) - CovertActors.AheadOfHer, Is.GreaterThanOrEqualTo(onTheDoor), $"its west edge at {p}");
+            Assert.That(CovertActors.Middle(Walk, Errand, p) - CovertActors.AheadOfHer, Is.GreaterThanOrEqualTo(onTheDoor), $"its west edge at {p}");
         }
 
-        var last = CleanerErrand.Middle(Walk, Errand, Her.Leaves);
+        var last = CovertActors.Middle(Walk, Errand, Her.Leaves);
         Assert.That(last - CovertActors.AheadOfHer, Is.EqualTo(onTheDoor), "so there is nothing to swing back from");
         Assert.That(last + CovertActors.BehindHer, Is.GreaterThan(Errand.Hinge + DoorLeaf.Width), "and the whole doorway is in it");
     }
@@ -318,7 +318,7 @@ public class CorridorTripTests
             var now = At(p);
             var was = window.X;
             var focus = ((int)now.Bot.X, Scene.FocusY!.Value);
-            window = CovertActors.InView(Flight, Walk, Errand, Covert.Recording.Start, p) is { } span
+            window = CovertActors.InView(now.Bot.X, Walk, Errand, Covert.Recording.Start, p) is { } span
                 ? PointOfInterest.Hold(Scene.Canvas, window, focus, span, 250)
                 : PointOfInterest.Follow(Scene.Canvas, window, focus, 250);
             var (left, right) = (window.X, window.X + window.Width);

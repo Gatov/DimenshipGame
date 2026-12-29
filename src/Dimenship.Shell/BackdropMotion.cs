@@ -75,18 +75,13 @@ public static class BackdropMotion
     public static RippleMoment? Ripple(long elapsedMs)
     {
         var since = elapsedMs - FirstRippleMs;
-        if (since < 0)
+        var into = since % RippleIntervalMs;
+        if (since < 0 || into >= RippleMs)
         {
             return null;
         }
 
         var index = since / RippleIntervalMs;
-        var into = since - (index * RippleIntervalMs);
-        if (into >= RippleMs)
-        {
-            return null;
-        }
-
         var (x, y) = RippleOrigins[(int)(index % RippleOrigins.Count)];
         return new RippleMoment((int)index, ShellMath.Permille(into, RippleMs), x, y);
     }

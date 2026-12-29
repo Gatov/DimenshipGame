@@ -543,6 +543,46 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 - **`ConstructionOrder` is an `OrderRequest` under other names** (`Presentation/ConstructionOrder.cs`). Fix: `For` gives the request. About eight lines fewer. Not done: a dozen tests read its members.
 - **`STILL TO BE GATHERED` looks out of reach** (`Presentation/WaitText.cs:231`): a source that makes something has a rate. Not done: a hand-built snapshot may have none, and the line is what keeps the sentence whole there.
 
+## 15. Stage and motion
+
+The pass found nothing in these files that draws or reads wrongly.
+
+### Comments
+
+Not done, each of them: a comment is edited where its code is, and none of this code changed.
+
+- **`Time.GetTicksMsec` is asked in `scripts/ui`**, where the notes of this project say it appears nowhere (`src/Dimenship.Shell/CLAUDE.md:72`): `panels/inspector/ComputingSection.cs:76` and `78`, for how
+  long ago a popup closed. It runs no reveal, so what the sentence is for still holds.
+- **The console's body text is 13 pixels and not 11** (`SettingsSerializer.cs:32`, `SettingsState.cs:33`). 11 is the smallest (`ShellPalette.FontMicro`).
+- **Reduce motion reaches more than the campaign intro** (`SettingsState.cs:44`): the start screen, the launch holoscreen, a field's backdrop, the mission scene and the halo of a selected card too.
+- **The viewfinder's reach is about the stairwell's door as well as the lab's** (`CovertActors.DoorReach`, `CovertActors.cs:23`).
+- **The paragraph on `viewHeight` stands outside any tag** (`PointOfInterest.cs:25`), so no tool shows it.
+
+### Outside these files
+
+- **Four screens aim the glass and light its rows by the same lines**: `StartScreen.cs:289`, `demo/DemoOverlay.cs:432` with `demo/BriefingPanel.cs:295`, `intro/CampaignIntro.cs:333` and `launch/LaunchHoloscreen.cs:387`. Fix: X4's `GlassScreen` does
+  both. Not done: X4.
+- **The glass is never dropped below its place.** `GlassSlab.Place` and `GlassMotion.Slab` (`GlassMotion.cs:100`) take a `drop`, and all four callers give 0. Fix: it goes from both, about six lines. Not done: `GlassMotionTests.cs:104` asserts that the bottom edge
+  starts below its place, which only a drop makes so, and the callers are components 22 and 25.
+- **"How far through its span is this, eased" is written in the covert stage too** (`CovertStage.cs:311`), as `CleanerErrand.Ease` has it. Fix: an overload of `HoverFlight.Ease` for the two. The stage also spells the foot of the wall, 224, which is `DoorLeaf`'s
+  (`CovertStage.cs:472`). Not done: component 23, and a line fewer at most.
+- **While the camera moves, the covert stage poses everybody twice a frame.** `MissionScene` stands the actors again when only the window's corner has moved, and `CovertStage.Show` works the bot, the cleaner and her errand out afresh for the same moment. Read in the code, and nobody
+  has measured it. Fix: `Show` keeps its reading while the moment is the same. Not done: component 23.
+
+### Inside them, and left
+
+- **The settings' reader says "on the same contract as `LayoutSerializer`" and writes it out again** (`LayoutSerializer.cs:46`, `SettingsSerializer.cs:89`): no text, text that is not JSON, and a null, some 20 lines each. The number out of range is said once since this pass. Fix: one loader for the two, and one
+  result record. Not done: about a dozen lines fewer, for a file of its own with two type parameters and a delegate, which section 4 declined for the art's sidecars.
+- **What comes every so often and lasts a while is worked out twice**: the start screen's ripple (`BackdropMotion.Ripple`) and a field's streaks and flashes (`FieldBackdrop.Passing`, `FieldBackdrop.cs:145`). Not done: one answers in permille and the other a share in float, and what they have in common is two
+  lines.
+- **Whether the craft has arrived is held beside a clock that says so** (`FieldReveal._arrived`, `FieldReveal.cs:31`): the milliseconds are 0 whenever it has not. Fix: drop it, three lines. Not done: `RingAlpha` would answer 0 and not 1 on the very frame of the arrival. Nobody reads it there, since the scene draws no
+  ring at 0.
+- **Posing the covert trip leaves garbage on every frame**: an enumerator for each question put to the flight (`HoverFlight.LegAt`, up to eight a pose), the filter and the array of holds in `CleanerErrand` (`DoorErrand.cs:228`, `210`), and her hips are worked out three times a pose (`CleanerGait.HipsAt`). Fix: plain
+  loops, and the hips handed on. Not done: more to read, for work nobody has measured.
+- **Three members are read by tests alone**: `VerboseRows.Shown` (`ReplayReasons.Shown` counts its cells itself), `RippleMoment.Index` and `MissionGlyphs.Side`. Not done: tests assert each, and the last holds the drawings to their squares.
+- **Eighteen public names are used in their own file and nowhere else, tests included**: `ReplayLaneLayout.MostRoomyLanes` and `LegendGap`, `FieldReveal.DurationMs`, both numbers of `ChatPace`, `GlassMotion.TiltInsetPermille` and `ForeshortenPermille`, `HoverFlight.GripGap`, `DropDip`, `MaxOvershoot` and `LeanMs`,
+  `HoverEye.TurnMs`, `NebulaPicture.HueCount`, `NebulaShelf.Kept`, `PlateShiftRipple.Rings`, `ScreenSizes.Ladder`, and `StageGeometry.LeaderStub` and `PopoverGap`. Fix: private. Not done: no line fewer.
+
 ## The moves X1 to X3
 
 - **`dimenship/scripts/ui/panels/OverviewFocus.cs.uid` belongs to no script.** Godot ignores it. Fix: delete it, with component 26, whose folder it is in.

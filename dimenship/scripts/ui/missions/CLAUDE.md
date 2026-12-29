@@ -165,7 +165,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   out, on her and her cart while she is there, and then on the stairwell door she wedged, and says the
   recording's time. The wall clock's hands (`ClockHands`, at the sidecar's `clock`) stand at the same time; the artwork's clock has none. **The artwork draws every door shut**, so an
   open one is drawn over it (`Doorways`, and `OpenLeaf` in front of her); she goes out of sight by a clip at the door's open leaf, and the viewfinder stops at that door
-  and does not follow her behind the wall (`CleanerErrand.Middle`). `CovertActors.Viewfinder` is that frame, which the stage draws and the camera holds.
+  and does not follow her behind the wall (`CovertActors.Middle`). `CovertActors.Viewfinder` is that frame, which the stage draws and the camera holds.
   Once the bot is home the corridor stays as the work left it (`StagePose.CovertDone`), or the wedged door would shut by itself. `GhostCraft` is drawn before the scene, so the wall is over it. The
   sidecar's `focusY` fixes the window's height on the wall and the camera follows along x only. **While the bot records, the
   camera holds the bot and what it films together** (`CovertActors.InView`, `PointOfInterest.Hold`), so it pans to the lab's

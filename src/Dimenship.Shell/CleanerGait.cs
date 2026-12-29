@@ -127,13 +127,13 @@ public static class CleanerGait
             up = Lift * lift * Math.Sin(Math.PI * swing);
         }
 
-        return Reach(ahead, HipsAt(gone, stride) - up);
+        return Bent(ahead, HipsAt(gone, stride) - up, UpperLeg, LowerLeg, 1);
     }
 
-    /// <summary>The two angles that put a foot <paramref name="ahead"/> of the hip and <paramref name="down"/> below it, the knee forward.</summary>
-    private static LimbPose Reach(double ahead, double down) => Bent(ahead, down, UpperLeg, LowerLeg, 1);
-
-    /// <summary>A two-boned limb whose end is there, or as near as it reaches; its joint forward for <paramref name="way"/> 1, a knee, and back for -1, an elbow.</summary>
+    /// <summary>
+    /// The two angles that put the end of a two-boned limb <paramref name="ahead"/> of where it hangs from and
+    /// <paramref name="down"/> below it, or as near as it reaches; its joint forward for <paramref name="way"/> 1, a knee, and back for -1, an elbow.
+    /// </summary>
     internal static LimbPose Bent(double ahead, double down, double first, double second, int way)
     {
         var length = Math.Clamp(Math.Sqrt((ahead * ahead) + (down * down)), Math.Abs(first - second) + 0.001, first + second - 0.001);
