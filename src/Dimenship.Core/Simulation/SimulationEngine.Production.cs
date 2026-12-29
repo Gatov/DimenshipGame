@@ -219,9 +219,7 @@ public sealed partial class SimulationEngine
         State.Vessel.Energy.DrawLastTick += charge;
         executor.PowerDrawLastTick += charge;
         task.TicksDoneThisRun++;
-        task.State = TaskState.Running;
-        task.LastReason = null;
-        task.PostponedAtTick = null;
+        task.Resume();
     }
 
     /// <summary>

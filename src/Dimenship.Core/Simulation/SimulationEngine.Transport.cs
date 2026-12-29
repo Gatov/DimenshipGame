@@ -108,8 +108,7 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        task.State = TaskState.Complete;
-        task.CompletedAtTick = State.Clock.Tick;
+        task.Finish(State.Clock.Tick);
         if (hauler.Current == task.Id)
         {
             hauler.Current = null;
@@ -334,9 +333,7 @@ public sealed partial class SimulationEngine
 
         task.LoadedQuantity += quantity;
         hauler.LoadedLastTick += quantity;
-        task.State = TaskState.Running;
-        task.LastReason = null;
-        task.PostponedAtTick = null;
+        task.Resume();
         task.FirstStartedAtTick ??= State.Clock.Tick;
         hauler.Current = task.Id;
         hauler.Status = ExecutorStatus.RunningTask;

@@ -99,10 +99,10 @@ internal sealed class Needs(ContentCatalog catalog, WorldState state, StorageMat
             if (!task.IsFinished
                 && task.Purpose is HaulPurpose.Return or HaulPurpose.Unload
                 && !(task.ForOrder is { } order && SpokenFor(state.Orders.Find(order), item))
-                && task.Script.Action is Transfer { Quantity: { } quantity } transfer
+                && task.Script.Action is Transfer transfer
                 && transfer.Item == item && transfer.To == state.Vessel.Hold)
             {
-                coming += Math.Max(0, quantity - task.MovedQuantity);
+                coming += task.StillToLand;
             }
         }
 

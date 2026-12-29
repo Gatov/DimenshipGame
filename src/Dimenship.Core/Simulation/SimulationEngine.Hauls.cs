@@ -98,8 +98,7 @@ public sealed partial class SimulationEngine
 
             if (haul.MovedQuantity >= haul.LoadedQuantity)
             {
-                haul.State = TaskState.Complete;
-                haul.CompletedAtTick = State.Clock.Tick;
+                haul.Finish(State.Clock.Tick);
                 line.Queue.Remove(haul.Id);
                 State.Tasks.Forget(haul.Id);
             }

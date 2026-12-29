@@ -311,10 +311,10 @@ internal sealed class SnapshotBuilder
         {
             if (!task.IsFinished
                 && task.Purpose is HaulPurpose.Call or HaulPurpose.Delivery
-                && task.Script.Action is Transfer { Quantity: { } quantity } transfer)
+                && task.Script.Action is Transfer transfer)
             {
                 var key = (transfer.From, transfer.Item);
-                aside[key] = aside.GetValueOrDefault(key) + Math.Max(0, quantity - task.LoadedQuantity);
+                aside[key] = aside.GetValueOrDefault(key) + task.StillToLoad;
             }
         }
 

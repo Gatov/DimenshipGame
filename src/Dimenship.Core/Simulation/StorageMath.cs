@@ -225,23 +225,7 @@ internal sealed class StorageMath
     /// a second answer that a load could disagree with.
     /// </summary>
     public long Available(StorageId storage, ItemId item) =>
-        _storages.TryGetValue(storage, out var instance) && EntryOf(instance, item) is >= 0 and var entry
-            ? instance.Stock[entry].Amount
-            : 0;
-
-    /// <summary>Where an item's entry stands in a storage's stock list, or -1 for an item it has never held.</summary>
-    private static int EntryOf(StorageInstance storage, ItemId item)
-    {
-        for (var i = 0; i < storage.Stock.Count; i++)
-        {
-            if (storage.Stock[i].Item == item)
-            {
-                return i;
-            }
-        }
-
-        return -1;
-    }
+        _storages.TryGetValue(storage, out var instance) ? instance.AmountOf(item) : 0;
 
     /// <summary>
     /// Stock at a storage that no call or delivery has set aside (<see cref="SetAside"/>): free stock,
@@ -356,12 +340,9 @@ internal sealed class StorageMath
         var left = order.Goal.Quantity - order.Delivered;
         foreach (var task in _state.Tasks.All)
         {
-            if (!task.IsFinished
-                && task.Purpose == HaulPurpose.Delivery
-                && task.ForOrder == order.Id
-                && task.Script.Action is Transfer { Quantity: { } quantity })
+            if (!task.IsFinished && task.Purpose == HaulPurpose.Delivery && task.ForOrder == order.Id)
             {
-                left -= Math.Max(0, quantity - task.MovedQuantity);
+                left -= task.StillToLand;
             }
         }
 
@@ -438,11 +419,11 @@ internal sealed class StorageMath
         {
             if (!task.IsFinished
                 && counts(task.Purpose)
-                && task.Script.Action is Transfer { Quantity: { } quantity } transfer
+                && task.Script.Action is Transfer transfer
                 && transfer.From == from
                 && transfer.Item == item)
             {
-                left += Math.Max(0, quantity - task.LoadedQuantity);
+                left += task.StillToLoad;
             }
         }
 
@@ -460,11 +441,11 @@ internal sealed class StorageMath
         {
             if (!task.IsFinished
                 && counts(task.Purpose)
-                && task.Script.Action is Transfer { Quantity: { } quantity } transfer
+                && task.Script.Action is Transfer transfer
                 && transfer.To == to
                 && transfer.Item == item)
             {
-                left += Math.Max(0, quantity - task.MovedQuantity);
+                left += task.StillToLand;
             }
         }
 
@@ -985,9 +966,7 @@ internal sealed class StorageMath
         Set(storage, item, Available(storage, item) - quantity);
 
     /// <summary>
-    /// Writes a storage's holding of one item. Appended in first-deposit order and updated in
-    /// place afterwards, so a storage's stock list has a stable order and no entry for an item it
-    /// has never held.
+    /// Writes a storage's holding of one item (<see cref="StorageInstance.Put"/>).
     /// <para>
     /// A storage the vessel does not have throws. Every caller asks first (room, stock or a
     /// validated transfer), and each of those answers nothing for an unknown storage, so the case
@@ -1004,14 +983,7 @@ internal sealed class StorageMath
                 $"No storage '{storage}' to write {amount} of '{item}' into; the material would be lost.");
         }
 
-        var entry = EntryOf(instance, item);
-        if (entry < 0)
-        {
-            instance.Stock.Add(new StoredItem(item, amount));
-            return;
-        }
-
-        instance.Stock[entry] = instance.Stock[entry] with { Amount = amount };
+        instance.Put(item, amount);
     }
 
     /// <summary>How much of one item a storage would hold if it held nothing else.</summary>
@@ -1045,7 +1017,7 @@ internal sealed class StorageMath
         // An item the storage has never held has no stock entry to find, so what lands is all there will be of it.
         foreach (var amount in landing)
         {
-            if (EntryOf(storage, amount.Item) < 0)
+            if (storage.EntryOf(amount.Item) < 0)
             {
                 occupied += VolumeOf(storage.Id, amount.Item, amount.Quantity);
             }

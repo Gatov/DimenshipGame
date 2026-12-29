@@ -393,8 +393,7 @@ public sealed partial class SimulationEngine
         {
             if (State.Tasks.Task(jobId) is { IsFinished: false, RunActive: false } job)
             {
-                job.State = TaskState.Complete;
-                job.CompletedAtTick = State.Clock.Tick;
+                job.Finish(State.Clock.Tick);
             }
         }
 

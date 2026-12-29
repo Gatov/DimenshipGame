@@ -570,8 +570,7 @@ public sealed partial class SimulationEngine
 
         if (job.Lots is { } lots && job.LotsDone >= lots)
         {
-            job.State = TaskState.Complete;
-            job.CompletedAtTick = State.Clock.Tick;
+            job.Finish(State.Clock.Tick);
             job.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.Completed, null);
             if (State.Orders.Owning(job.Id) is not null)
             {
@@ -583,8 +582,7 @@ public sealed partial class SimulationEngine
         {
             // The run a cancel let finish (Decision 9) was the job's last. Quietly: JobFinished says a
             // job was made in full, and a cancelled one only stopped.
-            job.State = TaskState.Complete;
-            job.CompletedAtTick = State.Clock.Tick;
+            job.Finish(State.Clock.Tick);
         }
 
         return true;

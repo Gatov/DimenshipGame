@@ -103,9 +103,25 @@ public sealed class TaskInstance
     {
         RunLots = lots;
         TicksDoneThisRun = 0;
+        Resume();
+    }
+
+    /// <summary>At work again, or for the first time. The reason and its tick go too, or a task at work would still say why it waits.</summary>
+    internal void Resume()
+    {
         State = TaskState.Running;
         LastReason = null;
         PostponedAtTick = null;
+    }
+
+    /// <summary>
+    /// Done, at <paramref name="tick"/>: written together, or a finished task could be saved with no tick it finished at. The attempt is
+    /// the caller's to record, since a kernel haul that lands and a job a cancel stops leave none.
+    /// </summary>
+    internal void Finish(long tick)
+    {
+        State = TaskState.Complete;
+        CompletedAtTick = tick;
     }
 
     /// <summary>The run in hand is made and put down: its lots are done.</summary>
@@ -135,6 +151,14 @@ public sealed class TaskInstance
     /// whose cargo is all in flight stops being picked up without being finished.
     /// </summary>
     public long LoadedQuantity { get; internal set; }
+
+    /// <summary>What a transfer has still to put on the belt: nothing for a standing haul, which asks for no amount, and for a job.</summary>
+    internal long StillToLoad => LeftAfter(LoadedQuantity);
+
+    /// <summary>What a transfer has still to put down at its destination, what is aboard included, by the same rule.</summary>
+    internal long StillToLand => LeftAfter(MovedQuantity);
+
+    private long LeftAfter(long done) => Script.Action is Transfer { Quantity: { } quantity } ? Math.Max(0, quantity - done) : 0;
 
     public PostponeReason? LastReason { get; internal set; }
 

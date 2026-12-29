@@ -25,18 +25,41 @@ public sealed class StorageInstance
     /// <summary>Declaration order, which is the order every projection is built in.</summary>
     public List<StoredItem> Stock { get; } = new();
 
-    /// <summary>How many whole units of an item stand here. A part of one, a bot half off its line, is not counted.</summary>
-    public long WholeUnitsOf(ItemId item)
+    /// <summary>Where an item's entry stands in <see cref="Stock"/>, or -1 for an item this has never held.</summary>
+    internal int EntryOf(ItemId item)
     {
-        foreach (var stored in Stock)
+        for (var i = 0; i < Stock.Count; i++)
         {
-            if (stored.Item == item)
+            if (Stock[i].Item == item)
             {
-                return stored.Amount / Units.MilliPerUnit;
+                return i;
             }
         }
 
-        return 0;
+        return -1;
+    }
+
+    /// <summary>How much of an item stands here, nothing for one this has never held.</summary>
+    internal long AmountOf(ItemId item) => EntryOf(item) is >= 0 and var entry ? Stock[entry].Amount : 0;
+
+    /// <summary>How many whole units of an item stand here. A part of one, a bot half off its line, is not counted.</summary>
+    public long WholeUnitsOf(ItemId item) => AmountOf(item) / Units.MilliPerUnit;
+
+    /// <summary>
+    /// Writes how much of an item stands here. Appended in first-deposit order and updated in place afterwards, so
+    /// <see cref="Stock"/> has a stable order and no entry for an item this has never held.
+    /// </summary>
+    internal void Put(ItemId item, long amount)
+    {
+        var entry = EntryOf(item);
+        if (entry < 0)
+        {
+            Stock.Add(new StoredItem(item, amount));
+        }
+        else
+        {
+            Stock[entry] = new StoredItem(item, amount);
+        }
     }
 }
 
@@ -105,6 +128,9 @@ public sealed class UtilizationWindow
     public const long DefaultWindowTicks = 600;
 
     public const long DefaultBucketTicks = 10;
+
+    /// <summary>Asked of the enum once and kept, because every facility is counted over them on every tick and each asking makes a new array.</summary>
+    private static readonly UtilizationCategory[] Categories = Enum.GetValues<UtilizationCategory>();
 
     public required long WindowTicks { get; init; }
 
@@ -216,9 +242,9 @@ public sealed class UtilizationWindow
         {
             Head = (Head + 1) % Working.Length;
             Measured -= BucketTotal(Head);
-            foreach (var series in AllSeries())
+            foreach (var each in Categories)
             {
-                series[Head] = 0;
+                Series(each)[Head] = 0;
             }
         }
 
@@ -251,20 +277,12 @@ public sealed class UtilizationWindow
         _ => throw new ArgumentOutOfRangeException(nameof(category), category, null),
     };
 
-    private IEnumerable<long[]> AllSeries()
-    {
-        foreach (var category in Enum.GetValues<UtilizationCategory>())
-        {
-            yield return Series(category);
-        }
-    }
-
     private long BucketTotal(int bucket)
     {
         var total = 0L;
-        foreach (var series in AllSeries())
+        foreach (var category in Categories)
         {
-            total += series[bucket];
+            total += Series(category)[bucket];
         }
 
         return total;
@@ -272,32 +290,19 @@ public sealed class UtilizationWindow
 }
 
 /// <summary>
-/// What a production facility and a transport line have in common as executors: an id, whether it
-/// is built, a queue of task ids, the task in hand, a status with its reason, and last tick's draw.
-/// The engine selects, explains and retires work on either through this, where it once wrote each
-/// of those helpers twice, once per class, and had to keep the priority rule in step by hand.
+/// The tasks a production facility and a transport line each hold by id, their queue and the one in hand, so that whoever
+/// asks the registry for them asks once for both (<c>Resolver.Queued</c>, <c>Resolver.CurrentOf</c>).
 /// <para>
-/// The classes stay sealed and separate, and so do the vessel's lists of them: declaration order is
-/// the determinism contract, and facilities and lines are stepped in different phases of a tick.
-/// What differs between them (a facility's runs and switch-over, a line's belt) is not here, and a
-/// reactor, which has no queue, does not implement it.
+/// Nothing else they share is here. The classes stay sealed and separate, and so do the vessel's lists of them: declaration
+/// order is the determinism contract, and facilities and lines are stepped in different phases of a tick. A reactor, which
+/// has no queue, does not implement it.
 /// </para>
 /// </summary>
 internal interface IExecutorInstance
 {
-    ExecutorId Id { get; }
-
-    bool Built { get; }
-
     List<TaskId> Queue { get; }
 
-    TaskId? Current { get; set; }
-
-    ExecutorStatus Status { get; set; }
-
-    PostponeReason? BlockReason { get; set; }
-
-    long PowerDrawLastTick { get; set; }
+    TaskId? Current { get; }
 }
 
 /// <summary>
@@ -350,7 +355,7 @@ public sealed class FacilityInstance : IExecutorInstance
 
     public TaskId? SwitchTarget { get; set; }
 
-    /// <summary>Insertion order. Task priority reorders selection, not this list.</summary>
+    /// <summary>The one standing order of a passive source, and empty for any other facility: a room's jobs stand in no queue.</summary>
     public List<TaskId> Queue { get; } = new();
 
     public TaskId? Current { get; set; }
@@ -372,7 +377,7 @@ public sealed class FacilityInstance : IExecutorInstance
     /// The room program this facility runs (room programs spec, Decision 10), by id: the player's
     /// choice, so state, and an id, so an edit to the program's text reaches a campaign under way.
     /// Every commandable facility starts on the first program of its kind (reactor program spec, Decision 8)
-    /// and is only ever given one of its kind. A pad's has no instructions yet. Null is a facility no program
+    /// and is only ever given one of its kind. Null is a facility no program
     /// may touch, the extractor, which carried a factory's program unread until programs had kinds.
     /// </summary>
     public required ProgramId? Program { get; set; }

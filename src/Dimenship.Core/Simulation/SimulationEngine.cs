@@ -253,20 +253,8 @@ public sealed partial class SimulationEngine
         }
     }
 
-    private void Emit(
-        EventCategory category,
-        EventCode code,
-        string subject,
-        IReadOnlyDictionary<string, long> data)
-    {
-        State.Journal.Events.Enqueue(new SimEvent(State.Clock.Tick, category, code, subject, data));
-        State.Journal.TotalEmitted++;
-
-        while (State.Journal.Events.Count > JournalLedger.Capacity)
-        {
-            State.Journal.Events.Dequeue();
-        }
-    }
+    private void Emit(EventCategory category, EventCode code, string subject, IReadOnlyDictionary<string, long> data) =>
+        State.Journal.Emit(new SimEvent(State.Clock.Tick, category, code, subject, data));
 
     // The engine's own spellings of the collaborators' answers, so a phase reads Throughput(line)
     // and Available(storage, item) as it always did. The rules themselves live in Resolver and

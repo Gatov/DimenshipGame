@@ -31,7 +31,7 @@ changed. No game writes such a save: it takes an edit by hand or a damaged file.
   words. Fix: `MaxDepth = 256` there too. Not done: it changes the words of a refusal.
 
 - **A room's job saved as a haul throws out of the load.** With the `kind` of the task a batch is for changed to `transfer`,
-  `TaskInstance.Job` (`Production/TaskInstance.cs:191`) throws an `InvalidOperationException` before any check has said so. Fix: the check of
+  `TaskInstance.Job` (`Production/TaskInstance.cs:215`) throws an `InvalidOperationException` before any check has said so. Fix: the check of
   a batch asks `IsJob` first. Not done: a save that threw would be refused in words.
 - **A line may be of any length.** `lengthTicks` is held to at least 1 and to no most, and `VesselState.SizeBelt` adds a slot a tick, so a
   line said to be 4,000,000,000 ticks long was still loading when the check gave up on it after three seconds. Fix: a most, which the content loader
@@ -43,8 +43,10 @@ changed. No game writes such a save: it takes an edit by hand or a damaged file.
   as `All(f => f.Id != x)` (`WorldSave.Checks.cs:370`, `425`, `437`, `442`, `496`, `501`, `547`, `711`, `717`, `991`;
   `WorldSave.Restore.cs:242`), and so do `EngineOrderWorld.cs:172` and `203`. (`SimulationEngine.Orders.cs:58` asks `StorageMath.Find` since component 11.) Fix: `Storage(id)`,
   `Facility(id)` and `Transport(id)` on `VesselState`, null for none, as the catalog and the snapshot have. No fewer lines, and each
-  condition reads as what it asks. Not done: `VesselState` belongs to component 13. `StorageMath` and `Resolver` are no substitute: they need
-  the engine's parts, and `Resolver` throws on a repeated id.
+  condition reads as what it asks. Not done, by component 13 either: the checks want null for none, and the readers of a tick take the first or throw an
+  `InvalidOperationException`, for a storage a save may lack today. One member that answers null would have those throw another exception, and one that
+  throws is no use to a check. It is free once the load refuses a storage that is not aboard, which is the fault above. `StorageMath` and `Resolver` are no
+  substitute: they need the engine's parts, and `Resolver` throws on a repeated id.
 - *Done with component 8:* `CheckBuild` walked a build a second time to learn where it broke. `BotBuilds.Faults` gives each fault with its place.
 - *Done with component 2:* every caller of `ProgramCheck.Faults` took the catalog apart for it.
 - *Done with component 10:* "a room that does this type of work" was asked in two places, and `Resolver.IsReactor` was a third. It is
@@ -335,7 +337,7 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 - **The engine does not read the first storage as the hold.** `Scenario.Hold` (`Scenario.cs:21`) gives that as its reason. Every reader asks `VesselState.Hold`, which the seeder takes from it.
 - **`BotLack` is not in the order it is told** (`BotReading.cs:4`). It was until the three broken parts were appended. The order is that of the private `Lack` (`BotReading.cs:169`), where a broken tool comes before a bot
   that cannot fly.
-- **The hold-star legs share two archetypes and not one**: `ScenarioRoute` (`Scenario.cs:231`) and `VesselState.LengthTicks` (`State/VesselState.cs:474`), where the content notes have it right.
+- **The hold-star legs share two archetypes and not one**: `ScenarioRoute` (`Scenario.cs:231`) and `VesselState.LengthTicks` (`State/VesselState.cs:481`), where the content notes have it right.
 - **An enemy and salvage are kinds of target already**, and `TargetKindId` (`ContentIds.cs:89`) has them come later.
 
 ### Outside the catalog's files
@@ -382,7 +384,7 @@ The pass found nothing in these files that plays wrongly.
 
 - *Done with component 11:* whether an order goes to storage was worked out once more where it is placed. It is `OrderPlanner.SentElsewhere` there too.
 - **A storage of the vessel is looked for by hand in three more places**, each behind a closure and on the paths of a tick or a plan: `EngineOrderWorld.cs:250`, `RoomWaits.cs:144` and
-  `SimulationEngine.Rooms.cs:649`. Fix: `VesselState.Storage(id)`, as section 1 has it. Not done: component 13. `StorageMath.Find` is no substitute, since of two storages of one id, which a save may
+  `SimulationEngine.Rooms.cs:632`. Fix: `VesselState.Storage(id)`. Not done, for the reason section 1 gives. `StorageMath.Find` is no substitute, since of two storages of one id, which a save may
   hold today, it gives the last and these take the first.
 - **`RandomPlayer` asks `RoomList.Of` which job a room is on** (`RandomPlayer.cs:876`, `1303`, `1744`, `2042`, `2515`), so a fault there would agree with itself. What a room
   needs, calls and may expect it works out for itself.
@@ -412,7 +414,7 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 - *Done with component 12:* the comment on `CommissionFacilities` said that nothing there builds a line, and its first step lays a ready slot's.
 - **No command method is public**: `SimulationEngine.Space.cs:23` and `SimulationEngine.Expeditions.cs:49` and `260` say that theirs is. They are internal, for the kernel's own suite.
 - **A bot is more than an item by now**: the comment on expeditions (`SimulationEngine.Expeditions.cs:25`) says no robot is created until robots are designed.
-- **Three in the state name what is gone**: no priority reorders a queue (`State/VesselState.cs:353`), a pad's program has instructions (`375`), and there is neither a plan's task nor one queued by hand (`State/Orders.cs:121`).
+- *Done with component 13:* three comments in the state named what is gone: a priority that reorders a queue, a pad's program without instructions, and a plan's task or one queued by hand.
 
 ### Outside these files
 
@@ -447,10 +449,9 @@ Not done, both of them: a comment is edited where its code is, and none of this 
 
 ### Outside these files
 
-- **What a transfer has still to load, and still to land, is worked out wherever it is asked**: its quantity less what it has loaded, or moved, and never below nothing. `StorageMath.cs:364`, `445` and `467`, `Needs.cs:105`,
-  `SnapshotBuilder.cs:317` and `HeldStock.cs:63`. Fix: two properties of `TaskInstance`. Not done: `TaskInstance` is of component 13.
-- **A task is finished in five places, by its state and its tick together**: `SimulationEngine.Hauls.cs:101`, `.Orders.cs:396`, `.Rooms.cs:573` and `586`, and `.Transport.cs:111`. One that set the state and forgot the tick would be
-  saved so. Fix: `TaskInstance.Finish(tick)`. Five lines fewer. Not done: as above.
+- *Done with component 13:* what a transfer has still to load, and still to land, was worked out in five places of the engine. It is `TaskInstance.StillToLoad` and `StillToLand`. `HeldStock.cs:63` reads the snapshot's record of a
+  task, which is another type, and keeps its own.
+- *Done with component 13:* a task was finished in five places, by its state and its tick together. It is `TaskInstance.Finish`.
 - **The engine keeps an index of the facilities that the resolver has too** (`SimulationEngine.cs:27`, `72`). Fix: `Resolver.Facility`, which is there since this pass. About four lines fewer. Not done: half of its readers are in `.Orders`
   and `.Programs`, of component 11.
 - **Every tick makes a dictionary of what the vessel holds of each item** (`SimulationEngine.cs:147`), to say at its end what has changed (`252`). Fix: write the total taken off into `_lastDelta` at the start, and add the new one at the end.
@@ -461,6 +462,38 @@ Not done, both of them: a comment is edited where its code is, and none of this 
 - **What the runs in progress will put down is asked by tests alone** (`StorageMath.Pending`, `StorageMath.cs:163`), and with it go `RunsPendingAt`, `WorkingOutOf` and the index behind them. Its comment has the co-input rules keep room by
   it. A room's fit is `RoomFit`'s since the room programs, and a passive source asks `RunFits` when it starts. About sixty lines. Not done: two tests assert it (`StorageMathTests.cs:200`, `JobRecipeTests.cs:264`), and nothing that remains
   says what they say.
+
+## 13. State and jobs
+
+The pass found nothing in these files that plays wrongly, beyond what sections 1 and 12 say of the save. What stands under *Comments* says what is not so.
+
+### Comments
+
+Not done, each of them: a comment is edited where its code is, and none of this code changed.
+
+- **Two sentences disagree on where a new `PostponeReason` goes**, and which is right is the owner's to say. The enum has it placed by its priority (`Simulation/Ids.cs:134`), and the notes have a ranked enum appended to, never inserted into.
+- **There is no `TransportInstance.MovedLastTick`**, which the comment on a facility's draw names (`State/VesselState.cs:371`). There are `LoadedLastTick` and `DeliveredLastTick`.
+- **`UtilizationWindow` throws as `CodeFor` does** (`State/VesselState.cs:199`), which is `PostponeReasons.EventCodeOf` now.
+- **The seeder is not the only reader of a scenario** (`State/ScenarioSeeder.cs:8`). The snapshot, the save's checks and the shell read it too, as the next paragraph there says.
+- **No plan is a list of scripts, and nothing commits one** (`Production/TaskScript.cs:8`). A plan is one job, and only a program's or an order's makes a task.
+- **A job stands in no queue** (`Production/TaskInstance.cs:36` and `66`): "a queued request sitting on one executor" and "the executor whose queue this task was injected into" are true of a haul and of a standing order.
+- **A mission dock has missions** (`Simulation/Ids.cs:69`), which has it idle because acquisition does not exist yet.
+
+### Outside these files
+
+- **How many lots a job has left is asked of `RoomList`, and read off the task alone** (`RoomFit.cs:145`, six callers). Fix: a property of `TaskInstance`, beside `StillToLoad`. No line fewer. Not done: component 10's file, and a
+  name moved for nothing it saves.
+- **`EngineOrderWorld.NameOf` looks a facility up by hand** (`EngineOrderWorld.cs:203`) where it has a `Resolver`. Fix: `resolve.Facility(room)`. No line fewer. Not done: component 10's file.
+
+### Inside them, and left
+
+- **A clock's speed is written by nobody and read by tests** (`OperationalClock.Flow`, `State/Ledgers.cs:24`). The shell's driver has its own. It is not saved either. Fix: it goes, and `TimeFlow` with it. Not done: two tests assert it
+  (`ScenarioSeederTests.cs:208`, `WorldSaveTests.cs:1906`).
+- **Two more are asked by tests alone**: `PostponeReasons.Priority` (`Simulation/Ids.cs:193`), whose test pins the order of the enum, and `AlertLedger.Mint`, since nothing raises an alert yet. Not done: the first waits for the
+  owner's answer above, and the ledger is saved and waits for its alerts.
+- **Six places compare a transfer's quantity with what it has loaded or moved, and do not ask what is left**: `RoomWaits.cs:170`, `RoomHelp.cs:462`, `StorageMath.cs:593`, `SimulationEngine.Hauls.cs:87` and `SimulationEngine.Transport.cs:106` and `268`.
+  Fix: `StillToLoad` or `StillToLand` is 0. Not done: a save may hold any number there today, and at the ends of a `long` a comparison and a subtraction part.
+- **Enrolling asks two questions behind closures for each storage and each kind of bot, on every tick** (`WorldState.EnrolArrivals`, `State/WorldState.cs:205` and `218`). Fix: loops. Not done: more to read, for work nobody has measured.
 
 ## The moves X1 to X3
 
