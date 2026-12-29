@@ -79,7 +79,6 @@ public abstract partial class NodeCard : Control
     private Label _value = null!;
     private IconSlot _stage = null!;
     private IconSlot _item = null!;
-    private Color? _lastValueColor;
     private bool _selected;
     private bool _focused;
     private bool _built = true;
@@ -341,9 +340,10 @@ public abstract partial class NodeCard : Control
             return;
         }
 
-        ShellTheme.DrawDashedPolyline(
+        ShellTheme.DrawDashedBox(
             this,
-            Outline(Size, (OutlineWidth / 2f) + OutlineClearance),
+            Size,
+            inset: -((OutlineWidth / 2f) + OutlineClearance),
             _selected || _focused ? ShellPalette.Accent : ShellPalette.SlotOutline,
             OutlineWidth);
     }
@@ -405,27 +405,6 @@ public abstract partial class NodeCard : Control
 
         points[n] = points[0];
         return points;
-    }
-
-    /// <summary>
-    /// A rectangle as a closed five-point polyline, the last point being the first. One shape
-    /// through the one dashed-stroke helper rather than a rectangle-specific second helper — and
-    /// closing it is what carries the mark-and-space pattern around all four corners instead of
-    /// restarting it at each of them.
-    /// </summary>
-    private static Vector2[] Outline(Vector2 size, float bleed)
-    {
-        var min = new Vector2(-bleed, -bleed);
-        var max = size + new Vector2(bleed, bleed);
-
-        return new[]
-        {
-            min,
-            new Vector2(max.X, min.Y),
-            max,
-            new Vector2(min.X, max.Y),
-            min,
-        };
     }
 
     private void SetFocused(bool focused)
@@ -520,13 +499,7 @@ public abstract partial class NodeCard : Control
         _caption.Text = caption;
         _caption.Visible = caption.Length > 0;
         _value.Text = value;
-
-        // Text dedupes internally; the colour override does not.
-        if (_lastValueColor != color)
-        {
-            _lastValueColor = color;
-            _value.AddThemeColorOverride("font_color", color);
-        }
+        ShellTheme.Tint(_value, color);
     }
 
     /// <summary>An item's icon, or none for no item.</summary>
@@ -686,7 +659,7 @@ public abstract partial class NodeCard : Control
     protected sealed partial class IconRow : HBoxContainer
     {
         private readonly string _domain;
-        private Color _color;
+        private readonly Color _color;
         private readonly bool _reading;
 
         private IconSlot _icon = null!;
@@ -719,14 +692,8 @@ public abstract partial class NodeCard : Control
         /// </summary>
         public void Tint(Color color)
         {
-            if (color == _color)
-            {
-                return;
-            }
-
-            _color = color;
             _icon.SetTint(color);
-            _text.AddThemeColorOverride("font_color", color);
+            ShellTheme.Tint(_text, color);
         }
 
         /// <summary>

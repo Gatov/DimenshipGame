@@ -57,15 +57,6 @@ public readonly record struct ProgramInstanceId(long Value)
         Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }
 
-/// <summary>
-/// Identifier for a rule within a program. Stable across an edit, because it is a dictionary key
-/// in the save: an edit that re-minted them would silently clear every cooldown it touched.
-/// </summary>
-public readonly record struct RuleId(string Value)
-{
-    public override string ToString() => Value;
-}
-
 /// <summary>How fast real time buys ticks. It scales nothing else.</summary>
 public enum TimeFlow
 {

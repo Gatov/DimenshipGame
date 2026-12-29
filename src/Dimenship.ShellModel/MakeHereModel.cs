@@ -64,10 +64,10 @@ public sealed class MakeHereModel : IParked
     /// The place in <see cref="Targets"/> of what is asked. What is kept is the recipe and not this place, because a
     /// recipe unlocked during play can go in above it, and the form would then ask for the one next to it.
     /// </summary>
-    public int Index =>
-        _asked.TryGetValue(_kind, out var kept) ? Math.Max(0, Targets.ToList().FindIndex(t => t.Recipe == kept.Recipe)) : 0;
+    public int Index => Target is { } target ? Targets.ToList().IndexOf(target) : 0;
 
-    public MakeTarget? Target => Index < Targets.Count ? Targets[Index] : null;
+    public MakeTarget? Target =>
+        Targets.FirstOrDefault(t => _asked.TryGetValue(_kind, out var kept) && t.Recipe == kept.Recipe) ?? Targets.FirstOrDefault();
 
     /// <summary>
     /// How much is asked, in milli-units, which is what is made: any amount that is no part of a piece. A run that is not

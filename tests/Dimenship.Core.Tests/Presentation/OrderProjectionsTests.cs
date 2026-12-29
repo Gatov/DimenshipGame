@@ -133,14 +133,13 @@ public class OrderProjectionsTests
     {
         var engine = Shipped.Engine();
         Assert.That(engine.Execute(new PrepareSpace(DefaultVessel.DockB)), Is.InstanceOf<CommandAccepted>());
-        var hold = engine.State.Vessel.Hold;
-        var before = SpacePreparation.For(engine.Snapshot, DefaultVessel.DockB, hold)!;
+        var before = SpacePreparation.For(engine.Snapshot, DefaultVessel.DockB)!;
         Assert.That(before.Order, Is.Null);
         Assert.That(before.Remainder, Is.Not.Null, "fixture: the space owes bulkheads");
 
         var order = Place(engine, engine.PlanOrder(before.Remainder!));
 
-        var after = SpacePreparation.For(engine.Snapshot, DefaultVessel.DockB, hold)!;
+        var after = SpacePreparation.For(engine.Snapshot, DefaultVessel.DockB)!;
         Assert.That(after.Order, Is.EqualTo(order));
         Assert.That(after.Remainder, Is.Null, "the order covers everything owed");
     }
@@ -551,7 +550,7 @@ public class OrderProjectionsTests
         var engine = Shipped.Engine();
         Place(engine, PlanToBuild(engine, DefaultVessel.DockA));
         Assert.That(engine.Execute(new PrepareSpace(DefaultVessel.ReactorB)), Is.InstanceOf<CommandAccepted>());
-        var space = SpacePreparation.For(engine.Snapshot, DefaultVessel.ReactorB, engine.State.Vessel.Hold)!;
+        var space = SpacePreparation.For(engine.Snapshot, DefaultVessel.ReactorB)!;
         Place(engine, engine.PlanOrder(space.Remainder!));
         OrderEngine.Order(engine, DefaultVessel.Component, 160_000);
 

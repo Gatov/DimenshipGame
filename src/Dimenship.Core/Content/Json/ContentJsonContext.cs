@@ -12,6 +12,8 @@ namespace Dimenship.Core.Content.Json;
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     ReadCommentHandling = JsonCommentHandling.Disallow,
     AllowTrailingCommas = false,
+    // Said here for every record at once, so a new one cannot forget it.
+    UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     // As the save's: a program nests two levels to each else if.
     MaxDepth = 256)]
 [JsonSerializable(typeof(ManifestFile))]

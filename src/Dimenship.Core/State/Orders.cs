@@ -118,7 +118,7 @@ public sealed class OrderBook
 
     public Order? Find(OrderId id) => _byId.GetValueOrDefault(id);
 
-    /// <summary>The order a job belongs to, or null for any other task (a haul, a plan's task, one queued by hand).</summary>
+    /// <summary>The order a job belongs to, or null for any other task (a haul, a standing order, a job a room's program made).</summary>
     public Order? Owning(TaskId job) => _owners.GetValueOrDefault(job);
 
     /// <summary>Adds a new order at the bottom of the rank.</summary>

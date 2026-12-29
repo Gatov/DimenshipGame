@@ -69,12 +69,6 @@ public static class GlassMotion
     public static GlassMoment At(GlassPace pace, bool hasArt, long elapsedMs)
     {
         var elapsed = Math.Max(0, elapsedMs);
-
-        if (elapsed >= Total(pace, hasArt))
-        {
-            return new GlassMoment(GlassStage.Settled, 1000, 1000, 1000);
-        }
-
         var rise = ShellMath.Duration(pace.RiseMs);
         if (elapsed < rise)
         {
@@ -88,8 +82,11 @@ public static class GlassMotion
             return new GlassMoment(GlassStage.Tracing, 1000, ShellMath.Permille(intoTrace, trace), 0);
         }
 
-        return new GlassMoment(
-            GlassStage.Flickering, 1000, 1000, ShellMath.Permille(intoTrace - trace, ShellMath.Duration(pace.FlickerMs)));
+        var flicker = ShellMath.Duration(pace.FlickerMs);
+        var intoFlicker = intoTrace - trace;
+        return intoFlicker < flicker
+            ? new GlassMoment(GlassStage.Flickering, 1000, 1000, ShellMath.Permille(intoFlicker, flicker))
+            : new GlassMoment(GlassStage.Settled, 1000, 1000, 1000);
     }
 
     /// <summary>

@@ -38,8 +38,6 @@ public sealed partial class FacilityCanvas : ScrollContainer
     /// <summary>The draft <see cref="_selected"/> is a place in.</summary>
     private ProgramEditor? _of;
 
-    private int _number;
-
     public FacilityCanvas(ProgramScreen screen) => _screen = screen;
 
     /// <summary>The draft was changed, or a press was refused.</summary>
@@ -87,7 +85,6 @@ public sealed partial class FacilityCanvas : ScrollContainer
         _blocks.Clear();
         _slots.Clear();
         _tools.Clear();
-        _number = 1;
         ShellTheme.Clear(_ladder);
 
         if (draft.Rules.Count == 0)
@@ -251,12 +248,14 @@ public sealed partial class FacilityCanvas : ScrollContainer
         }
 
         tools.Add(Ladder.SmallButton("REMOVE RULE", () => Change(e => e.RemoveRule(index))));
-        Add(path, header, Array.Empty<Color>(), Tools(new[] { path }, tools));
-        EmitBody(body, new[] { ShellPalette.BlockControl });
+        Add(path, header, Array.Empty<Color>(), tools);
+        EmitBody(body, Array.Empty<Color>(), BlockKind.Control);
     }
 
-    private void EmitBody(string list, IReadOnlyList<Color> guides)
+    /// <summary>The steps of a list, drawn a step in under a rule of the colour of the block <paramref name="over"/> them.</summary>
+    private void EmitBody(string list, IReadOnlyList<Color> outer, BlockKind over)
     {
+        var guides = outer.Append(BlockView.Fill(over)).ToList();
         var steps = ProgramPath.Steps(_drawn!, list)!;
         for (var i = 0; i < steps.Count; i++)
         {
@@ -277,7 +276,7 @@ public sealed partial class FacilityCanvas : ScrollContainer
     private void EmitAction(RuleStep step, string list, int index, IReadOnlyList<Color> guides)
     {
         var path = ProgramPath.At(list, index);
-        var view = new BlockView(BlockKind.Action, ProgramBlocks.Keyword(step), Slots(step, path), words: Words(step))
+        var view = new BlockView(BlockKind.Action, ProgramBlocks.Keyword(step), Slots(path), words: Words(step))
         {
             Drag = () => new BlockDragData { Path = path },
             Drops = (data, down) => down > 0.5f
@@ -285,13 +284,13 @@ public sealed partial class FacilityCanvas : ScrollContainer
                 : Into(data, list, index, DropHint.Before),
             OnSelected = () => Select(path),
         };
-        Add(path, view, guides, Remove(path));
+        Add(path, view, guides, new[] { Remove(path) });
 
         // A target's stages are its own list, drawn under it a step in: each drags, drops, selects and is removed as any
         // step is, and an empty list keeps its strip so the first WHERE or SORT BY has somewhere to land.
         if (step is SetTarget)
         {
-            EmitBody(ProgramPath.List(path, ProgramPath.Stages), guides.Append(BlockView.Fill(BlockKind.Action)).ToList());
+            EmitBody(ProgramPath.List(path, ProgramPath.Stages), guides, BlockKind.Action);
         }
     }
 
@@ -304,14 +303,16 @@ public sealed partial class FacilityCanvas : ScrollContainer
         var lead = ProgramPath.At(list, index);
         var chain = new HashSet<string>();
         var path = lead;
-        while (true)
+        Branch branch;
+        string otherwise;
+        do
         {
             var at = path;
-            var branch = (Branch)ProgramPath.Step(_drawn!, at)!;
+            branch = (Branch)ProgramPath.Step(_drawn!, at)!;
             var leads = at == lead;
             var kind = leads ? BlockKind.Control : BlockKind.Branch;
             var then = ProgramPath.List(at, ProgramPath.Then);
-            var header = new BlockView(kind, leads ? "IF" : "ELSE IF", Slots(branch, at), words: Words(branch))
+            var header = new BlockView(kind, leads ? "IF" : "ELSE IF", Slots(at), words: Words(branch))
             {
                 Drag = leads ? () => new BlockDragData { Path = at } : null,
                 Drops = (data, down) => data.Block?.Step is Branch { If: var question } && (!leads || down is > Edge and < 1 - Edge)
@@ -323,45 +324,37 @@ public sealed partial class FacilityCanvas : ScrollContainer
                         : Into(data, then, 0, DropHint.After),
                 OnSelected = () => Select(at),
             };
-            Add(at, header, guides, leads ? Remove(at) : Tools(new[] { at }, new[]
-            {
-                Ladder.SmallButton("MOVE UP", () => Change(e => e.MoveChoiceUp(at))),
-                Ladder.SmallButton("REMOVE", () => Change(e => e.Remove(at))),
-            }));
+            Add(at, header, guides, leads
+                ? new[] { Remove(at) }
+                : new[] { Ladder.SmallButton("MOVE UP", () => Change(e => e.MoveChoiceUp(at))), Remove(at) });
             chain.Add(at);
-            EmitBody(then, guides.Append(BlockView.Fill(kind)).ToList());
-
-            var otherwise = ProgramPath.List(at, ProgramPath.Else);
-            if (branch.ElseIf is not null)
-            {
-                path = ProgramPath.At(otherwise, 0);
-                continue;
-            }
-
-            if (branch.Else is not null)
-            {
-                var plain = new BlockView(BlockKind.Branch, "ELSE", Array.Empty<Control>())
-                {
-                    Drops = (data, _) => Into(data, otherwise, 0, DropHint.After),
-                    OnSelected = () => Select(otherwise),
-                };
-                Add(otherwise, plain, guides, Remove(otherwise));
-                chain.Add(otherwise);
-                EmitBody(otherwise, guides.Append(BlockView.Fill(BlockKind.Branch)).ToList());
-            }
-
-            var tools = new List<Control> { Ladder.SmallButton("+ ELSE IF", () => Change(e => e.AddElseIf(lead))) };
-            if (branch.Else is null)
-            {
-                tools.Add(Ladder.SmallButton("+ ELSE", () => Change(e => e.AddElse(lead))));
-            }
-
-            // The whole row is what hides, or its gutter would hold an empty line open under every if.
-            var row = Ladder.Row(Buttons(tools), guides, null);
-            _tools.Add((row, chain));
-            _ladder.AddChild(row);
-            return;
+            EmitBody(then, guides, kind);
+            otherwise = ProgramPath.List(at, ProgramPath.Else);
+            path = ProgramPath.At(otherwise, 0);
         }
+        while (branch.ElseIf is not null);
+
+        var tools = new List<Control> { Ladder.SmallButton("+ ELSE IF", () => Change(e => e.AddElseIf(lead))) };
+        if (branch.Else is null)
+        {
+            tools.Add(Ladder.SmallButton("+ ELSE", () => Change(e => e.AddElse(lead))));
+        }
+        else
+        {
+            var plain = new BlockView(BlockKind.Branch, "ELSE", Array.Empty<Control>())
+            {
+                Drops = (data, _) => Into(data, otherwise, 0, DropHint.After),
+                OnSelected = () => Select(otherwise),
+            };
+            Add(otherwise, plain, guides, new[] { Remove(otherwise) });
+            chain.Add(otherwise);
+            EmitBody(otherwise, guides, BlockKind.Branch);
+        }
+
+        // The whole row is what hides, or its gutter would hold an empty line open under every if.
+        var row = Ladder.Row(Buttons(tools), guides, null);
+        _tools.Add((row, chain));
+        _ladder.AddChild(row);
     }
 
     /// <summary>
@@ -380,13 +373,8 @@ public sealed partial class FacilityCanvas : ScrollContainer
             : null;
     }
 
-    private IReadOnlyList<Control> Slots(RuleStep step, string path)
-    {
-        return _slots[path] = Read(step, path).Select((slot, i) => SlotControl.Build(
-            slot,
-            (value, number) => Pick(path, i, value, number),
-            Typing)).ToList();
-    }
+    private IReadOnlyList<Control> Slots(string path) =>
+        _slots[path] = Read(path).Select((slot, i) => SlotControl.Build(slot, (value, number) => Pick(path, i, value, number), Typing)).ToList();
 
     private void Pick(string path, int slot, string? value, long number)
     {
@@ -401,9 +389,8 @@ public sealed partial class FacilityCanvas : ScrollContainer
             }
             else
             {
-                var step = ProgramPath.Step(e.Rules, path)!;
-                var fullRun = ProgramBlocks.FullRunOf(step, _screen.Type!.Value, _snapshot!, _screen.Catalog);
-                e.Replace(path, ProgramBlocks.With(step, slot, value, number, Within(e.Rules, path), fullRun));
+                e.Replace(path, ProgramBlocks.With(
+                    ProgramPath.Step(e.Rules, path)!, slot, value, number, _screen.Type!.Value, _snapshot!, _screen.Catalog, Within(e.Rules, path)));
             }
         });
         if (!changed)
@@ -413,7 +400,7 @@ public sealed partial class FacilityCanvas : ScrollContainer
         else if (value is null && Words().SequenceEqual(before))
         {
             _drawn = _screen.Draft!.Rules;
-            foreach (var (built, now) in _slots[path].Zip(Read(ProgramPath.Step(_drawn, path)!, path)))
+            foreach (var (built, now) in _slots[path].Zip(Read(path)))
             {
                 SlotControl.Rehint(built, now);
             }
@@ -423,29 +410,22 @@ public sealed partial class FacilityCanvas : ScrollContainer
 
         // "1 full run" and "2 full runs" are drawn differently, and only then is a number worth drawing for.
         List<string> Words() =>
-            Read(ProgramPath.Step(_screen.Draft!.Rules, path)!, path)
-                .Select(s => $"{s.Lead}|{s.Trail}|{string.Join('|', s.Options.Select(o => o.Label))}").ToList();
+            Read(path).Select(s => $"{s.Lead}|{s.Trail}|{string.Join('|', s.Options.Select(o => o.Label))}").ToList();
     }
 
-    /// <summary>A step's controls; a stage's offer what the kind of the target above it has.</summary>
-    private IReadOnlyList<BlockSlot> Read(RuleStep step, string path) =>
-        ProgramBlocks.Slots(step, _screen.Type!.Value, _snapshot!, _screen.Catalog, Within(_screen.Draft?.Rules ?? _drawn!, path));
+    /// <summary>The controls of the draft's step at a path; a stage's offer what the kind of the target above it has.</summary>
+    private IReadOnlyList<BlockSlot> Read(string path)
+    {
+        var rules = _screen.Draft!.Rules;
+        return ProgramBlocks.Slots(ProgramPath.Step(rules, path)!, _screen.Type!.Value, _snapshot!, _screen.Catalog, Within(rules, path));
+    }
 
     private TargetKind? Within(IReadOnlyList<ProgramRule> rules, string path) => ProgramBlocks.Within(rules, path, _screen.Catalog);
 
     private string? Words(RuleStep step) =>
         ProgramBlocks.Plain(step, _screen.Catalog) is { Length: > 0 } words ? words : null;
 
-    private Control Remove(string path) =>
-        Tools(new[] { path }, new[] { Ladder.SmallButton("REMOVE", () => Change(e => e.Remove(path))) });
-
-    private Control Tools(IEnumerable<string> paths, IEnumerable<Control> buttons)
-    {
-        var row = Buttons(buttons);
-        row.Visible = false;
-        _tools.Add((row, paths.ToHashSet()));
-        return row;
-    }
+    private Control Remove(string path) => Ladder.SmallButton("REMOVE", () => Change(e => e.Remove(path)));
 
     private static Control Buttons(IEnumerable<Control> buttons)
     {
@@ -459,10 +439,13 @@ public sealed partial class FacilityCanvas : ScrollContainer
         return row;
     }
 
-    private void Add(string path, BlockView view, IReadOnlyList<Color> guides, Control tools)
+    /// <summary>Puts a block on the ladder under the next number, and beside it the buttons it shows while it is selected.</summary>
+    private void Add(string path, BlockView view, IReadOnlyList<Color> guides, IEnumerable<Control> buttons)
     {
-        _blocks.Add(path, (view, _number));
-        _ladder.AddChild(Ladder.Row(view, guides, _number++, tools));
+        var tools = Buttons(buttons);
+        _tools.Add((tools, new HashSet<string> { path }));
+        _blocks.Add(path, (view, _blocks.Count + 1));
+        _ladder.AddChild(Ladder.Row(view, guides, _blocks.Count, tools));
     }
 
     private void Select(string? path)

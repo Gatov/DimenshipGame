@@ -1,7 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
-using Dimenship.Core.Programs;
 using Dimenship.Core.State;
 
 namespace Dimenship.Core.Simulation;
@@ -14,7 +13,7 @@ namespace Dimenship.Core.Simulation;
 /// in production's place, and sending home once every room has worked.
 /// <para>
 /// <b>Every room runs its program, always.</b> A room is a commandable factory or reactor
-/// (<see cref="EngineOrderWorld.IsRoom(Content.FacilityArchetype)"/>), with orders or without: one
+/// (<see cref="FacilityArchetype.IsRoom"/>), with orders or without: one
 /// with no order reads <see cref="RoomWait.NoOrders"/> and sends home whatever it holds. The old rules
 /// ran a room from a queue of tasks and ran it only in a world with no order; they went, with that
 /// switch, in Task 12 of the room programs plan.
@@ -34,9 +33,6 @@ public sealed partial class SimulationEngine
     /// or not; the phases ask only of built rooms.
     /// </summary>
     private bool IsRoom(FacilityInstance facility) => _resolve.IsRoom(facility);
-
-    /// <summary>Decision 4's <c>room is empty</c>: no batch, and no scrap waiting to be put down.</summary>
-    private static bool IsEmpty(FacilityInstance room) => room.Batch is null && room.PendingScrap == 0;
 
     /// <summary>One turn in a call as decided: a room asked, or an order's delivery (<see cref="OrderSends"/>).</summary>
     private abstract record CallStep;
@@ -101,19 +97,7 @@ public sealed partial class SimulationEngine
         }
 
         var recipe = decision.Recipe!;
-        var job = decision.Ordered;
-        if (job is null)
-        {
-            job = new TaskInstance
-            {
-                Id = State.Tasks.Mint(),
-                Script = new TaskScript(new Produce(recipe.Id, decision.Lots)),
-                ExecutorId = room.Id,
-                EnqueuedAtTick = State.Clock.Tick,
-            };
-            State.Tasks.Add(job);
-        }
-
+        var job = decision.Ordered ?? NewJob(room.Id, new Produce(recipe.Id, decision.Lots));
         var line = HaulLine(State.Vessel.Hold, room.LocalStorage)!;
         var order = State.Orders.Owning(job.Id)?.Id;
         room.Batch = new Batch { Job = job.Id, Lots = decision.Lots };
@@ -270,7 +254,7 @@ public sealed partial class SimulationEngine
         {
             foreach (var facility in State.Vessel.Facilities)
             {
-                if (facility.Built && IsRoom(facility) && _resolve.IsReactor(facility) == reactors && IsEmpty(facility)
+                if (facility.Built && IsRoom(facility) && _resolve.IsReactor(facility) == reactors && RoomCall.IsEmpty(facility)
                     && firsts.GetValueOrDefault(facility.Id) is var first && first.Order == order)
                 {
                     var decision = _calls.Decide(facility, first.Job, tally);
@@ -433,14 +417,12 @@ public sealed partial class SimulationEngine
             return PutDownScrap(room);
         }
 
-        if (CurrentOf(room) is { RunAwaitingDeposit: true } holding)
+        switch (CurrentOf(room))
         {
-            return PutDown(room, holding) ? RoomWait.None : RoomWait.StorageFull;
-        }
-
-        if (CurrentOf(room) is { RunActive: true } running)
-        {
-            return WorkRun(room, running);
+            case { RunAwaitingDeposit: true } holding:
+                return PutDown(room, holding) ? RoomWait.None : RoomWait.StorageFull;
+            case { RunActive: true } running:
+                return WorkRun(room, running);
         }
 
         room.Current = null;
@@ -588,8 +570,7 @@ public sealed partial class SimulationEngine
 
         if (job.Lots is { } lots && job.LotsDone >= lots)
         {
-            job.State = TaskState.Complete;
-            job.CompletedAtTick = State.Clock.Tick;
+            job.Finish(State.Clock.Tick);
             job.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.Completed, null);
             if (State.Orders.Owning(job.Id) is not null)
             {
@@ -601,8 +582,7 @@ public sealed partial class SimulationEngine
         {
             // The run a cancel let finish (Decision 9) was the job's last. Quietly: JobFinished says a
             // job was made in full, and a cancelled one only stopped.
-            job.State = TaskState.Complete;
-            job.CompletedAtTick = State.Clock.Tick;
+            job.Finish(State.Clock.Tick);
         }
 
         return true;
@@ -649,7 +629,7 @@ public sealed partial class SimulationEngine
             var batch = room.Batch;
             var order = batch is null ? null : State.Orders.Owning(batch.Job);
 
-            foreach (var stored in State.Vessel.Storages.First(s => s.Id == buffer).Stock.ToList())
+            foreach (var stored in State.Vessel.Storages.First(s => s.Id == buffer).Stock)
             {
                 var send = _storage.ToSendHome(room, stored.Item);
                 var home = _orders.HangarFor(stored.Item) ?? State.Vessel.Hold;

@@ -8,7 +8,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 
 | Namespace | What lives there |
 | :--- | :--- |
-| `Content/` | The catalog and scenarios: `ContentCatalog`, `Scenario`, `Archetypes`, the JSON loader (`JsonContentSource`) and its file-system seam (`IContentFileSystem`), and where an item may be stored: `ItemAcceptance`, one question over `BotAcceptance`. `StoryLock` is the one question of whether the story has opened a thing: `ClosedBy` answers the flag a site, a computer's scan, a purpose, a fitting or a program still waits for, or null, so the kernel and a screen cannot each decide it. An amount in its item's own unit is `ItemQuantity`'s and an authored cell of the graph `NodePlacement`'s. Neither this nor `Programs/` names anything of `Presentation/` (`ContentAndPrograms_NameNothingInPresentation`). |
+| `Content/` | The catalog and scenarios: `ContentCatalog`, `Scenario`, `Archetypes`, the JSON loader (`JsonContentSource`, which reads every field and refuses every fault through a `ContentFields`, one a file) and its file-system seam (`IContentFileSystem`), and where an item may be stored: `ItemAcceptance`. `StoryLock` is the one question of whether the story has opened a thing: `ClosedBy` answers the flag a site, a computer's scan, a purpose, a fitting or a program still waits for, or null, so the kernel and a screen cannot each decide it. An amount in its item's own unit is `ItemQuantity`'s and an authored cell of the graph `NodePlacement`'s. Neither this nor `Programs/` names anything of `Presentation/` (`ContentAndPrograms_NameNothingInPresentation`). |
 | `Trips/` | A trip flown whole: `FieldRun` (what everybody reads), `FieldTrip` (the ticks), `FieldTrace` (why), `Flight` and `Steering`, the fight (`Gunnery`, `BotDamage`), the report's lines (`RunNote`) and `SiteWork` (*Expeditions*, below). A trip reads the rulebook and **the rulebook never reads a trip** (`TheRulebook_NamesNothingOfATrip`): what a field is and is grown by (`FieldRules`, `SwarmRules`, `SeededSequence`), and any limit content is refused by, is `Content/`'s. |
 | `Simulation/` | `SimulationEngine`, `WorldSnapshot`, `Ids`, `Quantities`, `Units`, `SimEvent`. The engine is one partial class across files by concern: `SimulationEngine.cs` (state, `Advance`, `Tick`, the forwards to its collaborators) and `.Commands`, `.Orders`, `.Rooms`, `.Hauls`, `.Production`, `.Transport`, `.Power`, `.Space`, `.Expeditions`, `.Bots`, `.Cores`, `.Scan` and `.Programs` (the commands that write the player's). A new member goes in the file of its concern; `Tick` stays the one place the phase order is written. Beside it are internal, stateless collaborators, each built over the catalog and the state and **never handed the engine**, so none can read its per-tick scratch: `Resolver` (archetypes, rates, queues, a mission's run), `StorageMath` (stock, free stock, room, the writes; a write to a storage the vessel lacks throws), `SnapshotBuilder` (given the tick's deltas as an argument) and `EngineOrderWorld` (the order planner's `IOrderWorld`), which `Collaborators.Over` builds in the tests with no engine. `CoreUse`, another, sums what is in use on the computer (*The computer*). Six more serve the programs: `RoomCall` (what a room's program comes to, changing nothing), `RoomWaits` (why a room is not working), `RoomHelp` (whether anybody will bring what it lacks, and who), `Bookings` (the one hand-out of storage from the top of the ranking down), `Needs` (what is still to be made of an item, and who asks) and `RoomFit` (how many batches fit). |
 | `Production/` | `SchematicDefinition`, `SchematicCatalog`, `TaskInstance` and what a task does (`TaskAction`: `Produce`, `Assemble`, `Refit`, `Transfer`), `JobRecipe` and `RunShape`. |
@@ -49,7 +49,7 @@ Five specs hold the rules and their reasons: `docs/superpowers/specs/2026-12-16-
 - **The player's programs** are `WorldState.Programs.Written`, checked by `ProgramCheck` before every write. A shipped program is only ever cloned, one a facility runs cannot be deleted, and a program with no rules is allowed: that facility does nothing. A Launch Pad's program unloads by the same code as UNLOAD (`WhyNotUnload`, `Unload`).
 - **`OrderPlanner.Plan` is pure and plans no parts** (booking spec, Decisions 1 and 8): a `Job`, and `Takes`, an `Ingredient` an input with what unbooked stock covers and whether anybody makes the rest (`RoomHelp.WouldBeMade`). A lack is never a refusal. An order naming neither facility nor recipe first counts the stock of its goal that no task has booked; one naming either makes the whole amount. Lots are a quotient and a remainder, never `CeilDiv`, which wraps on a very large goal. Refusals use the player's words, because the shell shows them as they are.
 - **The book** (`OrderBook`) keeps every order in placing order and the unfinished by rank. A job is in the task registry and in **no executor's queue**, and leaves the registry only with its order, so a long order never loses its first jobs. `PlaceOrder` checks a plan against the world as it is now and never replans it.
-- **A room** is a built, commandable factory or reactor (`EngineOrderWorld.IsRoom`). `next queued work` is its first ordered job (`RoomList.Of`) and never skips one. A haul is forgotten when it lands, never retired, and writes no event.
+- **A room** is a built, commandable factory or reactor (`FacilityArchetype.IsRoom`). `next queued work` is its first ordered job (`RoomList.Of`) and never skips one. A haul is forgotten when it lands, never retired, and writes no event.
 - **What a wait means is one row of `RoomWaitTable`.** A new `RoomWait` is appended, and needs a row there and one in the shell model's `StageIcons`; a named test fails without either.
 - **`RoomWaits` is the one place a wait is worked out**, and `SimulationEngine.Read` the one that writes it (wait spec, Decisions 1 to 3). It is a reading: no room calls, waits or hauls by it. It is saved, because what a room last said cannot always be worked out from the state (Decision 5).
 - **Whether help is coming is `RoomHelp`'s alone** (wait spec, Decision 6; its doc comment lists what counts). A room that is stuck itself is no help, nor is an empty one whose program comes to nothing, whatever lines it has, nor one that waits for what only rooms waiting on it would make (#114). A plan asks by what each program would do with the order's lack added (`WouldBeMade`), and a reactor with nothing to load says what it needs. A new kind is a `HelpKind`, a line in `RoomHelp.Of` and a line in `WaitText`.
@@ -167,7 +167,7 @@ and `2026-12-25-bot-equipment-and-robotics-design.md` ("the equipment spec").
 - `HangarBots` is who is in a hangar, who with a tool for a purpose is free to fly, in roster order, and how many places are taken (`Count`); `CrewNames` is a trip's bots by bay, for
   every view that says who did what (`RunNoteText.Of` takes it), and `BotNames` what one bot is called, on the roster or lost.
 - `PadMissions` and `PadCargo` are a pad's current mission and its UNLOAD, written once so that no two views filter them differently.
-- `StockLocations` and `HeldStock` say where an item is and who has set it aside, a task that booked it included (`WorldSnapshot.Booked`). Free is `Amount − Held` everywhere.
+- `StockLocations` and `HeldStock` say where an item is and who has set it aside, a task that booked it included (`WorldSnapshot.Booked`). What is free is `ItemStock.Free` everywhere.
 - `SpacePreparation` is one slot's space. Its `Owed` is already net of what orders still send, so a covered space offers nothing.
 
 ## Determinism contract
@@ -208,7 +208,7 @@ and `2026-12-25-bot-equipment-and-robotics-design.md` ("the equipment spec").
   clears once a transfer is entirely aboard, so the belt is never parked between two hauls. Cargo already travelling always
   arrives.
 - **A room keeps its own room.** A room calls only what `RunShape.Load` allows and fits beside its stock, its cargo
-  aboard and one run's output (`RoomFit.Fits`), so a run never waits for room to put its output
+  aboard and one run's output (`RoomFit.MostThatFit`), so a run never waits for room to put its output
   down, and no room is kept back for anyone. A facility that is not a
   room (a passive source on its standing order) starts a run only when the output fits with the
   run's inputs withdrawn and every cargo bound there landed (`StorageMath.RunFits`).
@@ -374,7 +374,7 @@ the `Trips/FieldTrip` files fly the trip.
 - **`CancelExpedition` works only while `Preparing`**, the one phase in which nothing has left the pad. The whole crew goes back
   to the hangar and always fits, since its room is kept from the launch on.
 - **A return splits, and each part lands whole or not at all at its own destination**: the bots in the pad's hangar
-  (`ReturnedBots`), because a pad's hold accepts no bot, and the yield in the pad's hold (`ReturnedYield`). **Both or neither**:
+  (`ReturnedBots`), because a pad's hold accepts no bot, and the yield in the pad's hold (`Resolver.YieldsOf`). **Both or neither**:
   one that does not fit reads `Unloading`, deposits nothing and is tried again each tick. **Each part's room is reserved at its
   own destination from the launch on** (`StorageMath.ReturningVolume`), so play never waits there, and a feed into the pad
   waits at its source instead. `Unload`'s comment says why the landing itself counts no reservation.
@@ -485,7 +485,7 @@ central decisions are ones an implementer would otherwise make differently and w
 ## The bot tier
 
 - **A *bot* is a tier of its own, accepted by the hangar and by the factories, and by nothing
-  else** (holoscreen spec, Decision 2; `BotAcceptance`). `Content/ItemAcceptance` is the one question the engine, the order
+  else** (holoscreen spec, Decision 2). `Content/ItemAcceptance` is the one question the engine, the order
   planner, the loader and the save's drift check all ask. A hangar accepts bots **and nothing else**, because it is a crew room
   and not overflow storage. `bot` is required on every item, because a default of false would let an author who forgot it leave
   a new bot in the main hold, where no launch could find it.

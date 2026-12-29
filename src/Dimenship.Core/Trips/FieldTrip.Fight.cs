@@ -19,7 +19,7 @@ internal sealed partial class FieldTrip
     /// Whether nobody who left is still flying. Only then is everything lost (Decision 6), so a bot that never left does not
     /// save the rest, and a trip nobody left on loses nothing. Asked on every tick, so a field with nobody to shoot is answered first.
     /// </summary>
-    private bool IsLost => _drones.Length > 0 && _bots.Any(b => b.EverLeft) && _bots.All(b => b.IsDown || !b.EverLeft);
+    private bool IsLost => _drones.Length > 0 && Array.Exists(_bots, b => b.EverLeft) && Array.TrueForAll(_bots, b => b.IsDown || !b.EverLeft);
 
     /// <summary>
     /// A shot of everyone who is engaged, has a gun that works, has reloaded, and has its target in reach. A gun reloads whatever

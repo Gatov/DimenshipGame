@@ -479,7 +479,7 @@ public class RefitTests
         var recipe = JobRecipe.Of(engine.Catalog, new Refit(bot.Id, Miner, Miner.With("tool", null)));
         var room = Room(engine, FactoryA);
         var storages = Collaborators.Over(engine.Catalog, engine.State).Storage;
-        bool Fits(ItemId? frame) => RoomFit.Fits(storages, room, recipe, new RunShape(recipe.Energy.Value, 8, 2_400), 1, Array.Empty<ItemAmount>(), frame);
+        bool Fits(ItemId? frame) => RoomFit.MostThatFit(storages, room, recipe, new RunShape(recipe.Energy.Value, 8, 2_400), 1, Array.Empty<ItemAmount>(), frame) == 1;
 
         var stock = engine.State.Vessel.Storages.Single(s => s.Id == room.LocalStorage).Stock;
         var places = storages.CapacityOf(room.LocalStorage, Hauler);

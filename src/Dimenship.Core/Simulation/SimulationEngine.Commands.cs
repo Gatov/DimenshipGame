@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.State;
 
 namespace Dimenship.Core.Simulation;
@@ -38,13 +39,13 @@ public sealed partial class SimulationEngine
         try
         {
             var before = Snapshot;
-            var result = Dispatch(command);
-            if (result is CommandAccepted && ReferenceEquals(Snapshot, before))
+            var accepted = Dispatch(command);
+            if (ReferenceEquals(Snapshot, before))
             {
                 Snapshot = AfterCommand();
             }
 
-            return result;
+            return accepted;
         }
         catch (ArgumentException refusal)
         {
@@ -52,113 +53,51 @@ public sealed partial class SimulationEngine
         }
     }
 
-    private CommandResult Dispatch(Command command)
+    private CommandAccepted Dispatch(Command command)
     {
-        CommandAccepted Done() => new(command, Array.Empty<TaskId>());
-
-        switch (command)
+        return command switch
         {
-            case LaunchExpedition launch:
-                Launch(launch.Dock, launch.Site, launch.Bots, launch.Bays);
-                return Done();
+            LaunchExpedition c => Done(() => Launch(c.Dock, c.Site, c.Bots, c.Bays)),
+            SetBotProgram c => Done(() => SetBotProgram(c.Bot, c.Program)),
+            RenameBot c => Done(() => RenameBot(c.Bot, c.Name)),
+            SetNewBotProgram c => Done(() => SetNewBotProgram(c.Purpose, c.Program)),
+            CancelExpedition c => Done(() => CancelExpedition(c.Mission)),
+            RecordStoryFlag c => Done(() => RecordStoryFlag(c.Flag)),
+            PrepareSpace c => Done(() => PrepareSpace(c.Facility)),
+            PlaceOrder c => Placed(PlaceOrder(c.Plan)),
+            RankOrder c => Done(() => RankOrder(c.Order, c.Place), c.Order),
+            SetRoomProgram c => Done(() => SetRoomProgram(c.Room, c.Program)),
+            AddProgram c => Wrote(AddProgram(c.For, c.Name, c.Rules)),
+            CloneProgram c => Wrote(CloneProgram(c.Source, c.Target)),
+            ChangeProgram c => Done(() => ChangeProgram(c.Program, c.Rules)),
+            RenameProgram c => Done(() => RenameProgram(c.Program, c.Name)),
+            DeleteProgram c => Done(() => DeleteProgram(c.Program)),
+            HoldOrder c => Done(() => HoldOrder(c.Order), c.Order),
+            ReleaseOrder c => Done(() => ReleaseOrder(c.Order), c.Order),
+            CancelOrder c => Done(() => CancelOrder(c.Order), c.Order),
+            EjectStock c => Done(() => EjectStock(c.Item, c.Quantity)),
+            UnloadPad c => Done(() => UnloadPad(c.Pad)),
+            Simulation.OpenSimulation => Done(OpenSimulation),
+            Simulation.CloseSimulation => Done(CloseSimulation),
+            Simulation.StartScan => Done(StartScan),
+            _ => throw new ArgumentException($"Unknown command '{command.GetType().Name}'.", nameof(command)),
+        };
 
-            case SetBotProgram kept:
-                SetBotProgram(kept.Bot, kept.Program);
-                return Done();
-
-            case RenameBot renamed:
-                RenameBot(renamed.Bot, renamed.Name);
-                return Done();
-
-            case SetNewBotProgram set:
-                SetNewBotProgram(set.Purpose, set.Program);
-                return Done();
-
-            case CancelExpedition cancel:
-                CancelExpedition(cancel.Mission);
-                return Done();
-
-            case RecordStoryFlag record:
-                RecordStoryFlag(record.Flag);
-                return Done();
-
-            case PrepareSpace prepare:
-                PrepareSpace(prepare.Facility);
-                return Done();
-
-            case PlaceOrder place:
-            {
-                var order = PlaceOrder(place.Plan);
-                return new CommandAccepted(command, order.Jobs, order.Id);
-            }
-
-            case RankOrder rank:
-                RankOrder(rank.Order, rank.Place);
-                return new CommandAccepted(command, Array.Empty<TaskId>(), rank.Order);
-
-            case SetRoomProgram set:
-                SetRoomProgram(set.Room, set.Program);
-                return Done();
-
-            case AddProgram add:
-                return new CommandAccepted(command, Array.Empty<TaskId>()) { Program = AddProgram(add.For, add.Name, add.Rules) };
-
-            case CloneProgram clone:
-                return new CommandAccepted(command, Array.Empty<TaskId>()) { Program = CloneProgram(clone.Source, clone.Target) };
-
-            case ChangeProgram change:
-                ChangeProgram(change.Program, change.Rules);
-                return Done();
-
-            case RenameProgram rename:
-                RenameProgram(rename.Program, rename.Name);
-                return Done();
-
-            case DeleteProgram delete:
-                DeleteProgram(delete.Program);
-                return Done();
-
-            case HoldOrder hold:
-                HoldOrder(hold.Order);
-                return new CommandAccepted(command, Array.Empty<TaskId>(), hold.Order);
-
-            case ReleaseOrder release:
-                ReleaseOrder(release.Order);
-                return new CommandAccepted(command, Array.Empty<TaskId>(), release.Order);
-
-            case CancelOrder cancel:
-                CancelOrder(cancel.Order);
-                return new CommandAccepted(command, Array.Empty<TaskId>(), cancel.Order);
-
-            case EjectStock eject:
-                EjectStock(eject.Item, eject.Quantity);
-                return Done();
-
-            case UnloadPad unload:
-                UnloadPad(unload.Pad);
-                return Done();
-
-            case Simulation.OpenSimulation:
-                OpenSimulation();
-                return Done();
-
-            case Simulation.CloseSimulation:
-                CloseSimulation();
-                return Done();
-
-            case Simulation.StartScan:
-                StartScan();
-                return Done();
-
-            default:
-                throw new ArgumentException($"Unknown command '{command.GetType().Name}'.", nameof(command));
+        CommandAccepted Done(Action act, OrderId? order = null)
+        {
+            act();
+            return new(command, Array.Empty<TaskId>(), order);
         }
+
+        CommandAccepted Placed(Order order) => new(command, order.Jobs, order.Id);
+
+        CommandAccepted Wrote(ProgramId program) => new(command, Array.Empty<TaskId>()) { Program = program };
     }
 
     /// <summary>
     /// Records a story flag (<see cref="Simulation.RecordStoryFlag"/>): checks it, adds it to
     /// <see cref="WorldState.StoryFlags"/>, emits <see cref="EventCode.StoryFlagRecorded"/> and
-    /// rebuilds the snapshot. Public, like the other command methods, for the kernel suite.
+    /// rebuilds the snapshot. Internal, like the other command methods, for the kernel suite.
     /// <para>
     /// Every check runs before the first write, so a refusal leaves the world and its snapshot as
     /// they were. A flag must be one something waits for (<see cref="StoryLock.IsWaitedFor"/>), read
@@ -171,9 +110,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     internal void RecordStoryFlag(string flag)
     {
-        if (flag is null
-            || !System.Text.RegularExpressions.Regex.IsMatch(flag, ContentCatalog.IdPattern)
-            || !StoryLock.IsWaitedFor(flag, Catalog))
+        if (flag is null || !ContentFields.IsId(flag) || !StoryLock.IsWaitedFor(flag, Catalog))
         {
             throw new ArgumentException($"No site or scan waits for '{flag}'.");
         }

@@ -1,10 +1,8 @@
 using Dimenship.Core.Orders;
-using Dimenship.Core.Production;
-using Dimenship.Core.Simulation;
 
 namespace Dimenship.Core.Presentation;
 
-/// <summary>Where one input of an order's recipe comes from, as the order's plan has it.</summary>
+/// <summary>Where one thing an order takes comes from, as the order's plan has it.</summary>
 public enum InputSource
 {
     /// <summary>Storage's unbooked stock covers it.</summary>
@@ -17,13 +15,9 @@ public enum InputSource
     Short,
 }
 
-/// <summary>One input of a recipe, for one run, and where the order gets it.</summary>
-public sealed record InputSupply(ItemAmount Input, InputSource Source);
-
 /// <summary>
-/// Where each input of an order's recipe comes from, read off the order plan (tasks book their material spec,
-/// Decision 8), projected and thrown away as <see cref="BuildQuote"/> is. The Robotics screen's
-/// strip asks it.
+/// Where a thing an order takes comes from, read off its line of the order plan (tasks book their material spec,
+/// Decision 8). The Robotics screen's strip asks it of each.
 /// <para>
 /// The alternative it replaced compared each input with the raw hold, and read SHORT in warning colours over an order
 /// whose metal a reactor then made. A second copy of that reading in the view would be one more place for the two to
@@ -32,18 +26,14 @@ public sealed record InputSupply(ItemAmount Input, InputSource Source);
 /// </summary>
 public static class RecipeSupply
 {
-    /// <summary>Where each input of <paramref name="recipe"/> comes from in an order plan.</summary>
-    public static IReadOnlyList<InputSupply> Of(OrderPlan plan, SchematicDefinition recipe)
+    public static InputSource Of(Ingredient taken)
     {
-        ArgumentNullException.ThrowIfNull(plan);
-        ArgumentNullException.ThrowIfNull(recipe);
-        return recipe.Inputs
-            .Select(input => new InputSupply(input, plan.Takes.FirstOrDefault(t => t.Item == input.Item) switch
-            {
-                { Lacked: > 0, BeingMade: false } => InputSource.Short,
-                { Lacked: > 0 } => InputSource.Made,
-                _ => InputSource.Held,
-            }))
-            .ToList();
+        ArgumentNullException.ThrowIfNull(taken);
+        return taken switch
+        {
+            { Lacked: > 0, BeingMade: false } => InputSource.Short,
+            { Lacked: > 0 } => InputSource.Made,
+            _ => InputSource.Held,
+        };
     }
 }

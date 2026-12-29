@@ -271,9 +271,9 @@ public sealed partial class ComputingSection : InspectorSection
             var can = service.CanPress && _pressed is not null;
             _does.Text = service.Does;
             _needs.Text = service.Needs;
-            Say(_progress, service.Progress);
-            Say(_find, service.Find);
-            Say(_findState, service.FindState);
+            ShellTheme.Say(_progress, service.Progress);
+            ShellTheme.Say(_find, service.Find);
+            ShellTheme.Say(_findState, service.FindState);
 
             // A container with nothing in sight is still a gap in the column.
             _found.Visible = _find.Visible || _findState.Visible;
@@ -311,12 +311,6 @@ public sealed partial class ComputingSection : InspectorSection
             {
                 _state.RemoveThemeColorOverride("font_color");
             }
-        }
-
-        private static void Say(Label line, string text)
-        {
-            line.Text = text;
-            line.Visible = text.Length > 0;
         }
     }
 

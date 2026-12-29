@@ -142,8 +142,8 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
         var working = snapshot.Executors
             .Where(e => e.Room?.Job is { } job && order.Jobs.Any(j => j.Id == job && j.Made < j.Lots))
             .ToList();
-        var rooms = working.Select(e => e.Room!).ToList();
-        var blocked = rooms
+        var blocked = working
+            .Select(e => e.Room!)
             .Where(r => r is { Wait: RoomWait.MissingMaterial, SomebodyIsMakingIt: false }
                 || RoomWaitTable.Of(r.Wait).Standing is ExecutorStanding.Blocked or ExecutorStanding.Throttled)
             .Select(r => RoomWaitTable.Of(r.Wait).Reason)

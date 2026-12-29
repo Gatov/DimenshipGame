@@ -122,40 +122,53 @@ public static class BotBuilds
     public static string? Fault(ContentCatalog catalog, BotBuild build) => Fault(catalog.Items, catalog.Fittings, build);
 
     /// <summary>The same over the lists the loader has before there is a catalog, so a basic set is held to the one rule.</summary>
-    internal static string? Fault(IReadOnlyList<ItemDefinition> items, IReadOnlyList<FittingDefinition> fittings, BotBuild build)
-    {
-        if (items.FirstOrDefault(i => i.Id == build.Frame) is not { Frame: { } frame } item)
-        {
-            return $"There is no frame '{build.Frame}'.";
-        }
+    internal static string? Fault(IReadOnlyList<ItemDefinition> items, IReadOnlyList<FittingDefinition> fittings, BotBuild build) =>
+        items.FirstOrDefault(i => i.Id == build.Frame) is { Frame: { } frame } item
+            ? Faults(item, frame, fittings, build).Select(fault => fault.Words).FirstOrDefault()
+            : $"There is no frame '{build.Frame}'.";
 
+    /// <summary>
+    /// Every fault of a build on <paramref name="item"/>, whose frame is <paramref name="frame"/>, in the order a player is told of them,
+    /// each with the part of the build it is in: <c>.sockets</c>, <c>.sockets[2].fitting</c>, or nothing for the build as a whole. The
+    /// save tells them all, each where it stands in the file, and would otherwise state each of these rules a second time. What the fittings
+    /// take together is asked only of ones that may be there.
+    /// </summary>
+    internal static IEnumerable<(string Part, string Words)> Faults(
+        ItemDefinition item, FrameDefinition frame, IReadOnlyList<FittingDefinition> fittings, BotBuild build)
+    {
         if (!build.Sockets.Select(s => s.Socket).SequenceEqual(frame.Sockets.Select(s => s.Name)))
         {
-            return $"The sockets listed are not {item.WithArticle()}'s: {string.Join(", ", frame.Sockets.Select(s => s.Name))}.";
+            yield return (".sockets", $"The sockets listed are not {item.WithArticle()}'s: {string.Join(", ", frame.Sockets.Select(s => s.Name))}.");
+            yield break;
         }
 
         long used = 0;
+        var fit = true;
         for (var i = 0; i < build.Sockets.Count; i++)
         {
-            var fitting = fittings.FirstOrDefault(f => f.Id == build.Sockets[i].Fitting);
-            if (SocketFault(fitting, frame.Sockets[i].Kind, build.Sockets[i]) is { } fault)
+            var held = build.Sockets[i];
+            var fitting = fittings.FirstOrDefault(f => f.Id == held.Fitting);
+            if (SocketFault(fitting, frame.Sockets[i].Kind, held) is { } fault)
             {
-                return fault;
+                fit = false;
+                yield return ($".sockets[{i}].{(held.Fitting is null ? "broken" : "fitting")}", fault);
             }
 
             used += fitting?.Volume ?? 0;
         }
 
-        return used > frame.Volume
-            ? $"{item.WithArticle(capital: true)} has {ItemQuantity.Kilograms(frame.Volume)} of space, and these fittings take {ItemQuantity.Kilograms(used)}."
-            : null;
+        if (fit && used > frame.Volume)
+        {
+            yield return (string.Empty,
+                $"{item.WithArticle(capital: true)} has {ItemQuantity.Kilograms(frame.Volume)} of space, and these fittings take {ItemQuantity.Kilograms(used)}.");
+        }
     }
 
     /// <summary>
     /// What is wrong in one socket of a kind, or null: <paramref name="fitting"/> is what <paramref name="held"/> names, null for one that is lost or
-    /// for none. By itself for the save, which says a fault at its own socket and would otherwise state each of these rules a second time.
+    /// for none.
     /// </summary>
-    internal static string? SocketFault(FittingDefinition? fitting, SocketKind kind, SocketFitting held) =>
+    private static string? SocketFault(FittingDefinition? fitting, SocketKind kind, SocketFitting held) =>
         held.Fitting is not { } id ? held.Broken ? $"There is nothing in the {Word(kind)} socket to be broken." : null
         : fitting is null ? $"There is no fitting '{id}'."
         : fitting.Kind != kind ? $"{fitting.Label} does not go in a {Word(kind)} socket."

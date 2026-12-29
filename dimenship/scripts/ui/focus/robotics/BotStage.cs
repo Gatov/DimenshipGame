@@ -135,7 +135,7 @@ public sealed partial class BotStage : Control
         }
 
         _boxes.Clear();
-        var last = boxes.Select((box, i) => (box, i)).Where(b => b.box.Fits).Select(b => b.i).DefaultIfEmpty(-1).Last();
+        var last = boxes.ToList().FindLastIndex(box => box.Fits);
         for (var i = 0; i < boxes.Count; i++)
         {
             var socket = boxes[i].Socket;
@@ -177,7 +177,7 @@ public sealed partial class BotStage : Control
         _art.Size = new Vector2(
             StageGeometry.Scale(art.Canvas.W, fit.ScalePermille), StageGeometry.Scale(art.Canvas.H, fit.ScalePermille));
         _art.Texture = FrameArtLibrary.Rasterise(
-            frame, _shown.FirstOrDefault(box => box.Socket == MountedArt.ToolSocket)?.Fitting, entry, fit.ScalePermille);
+            frame, _shown.FirstOrDefault(box => box.Socket == MountedArt.ToolSocket)?.Fitting, fit.ScalePermille);
 
         var rects = new List<(int X, int Y, int W, int H)>();
         var leaders = new List<IReadOnlyList<(int X, int Y)>>();

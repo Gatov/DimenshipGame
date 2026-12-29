@@ -28,7 +28,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   Every handler is a required init-only property, built once in `ShellRoot.WireActions`, so one
   left unwired is a compile error rather than a button that does nothing; `ShellContext.PlanOrder`
   (the engine's `PlanOrder` through `SimulationDriver`) is required the same way. A refusal is worded by
-  `Labels.Refusal` and nowhere else, beside `Labels.Issue`.
+  `Labels.Refusal` and nowhere else.
   Current bindings: `Space` pause, `.` step, `[` / `]` speed, `Esc` release focus, `Ctrl+I`
   inspector, `` Ctrl+` `` console, `Ctrl+1..9` focus views. `ShellActions.Suspended` holds all of
   them while a modal surface is up, and nothing sets it.
@@ -82,7 +82,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `ShellTheme.Prose` (Sans Condensed Regular), and those stay rare. A label's colour and size are
   one of six named styles set the same way (R6): `Caption` (dim, micro), `Note` (faint, micro),
   `Micro` (primary, micro), `Tag` (title, micro), `Strong` (title, body) and `Heading` (title,
-  heading), built in `ShellTheme.Build`. `ShellTheme.Text(text, style)` is the label factory. A
+  heading), built in `ShellTheme.Build`. `ShellTheme.Text(text, style)` is the label factory, `Wrapped` the
+  same for a line that wraps, and `Say` puts words on a line that is hidden while it has none. A
   colour that changes with state stays an override set where the state is read, and an override
   wins over the style beneath it; a `font_size` of `FontBody` is the theme default and is never
   set by hand. A label can carry one variation, so a `Value` reading keeps its colour and size as
@@ -101,11 +102,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `ConfirmGate` or `SubjectGate`, and disarms it on `BackPressed`; the row draws BACK itself, and the owner
   draws the arming press at once (`SetArmed` or `Refresh`), because a paused game delivers no snapshot. The rehearsal finds buttons by their first words (`PresenterHands.Button`), so a command
   keeps them: BUILD, CONFIRM BUILD, ASSEMBLE, CONFIRM ASSEMBLE, `FIT …`, LAUNCH, CONFIRM LAUNCH, UNLOAD TO HOLD.
-- **An item's quantity goes through `Labels.Quantity` (every digit) or `Labels.ShortQuantity` (the fraction dropped
-  once there is a whole unit, for a card or a feed), never `Units.Format`.** They read the item's unit off the catalog
+- **An item's quantity goes through `CatalogWords.Quantity` (every digit; a view asks `Labels.Amount` or `Labels.OutOf`, which are built on it)
+  or `Labels.ShortQuantity` (the fraction dropped once there is a whole unit, for a card or a feed), never `Units.Format`.** They read the item's unit off the catalog
   through `ItemQuantity`: `8,000 kg` for a weighed material, `×2` for a counted one, so a bot and a tonne of ore are
   never both `1.000`. A count that is followed by its label keeps the order `×1 HAULER`
-  (`Labels.Pieces`). `Units.Format` stays for readings that are not an item's quantity: power (`MW`) and the event
+  (`CatalogWords.Pieces`). `Units.Format` stays for readings that are not an item's quantity: power (`MW`) and the event
   log's raw `key=value` view. A transport line can carry two items, so its IN FLIGHT / LOADED / DELIVERED rows use an
   item's unit only with exactly one item aboard and otherwise read a percentage and bare numbers. The quantity
   boxes of MAKE and EJECT (`AmountBox`, which gives the keyboard back on Enter, an arrow and the command's press, and whose `Commit` takes an amount typed without Enter) wear `Labels.UnitSuffix` (`kg`, or nothing for a count), set again whenever the item
@@ -159,7 +160,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   half of its time in them and amber that is always on says nothing; a missing material, no power and a program that
   leaves its room standing (`ExecutorStanding.ProgramStuck`) read in `StateWarn`; nothing to do reads in `TextDim`. Which
   is which is decided in the kernel's projections as a `Tone`, tested there, and `Conditions.Colour(Tone)` is the one
-  table from a tone to a colour: the card, STATUS, WAIT, the order list, a task row and the log all use it. A view that
+  way from a tone to a colour (through `InspectorModel.ColourOf`, the inspector's own table): the card, STATUS, WAIT, the order list, a task row and the log all use it. A view that
   shows a wait never picks a colour. The rail and zone
   headings no longer use `StateWarn`, nor do a busy conveyor (`FlowHigh`, the accent brightened) or the power readings (DRAW and RESERVE read in `TextPrimary` or the accent, RESERVE in `StateFault` at zero; issue #80); the title bar's `▮ DIMENSHIP` brand is the one amber that is identity and not state. A new Sandbox starts paused and a Campaign (the demo shell) at ×1. **In both, a finished order resets the speed
   to ×1 and never stops the clock** (`SimulationDriver.CheckOrderCompleted`, one rule with no mode flag); a clock
@@ -232,7 +233,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   slot reads STATUS, PURPOSE, HISTORY, PRICE and IN STORAGE, and PREPARE SPACE then CONFIRM PREPARE executes
   `PrepareSpace` and **orders nothing** (Decision 3, amended 2026-12-16: the inspector has no render path that
   sends a command); a preparing slot then shows its order's card (`SpacePreparation.Order`), or ORDER BULKHEADS for
-  `SpacePreparation.RemainderRequest`, which is the player's second, separate press. Nothing is named by id: the material's noun is `Labels.Plural` / `Labels.Pieces`
+  `SpacePreparation.RemainderRequest`, which is the player's second, separate press. Nothing is named by id: the material's noun is `Labels.Plural` / `CatalogWords.Pieces`
   over `snapshot.PreparationMaterial`. Because CONFIRM PREPARE orders nothing, preparing a slot before building
   Pad 1 leaves the opening Basic Metals free (`PreparingFirstTests`; the owner's choice in
   `docs/reviews/2026-12-16-unfinished-vessel-first-choices.md`). A reactor has no EMERGENCY SYNTHESIS button

@@ -19,8 +19,6 @@ namespace Dimenship.Ui;
 /// </summary>
 public static class FrameArtLibrary
 {
-    private const string Root = "res://assets/";
-
     private static readonly Dictionary<ItemId, FrameArtEntry> Entries = new();
 
     public static FrameArtEntry For(ItemId frame, IReadOnlyList<string> sockets)
@@ -35,16 +33,11 @@ public static class FrameArtLibrary
     }
 
     /// <summary>
-    /// <paramref name="entry"/>'s drawing with <paramref name="tool"/> on it, at least as large as <paramref name="scalePermille"/> of its canvas, or null
-    /// for one with no good art, at no scale, or that will not rasterise. Of a tool with no drawing the frame is shown alone.
+    /// <paramref name="frame"/>'s drawing with <paramref name="tool"/> on it, at least as large as <paramref name="scalePermille"/> of its canvas, or null
+    /// for one with no drawing, at no scale, or that will not rasterise. Of a tool with no drawing the frame is shown alone.
     /// </summary>
-    public static ImageTexture? Rasterise(ItemId frame, FittingId? tool, FrameArtEntry entry, int scalePermille)
+    public static ImageTexture? Rasterise(ItemId frame, FittingId? tool, int scalePermille)
     {
-        if (entry.Svg is null)
-        {
-            return null;
-        }
-
         // The library that reads a bot's picture for every thumbnail and briefing, so the card shows the same one.
         var picture = BotArt.Picture(frame, tool);
         return DemoArtLibrary.Load(picture).Svg is { } svg ? SvgRaster.Rasterise($"frame:{picture}", svg, scalePermille) : null;
@@ -52,8 +45,8 @@ public static class FrameArtLibrary
 
     private static FrameArtEntry Read(ItemId frame, IReadOnlyList<string> sockets)
     {
-        var placement = Root + BotArt.Placement(frame);
-        var drawing = Root + BotArt.Drawing(frame);
+        var placement = LineArtThumb.AssetsRoot + BotArt.Placement(frame);
+        var drawing = LineArtThumb.AssetsRoot + BotArt.Drawing(frame);
         var warnings = new List<string>();
         FrameArt? art = null;
 

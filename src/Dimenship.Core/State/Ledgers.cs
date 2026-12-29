@@ -44,19 +44,8 @@ public sealed class RandomState
 {
     public required ulong[] Streams { get; init; }
 
-    public static RandomState FromSeed(ulong seed)
-    {
-        var domains = Enum.GetValues<RngDomain>().Length;
-        var streams = new ulong[domains];
-        for (var i = 0; i < domains; i++)
-        {
-            // Split-mix the domain index into the seed so two domains of one world do not start
-            // life as the same generator.
-            streams[i] = seed + (ulong)(i + 1) * 0x9E3779B97F4A7C15UL;
-        }
-
-        return new RandomState { Streams = streams };
-    }
+    /// <summary>A new world's streams, each begun as one appended to an older save is (<see cref="Extended"/>).</summary>
+    public static RandomState FromSeed(ulong seed) => new RandomState { Streams = Array.Empty<ulong>() }.Extended(seed);
 
     /// <summary>
     /// Draws the next number of one domain's stream and keeps the advanced state, so the draw is not made again after a
@@ -80,6 +69,8 @@ public sealed class RandomState
         Array.Copy(Streams, streams, Streams.Length);
         for (var i = Streams.Length; i < domains; i++)
         {
+            // Split-mix the domain index into the seed so two domains of one world do not start
+            // life as the same generator.
             streams[i] = seed + (ulong)(i + 1) * 0x9E3779B97F4A7C15UL;
         }
 

@@ -57,7 +57,7 @@ public sealed record ProgramGift(int Bay, string Label, SetBotProgram Command, s
         var gifts = new List<ProgramGift>();
         foreach (var copy in crew)
         {
-            if (snapshot.Bots.FirstOrDefault(b => b.Id == copy.Bot) is { } bot
+            if (snapshot.Bot(copy.Bot) is { } bot
                 && copy.Program.Id != bot.Program
                 && snapshot.Program(copy.Program.Id) is { } flown
                 && bot.Purpose is { } purpose
@@ -74,9 +74,7 @@ public sealed record ProgramGift(int Bay, string Label, SetBotProgram Command, s
 
     /// <summary>Where a bot that is in no hangar is, for a gift's reason: the pad it flew from, or the factory.</summary>
     private static string PlaceAway(BotState bot, WorldSnapshot snapshot) =>
-        bot.Factory is null && bot.Mission is { } trip && snapshot.Missions.FirstOrDefault(m => m.Id == trip) is { } mission
-            ? MissionMonitorModel.PadName(snapshot, mission.Dock)
-            : BotPlace.Of(bot, snapshot);
+        bot.Factory is null && bot.Mission is { } trip ? BotPlace.Pad(trip, snapshot) : BotPlace.Of(bot, snapshot);
 }
 
 /// <summary>
@@ -213,22 +211,14 @@ public sealed class SimulationComposer : ILaunchSetup
         get
         {
             var open = OpenBays;
-            var craftBays = Math.Max(open, Dock?.CraftBays ?? 1);
+            var craftBays = FacilityArchetype.BaysOf(Dock);
             var bays = new List<LaunchBay>(craftBays);
             for (var number = 1; number <= craftBays; number++)
             {
-                if (number > open)
-                {
-                    bays.Add(new LaunchBay(number, false, null, LaunchComposer.ClosedSiteLimit(open)));
-                }
-                else if (Aboard(number) is { } bot)
-                {
-                    bays.Add(new LaunchBay(number, true, bot.Id, LackOf(bot), ProgramOf(bot)?.Id));
-                }
-                else
-                {
-                    bays.Add(new LaunchBay(number, true, null, null));
-                }
+                bays.Add(
+                    number > open ? new LaunchBay(number, false, null, LaunchComposer.ClosedSiteLimit(open))
+                    : Aboard(number) is { } bot ? new LaunchBay(number, true, bot.Id, LackOf(bot), ProgramOf(bot)?.Id)
+                    : new LaunchBay(number, true, null, null));
             }
 
             return bays;
@@ -342,7 +332,7 @@ public sealed class SimulationComposer : ILaunchSetup
     /// (<see cref="SimulationWords.Line"/>), or null with nobody aboard, when there is no trip to speak of.
     /// </summary>
     public string? Line =>
-        Trip is { } trip ? SimulationWords.Line(trip.Crew.Count, Estimate.Work, trip.Run.Landed, Field.Flown.Landed) : null;
+        Trip is { } trip ? SimulationWords.Line(trip.Crew.Count, trip.Run.WorkTicks, trip.Run.Landed, Field.Flown.Landed) : null;
 
     /// <summary>
     /// The rocks line of the site's entry, <c>9 ROCKS, AS FOUND</c>: the chosen field's count, so the screen writes it
@@ -420,10 +410,9 @@ public sealed class SimulationComposer : ILaunchSetup
     {
         _setup.Bots.Clear();
         _setup.Programs.Clear();
-        var trip = Field.Trip;
-        for (var i = 0; i < trip.Bays.Count && i < trip.Bots.Count; i++)
+        foreach (var (bay, bot) in Field.Trip.Bays.Zip(Field.Trip.Bots))
         {
-            _setup.Bots[trip.Bays[i]] = trip.Bots[i];
+            _setup.Bots[bay] = bot;
         }
     }
 
@@ -437,7 +426,7 @@ public sealed class SimulationComposer : ILaunchSetup
         var seated = new HashSet<BotId>();
         foreach (var (bay, id) in _setup.Bots.OrderBy(b => b.Key).ToList())
         {
-            var bot = Bot(id);
+            var bot = _snapshot.Bot(id);
             if (bay < 1 || bay > OpenBays || bot is null || !IsForTheSite(bot) || !seated.Add(id))
             {
                 _setup.Bots.Remove(bay);
@@ -446,7 +435,7 @@ public sealed class SimulationComposer : ILaunchSetup
 
         foreach (var (id, program) in _setup.Programs.ToList())
         {
-            if (Bot(id) is not { Purpose: { } purpose } bot || bot.Program == program
+            if (_snapshot.Bot(id) is not { Purpose: { } purpose } bot || bot.Program == program
                 || _snapshot.Program(program) is not { } picked || picked.For != ProgramFor.OfPurpose(purpose))
             {
                 _setup.Programs.Remove(id);
@@ -454,10 +443,8 @@ public sealed class SimulationComposer : ILaunchSetup
         }
     }
 
-    private BotState? Bot(BotId id) => _snapshot.Bots.FirstOrDefault(b => b.Id == id);
-
     /// <summary>The bot whose copy sits in bay <paramref name="bay"/> (from 1), as the snapshot has it now.</summary>
-    private BotState? Aboard(int bay) => _setup.Bots.TryGetValue(bay, out var id) ? Bot(id) : null;
+    private BotState? Aboard(int bay) => _setup.Bots.TryGetValue(bay, out var id) ? _snapshot.Bot(id) : null;
 
     private int? BayOf(BotId bot) => _setup.Bots.Where(b => b.Value == bot).Select(b => (int?)b.Key).FirstOrDefault();
 
@@ -472,12 +459,7 @@ public sealed class SimulationComposer : ILaunchSetup
         : null;
 
     /// <summary>Why a copy of <paramref name="bot"/> would stay aboard at the field, in a launch's words, or null.</summary>
-    private string? LackOf(BotState bot)
-    {
-        var reading = BotReading.Of(_catalog, bot.Build);
-        var lack = SiteWork.LackAt(Site, reading);
-        return lack == BotLack.None ? null : BotLackText.Of(lack, reading);
-    }
+    private string? LackOf(BotState bot) => BotFigures.LackAt(Site, BotReading.Of(_catalog, bot.Build));
 
     private HangarBot Row(BotState bot) => new(
         bot.Id, bot.Name, bot.Kind, bot.Program, BayOf(bot.Id) is not null, LackOf(bot), Refused: false, Where: BotPlace.Of(bot, _snapshot))
@@ -491,7 +473,7 @@ public sealed class SimulationComposer : ILaunchSetup
         var crew = new List<CopyCrew>();
         foreach (var (bay, id) in _setup.Bots.OrderBy(b => b.Key))
         {
-            if (Bot(id) is { } bot && ProgramOf(bot) is { } program)
+            if (_snapshot.Bot(id) is { } bot && ProgramOf(bot) is { } program)
             {
                 crew.Add(new CopyCrew(bay, bot.Id, bot.Build, program));
             }

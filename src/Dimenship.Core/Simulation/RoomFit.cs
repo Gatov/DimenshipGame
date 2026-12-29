@@ -12,57 +12,23 @@ namespace Dimenship.Core.Simulation;
 internal static class RoomFit
 {
     /// <summary>
-    /// Whether the inputs of <paramref name="lots"/> lots and the output of the first run made of them fit beside what is in
-    /// the room, what is aboard its lines and what hauls into it have still to load, measured as the
-    /// occupancy will read once all of it is there (<see cref="StorageMath.Fits"/> with cargo aboard).
-    /// A number whose inputs alone pass an item's capacity is refused before it is multiplied out,
-    /// because queued work can be any number of lots, and the product would overflow the sum long
-    /// before it reached a room's real size. <paramref name="bound"/> is what a call being decided would send
-    /// there too (<see cref="CallTally.BoundFor"/>). <paramref name="bot"/> is the frame a refit brings in with its material, one
-    /// a lot (<see cref="JobRecipe.Bot"/>), or null: it is no input, and left out it would find the room full.
-    /// </summary>
-    public static bool Fits(
-        StorageMath storages, FacilityInstance room, SchematicDefinition schematic, RunShape shape, int lots, IReadOnlyList<ItemAmount> bound,
-        ItemId? bot)
-    {
-        if (lots <= 0)
-        {
-            return true;
-        }
-
-        var buffer = room.LocalStorage;
-        var amounts = new List<ItemAmount>(schematic.Inputs.Count + 3);
-        foreach (var input in schematic.Inputs)
-        {
-            if ((long)lots * input.Quantity > storages.CapacityOf(buffer, input.Item))
-            {
-                return false;
-            }
-
-            amounts.Add(new ItemAmount(input.Item, lots * input.Quantity));
-        }
-
-        if (bot is { } frame)
-        {
-            amounts.Add(new ItemAmount(frame, lots * Units.MilliPerUnit));
-        }
-
-        amounts.Add(schematic.Output with { Quantity = shape.NextRun(lots) * schematic.Output.Quantity });
-        amounts.AddRange(storages.StillToLoadInto(buffer, bound));
-        return storages.Fits(buffer, amounts, countAboard: true);
-    }
-
-    /// <summary>
-    /// All of <paramref name="most"/> lots when they fit (<see cref="Fits"/>), and otherwise the most whole runs of them that do,
+    /// All of <paramref name="most"/> lots when they fit, and otherwise the most whole runs of them that do,
     /// since a load that is not all of a job is whole runs (<see cref="RunShape.Load"/>): a search over a sum that only grows
     /// with the lots, so the answer is exact without trying every count. Fitting walks every haul aboard, and a waiting room
     /// asks each tick, so the search is over runs and never over single lots.
+    /// <para>
+    /// Lots fit when their inputs and the output of the first run made of them do, beside what is in the room, what is aboard
+    /// its lines and what hauls into it have still to load, measured as the occupancy will read once all of it is there
+    /// (<see cref="StorageMath.Fits"/> with cargo aboard). <paramref name="bound"/> is what a call being decided would send
+    /// there too (<see cref="CallTally.BoundFor"/>). <paramref name="bot"/> is the frame a refit brings in with its material, one
+    /// a lot (<see cref="JobRecipe.Bot"/>), or null: it is no input, and left out it would find the room full.
+    /// </para>
     /// </summary>
     public static int MostThatFit(
         StorageMath storages, FacilityInstance room, SchematicDefinition schematic, RunShape shape, int most, IReadOnlyList<ItemAmount> bound,
         ItemId? bot)
     {
-        if (most <= 0 || Fits(storages, room, schematic, shape, most, bound, bot))
+        if (most <= 0 || Fits(most))
         {
             return Math.Max(0, most);
         }
@@ -71,7 +37,7 @@ internal static class RoomFit
         while (low < high)
         {
             var middle = low + (high - low + 1) / 2;
-            if (Fits(storages, room, schematic, shape, middle * shape.FullRun, bound, bot))
+            if (Fits(middle * shape.FullRun))
             {
                 low = middle;
             }
@@ -82,6 +48,31 @@ internal static class RoomFit
         }
 
         return low * shape.FullRun;
+
+        bool Fits(int lots)
+        {
+            var amounts = new List<ItemAmount>(schematic.Inputs.Count + 3);
+            foreach (var input in schematic.Inputs)
+            {
+                // A number whose inputs alone pass an item's capacity is refused before the sum, because queued work can be any
+                // number of lots, and the sum would overflow long before it reached a room's real size.
+                if ((long)lots * input.Quantity > storages.CapacityOf(room.LocalStorage, input.Item))
+                {
+                    return false;
+                }
+
+                amounts.Add(new ItemAmount(input.Item, lots * input.Quantity));
+            }
+
+            if (bot is { } frame)
+            {
+                amounts.Add(new ItemAmount(frame, lots * Units.MilliPerUnit));
+            }
+
+            amounts.Add(schematic.Output with { Quantity = shape.NextRun(lots) * schematic.Output.Quantity });
+            amounts.AddRange(storages.StillToLoadInto(room.LocalStorage, bound));
+            return storages.Fits(room.LocalStorage, amounts, countAboard: true);
+        }
     }
 }
 

@@ -1,5 +1,4 @@
 using Dimenship.Core.Content;
-using Dimenship.Core.Production;
 using Dimenship.Core.State;
 
 namespace Dimenship.Core.Simulation;
@@ -88,7 +87,7 @@ public sealed partial class SimulationEngine
     /// material than its space is still owed (<see cref="StorageMath.Owed"/>, which counts every
     /// unfinished transfer and order sending it there), or a construction unit it does not need
     /// (<see cref="RefuseSurplusUnits"/>). Called by <see cref="RequireDeliverable"/> before anything is
-    /// placed, so a refusal changes nothing. Does nothing on a vessel with no preparation.
+    /// placed, so a refusal changes nothing. On a vessel with no preparation the units alone are asked about.
     /// <para>
     /// A surplus is refused at the order and never at the belt head (spec Decision 4). Nothing in
     /// an unbuilt slot's buffer consumes the material but the space's fitting, so bulkheads past the
@@ -101,9 +100,13 @@ public sealed partial class SimulationEngine
     /// </summary>
     private void RefuseSurplus(ItemAmount goods, StorageId to)
     {
-        RefuseSurplusUnits(goods, to);
-        if (State.Vessel.Preparation is not { } preparation || goods.Item != preparation.Material
-            || UnbuiltAt(to) is not { } slot)
+        if (UnbuiltAt(to) is not { } slot)
+        {
+            return;
+        }
+
+        RefuseSurplusUnits(goods, slot);
+        if (State.Vessel.Preparation is not { } preparation || goods.Item != preparation.Material)
         {
             return;
         }
@@ -130,9 +133,9 @@ public sealed partial class SimulationEngine
     /// repaired or reserved: the order is refused, in words, and the player orders what is needed.
     /// </para>
     /// </summary>
-    private void RefuseSurplusUnits(ItemAmount goods, StorageId to)
+    private void RefuseSurplusUnits(ItemAmount goods, FacilityInstance slot)
     {
-        if (!IsConstructionUnit(goods.Item) || UnbuiltAt(to) is not { } slot)
+        if (!IsConstructionUnit(goods.Item))
         {
             return;
         }
@@ -146,18 +149,13 @@ public sealed partial class SimulationEngine
                 : $"'{WorldState.NameOf(Catalog, slot)}' is built from no construction unit and cannot be sent a {sent}.");
         }
 
-        if (goods.Quantity > _storage.UnitsOwed(slot))
+        var owed = _storage.UnitsOwed(slot);
+        if (goods.Quantity > owed)
         {
+            // "1 more Matter Reactor Construction Unit", or "no more" when nothing is owed.
+            var more = owed > 0 ? $"{Count(owed)} more" : "no more";
             throw new ArgumentException(
-                $"'{WorldState.NameOf(Catalog, slot)}' needs {UnitsWanted()} and cannot be sent {Count(goods.Quantity)}.");
-        }
-
-        // "1 more Matter Reactor Construction Unit", or "no more" when nothing is owed.
-        string UnitsWanted()
-        {
-            var owed = _storage.UnitsOwed(slot);
-            var label = Catalog.Item(own!.Value)!.Label;
-            return owed > 0 ? $"{Count(owed)} more {label}" : $"no more {label}";
+                $"'{WorldState.NameOf(Catalog, slot)}' needs {more} {Catalog.Item(goods.Item)!.Label} and cannot be sent {Count(goods.Quantity)}.");
         }
 
         // A unit is counted whole; a fraction, which only a test could order, keeps its digits.

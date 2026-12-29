@@ -89,8 +89,8 @@ public static class OrderPlanner
     }
 
     /// <summary>
-    /// Whether a request for a bot, new or refitted, sends it anywhere but where every bot goes: its hangar, or storage, which
-    /// is where an order that names no place goes and reads for a bot as its hangar. A factory sends its bots to that hangar
+    /// Whether a request sends its goal anywhere but home: storage, which is where an order that names no place goes, and for a
+    /// bot, new or refitted, its hangar, which is what storage reads as for one. A factory sends its bots to that hangar
     /// whatever the order says, so an order naming another place would count no arrival and stay unfinished for good.
     /// </summary>
     internal static bool SentElsewhere(IOrderWorld world, OrderRequest request) =>
@@ -188,7 +188,7 @@ public static class OrderPlanner
             }
 
             var schematic = requested ?? ChooseRecipe(Candidates(goal.Item), goal.Quantity);
-            if (MadeInAReactor(schematic) && GoalLeavesStorage)
+            if (MadeInAReactor(schematic) && SentElsewhere(world, request))
             {
                 return Refused(ToStorageOnly(world.LabelOf(goal.Item)));
             }
@@ -196,32 +196,27 @@ public static class OrderPlanner
             var whole = requested is not null || MadeInAReactor(schematic) || (schematic is not null && Picked(schematic) is not null);
             var used = whole ? 0 : Math.Min(Math.Max(0, world.Unbooked(goal.Item)), goal.Quantity);
             var deficit = goal.Quantity - used;
-            var takes = new List<Ingredient>();
 
-            // Nothing makes it, or it comes by itself: the order has no job, and waits for all of it.
-            if (deficit > 0 && (schematic is null || (!whole && world.IsMadePassively(goal.Item))))
+            // Storage has all of it, nothing makes it, or it comes by itself: the order has no job, and waits for what is lacked.
+            if (deficit == 0 || schematic is null || (!whole && world.IsMadePassively(goal.Item)))
             {
-                takes.Add(Taken(goal.Item, goal.Quantity, used, null));
-                return new OrderPlan(request, null, takes, WillOverfill(null, 0), 0, null);
+                var goalAlone = new List<Ingredient> { Taken(goal.Item, goal.Quantity, used, null) };
+                return new OrderPlan(request, null, goalAlone, WillOverfill(null, 0), 0, null);
             }
 
+            var lots = schematic.LotsFor(deficit);
+            if (lots > int.MaxValue)
+            {
+                return Refused($"{RecipeWords(schematic)} is more than one job can hold.");
+            }
+
+            var takes = new List<Ingredient>();
             if (used > 0)
             {
                 takes.Add(new Ingredient(goal.Item, used, used, false));
             }
 
-            if (deficit == 0)
-            {
-                return new OrderPlan(request, null, takes, WillOverfill(null, 0), 0, null);
-            }
-
-            var lots = schematic!.LotsFor(deficit);
-            if (lots > int.MaxValue)
-            {
-                return Refused($"{RecipeWords(schematic!)} is more than one job can hold.");
-            }
-
-            return Made(schematic!, (int)lots, takes);
+            return Made(schematic, (int)lots, takes);
         }
 
         /// <summary>The one job that builds a new bot, or why it may not be built.</summary>
@@ -280,9 +275,6 @@ public static class OrderPlanner
 
         private static bool MadeInAReactor(SchematicDefinition? schematic) =>
             schematic?.RequiredFacilityType == FacilityType.MatterReactor;
-
-        private bool GoalLeavesStorage =>
-            (request.Destination is { } destination && destination != world.Storage) || request.AssemblyTarget is not null;
 
         private OrderPlan Refused(string refusal) =>
             new(request, null, Array.Empty<Ingredient>(), WillOverfillStorage: false, EstimatedTicks: 0, refusal);
@@ -357,12 +349,8 @@ public static class OrderPlanner
                     continue;
                 }
 
-                if (chosen is null || (room.TakesOrderedWork, chosen.TakesOrderedWork) switch
-                    {
-                        (true, false) => true,
-                        (false, true) => false,
-                        _ => at < finish,
-                    })
+                // A program that takes queued work comes before one that does not, and only then the sooner.
+                if (chosen is null || (room.TakesOrderedWork == chosen.TakesOrderedWork ? at < finish : room.TakesOrderedWork))
                 {
                     chosen = room;
                     finish = at;
@@ -436,15 +424,9 @@ public static class OrderPlanner
         private bool WillOverfill(SchematicDefinition? schematic, long lots)
         {
             var goal = request.Goal;
-            var kept = 0L;
-            if (world.HangarFor(goal.Item) is null)
-            {
-                kept = (schematic is null ? 0 : schematic.Output.Quantity * lots) - (GoalLeavesStorage ? goal.Quantity : 0);
-            }
-
-            var takenOut = schematic is null
-                ? new List<ItemAmount>()
-                : schematic.Inputs.Select(input => new ItemAmount(input.Item, input.Quantity * lots)).ToList();
+            var kept = world.HangarFor(goal.Item) is not null ? 0
+                : (schematic is null ? 0 : schematic.Output.Quantity * lots) - (SentElsewhere(world, request) ? goal.Quantity : 0);
+            var takenOut = schematic?.Inputs.Select(input => new ItemAmount(input.Item, input.Quantity * lots)).ToList() ?? new List<ItemAmount>();
             var putIn = new List<ItemAmount>();
             if (kept != 0)
             {

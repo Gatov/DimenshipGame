@@ -19,8 +19,9 @@ namespace Dimenship.Core.Content;
 /// </para>
 /// <para>
 /// <see cref="Programs"/> are the programs <c>catalog/programs.json</c> ships, in file order
-/// (room programs spec, Decision 10). The first is every room's starting program, so the loader
-/// refuses a file with none: a room with nothing to run would call no material, and wait for good.
+/// (room programs spec, Decision 10). The first for a kind of facility is what that kind starts on
+/// (<see cref="FirstProgramFor"/>), and the loader refuses content with none for one that needs it: a
+/// room with nothing to run would call no material, and wait for good.
 /// </para>
 /// </summary>
 public sealed record ContentCatalog(
@@ -57,7 +58,7 @@ public sealed record ContentCatalog(
     /// </summary>
     public IReadOnlyList<TargetKind> TargetKinds { get; init; } = Array.Empty<TargetKind>();
 
-    public TargetKind? TargetKind(TargetKindId id) => TargetKinds.FirstOrDefault(k => k.Id == id);
+    public TargetKind? TargetKind(TargetKindId id) => Find(TargetKinds, id, static k => k.Id);
 
     /// <summary>
     /// What goes in a bot's sockets (<c>catalog/fittings.json</c>, bot equipment spec, Decision 1), in file order. An init
@@ -83,67 +84,25 @@ public sealed record ContentCatalog(
     /// </summary>
     public IReadOnlyList<ComputerDefinition> Computers { get; init; } = Array.Empty<ComputerDefinition>();
 
-    public ComputerDefinition? Computer(ComputerId id) => Computers.FirstOrDefault(c => c.Id == id);
+    public ComputerDefinition? Computer(ComputerId id) => Find(Computers, id, static c => c.Id);
 
-    public FacilityProgram? SwarmProgram(ProgramId id) => SwarmPrograms.FirstOrDefault(p => p.Id == id);
+    public FacilityProgram? SwarmProgram(ProgramId id) => Find(SwarmPrograms, id, static p => p.Id);
 
-    public FittingDefinition? Fitting(FittingId id) => Fittings.FirstOrDefault(f => f.Id == id);
+    public FittingDefinition? Fitting(FittingId id) => Find(Fittings, id, static f => f.Id);
 
-    public PatternDefinition? Pattern(PatternId id) => Patterns.FirstOrDefault(p => p.Id == id);
+    public PatternDefinition? Pattern(PatternId id) => Find(Patterns, id, static p => p.Id);
 
-    public PurposeDefinition? Purpose(PurposeId id) => Purposes.FirstOrDefault(p => p.Id == id);
+    public PurposeDefinition? Purpose(PurposeId id) => Find(Purposes, id, static p => p.Id);
 
-    public FacilityArchetype? Facility(FacilityArchetypeId id)
-    {
-        foreach (var archetype in Facilities)
-        {
-            if (archetype.Id == id)
-            {
-                return archetype;
-            }
-        }
+    public FacilityArchetype? Facility(FacilityArchetypeId id) => Find(Facilities, id, static a => a.Id);
 
-        return null;
-    }
+    public TransportArchetype? Transport(TransportArchetypeId id) => Find(Transports, id, static a => a.Id);
 
-    public TransportArchetype? Transport(TransportArchetypeId id)
-    {
-        foreach (var archetype in Transports)
-        {
-            if (archetype.Id == id)
-            {
-                return archetype;
-            }
-        }
+    public StorageArchetype? Storage(StorageArchetypeId id) => Find(Storages, id, static a => a.Id);
 
-        return null;
-    }
+    public PowerSinkDefinition? Sink(PowerSinkId id) => Find(Sinks, id, static s => s.Id);
 
-    public StorageArchetype? Storage(StorageArchetypeId id)
-    {
-        foreach (var archetype in Storages)
-        {
-            if (archetype.Id == id)
-            {
-                return archetype;
-            }
-        }
-
-        return null;
-    }
-
-    public ReactorArchetype? Reactor(ReactorArchetypeId id)
-    {
-        foreach (var archetype in Reactors)
-        {
-            if (archetype.Id == id)
-            {
-                return archetype;
-            }
-        }
-
-        return null;
-    }
+    public ReactorArchetype? Reactor(ReactorArchetypeId id) => Find(Reactors, id, static a => a.Id);
 
     /// <summary>
     /// The one site a scan finds, or null where no site has to be found. One and not a list, since which of several a scan would find is a
@@ -151,57 +110,32 @@ public sealed record ContentCatalog(
     /// </summary>
     public StratumDefinition? SiteToFind => Strata.FirstOrDefault(s => s.Scan is not null);
 
-    public StratumDefinition? Stratum(StratumId id)
-    {
-        foreach (var stratum in Strata)
-        {
-            if (stratum.Id == id)
-            {
-                return stratum;
-            }
-        }
+    public StratumDefinition? Stratum(StratumId id) => Find(Strata, id, static s => s.Id);
 
-        return null;
-    }
-
-    public FacilityProgram? Program(ProgramId id)
-    {
-        foreach (var program in Programs)
-        {
-            if (program.Id == id)
-            {
-                return program;
-            }
-        }
-
-        return null;
-    }
+    public FacilityProgram? Program(ProgramId id) => Find(Programs, id, static p => p.Id);
 
     /// <summary>
     /// The program a kind of facility starts on: the first in file order written for it (reactor program
     /// spec, Decision 8), or null for a kind no program is for, which is the extractor's. The loader refuses
     /// content whose commandable factory, reactor or pad has none.
     /// </summary>
-    public FacilityProgram? FirstProgramFor(ProgramFor type)
-    {
-        foreach (var program in Programs)
-        {
-            if (program.For == type)
-            {
-                return program;
-            }
-        }
+    public FacilityProgram? FirstProgramFor(ProgramFor type) => Find(Programs, type, static p => p.For);
 
-        return null;
-    }
+    public ItemDefinition? Item(ItemId id) => Find(Items, id, static i => i.Id);
 
-    public ItemDefinition? Item(ItemId id)
+    /// <summary>
+    /// The first entry in file order with this key, or null. It walks by index and the key is handed in, because a tick asks
+    /// hundreds of these: an enumerator, or a test that captured the id, would be allocated at every one.
+    /// </summary>
+    private static T? Find<T, TKey>(IReadOnlyList<T> entries, TKey key, Func<T, TKey> keyOf)
+        where T : class
+        where TKey : struct, IEquatable<TKey>
     {
-        foreach (var item in Items)
+        for (var i = 0; i < entries.Count; i++)
         {
-            if (item.Id == id)
+            if (keyOf(entries[i]).Equals(key))
             {
-                return item;
+                return entries[i];
             }
         }
 

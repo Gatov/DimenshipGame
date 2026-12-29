@@ -158,30 +158,10 @@ public static class ItemTiers
             .ToList();
 
     /// <summary>Every non-empty tier, in <see cref="ItemTier"/> order, holding every catalog item exactly once.</summary>
-    public static IReadOnlyList<ItemTierGroup> Groups(ContentCatalog catalog)
-    {
-        var byTier = new Dictionary<ItemTier, List<ItemId>>();
-        foreach (var item in catalog.Items)
-        {
-            var tier = Of(catalog, item);
-            if (!byTier.TryGetValue(tier, out var items))
-            {
-                items = new List<ItemId>();
-                byTier[tier] = items;
-            }
-
-            items.Add(item.Id);
-        }
-
-        var groups = new List<ItemTierGroup>();
-        foreach (var tier in Enum.GetValues<ItemTier>())
-        {
-            if (byTier.TryGetValue(tier, out var items))
-            {
-                groups.Add(new ItemTierGroup(tier, items));
-            }
-        }
-
-        return groups;
-    }
+    public static IReadOnlyList<ItemTierGroup> Groups(ContentCatalog catalog) =>
+        catalog.Items
+            .GroupBy(item => Of(catalog, item), item => item.Id)
+            .OrderBy(tier => tier.Key)
+            .Select(tier => new ItemTierGroup(tier.Key, tier.ToList()))
+            .ToList();
 }

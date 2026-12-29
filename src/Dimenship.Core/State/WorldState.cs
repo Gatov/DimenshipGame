@@ -318,8 +318,4 @@ public sealed class WorldState
     /// <inheritdoc cref="NameOf(ContentCatalog, FacilityInstance)"/>
     public static string NameOf(ContentCatalog catalog, StorageInstance storage) =>
         storage.NameOverride ?? catalog.Storage(storage.Archetype)?.Label ?? storage.Id.Value;
-
-    /// <inheritdoc cref="NameOf(ContentCatalog, FacilityInstance)"/>
-    public static string NameOf(ContentCatalog catalog, ReactorInstance reactor) =>
-        reactor.NameOverride ?? catalog.Reactor(reactor.Archetype)?.Label ?? reactor.Id.Value;
 }

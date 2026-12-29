@@ -54,16 +54,16 @@ public sealed record ComputingService(string Label, StageIcon Icon, string Does,
     public bool Works { get; init; }
 
     /// <summary>
-    /// How far what the service has under way is, or what it waits for, under its command on the panel: <c>5:42 LEFT</c>. Empty with nothing
+    /// How far what the service has under way is, or what it waits for, under its command on the panel: <c>5:42 LEFT</c>. Null with nothing
     /// under way. A string, as the two below are: two reports hold equal services only while no service holds a list.
     /// </summary>
-    public string Progress { get; init; } = string.Empty;
+    public string? Progress { get; init; }
 
-    /// <summary>What the service last found, <c>SHIP WRECK · COMBAT · 2 TO 4 DRONES</c>, or empty before it found anything.</summary>
-    public string Find { get; init; } = string.Empty;
+    /// <summary>What the service last found, <c>SHIP WRECK · COMBAT · 2 TO 4 DRONES</c>, or null before it found anything.</summary>
+    public string? Find { get; init; }
 
-    /// <summary>What the <see cref="Find"/> is still worth, <c>EXPIRES IN 2:50:00</c>. Empty exactly when that is.</summary>
-    public string FindState { get; init; } = string.Empty;
+    /// <summary>What the <see cref="Find"/> is still worth, <c>EXPIRES IN 2:50:00</c>. Null exactly when that is.</summary>
+    public string? FindState { get; init; }
 
     /// <summary>Whether a press does anything, which is when the button is enabled: no control is pressed to no effect.</summary>
     public bool CanPress => Installed && Hold is null;
@@ -163,7 +163,7 @@ public static class ComputingServices
 
         var found = snapshot.Location is { } location && catalog.Stratum(location.Site) is { } site
             ? (Site: ScanWords.Site(site), Worth: ScanWords.Worth(location, snapshot.Tick))
-            : (Site: string.Empty, Worth: string.Empty);
+            : ((string? Site, string? Worth))(null, null);
         return service with
         {
             Installed = true,
@@ -171,7 +171,7 @@ public static class ComputingServices
             Command = ScanWords.Scan,
             Hold = computer.Scan is { } scan ? ScanWords.UnderWay(scan) : null,
             Works = computer.Scan is { Runs: true },
-            Progress = computer.Scan is { } underWay ? ScanWords.Progress(underWay, computer) : string.Empty,
+            Progress = computer.Scan is { } underWay ? ScanWords.Progress(underWay, computer) : null,
             Find = found.Site,
             FindState = found.Worth,
         };

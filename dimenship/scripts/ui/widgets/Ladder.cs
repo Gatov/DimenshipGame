@@ -7,6 +7,10 @@ namespace Dimenship.Ui;
 /// <summary>
 /// The rows a program is drawn as: a number in a gutter, an indent with its branch rules, and a block. Here and
 /// not in the canvas, so a bot's program, when bots get programs the kernel runs, is drawn as a facility's is.
+/// <para>
+/// And what a press on Programs or Robotics does with the keyboard's focus: a button that lets go of it (<see cref="OnPress"/>),
+/// and a name that is typed again in its place (<see cref="WireRename"/>).
+/// </para>
 /// </summary>
 public static class Ladder
 {
@@ -50,13 +54,22 @@ public static class Ladder
         return row;
     }
 
+    /// <summary>A button wired through <see cref="OnPress"/>.</summary>
+    /// <param name="look">The look of a command; null for the small controls, which wear the glass.</param>
+    public static Button Button(string text, Action pressed, Action<Button>? look = null)
+    {
+        var button = new Button { Text = text };
+        (look ?? ShellTheme.ApplyGlass)(button);
+        OnPress(button, pressed);
+        return button;
+    }
+
+    /// <summary>The same for a row of the ladder: small and dim, since a block is one row high.</summary>
     public static Button SmallButton(string text, Action pressed)
     {
-        var button = new Button { Text = text, FocusMode = Control.FocusModeEnum.All };
-        ShellTheme.ApplyGlass(button);
+        var button = Button(text, pressed);
         button.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
         button.AddThemeColorOverride("font_color", ShellPalette.TextDim);
-        OnPress(button, pressed);
         return button;
     }
 
@@ -71,4 +84,42 @@ public static class Ladder
         button.ReleaseFocus();
         pressed();
     };
+
+    /// <summary>
+    /// Makes <paramref name="field"/> the place where <paramref name="name"/> is typed again, once <see cref="BeginRename"/>
+    /// shows it. Enter gives what was typed; Escape, or the focus going anywhere else, leaves the name as it was.
+    /// </summary>
+    public static void WireRename(LineEdit field, Label name, Action<string> given)
+    {
+        field.TextSubmitted += text =>
+        {
+            EndRename(field, name);
+            given(text);
+        };
+        field.FocusExited += () => EndRename(field, name);
+        field.GuiInput += @event =>
+        {
+            if (@event is InputEventKey { Pressed: true, Keycode: Key.Escape })
+            {
+                field.AcceptEvent();
+                EndRename(field, name);
+            }
+        };
+    }
+
+    public static void BeginRename(LineEdit field, Label name)
+    {
+        field.Text = name.Text;
+        name.Visible = false;
+        field.Visible = true;
+        field.GrabFocus();
+        field.SelectAll();
+    }
+
+    /// <summary>The name is no longer being typed. For whatever else ends it than the field itself, such as another subject on the screen.</summary>
+    public static void EndRename(LineEdit field, Label name)
+    {
+        field.Visible = false;
+        name.Visible = true;
+    }
 }

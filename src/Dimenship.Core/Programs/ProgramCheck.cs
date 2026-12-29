@@ -44,6 +44,9 @@ public static class ProgramCheck
     /// <summary>The largest amount a condition compares with or a job is for, in milli-units: a million units, past what any storage holds.</summary>
     public const long MostAmount = 1_000_000_000;
 
+    /// <summary>The same in whole units, as a player writes one, and the most a count is compared with.</summary>
+    public const long MostUnits = MostAmount / Units.MilliPerUnit;
+
     public const int MostRules = 10;
     public const int MostSteps = 100;
 
@@ -130,6 +133,13 @@ public static class ProgramCheck
     /// spec, Decision 4). The check refuses it there, and the editor refuses a drop that would leave one.
     /// </summary>
     public static bool AfterExit(IReadOnlyList<RuleStep> steps, int index) => index > 0 && steps[index - 1] is ExitProgram;
+
+    /// <summary>
+    /// Whether the stage at <paramref name="index"/> is a where with a sort above it (target picker spec, Decision 1), which the
+    /// check refuses and the editor refuses to drop, as with <see cref="AfterExit"/>.
+    /// </summary>
+    public static bool BelowSort(IReadOnlyList<RuleStep> stages, int index) =>
+        stages[index] is not SortBy && stages.Take(index).Any(s => s is SortBy);
 
     /// <summary>
     /// What a program for this sets (named rules spec, Decision 3): a factory's or a reactor's job and load, a launch
@@ -367,7 +377,6 @@ public static class ProgramCheck
                 Refuse(at, "target", $"A bot for {purpose.Label.ToLowerInvariant()} cannot target {kind.Label.ToLowerInvariant()}.");
             }
 
-            var sorted = false;
             for (var i = 0; i < target.Stages.Count; i++)
             {
                 var stageAt = ProgramPath.At(ProgramPath.List(at, ProgramPath.Stages), i);
@@ -377,18 +386,13 @@ public static class ProgramCheck
                     return;
                 }
 
-                var stage = target.Stages[i];
-                if (stage is SortBy)
-                {
-                    sorted = true;
-                }
-                else if (sorted)
+                if (BelowSort(target.Stages, i))
                 {
                     Refuse(stageAt, null, "Every where comes before the first sort.");
                     continue;
                 }
 
-                Stage(stage, kind, stageAt);
+                Stage(target.Stages[i], kind, stageAt);
             }
         }
 
@@ -423,9 +427,9 @@ public static class ProgramCheck
                     Amount(where.Amount, at);
                     break;
                 case WhereNumber where:
-                    if (where.Amount is < 0 or > MostAmount / Units.MilliPerUnit)
+                    if (where.Amount is < 0 or > MostUnits)
                     {
-                        Refuse(at, "amount", $"A count is 0 to {MostAmount / Units.MilliPerUnit}.");
+                        Refuse(at, "amount", $"A count is 0 to {MostUnits}.");
                     }
 
                     break;
@@ -508,7 +512,7 @@ public static class ProgramCheck
             }
             else if (size.Number < Units.MilliPerUnit)
             {
-                Refuse(at, "amount", $"A job is for 1 to {MostAmount / Units.MilliPerUnit}.");
+                Refuse(at, "amount", $"A job is for 1 to {MostUnits}.");
             }
             else
             {
@@ -544,7 +548,7 @@ public static class ProgramCheck
         {
             if (amount is < 0 or > MostAmount)
             {
-                Refuse(at, "amount", $"An amount is 0 to {MostAmount / Units.MilliPerUnit}.");
+                Refuse(at, "amount", $"An amount is 0 to {MostUnits}.");
             }
             else if (amount % Units.MilliPerUnit != 0)
             {

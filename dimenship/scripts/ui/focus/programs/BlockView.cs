@@ -61,17 +61,11 @@ public sealed partial class BlockView : PanelContainer
     private readonly IReadOnlyList<Control> _slots;
     private readonly string? _words;
 
-    private StyleBoxFlat? _resting;
-    private StyleBoxFlat? _highlighted;
-    private StyleBoxFlat? _faulted;
-    private StyleBoxFlat? _waiting;
-    private Label? _mark;
+    private Label _mark = null!;
     private string? _fault;
     private bool _unfinished;
-    private bool _marked;
     private DropHint _hint;
     private bool _selected;
-    private bool _focused;
 
     public BlockView(
         BlockKind kind,
@@ -102,15 +96,6 @@ public sealed partial class BlockView : PanelContainer
 
     public override void _Ready()
     {
-        _resting = ShellTheme.Block(ShellPalette.BgPanel, highlighted: false);
-        _highlighted = ShellTheme.Block(ShellPalette.BgPanel, highlighted: true);
-        _faulted = ShellTheme.Block(ShellPalette.BgPanel, highlighted: false);
-        _faulted.BorderColor = ShellPalette.StateFault;
-        _waiting = ShellTheme.Block(ShellPalette.BgPanel, highlighted: false);
-        _waiting.BorderColor = ShellPalette.StateWarn;
-
-        // Applied rather than assumed resting: a block may already have been marked selected by the
-        // canvas that built it, before it ever entered the tree.
         ApplyChrome();
 
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -129,18 +114,16 @@ public sealed partial class BlockView : PanelContainer
         // text. Primary-coloured, not a note's faint: it is the block's meaning, not an aside.
         if (_words is not null)
         {
-            row.AddChild(Words(_words));
+            row.AddChild(Word(_words, ShellTheme.Micro));
         }
 
-        _mark = ShellTheme.Text("← LAST CHOICE", ShellTheme.Note);
-        _mark.MouseFilter = MouseFilterEnum.Ignore;
-        _mark.VerticalAlignment = VerticalAlignment.Center;
+        _mark = Word("← LAST CHOICE", ShellTheme.Note);
         _mark.AddThemeColorOverride("font_color", ShellPalette.Accent);
-        _mark.Visible = _marked;
+        _mark.Visible = false;
         row.AddChild(_mark);
 
-        FocusEntered += () => SetFocused(true);
-        FocusExited += () => SetFocused(false);
+        FocusEntered += ApplyChrome;
+        FocusExited += ApplyChrome;
     }
 
     public void SetSelected(bool selected)
@@ -174,14 +157,7 @@ public sealed partial class BlockView : PanelContainer
     }
 
     /// <summary>Marks the line the facility's present job came from, in the words its inspector uses.</summary>
-    public void SetMarked(bool marked)
-    {
-        _marked = marked;
-        if (_mark is not null)
-        {
-            _mark.Visible = marked;
-        }
-    }
+    public void SetMarked(bool marked) => _mark.Visible = marked;
 
     public override void _GuiInput(InputEvent @event)
     {
@@ -304,16 +280,7 @@ public sealed partial class BlockView : PanelContainer
     {
         var cap = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
         cap.AddThemeStyleboxOverride("panel", ShellTheme.Block(Fill(kind), highlighted: false));
-
-        var label = new Label
-        {
-            Text = keyword.ToUpperInvariant(),
-            MouseFilter = MouseFilterEnum.Ignore,
-            VerticalAlignment = VerticalAlignment.Center,
-            ThemeTypeVariation = ShellTheme.Tag,
-        };
-        cap.AddChild(label);
-
+        cap.AddChild(Word(keyword.ToUpperInvariant(), ShellTheme.Tag));
         return cap;
     }
 
@@ -325,15 +292,12 @@ public sealed partial class BlockView : PanelContainer
         _ => ShellPalette.BlockCondition,
     };
 
-    private static Label Words(string text)
+    /// <summary>Words on a block, which let the mouse through: a press on them picks the block, and a drag from them picks it up.</summary>
+    internal static Label Word(string text, string style)
     {
-        var label = new Label
-        {
-            Text = text,
-            MouseFilter = MouseFilterEnum.Ignore,
-            VerticalAlignment = VerticalAlignment.Center,
-            ThemeTypeVariation = ShellTheme.Micro,
-        };
+        var label = ShellTheme.Text(text, style);
+        label.MouseFilter = MouseFilterEnum.Ignore;
+        label.VerticalAlignment = VerticalAlignment.Center;
         return label;
     }
 
@@ -366,31 +330,16 @@ public sealed partial class BlockView : PanelContainer
         QueueRedraw();
     }
 
-    private void SetFocused(bool focused)
-    {
-        if (_focused == focused)
-        {
-            return;
-        }
-
-        _focused = focused;
-        ApplyChrome();
-    }
-
-    /// <summary>
-    /// The override, not the stylebox, is what has to be deduped: it allocates. Silent before
-    /// <see cref="_Ready"/>, which builds the styleboxes — the state is kept and applied there.
-    /// </summary>
+    /// <summary>The box of what the block is now. Selected or focused is said before a fault, which its tooltip still says.</summary>
     private void ApplyChrome()
     {
-        if (_resting is null || _highlighted is null || _faulted is null || _waiting is null)
+        var lit = _selected || HasFocus();
+        var box = ShellTheme.Block(ShellPalette.BgPanel, highlighted: lit);
+        if (!lit && _fault is not null)
         {
-            return;
+            box.BorderColor = _unfinished ? ShellPalette.StateWarn : ShellPalette.StateFault;
         }
 
-        AddThemeStyleboxOverride("panel", _selected || _focused ? _highlighted
-            : _fault is null ? _resting
-            : _unfinished ? _waiting
-            : _faulted);
+        AddThemeStyleboxOverride("panel", box);
     }
 }

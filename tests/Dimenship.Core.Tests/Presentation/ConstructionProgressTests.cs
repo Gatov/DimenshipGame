@@ -51,7 +51,7 @@ public class ConstructionProgressTests
         // order with nothing to build, and BUILD would never be offered.
         var engine = Shipped.Engine();
         Assert.That(engine.Execute(new PrepareSpace(DefaultVessel.DockB)), Is.InstanceOf<CommandAccepted>());
-        var remainder = SpacePreparation.For(engine.Snapshot, DefaultVessel.DockB, engine.State.Vessel.Hold)!.Remainder;
+        var remainder = SpacePreparation.For(engine.Snapshot, DefaultVessel.DockB)!.Remainder;
         Assert.That(remainder, Is.Not.Null, "fixture: the space owes bulkheads");
         Assert.That(engine.Execute(new PlaceOrder(engine.PlanOrder(remainder!))), Is.InstanceOf<CommandAccepted>());
 

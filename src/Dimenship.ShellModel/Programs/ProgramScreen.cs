@@ -100,18 +100,11 @@ public sealed class ProgramScreen : IParked
     /// The step the target's job came from (<see cref="ProgramPath"/>), while it runs the program shown and the draft
     /// is that program unchanged. On a changed draft the line would be one the facility has never read.
     /// </summary>
-    public string? JobStep
-    {
-        get
-        {
-            if (Target is null || !TargetRunsShown || Draft!.Changed || RoomReport.For(_snapshot!, Catalog, Target!.Value) is not { CurrentLine: { } line } report)
-            {
-                return null;
-            }
-
-            return report.ProgramLines[line].Path;
-        }
-    }
+    public string? JobStep =>
+        Target is { } target && TargetRunsShown && !Draft!.Changed
+        && RoomReport.For(_snapshot!, Catalog, target) is { CurrentLine: { } line } report
+            ? report.ProgramLines[line].Path
+            : null;
 
     private ExecutorState? Facility => Target is { } target ? _snapshot?.Executor(target) : null;
 
@@ -120,7 +113,7 @@ public sealed class ProgramScreen : IParked
 
     /// <summary>
     /// Takes the vessel as it is now. The first one picks the first facility listed that is built, and a program that is gone gives
-    /// way to the one the target runs.
+    /// way to the one the target runs, or a new bot starts on.
     /// </summary>
     public void See(WorldSnapshot snapshot)
     {
@@ -136,17 +129,7 @@ public sealed class ProgramScreen : IParked
             return;
         }
 
-        if (Purpose is { } purpose)
-        {
-            if (Shown is { } gone && snapshot.Program(gone) is null)
-            {
-                PickPurpose(purpose);
-            }
-
-            return;
-        }
-
-        if (Facility is null)
+        if (Purpose is null && Facility is null)
         {
             // In the list's order and not the vessel's, so the one picked is the one at the top.
             var first = ProgramTargets.Of(snapshot, Catalog).SelectMany(g => g.Targets).FirstOrDefault(t => t is { Built: true, Facility: not null });
@@ -157,7 +140,7 @@ public sealed class ProgramScreen : IParked
         }
         else if (Shown is { } shown && snapshot.Program(shown) is null)
         {
-            Pick(Target!.Value);
+            Back();
         }
     }
 

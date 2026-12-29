@@ -53,29 +53,24 @@ public static class SvgRaster
 
         var step = (scalePermille + StepPermille - 1) / StepPermille;
 
-        if (Textures.TryGetValue((key, step), out var cached))
+        if (Textures.TryGetValue((key, step), out var texture))
         {
-            return cached;
+            return texture;
         }
+
+        var image = new Image();
 
         if (!SvgSource.IsWellFormed(svg))
         {
             GD.PushWarning($"Line art '{key}' is not well-formed XML, so it is never handed to the rasteriser.");
-            Textures[(key, step)] = null;
-            return null;
         }
-
-        var image = new Image();
-        var error = image.LoadSvgFromString(svg, step * StepPermille / 1000f);
-        ImageTexture? texture = null;
-
-        if (error == Error.Ok)
+        else if (image.LoadSvgFromString(svg, step * StepPermille / 1000f) is var error and not Error.Ok)
         {
-            texture = ImageTexture.CreateFromImage(image);
+            GD.PushWarning($"Line art '{key}' could not be rasterised: {error}.");
         }
         else
         {
-            GD.PushWarning($"Line art '{key}' could not be rasterised: {error}.");
+            texture = ImageTexture.CreateFromImage(image);
         }
 
         Textures[(key, step)] = texture;

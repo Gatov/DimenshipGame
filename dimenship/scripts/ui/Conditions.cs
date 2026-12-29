@@ -14,22 +14,16 @@ namespace Dimenship.Ui;
 public static class Conditions
 {
     /// <summary>
-    /// The colour of a tone, and the one place that chooses it: a facility's standing, its WAIT line, an order's status, a
-    /// task row and a log line all take theirs from here. What a reading asks of the player is decided
+    /// The colour of a tone: a facility's standing, its WAIT line, an order's status, a task row and a log line all take
+    /// theirs from here. It is the colour an inspector's row of that tone has, so a card and the inspector beside it
+    /// cannot draw one standing in two. What a reading asks of the player is decided
     /// with its words, in the projection (<see cref="Tone"/>), and never by a view.
     /// </summary>
-    public static Color Colour(Tone tone) => tone switch
-    {
-        Tone.Good => ShellPalette.StateOk,
-        Tone.Attention => ShellPalette.StateWarn,
-        Tone.Fault => ShellPalette.StateFault,
-        Tone.Quiet => ShellPalette.TextDim,
-        _ => ShellPalette.TextPrimary,
-    };
+    public static Color Colour(Tone tone) => Colour(InspectorModel.ColourOf(tone));
 
     /// <summary>
     /// The colour a postponement with this reason takes wherever it is shown alone, on a task row
-    /// or a log line: the colour <see cref="StandingWords.Standing(ExecutorCondition)"/> gives a facility in the standing that reason
+    /// or a log line: the colour <see cref="StandingWords.Standing"/> gives a facility in the standing that reason
     /// puts it in (UX-06). Every surface once chose its own, and the
     /// log and the inspector's task rows chose red, so a task one tick short of ore read as a fault
     /// beside a card that correctly said waiting. No reason is ordinary text: there is nothing to

@@ -74,9 +74,9 @@ public sealed partial class SocketSidePanel : PanelBase
         column.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         gutter.AddChild(column);
 
-        _socket = Wrapped(string.Empty, ShellTheme.Strong);
+        _socket = ShellTheme.Wrapped(string.Empty, ShellTheme.Strong);
         column.AddChild(_socket);
-        _hint = Wrapped(string.Empty, ShellTheme.Prose);
+        _hint = ShellTheme.Wrapped(string.Empty, ShellTheme.Prose);
         column.AddChild(_hint);
 
         _listBox = BoxSection.Create("Fits this socket", out _list);
@@ -100,10 +100,8 @@ public sealed partial class SocketSidePanel : PanelBase
     /// <param name="subject">Which bot and socket these are, since two bots can offer the same choices.</param>
     public void Refresh(string subject, string? kind, string? hint, IReadOnlyList<FittingChoice> choices)
     {
-        _socket.Text = kind ?? string.Empty;
-        _socket.Visible = kind is not null;
-        _hint.Text = hint ?? string.Empty;
-        _hint.Visible = hint is not null;
+        ShellTheme.Say(_socket, kind);
+        ShellTheme.Say(_hint, hint);
 
         var shown = string.Join("\n", choices.Select(c =>
             $"{c.Fitting}|{c.Label}|{c.InBox}|{c.Mark}|{c.Refusal}|{c.LackWith}|{string.Join(";", c.Figures)}").Prepend(subject));
@@ -139,7 +137,7 @@ public sealed partial class SocketSidePanel : PanelBase
                 Entered = () => Hover(index),
                 Exited = () => Unhover(index),
                 Picked = () => Pick(index),
-                Chosen = () => Take(index),
+                Chosen = () => Take(choice),
             };
             _rows.Add(row);
             _list.AddChild(row);
@@ -150,19 +148,9 @@ public sealed partial class SocketSidePanel : PanelBase
 
     /// <summary>
     /// Gives the keyboard's focus to the marked row, so a player who pressed <c>Enter</c> on a box is in its list at once. The
-    /// arrows then move through it, the readings following, and <c>Enter</c> takes one.
+    /// arrows then move through it, the readings following, and <c>Enter</c> takes one. The first row where none is marked.
     /// </summary>
-    public void FocusList()
-    {
-        if (Marked is >= 0 and var marked && marked < _rows.Count)
-        {
-            _rows[marked].GrabFocus();
-        }
-        else
-        {
-            _rows.FirstOrDefault()?.GrabFocus();
-        }
-    }
+    public void FocusList() => _rows.ElementAtOrDefault(Math.Max(Marked, 0))?.GrabFocus();
 
     /// <summary>The row marked as chosen: the one clicked, else what the socket's box shows.</summary>
     private int Marked => _picked != None ? _picked : _choices.ToList().FindIndex(c => c.InBox);
@@ -175,14 +163,13 @@ public sealed partial class SocketSidePanel : PanelBase
     /// control pressed would be freed inside its own handler. The focus goes to the row marked then, or a keyboard player would be
     /// left with none.
     /// </summary>
-    private void Take(int index)
+    private void Take(FittingChoice choice)
     {
-        if (index < 0 || index >= _choices.Count || FittingWords.Standing(_choices[index]) is not null)
+        if (FittingWords.Standing(choice) is not null)
         {
             return;
         }
 
-        var choice = _choices[index];
         var focused = GetViewport().GuiGetFocusOwner() is { } owner && IsAncestorOf(owner);
         Callable.From(() =>
         {
@@ -251,21 +238,21 @@ public sealed partial class SocketSidePanel : PanelBase
         }
 
         var index = _hovered != None ? _hovered : marked;
-        if (index == _detailed || index < 0 || index >= _choices.Count)
+        if (index == _detailed || index == None)
         {
             return;
         }
 
         _detailed = index;
         ShellTheme.Clear(_details);
-        Details(_choices[index], index);
+        Details(_choices[index]);
     }
 
     /// <summary>
     /// The highlighted choice: its picture and name, its command in a slot of one height, then the bot's readings now and with it.
     /// Everything above the readings is as tall whichever row is highlighted, so the command stays under the pointer.
     /// </summary>
-    private void Details(FittingChoice choice, int index)
+    private void Details(FittingChoice choice)
     {
         _details.AddChild(BoxSection.Create("On this bot", out var body));
 
@@ -275,7 +262,7 @@ public sealed partial class SocketSidePanel : PanelBase
         head.AddChild(Art(choice) is { } art
             ? LineArtThumb.Create(art, FittingBox.ImageSize, ShellPalette.Projection)
             : new IconSlot("control", "close", FittingBox.ImageSize, ShellPalette.TextDim));
-        var name = Wrapped(choice.Label, ShellTheme.Strong);
+        var name = ShellTheme.Wrapped(choice.Label, ShellTheme.Strong);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         name.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         head.AddChild(name);
@@ -283,7 +270,7 @@ public sealed partial class SocketSidePanel : PanelBase
         if (FittingWords.Standing(choice) is { } standing)
         {
             // As tall as the button at least. A disabled button read almost as an enabled one, so the words stand alone.
-            var words = Wrapped(standing, ShellTheme.Caption);
+            var words = ShellTheme.Wrapped(standing, ShellTheme.Caption);
             words.CustomMinimumSize = new Vector2(0, ShellPalette.ActionButtonHeight);
             words.HorizontalAlignment = HorizontalAlignment.Center;
             words.VerticalAlignment = VerticalAlignment.Center;
@@ -307,7 +294,7 @@ public sealed partial class SocketSidePanel : PanelBase
                 TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
             };
             ShellTheme.ApplyPrimary(button);
-            button.Pressed += () => Take(index);
+            button.Pressed += () => Take(choice);
             body.AddChild(button);
         }
 
@@ -317,7 +304,7 @@ public sealed partial class SocketSidePanel : PanelBase
             var reading = new VBoxContainer();
             reading.AddThemeConstantOverride("separation", 0);
             reading.AddChild(ShellTheme.Text(figure.Label, ShellTheme.Caption));
-            var value = Wrapped(FittingWords.Reading(figure), ShellTheme.Value);
+            var value = ShellTheme.Wrapped(FittingWords.Reading(figure), ShellTheme.Value);
             value.AddThemeColorOverride("font_color", figure.Changes ? ShellPalette.TextTitle : ShellPalette.TextDim);
             reading.AddChild(value);
             body.AddChild(reading);
@@ -325,22 +312,14 @@ public sealed partial class SocketSidePanel : PanelBase
 
         if (choice.Patterns is { } patterns)
         {
-            body.AddChild(Wrapped(patterns, ShellTheme.Caption));
+            body.AddChild(ShellTheme.Wrapped(patterns, ShellTheme.Caption));
         }
 
         if (choice.LackWith is { } lack)
         {
-            var line = Wrapped(lack, ShellTheme.Micro);
+            var line = ShellTheme.Wrapped(lack, ShellTheme.Micro);
             line.AddThemeColorOverride("font_color", ShellPalette.StateWarn);
             body.AddChild(line);
         }
-    }
-
-    /// <summary>A label that wraps, because the side zone's width is fixed and nothing in it may ask for more.</summary>
-    private static Label Wrapped(string text, string style)
-    {
-        var label = ShellTheme.Text(text, style);
-        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        return label;
     }
 }

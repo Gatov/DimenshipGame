@@ -81,7 +81,7 @@ public class ScanWordsTests
                     words.AddRange(new[]
                     {
                         research.Label, research.Does, research.Command, research.Needs, research.State, research.Tip ?? "", research.CardLine,
-                        research.Progress, research.Find, research.FindState,
+                        research.Progress ?? "", research.Find ?? "", research.FindState ?? "",
                     });
                 }
             }

@@ -23,14 +23,12 @@ public class StoryLockTests
         var site = Site("lawyer_request");
 
         Assert.That(StoryLock.ClosedBy(site, false, Array.Empty<string>()), Is.Null);
-        Assert.That(StoryLock.IsOpen(site, false, Array.Empty<string>()), Is.True);
     }
 
     [Test]
     public void WithLocks_ASiteWithNoUnlock_IsOpen()
     {
         Assert.That(StoryLock.ClosedBy(Site(null), true, Array.Empty<string>()), Is.Null);
-        Assert.That(StoryLock.IsOpen(Site(null), true, Array.Empty<string>()), Is.True);
     }
 
     [Test]
@@ -39,7 +37,6 @@ public class StoryLockTests
         var flags = new[] { "something_else" };
 
         Assert.That(StoryLock.ClosedBy(Site("lawyer_request"), true, flags), Is.EqualTo("lawyer_request"));
-        Assert.That(StoryLock.IsOpen(Site("lawyer_request"), true, flags), Is.False);
     }
 
     [Test]
@@ -48,7 +45,6 @@ public class StoryLockTests
         var flags = new[] { "lawyer_request" };
 
         Assert.That(StoryLock.ClosedBy(Site("lawyer_request"), true, flags), Is.Null);
-        Assert.That(StoryLock.IsOpen(Site("lawyer_request"), true, flags), Is.True);
     }
 
     private static readonly PurposeId Work = new("combat");

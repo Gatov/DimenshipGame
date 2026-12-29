@@ -45,6 +45,16 @@ public static class TargetProperties
 
     /// <summary>Every property the engine works out, in the order the editor offers them.</summary>
     public static readonly IReadOnlyList<TargetProperty> Derived = new[] { Distance, Locks };
+
+    /// <summary>
+    /// What may be asked of a target, in the order the editor offers it: the engine's properties and then the kind's own, or
+    /// the engine's alone for no kind, since every kind has those.
+    /// </summary>
+    public static IEnumerable<TargetProperty> Of(TargetKind? kind) => Derived.Concat(kind?.Properties ?? Array.Empty<TargetProperty>());
+
+    /// <summary>One of them by its id, the kind's own asked first, or null for one neither has.</summary>
+    public static TargetProperty? Find(TargetKind? kind, string id) =>
+        kind?.Properties.FirstOrDefault(p => p.Id == id) ?? Derived.FirstOrDefault(p => p.Id == id);
 }
 
 /// <summary>
@@ -54,7 +64,6 @@ public static class TargetProperties
 /// </summary>
 public sealed record TargetKind(TargetKindId Id, string Label, IReadOnlyList<TargetProperty> Properties)
 {
-    /// <summary>A property by its id: the kind's own, then the engine's, or null for one neither has.</summary>
-    public TargetProperty? Property(string id) =>
-        Properties.FirstOrDefault(p => p.Id == id) ?? TargetProperties.Derived.FirstOrDefault(p => p.Id == id);
+    /// <summary>A property a target of this kind has, its own or the engine's (<see cref="TargetProperties.Find"/>).</summary>
+    public TargetProperty? Property(string id) => TargetProperties.Find(this, id);
 }

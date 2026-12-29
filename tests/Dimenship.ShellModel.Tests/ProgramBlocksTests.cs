@@ -19,6 +19,10 @@ public class ProgramBlocksTests
 
     private static RuleStep Action(IReadOnlyList<ProgramBlock> blocks) => blocks.First(b => b.Step is not (Branch or TargetStage)).Step;
 
+    /// <summary>One control changed, on a factory's block unless a test says whose.</summary>
+    private static RuleStep With(RuleStep step, int slot, string? value, long number, ProgramFor? type = null, TargetKind? within = null) =>
+        ProgramBlocks.With(step, slot, value, number, type ?? FacilityType.Factory, new Vessel().Engine.Snapshot, Vessel.Catalog, within);
+
     private static IEnumerable<(ProgramFor Type, ProgramBlock Block)> Offered(WorldSnapshot snapshot) =>
         Types.SelectMany(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Select(b => (t, b)));
 
@@ -60,8 +64,8 @@ public class ProgramBlocksTests
                 }
 
                 var changed = slot.Options.Count > 0
-                    ? ProgramBlocks.With(step, i, slot.Options.First(o => o.Id != slot.Value).Id, 0)
-                    : ProgramBlocks.With(step, i, null, slot.Number == slot.Max ? slot.Min : slot.Number + 1);
+                    ? With(step, i, slot.Options.First(o => o.Id != slot.Value).Id, 0, type)
+                    : With(step, i, null, slot.Number == slot.Max ? slot.Min : slot.Number + 1, type);
                 Assert.That(RuleText.Words(changed, Vessel.Catalog), Is.Not.EqualTo(RuleText.Words(step, Vessel.Catalog)),
                     $"{type}: {block.Keyword} {block.Words}, {slot.Use}");
             }
@@ -75,19 +79,18 @@ public class ProgramBlocksTests
         RuleStep step = new Branch(new StockIs(new("basic_metals"), Comparison.LessThan, 500_000), Array.Empty<RuleStep>(), null);
         var amount = ProgramBlocks.Slots(step, FacilityType.Factory, snapshot, Vessel.Catalog).Single(s => s.Use == SlotUse.Amount);
         Assert.That((amount.Number, amount.Unit, amount.Max), Is.EqualTo((500L, "kg", 1_000_000L)));
-        Assert.That(RuleText.Words(ProgramBlocks.With(step, 2, null, 750), Vessel.Catalog), Is.EqualTo("if storage has Basic Metals < 750 kg"));
+        Assert.That(RuleText.Words(With(step, 2, null, 750), Vessel.Catalog), Is.EqualTo("if storage has Basic Metals < 750 kg"));
 
         RuleStep job = new SetJob(new("component"), JobSize.FullRuns(5));
-        Assert.That(RuleText.Words(ProgramBlocks.With(job, 2, null, 5000), Vessel.Catalog), Is.EqualTo("job = Components, 99 full runs"));
-        var ordered = ProgramBlocks.With(new TakeOrderedWork(JobSize.All), 0, nameof(SizeKind.Exactly), 0);
+        Assert.That(RuleText.Words(With(job, 2, null, 5000), Vessel.Catalog), Is.EqualTo("job = Components, 99 full runs"));
+        var ordered = With(new TakeOrderedWork(JobSize.All), 0, nameof(SizeKind.Exactly), 0);
         Assert.That(RuleText.Words(ordered, Vessel.Catalog), Is.EqualTo("job = next queued work, 1 full run"));
     }
 
     private static IReadOnlyList<BlockSlot> Slots(RuleStep step, FacilityType type) =>
         ProgramBlocks.Slots(step, type, new Vessel().Engine.Snapshot, Vessel.Catalog);
 
-    private static RuleStep InUnit(SetJob job, SizeUnit unit, FacilityType type) => ProgramBlocks.With(
-        job, 3, unit.ToString(), 0, fullRun: ProgramBlocks.FullRunOf(job, type, new Vessel().Engine.Snapshot, Vessel.Catalog));
+    private static RuleStep InUnit(SetJob job, SizeUnit unit, FacilityType type) => With(job, 3, unit.ToString(), 0, type);
 
     /// <summary>The size of a job line is a number and what it counts, and full runs say what they come to.</summary>
     [Test]
@@ -130,9 +133,9 @@ public class ProgramBlocksTests
     {
         var job = new SetJob(new("component"), new JobSize(SizeKind.Exactly, SizeUnit.Amount, 4_000));
 
-        Assert.That(((SetJob)ProgramBlocks.With(job, 2, null, 7)).Size.Number, Is.EqualTo(7_000));
-        Assert.That(((SetJob)ProgramBlocks.With(job, 2, null, 0)).Size.Number, Is.EqualTo(1_000));
-        Assert.That(((SetJob)ProgramBlocks.With(job, 1, nameof(SizeKind.UpToNeed), 0)).Size,
+        Assert.That(((SetJob)With(job, 2, null, 7)).Size.Number, Is.EqualTo(7_000));
+        Assert.That(((SetJob)With(job, 2, null, 0)).Size.Number, Is.EqualTo(1_000));
+        Assert.That(((SetJob)With(job, 1, nameof(SizeKind.UpToNeed), 0)).Size,
             Is.EqualTo(new JobSize(SizeKind.UpToNeed, SizeUnit.Amount, 4_000)));
     }
 
@@ -143,8 +146,8 @@ public class ProgramBlocksTests
         var runs = new SetJob(new("component"), new JobSize(SizeKind.UpToNeed, SizeUnit.FullRuns, 3));
         var pieces = new SetJob(new("component"), new JobSize(SizeKind.UpToNeed, SizeUnit.Amount, 48_000));
 
-        Assert.That(((SetJob)ProgramBlocks.With(runs, 0, "bulkhead", 0)).Size, Is.EqualTo(runs.Size));
-        Assert.That(((SetJob)ProgramBlocks.With(pieces, 0, "bulkhead", 0)).Size, Is.EqualTo(new JobSize(SizeKind.UpToNeed, SizeUnit.FullRuns, 1)));
+        Assert.That(((SetJob)With(runs, 0, "bulkhead", 0)).Size, Is.EqualTo(runs.Size));
+        Assert.That(((SetJob)With(pieces, 0, "bulkhead", 0)).Size, Is.EqualTo(new JobSize(SizeKind.UpToNeed, SizeUnit.FullRuns, 1)));
     }
 
     [Test]
@@ -258,8 +261,8 @@ public class ProgramBlocksTests
 
         var slots = ProgramBlocks.Slots(armour, bot, snapshot, Vessel.Catalog);
         Assert.That((slots[0].Lead, slots[1].Trail, slots[1].Number), Is.EqualTo(("armour is", "%", 30L)));
-        Assert.That(((Branch)ProgramBlocks.With(armour, 1, null, 50)).If, Is.EqualTo(new ArmourIs(Comparison.LessThan, 50)));
-        Assert.That(((Branch)ProgramBlocks.With(armour, 0, nameof(Comparison.Equal), 0)).If, Is.EqualTo(new ArmourIs(Comparison.Equal, 30)));
+        Assert.That(((Branch)With(armour, 1, null, 50, bot)).If, Is.EqualTo(new ArmourIs(Comparison.LessThan, 50)));
+        Assert.That(((Branch)With(armour, 0, nameof(Comparison.Equal), 0, bot)).If, Is.EqualTo(new ArmourIs(Comparison.Equal, 30)));
         Assert.That(ProgramBlocks.Slots(new Branch(new FactHolds(Fact.CannotFire), Array.Empty<RuleStep>(), null), bot, snapshot, Vessel.Catalog), Is.Empty);
     }
 
@@ -283,9 +286,9 @@ public class ProgramBlocksTests
         Assert.That((slots[0].Lead, slots[1].Trail), Is.EqualTo(("cargo is", "% full")));
         Assert.That((slots[1].Number, slots[1].Min, slots[1].Max), Is.EqualTo((100L, 0L, 100L)));
 
-        Assert.That(Asked(ProgramBlocks.With(block.Step, 0, nameof(Comparison.LessThan), 0)), Is.EqualTo(new CargoFillIs(Comparison.LessThan, 100)));
-        Assert.That(Asked(ProgramBlocks.With(block.Step, 1, null, 50)), Is.EqualTo(new CargoFillIs(Comparison.GreaterOrEqual, 50)));
-        Assert.That(Asked(ProgramBlocks.With(block.Step, 1, null, 900)), Is.EqualTo(new CargoFillIs(Comparison.GreaterOrEqual, 100)));
+        Assert.That(Asked(With(block.Step, 0, nameof(Comparison.LessThan), 0, bot)), Is.EqualTo(new CargoFillIs(Comparison.LessThan, 100)));
+        Assert.That(Asked(With(block.Step, 1, null, 50, bot)), Is.EqualTo(new CargoFillIs(Comparison.GreaterOrEqual, 50)));
+        Assert.That(Asked(With(block.Step, 1, null, 900, bot)), Is.EqualTo(new CargoFillIs(Comparison.GreaterOrEqual, 100)));
 
         var editor = ProgramEditor.For(Runs.NearestRock);
         Assert.That(editor.CanInsert("rules[0].body", 0, block.Step), Is.True);
@@ -320,15 +323,15 @@ public class ProgramBlocksTests
 
         var locks = ProgramBlocks.Slots(new WhereNumber("locks", Comparison.LessThan, 1), bot, snapshot, Vessel.Catalog, rock);
         Assert.That((locks[2].Number, locks[2].Unit, locks[2].Min, locks[2].Max), Is.EqualTo((1L, (string?)null, 0L, 8L)));
-        Assert.That(ProgramBlocks.With(new WhereNumber("locks", Comparison.LessThan, 1), 2, null, 50, rock),
+        Assert.That(With(new WhereNumber("locks", Comparison.LessThan, 1), 2, null, 50, bot, rock),
             Is.EqualTo(new WhereNumber("locks", Comparison.LessThan, 8)));
-        Assert.That(ProgramBlocks.With(new WhereNumber("load", Comparison.LessThan, 0), 2, null, 750, rock),
+        Assert.That(With(new WhereNumber("load", Comparison.LessThan, 0), 2, null, 750, bot, rock),
             Is.EqualTo(new WhereNumber("load", Comparison.LessThan, 750_000)));
 
         var sort = ProgramBlocks.Slots(new SortBy("distance", SortOrder.Low), bot, snapshot, Vessel.Catalog, rock);
         Assert.That(sort.Select(s => s.Use), Is.EqualTo(new[] { SlotUse.Property, SlotUse.Order }));
         Assert.That(sort[1].Options.Select(o => o.Label), Is.EqualTo(new[] { "low first", "high first" }));
-        Assert.That(ProgramBlocks.With(new SortBy("distance", SortOrder.Low), 1, nameof(SortOrder.High), 0, rock),
+        Assert.That(With(new SortBy("distance", SortOrder.Low), 1, nameof(SortOrder.High), 0, bot, rock),
             Is.EqualTo(new SortBy("distance", SortOrder.High)));
     }
 

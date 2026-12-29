@@ -28,7 +28,7 @@ public sealed record LaunchBay(int Number, bool Open, BotId? Bot, string? Note, 
 /// <para>
 /// <paramref name="Lack"/> is why it cannot do the chosen site's work (<see cref="BotLackText"/>), or null. It is null too
 /// for a bot whose tool is for other work, since that and not its thruster is why it stays behind. For one whose refit is
-/// ordered it is <see cref="LaunchComposer.WaitingForRefit"/>, whatever the site, since no launch takes it.
+/// ordered it is <see cref="BotPlace.WaitingForRefit"/>, whatever the site, since no launch takes it.
 /// <paramref name="Refused"/> says a launch there would turn it away, for its refit, for its tool (<see cref="LaunchComposer.NotFor"/>
 /// speaks for one of other work) or its lack, so a view greys it: one that compared frames would grey a bot that can go. A bot
 /// with a lack and not refused goes to its field and stays aboard (bot equipment spec, Decision 6).
@@ -132,12 +132,6 @@ public sealed class LaunchComposer : ILaunchSetup
     public const string NoBotNeeded = "NO BOT NEEDED";
 
     /// <summary>
-    /// Why a bot whose refit is ordered stays behind. It is still in the hangar, so the rail lists it, and with no reason on it
-    /// it would read as free while no bay takes it.
-    /// </summary>
-    public const string WaitingForRefit = "WAITING FOR REFIT";
-
-    /// <summary>
     /// A filled bay's note when the trip with its bot is no shorter, on the middle sample, than the trip without it, as
     /// a bot whose program finds it nothing to do, so the screen says so rather than let the player spend a bot on a
     /// trip it does not shorten.
@@ -176,9 +170,7 @@ public sealed class LaunchComposer : ILaunchSetup
                  ?? throw new ArgumentException($"{pad} names no hangar.", nameof(pad));
         PadName = MissionMonitorModel.PadName(snapshot, pad);
         Dock = catalog.Facility(facility.Archetype);
-
-        // A dock that never authored bays has one, as the kernel reads it (Ruling TB1-2).
-        _craftBays = Math.Max(1, Dock?.CraftBays ?? 1);
+        _craftBays = FacilityArchetype.BaysOf(Dock);
         _aboard = new BotId?[_craftBays];
         _choices = new BayChoice[_craftBays];
 
@@ -190,7 +182,7 @@ public sealed class LaunchComposer : ILaunchSetup
 
         // With nothing open anywhere it opens on the first kind and site, whose lock, or the kernel's refusal, says why.
         Kind = Kinds.FirstOrDefault(k => KindLock(k) is null, Kinds[0]);
-        Site = FirstOpenSite(Kind);
+        Site = FirstOpenSite(Kind)!;
         Settle();
     }
 
@@ -282,31 +274,25 @@ public sealed class LaunchComposer : ILaunchSetup
             var spare = Takeable().Count - Crew;
             var bays = new List<LaunchBay>(_craftBays);
             var ordinal = 0;
-            for (var i = 0; i < _craftBays; i++)
+            for (var number = 1; number <= _craftBays; number++)
             {
-                var number = i + 1;
-                if (!TakesBots)
-                {
-                    bays.Add(new LaunchBay(number, false, null, number == 1 ? NoBotNeeded : ClosedSiteLimit(limit)));
-                }
-                else if (number > OpenBays)
+                if (number > limit)
                 {
                     bays.Add(new LaunchBay(number, false, null, ClosedSiteLimit(limit)));
                 }
-                else if (_aboard[i] is not { } aboard)
+                else if (!TakesBots)
                 {
-                    var missing = _choices[i] != BayChoice.Emptied && spare < 1;
-                    bays.Add(new LaunchBay(number, true, null, missing ? AssembleOne : null));
+                    bays.Add(new LaunchBay(number, false, null, NoBotNeeded));
                 }
-                else if (LackOf(Aboard(i)!) is { } lack)
+                else if (Aboard(number - 1) is not { } bot)
                 {
-                    bays.Add(new LaunchBay(number, true, aboard, lack, ProgramOf(i)?.Id));
+                    var missing = _choices[number - 1] != BayChoice.Emptied && spare < 1;
+                    bays.Add(new LaunchBay(number, true, null, missing ? AssembleOne : null));
                 }
                 else
                 {
-                    ordinal++;
-                    bays.Add(new LaunchBay(
-                        number, true, aboard, ordinal >= 2 && AddsNoRound(ordinal) ? SavesNoTime : null, ProgramOf(i)?.Id));
+                    var note = LackOf(bot) ?? (++ordinal >= 2 && AddsNoRound(ordinal) ? SavesNoTime : null);
+                    bays.Add(new LaunchBay(number, true, bot.Id, note, ProgramOf(bot)?.Id));
                 }
             }
 
@@ -336,7 +322,7 @@ public sealed class LaunchComposer : ILaunchSetup
 
     private HangarBot Row(BotState bot) => new(
         bot.Id, bot.Name, bot.Kind, bot.Program, _aboard.Contains(bot.Id),
-        bot.RefitOrder is null ? LackOf(bot) : WaitingForRefit, Refused: bot.RefitOrder is not null || !SiteTakes(bot)) { Tool = BotArt.ToolOf(_catalog, bot.Build) };
+        bot.RefitOrder is null ? LackOf(bot) : BotPlace.WaitingForRefit, Refused: bot.RefitOrder is not null || !SiteTakes(bot)) { Tool = BotArt.ToolOf(_catalog, bot.Build) };
 
     /// <summary>Why a bot cannot do the chosen site's work, in words, or null: nothing is wrong, or its tool is for other work.</summary>
     private string? LackOf(BotState bot)
@@ -346,9 +332,7 @@ public sealed class LaunchComposer : ILaunchSetup
             return null;
         }
 
-        var reading = BotReading.Of(_catalog, bot.Build);
-        var lack = SiteWork.LackAt(Site, reading);
-        return lack == BotLack.None ? null : BotLackText.Of(lack, reading);
+        return BotFigures.LackAt(Site, BotReading.Of(_catalog, bot.Build));
     }
 
     private bool SiteTakes(BotState bot) => SiteWork.Takes(Site, BotReading.Of(_catalog, bot.Build));
@@ -419,9 +403,8 @@ public sealed class LaunchComposer : ILaunchSetup
 
             // The bays are the ones that hold a bot, so a craft whose bay 1 the player left empty sends its bot from bay 2,
             // and the trip is drawn leaving from there.
-            var filled = Enumerable.Range(0, _craftBays).Where(i => _aboard[i] is not null).ToList();
-            return new LaunchExpedition(
-                Pad, Site.Id, filled.Select(i => _aboard[i]!.Value).ToList(), filled.Select(i => i + 1).ToList());
+            var filled = Enumerable.Range(1, _craftBays).Where(bay => _aboard[bay - 1] is not null).ToList();
+            return new LaunchExpedition(Pad, Site.Id, filled.Select(bay => _aboard[bay - 1]!.Value).ToList(), filled);
         }
     }
 
@@ -441,16 +424,11 @@ public sealed class LaunchComposer : ILaunchSetup
 
     /// <summary>
     /// The command that gives bay <paramref name="bay"/>'s bot another program to keep, which the view sends at once
-    /// (bots are individuals spec, Decision 5). Null for a program not in <see cref="ProgramsFor"/>.
+    /// (bots are individuals spec, Decision 5). Null for a program not in <see cref="ProgramsFor"/>. The pick takes hold when the
+    /// next snapshot says the bot keeps it.
     /// </summary>
-    public SetBotProgram? ProgramChange(int bay, ProgramId program) =>
+    public Command? ChooseProgram(int bay, ProgramId program) =>
         ProgramsFor(bay).Any(p => p.Id == program) ? new SetBotProgram(_aboard[bay - 1]!.Value, program) : null;
-
-    /// <summary>
-    /// A program picked in a bay, as the screen asks any setup: for a launch it is <see cref="ProgramChange"/>, and the
-    /// pick takes hold when the screen has sent the command and the next snapshot says the bot keeps it.
-    /// </summary>
-    public Command? ChooseProgram(int bay, ProgramId program) => ProgramChange(bay, program);
 
     /// <summary>Whether a CONFIRM LAUNCH press would send anything: there is a <see cref="Command"/>.</summary>
     public bool Ready => Command is not null;
@@ -459,14 +437,10 @@ public sealed class LaunchComposer : ILaunchSetup
     public static string NotFor(MissionKind kind) => $"NOT FOR {kind.ToString().ToUpperInvariant()}";
 
     /// <summary>
-    /// Why <paramref name="kind"/> cannot be chosen, or null while some site of it is open: the
-    /// lock of its first site, in catalog order.
+    /// Why <paramref name="kind"/> cannot be chosen, or null while some site of it is open: the lock of the site it would open
+    /// on, which with none open is its first in catalog order.
     /// </summary>
-    public LaunchLock? KindLock(MissionKind kind)
-    {
-        var sites = SitesOf(kind).ToList();
-        return sites.Count == 0 || sites.Any(s => LockOf(s) is null) ? null : LockOf(sites[0]);
-    }
+    public LaunchLock? KindLock(MissionKind kind) => FirstOpenSite(kind) is { } site ? LockOf(site) : null;
 
     /// <summary>Why <paramref name="site"/> cannot be chosen, or null while it is open (or unknown).</summary>
     public LaunchLock? SiteLock(StratumId site) => _catalog.Stratum(site) is { } stratum ? LockOf(stratum) : null;
@@ -494,7 +468,7 @@ public sealed class LaunchComposer : ILaunchSetup
         }
 
         Kind = kind;
-        Site = FirstOpenSite(kind);
+        Site = FirstOpenSite(kind)!;
         Reselect();
         return true;
     }
@@ -659,7 +633,7 @@ public sealed class LaunchComposer : ILaunchSetup
         var crew = new List<CrewMember>();
         for (var i = 0; i < _craftBays; i++)
         {
-            if (Aboard(i) is { } aboard && ProgramOf(i) is { } program)
+            if (Aboard(i) is { } aboard && ProgramOf(aboard) is { } program)
             {
                 crew.Add(new CrewMember(aboard.Build, program, i + 1));
             }
@@ -692,14 +666,14 @@ public sealed class LaunchComposer : ILaunchSetup
     }
 
     /// <summary>
-    /// What bay <paramref name="i"/> (from 0) flies: the program its bot keeps. Null for an empty bay, a site whose bots
-    /// run no program, and a bot that keeps none.
+    /// What <paramref name="bot"/> flies at the chosen site: the program it keeps. Null at a site whose bots run no program, and for a bot
+    /// that keeps none.
     /// </summary>
-    private FacilityProgram? ProgramOf(int i) =>
-        Site.Field is not null && Aboard(i)?.Program is { } kept ? _snapshot.Program(kept) : null;
+    private FacilityProgram? ProgramOf(BotState bot) =>
+        Site.Field is not null && bot.Program is { } kept ? _snapshot.Program(kept) : null;
 
     /// <summary>The bot in bay <paramref name="i"/> (from 0) as the snapshot has it, or null for an empty bay.</summary>
-    private BotState? Aboard(int i) => _aboard[i] is { } id ? _snapshot.Bots.FirstOrDefault(b => b.Id == id) : null;
+    private BotState? Aboard(int i) => _aboard[i] is { } id ? _snapshot.Bot(id) : null;
 
     /// <summary>A new kind or site forgets every LEAVE EMPTY and every fill, which were choices about the old one.</summary>
     private void Reselect()
@@ -713,9 +687,8 @@ public sealed class LaunchComposer : ILaunchSetup
     private IEnumerable<StratumDefinition> SitesOf(MissionKind kind) => _catalog.Strata.Where(s => s.Kind == kind
         && (s.Purpose is not { } purpose || _catalog.Purpose(purpose) is not { } work || StoryLock.ClosedBy(work, _snapshot.StoryLocks, _snapshot.StoryFlags) is null));
 
-    /// <summary>The first site of <paramref name="kind"/> that is not locked, else its first.</summary>
-    private StratumDefinition FirstOpenSite(MissionKind kind) =>
-        SitesOf(kind).FirstOrDefault(s => LockOf(s) is null) ?? SitesOf(kind).First();
+    /// <summary>The first site of <paramref name="kind"/> that nothing holds back, else its first, and null for a kind with none.</summary>
+    private StratumDefinition? FirstOpenSite(MissionKind kind) => SitesOf(kind).MinBy(s => LockOf(s) is not null);
 
     /// <summary>
     /// What holds <paramref name="site"/> back, or null: the story first and then a missing location, as the kernel tells them, or a player

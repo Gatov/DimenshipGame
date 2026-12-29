@@ -149,7 +149,7 @@ public sealed partial class RoomControls : VBoxContainer
         _waitSubject.TooltipText = caption;
 
         Lines(_time, report.Time.Count == 0 ? new[] { ((StageIcon?)null, "NOT MEASURED YET", string.Empty, false) }
-            : report.Time.Select(t => ((StageIcon?)StageIcons.For(t.Category), Labels.Time(t.Category), $"{t.Percent}%", false)).ToArray());
+            : report.Time.Select(t => ((StageIcon?)StageIcons.For(t.Category), WaitText.Time(t.Category), $"{t.Percent}%", false)).ToArray());
 
         // A reactor always shows its needs, since they are what its program asks first; a factory's are rare, and
         // a standing NOTHING beside its queued work would read as if that were all it looks at.

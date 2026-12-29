@@ -158,10 +158,13 @@ public static class WaitText
         string Label(ExecutorId id) => snapshot.LabelOf(id).ToUpperInvariant();
     }
 
-    /// <summary>What follows an amount nobody will bring. A room and an order's plan share it, so one shortage is never said two ways.</summary>
+    /// <summary>
+    /// What follows an amount nobody will bring. A room and an order's plan share it, so one shortage is never said two ways.
+    /// Nothing aboard makes what no recipe does and no site yields: Scrap, which only a cancel leaves (random play's finding 5).
+    /// </summary>
     private static string Nobody(ContentCatalog catalog, ItemDefinition item, long quantity) =>
         Mined(catalog, item.Id) ? ": MINING ONLY"
-        : NothingMakes(catalog, item.Id) ? $" · NOTHING ABOARD MAKES {Pronoun(item, quantity)}"
+        : catalog.Schematics.ForOutput(item.Id).Count == 0 ? $" · NOTHING ABOARD MAKES {Pronoun(item, quantity)}"
         : $" · NOBODY IS MAKING {Pronoun(item, quantity)}";
 
     private static string ReactorsNeed(ContentCatalog catalog, IReadOnlyList<ItemId> sources) =>
@@ -226,13 +229,12 @@ public static class WaitText
         foreach (var lacked in plan.Takes)
         {
             if (lacked is not { Lacked: > 0 and var shortfall } || catalog.Item(lacked.Item) is not { } item
-                || PassiveMakers(snapshot, catalog, lacked.Item).Count == 0)
+                || PassiveMakers(snapshot, catalog, lacked.Item) is not { Count: > 0 } makers)
             {
                 continue;
             }
 
-            var gather = TicksToGather(snapshot, catalog, item.Id, shortfall);
-            warnings.Add(gather is { } ticks
+            warnings.Add(TicksToGather(makers, catalog, shortfall) is { } ticks
                 ? $"NEEDS {Amount(item, shortfall)} · ABOUT {Duration(ticks)} TO GATHER"
                 : $"NEEDS {Amount(item, shortfall)} · STILL TO BE GATHERED");
         }
@@ -292,13 +294,6 @@ public static class WaitText
         };
     }
 
-    /// <summary>What a reactor's batch makes, or null for one with no batch and for anything else.</summary>
-    internal static ItemId? Making(ExecutorState executor, ContentCatalog catalog) =>
-        executor is { Type: FacilityType.MatterReactor, Room: { Lots: > 0, Recipe: { } recipe } }
-        && catalog.Schematics.TryGet(recipe, out var schematic)
-            ? schematic.Output.Item
-            : null;
-
     // ---- Planning's passive shortfall -----------------------------------------------------------
 
     /// <summary>
@@ -312,14 +307,14 @@ public static class WaitText
             .ToList();
 
     /// <summary>
-    /// How long the passive sources making the item take to gather <paramref name="quantity"/>, from
+    /// How long <paramref name="makers"/> (<see cref="PassiveMakers"/>) take to gather <paramref name="quantity"/>, from
     /// their own rate: a full run's output over its ticks. Null when no rate can be read.
     /// </summary>
-    private static long? TicksToGather(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item, long quantity)
+    private static long? TicksToGather(IReadOnlyList<ExecutorState> makers, ContentCatalog catalog, long quantity)
     {
         var perTickNumerator = 0L;
         var perTickDenominator = 1L;
-        foreach (var source in PassiveMakers(snapshot, catalog, item))
+        foreach (var source in makers)
         {
             var schematic = catalog.Schematics.Get(source.Configured!.Value);
             if (source.Run is not { } run)
@@ -359,13 +354,6 @@ public static class WaitText
         catalog.Strata.Any(site => site.Brings.Any(y => y.Item == item));
 
     /// <summary>
-    /// Whether nothing aboard can bring the item at all: no recipe makes it and no site yields it.
-    /// Scrap, which only a cancel leaves (random play's finding 5).
-    /// </summary>
-    private static bool NothingMakes(ContentCatalog catalog, ItemId item) =>
-        catalog.Schematics.ForOutput(item).Count == 0 && !Mined(catalog, item);
-
-    /// <summary>
     /// An amount in the player's words: <c>1,200 kg MATTER MIX</c> for a weighed item, <c>2 COMPONENTS</c>
     /// and <c>1 COMPONENT</c> for a counted one, its digits from <see cref="ItemQuantity.Short"/>.
     /// </summary>
@@ -392,7 +380,7 @@ public static class WaitText
         item.Unit == ItemUnit.Kilogram || milliUnits <= Units.MilliPerUnit ? "IT" : "THEM";
 
     /// <summary>An item's name in capitals by its id, or the id itself for one the catalog has lost.</summary>
-    private static string Name(ContentCatalog catalog, ItemId item) =>
+    internal static string Name(ContentCatalog catalog, ItemId item) =>
         catalog.Item(item) is { } definition ? Upper(definition) : item.Value.ToUpperInvariant();
 
     private static string Names(ContentCatalog catalog, IEnumerable<ItemId> items, string last = "AND") =>

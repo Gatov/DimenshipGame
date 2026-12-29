@@ -92,16 +92,11 @@ public static class PlateSequence
     /// </summary>
     public static long Total(PlatePace pace, int arts, int lines, IReadOnlyList<int>? holdsMs = null)
     {
-        var steps = Steps(arts, lines);
-        if (steps == 0)
-        {
-            return 0;
-        }
-
         long total = 0;
-        for (var step = 0; step < steps; step++)
+        for (var step = 0; step < Steps(arts, lines); step++)
         {
-            total += Active(pace, step < arts, step < lines) + (step == steps - 1 ? 0 : Hold(pace, holdsMs, step));
+            var (trace, flicker, hold) = Parts(pace, arts, lines, holdsMs, step);
+            total += trace + flicker + hold;
         }
 
         return total;
@@ -116,51 +111,39 @@ public static class PlateSequence
     public static PlateMoment At(PlatePace pace, int arts, int lines, long elapsedMs, IReadOnlyList<int>? holdsMs = null)
     {
         var steps = Steps(arts, lines);
-        var elapsed = Math.Max(0, elapsedMs);
-
-        if (elapsed >= Total(pace, arts, lines, holdsMs))
-        {
-            return new PlateMoment(steps, 1000, 1000, true);
-        }
-
-        var start = 0L;
+        var left = Math.Max(0, elapsedMs);
 
         for (var step = 0; step < steps; step++)
         {
-            var hasArt = step < arts;
-            var hasLine = step < lines;
-            var active = Active(pace, hasArt, hasLine);
-            var into = elapsed - start;
-            var hold = Hold(pace, holdsMs, step);
-
-            if (into < active + (step == steps - 1 ? 0 : hold))
+            var (trace, flicker, hold) = Parts(pace, arts, lines, holdsMs, step);
+            if (left < trace)
             {
-                var trace = hasArt ? ShellMath.Duration(pace.TraceMs) : 0;
-
-                if (into < trace)
-                {
-                    return new PlateMoment(step, ShellMath.Permille(into, trace), 0, false);
-                }
-
-                var flicker = hasLine ? ShellMath.Duration(pace.FlickerMs) : 0;
-                var intoFlicker = into - trace;
-
-                return intoFlicker < flicker
-                    ? new PlateMoment(step, 1000, ShellMath.Permille(intoFlicker, flicker), false)
-                    : new PlateMoment(step, 1000, 1000, false, into - active);
+                return new PlateMoment(step, ShellMath.Permille(left, trace), 0, false);
             }
 
-            start += active + hold;
+            left -= trace;
+            if (left < flicker)
+            {
+                return new PlateMoment(step, 1000, ShellMath.Permille(left, flicker), false);
+            }
+
+            left -= flicker;
+            if (left < hold)
+            {
+                return new PlateMoment(step, 1000, 1000, false, left);
+            }
+
+            left -= hold;
         }
 
         return new PlateMoment(steps, 1000, 1000, true);
     }
 
-    private static long Hold(PlatePace pace, IReadOnlyList<int>? holdsMs, int step) =>
-        ShellMath.Duration(holdsMs is not null && step < holdsMs.Count ? holdsMs[step] : pace.HoldMs);
-
     private static int Steps(int arts, int lines) => Math.Max(Math.Max(0, arts), Math.Max(0, lines));
 
-    private static long Active(PlatePace pace, bool hasArt, bool hasLine) =>
-        (hasArt ? ShellMath.Duration(pace.TraceMs) : 0) + (hasLine ? ShellMath.Duration(pace.FlickerMs) : 0);
+    /// <summary>How long each part of a step lasts: nothing for a drawing or a sentence it has not, and no hold after the last step.</summary>
+    private static (long Trace, long Flicker, long Hold) Parts(PlatePace pace, int arts, int lines, IReadOnlyList<int>? holdsMs, int step) => (
+        step < arts ? ShellMath.Duration(pace.TraceMs) : 0,
+        step < lines ? ShellMath.Duration(pace.FlickerMs) : 0,
+        step == Steps(arts, lines) - 1 ? 0 : ShellMath.Duration(holdsMs is not null && step < holdsMs.Count ? holdsMs[step] : pace.HoldMs));
 }

@@ -17,15 +17,10 @@ public readonly record struct FieldPoint(long X, long Y)
     /// which a range check would take for a target in reach, or a negative square, which <see cref="Root"/> refuses.
     /// </para>
     /// </summary>
-    public long DistanceTo(FieldPoint other)
-    {
-        checked
-        {
-            var x = X - other.X;
-            var y = Y - other.Y;
-            return Root(x * x + y * y);
-        }
-    }
+    public long DistanceTo(FieldPoint other) => checked(Length(X - other.X, Y - other.Y));
+
+    /// <summary>The length of a line so far along each axis, rounded down. Checked here for whoever measures one.</summary>
+    internal static long Length(long x, long y) => checked(Root(x * x + y * y));
 
     /// <summary>
     /// The floor of the square root, found a bit at a time from the highest. A negative square is refused: it has no

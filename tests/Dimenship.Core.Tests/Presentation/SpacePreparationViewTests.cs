@@ -53,7 +53,7 @@ public class SpacePreparationViewTests
     {
         var engine = Shipped.ReadyEngine();
 
-        Assert.That(SpacePreparation.For(engine.Snapshot, ReactorB, Hold), Is.Null);
+        Assert.That(SpacePreparation.For(engine.Snapshot, ReactorB), Is.Null);
     }
 
     [Test]
@@ -61,7 +61,7 @@ public class SpacePreparationViewTests
     {
         var engine = Opened();
 
-        var reading = SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!;
+        var reading = SpacePreparation.For(engine.Snapshot, ReactorB)!;
 
         Assert.That(reading.State, Is.EqualTo(SpaceState.Bare));
         Assert.That(reading.Material, Is.EqualTo(Bulkhead));
@@ -78,7 +78,7 @@ public class SpacePreparationViewTests
         var engine = Opened();
         StockTheHold(engine, 3_000);
 
-        Assert.That(SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!.InHold, Is.EqualTo(3_000));
+        Assert.That(SpacePreparation.For(engine.Snapshot, ReactorB)!.InHold, Is.EqualTo(3_000));
     }
 
     [Test]
@@ -95,8 +95,8 @@ public class SpacePreparationViewTests
         engine.Advance(1);
         var stock = engine.Snapshot.Storages.Single(s => s.Id == Hold).Items.Single(i => i.Id == Bulkhead);
 
-        Assert.That(SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!.InHold, Is.EqualTo(stock.Amount - stock.Held));
-        Assert.That(SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!.InHold, Is.EqualTo(2_000));
+        Assert.That(SpacePreparation.For(engine.Snapshot, ReactorB)!.InHold, Is.EqualTo(stock.Amount - stock.Held));
+        Assert.That(SpacePreparation.For(engine.Snapshot, ReactorB)!.InHold, Is.EqualTo(2_000));
     }
 
     [Test]
@@ -108,7 +108,7 @@ public class SpacePreparationViewTests
         var order = Order(engine, ReactorB);
         Assert.That(engine.Execute(new CancelOrder(order)), Is.InstanceOf<CommandAccepted>());
 
-        var reading = SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!;
+        var reading = SpacePreparation.For(engine.Snapshot, ReactorB)!;
 
         Assert.That(reading.State, Is.EqualTo(SpaceState.Preparing));
         Assert.That(reading.Order, Is.Null, "the cancelled order is not active");
@@ -125,7 +125,7 @@ public class SpacePreparationViewTests
         engine.Execute(new PrepareSpace(ReactorB));
         Assert.That(engine.Snapshot.Executors.Single(e => e.Id == ReactorB).Space.Owed, Is.EqualTo(6_000));
 
-        var reading = SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!;
+        var reading = SpacePreparation.For(engine.Snapshot, ReactorB)!;
 
         Assert.That(reading.Remainder!.Goal.Quantity, Is.EqualTo(6_000), "there is no batch limit");
         Assert.That(reading.Remainder.Destination, Is.EqualTo(BufferOf(engine, ReactorB)));
@@ -139,7 +139,7 @@ public class SpacePreparationViewTests
         StockTheHold(engine, 6_000);
         OrderSome(engine, ReactorB, 2_000);
 
-        var reading = SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!;
+        var reading = SpacePreparation.For(engine.Snapshot, ReactorB)!;
 
         Assert.That(reading.Order, Is.Not.Null);
         Assert.That(engine.Snapshot.Executors.Single(e => e.Id == ReactorB).Space.Owed, Is.EqualTo(4_000));
@@ -161,7 +161,7 @@ public class SpacePreparationViewTests
         }
         Assert.That(StateOf(engine, order), Is.Not.EqualTo(OrderState.Active));
 
-        var reading = SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!;
+        var reading = SpacePreparation.For(engine.Snapshot, ReactorB)!;
 
         Assert.That(reading.Order, Is.Null);
         Assert.That(reading.State, Is.EqualTo(SpaceState.Preparing));
@@ -177,7 +177,7 @@ public class SpacePreparationViewTests
         StockTheHold(engine, 6_000);
         var order = Order(engine, ReactorB);
 
-        var reading = SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!;
+        var reading = SpacePreparation.For(engine.Snapshot, ReactorB)!;
 
         Assert.That(reading.Order, Is.EqualTo(order));
         Assert.That(reading.Remainder, Is.Null, "the order already covers what is owed");
@@ -194,7 +194,7 @@ public class SpacePreparationViewTests
         var second = Order(engine, ReactorB);
 
         Assert.That(second, Is.Not.EqualTo(first));
-        Assert.That(SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!.Order, Is.EqualTo(second));
+        Assert.That(SpacePreparation.For(engine.Snapshot, ReactorB)!.Order, Is.EqualTo(second));
     }
 
     [Test]

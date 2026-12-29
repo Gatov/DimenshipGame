@@ -17,28 +17,24 @@ public static class DomeShape
     public static IReadOnlyList<(float X, float Y)> Points()
     {
         const int perSide = 12;
-        var points = new List<(float, float)>();
+        var points = new List<(float X, float Y)>();
+
+        // The right side's curve, from the back's corner to the bottom of the dome, and then the left's, which is its mirror.
         for (var i = 0; i <= perSide; i++)
         {
-            points.Add(At(i / (double)perSide));
+            var t = i / (double)perSide;
+            var u = 1 - t;
+            var x = (Width / 2d * ((u * u * u) + (3 * u * u * t))) + (Belly * 3 * u * t * t);
+            var y = (Side * 3 * u * u * t) + (Depth * ((3 * u * t * t) + (t * t * t)));
+            points.Add(((float)x, (float)(y - (Depth / 2d))));
         }
 
         for (var i = perSide - 1; i >= 0; i--)
         {
-            var (x, y) = At(i / (double)perSide);
-            points.Add((-x, y));
+            points.Add((-points[i].X, points[i].Y));
         }
 
         return points;
-
-        // The right side's curve, from the back's corner to the bottom of the dome.
-        (float X, float Y) At(double t)
-        {
-            var u = 1 - t;
-            var x = (Width / 2d * ((u * u * u) + (3 * u * u * t))) + (Belly * 3 * u * t * t);
-            var y = (Side * 3 * u * u * t) + (Depth * ((3 * u * t * t) + (t * t * t)));
-            return ((float)x, (float)(y - (Depth / 2d)));
-        }
     }
 
     /// <summary>The path of a light whose back is centred on (<paramref name="x"/>, <paramref name="y"/>), as the drawings write it.</summary>

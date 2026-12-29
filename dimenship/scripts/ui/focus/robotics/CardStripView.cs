@@ -61,14 +61,14 @@ public sealed partial class CardStripView : VBoxContainer
         var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         words.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
         row.AddChild(words);
-        _headline = Wrapped(ShellTheme.Strong);
+        _headline = ShellTheme.Wrapped(string.Empty, ShellTheme.Strong);
         words.AddChild(_headline);
         _takes = new VBoxContainer();
         _takes.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
         words.AddChild(_takes);
-        _notes = Wrapped(ShellTheme.Micro);
+        _notes = ShellTheme.Wrapped(string.Empty, ShellTheme.Micro);
         words.AddChild(_notes);
-        _warnings = Wrapped(ShellTheme.Caption);
+        _warnings = ShellTheme.Wrapped(string.Empty, ShellTheme.Caption);
         _warnings.AddThemeColorOverride("font_color", ShellPalette.StateWarn);
         words.AddChild(_warnings);
         _refusal = ShellTheme.RefusalLine();
@@ -80,13 +80,9 @@ public sealed partial class CardStripView : VBoxContainer
         _clearRoom = new VBoxContainer { CustomMinimumSize = new Vector2(0, ButtonHeight), SizeFlagsVertical = SizeFlags.ShrinkEnd };
         _clearRoom.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         row.AddChild(_clearRoom);
-        _clear = new Button { Text = "CLEAR" };
-        ShellTheme.ApplySecondary(_clear);
-        Ladder.OnPress(_clear, () => Cleared());
+        _clear = Ladder.Button("CLEAR", Cleared, ShellTheme.ApplySecondary);
         _clearRoom.AddChild(_clear);
-        _repair = new Button { Text = CardWords.Repair };
-        ShellTheme.ApplySecondary(_repair);
-        Ladder.OnPress(_repair, () => Repaired());
+        _repair = Ladder.Button(CardWords.Repair, Repaired, ShellTheme.ApplySecondary);
         _clearRoom.AddChild(_repair);
 
         _button = new ConfirmRow { CustomMinimumSize = new Vector2(ButtonWidth, ButtonHeight), SizeFlagsVertical = SizeFlags.ShrinkEnd };
@@ -116,7 +112,7 @@ public sealed partial class CardStripView : VBoxContainer
             var line = new HBoxContainer();
             line.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
             line.AddChild(new IconSlot(IconSlot.RowSize, ShellPalette.TextDim));
-            var words = Wrapped(ShellTheme.Caption);
+            var words = ShellTheme.Wrapped(string.Empty, ShellTheme.Caption);
             words.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             line.AddChild(words);
             return line;
@@ -135,8 +131,7 @@ public sealed partial class CardStripView : VBoxContainer
         _notes.Visible = strip.Notes.Count > 0;
         _warnings.Text = string.Join("\n", strip.Warnings);
         _warnings.Visible = strip.Warnings.Count > 0;
-        _refusal.Text = strip.Refusal is { } refusal ? Labels.Refusal(refusal) : string.Empty;
-        _refusal.Visible = strip.Refusal is not null;
+        ShellTheme.Say(_refusal, strip.Refusal is { } refusal ? Labels.Refusal(refusal) : null);
 
         _button.Visible = strip.Button is not null;
         if (strip.Button is { } button)
@@ -154,13 +149,5 @@ public sealed partial class CardStripView : VBoxContainer
             // Put to rest, or a cancel armed on one refit's card would be waiting on the next one's.
             _order.Reset();
         }
-    }
-
-    /// <summary>A label that wraps: a line asking for its whole width would widen the card past its zone.</summary>
-    private static Label Wrapped(string style)
-    {
-        var label = ShellTheme.Text(string.Empty, style);
-        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        return label;
     }
 }

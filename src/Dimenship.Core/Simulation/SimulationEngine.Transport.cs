@@ -82,6 +82,10 @@ public sealed partial class SimulationEngine
     /// Credits a delivery to the transfer that loaded it, and finishes that transfer when the last
     /// of it has arrived. The task is found by id rather than taken from the line's current task,
     /// because by the time cargo lands the line has usually moved on to the next haul.
+    /// <para>
+    /// A haul the kernel made counts toward <see cref="Order.Delivered"/> where it lands an order's goods where the order sends
+    /// them, and it finishes without an event, forgotten at once rather than retired (see the type's remarks on hauls).
+    /// </para>
     /// </summary>
     private void Credit(TransportInstance hauler, TaskId id, long quantity)
     {
@@ -90,35 +94,41 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        if (task.Purpose != HaulPurpose.None)
-        {
-            CreditHaul(hauler, task, quantity);
-            return;
-        }
-
         task.MovedQuantity += quantity;
+
+        var isHaul = task.Purpose != HaulPurpose.None;
+        if (isHaul && task.ForOrder is { } served && State.Orders.Find(served) is { } order
+            && task.Transfer.Item == order.Goal.Item && DeliversTo(order) == task.Transfer.To)
+        {
+            order.Delivered += quantity;
+        }
 
         if (task.Transfer.Quantity is not { } target || task.MovedQuantity < target)
         {
             return;
         }
 
-        task.State = TaskState.Complete;
-        task.CompletedAtTick = State.Clock.Tick;
-        task.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.Completed, null);
-
+        task.Finish(State.Clock.Tick);
         if (hauler.Current == task.Id)
         {
             hauler.Current = null;
         }
 
+        hauler.Queue.Remove(task.Id);
+        if (isHaul)
+        {
+            State.Tasks.Forget(task.Id);
+            return;
+        }
+
+        task.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.Completed, null);
         Emit(EventCategory.Logistics, EventCode.TransferCompleted, hauler.Id.Value,
             new Dictionary<string, long>
             {
                 ["task"] = task.Id.Value,
                 ["moved"] = task.MovedQuantity,
             });
-        Retire(hauler.Queue, task.Id);
+        State.Tasks.Retire(task.Id);
     }
 
     /// <summary>
@@ -143,7 +153,7 @@ public sealed partial class SimulationEngine
         var pending = 0;
         foreach (var task in Queued(hauler))
         {
-            if (task.IsFinished || FullyLoaded(task))
+            if (!Loadable(task))
             {
                 continue;
             }
@@ -173,7 +183,7 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Picks up for at most one transfer, into the tail slot: the transfer in hand first, then queue
-    /// order, the first that can load (<see cref="CanLoad"/>). A transfer whose destination has no room
+    /// order, the first that can load (<see cref="WhyNotLoad"/>). A transfer whose destination has no room
     /// for any of it now is passed over to the next, and says so on its own row; when none can load,
     /// each records why and the line loads nothing at all. There is no fallback load: the co-input
     /// prototype measured that loading the usual pick anyway recreates the frozen head.
@@ -224,9 +234,9 @@ public sealed partial class SimulationEngine
                 continue;
             }
 
+            // Each was tried above, and one not refused for want of room had nothing at its source.
             pending++;
-            CanLoad(hauler, task, out _, out var reason);
-            Postpone(hauler, task, reason);
+            Postpone(hauler, task, noRoom.Contains(task) ? PostponeReason.DestinationFull : PostponeReason.InsufficientSourceMaterial);
         }
 
         // Whether there was anything to pick up or not, a line still holding cargo is working: it
@@ -258,7 +268,8 @@ public sealed partial class SimulationEngine
         task.Transfer.Quantity is { } target && task.LoadedQuantity >= target;
 
     /// <summary>
-    /// How much a transfer can load now: the least of the line's throughput, what it still asks for
+    /// Why a transfer can load nothing now, or null when it can. <paramref name="quantity"/> is then how
+    /// much: the least of the line's throughput, what it still asks for
     /// (everything, for a standing haul), what it may take at its source, and what its destination
     /// will take with every cargo aboard counted, less the room held back for expeditions away
     /// (<see cref="StorageMath.RoomForHaul"/>). A line loads only what will land, so a loaded head
@@ -277,7 +288,7 @@ public sealed partial class SimulationEngine
     /// and naming the destination over it would send the player to the wrong end of the route.
     /// </para>
     /// </summary>
-    private bool CanLoad(TransportInstance hauler, TaskInstance task, out long quantity, out PostponeReason reason)
+    private PostponeReason? WhyNotLoad(TransportInstance hauler, TaskInstance task, out long quantity)
     {
         var transfer = task.Transfer;
         var outstanding = transfer.Quantity is { } requested ? requested - task.LoadedQuantity : long.MaxValue;
@@ -288,20 +299,11 @@ public sealed partial class SimulationEngine
         quantity = Math.Min(Math.Min(Throughput(hauler), outstanding), atSource);
         if (quantity <= 0)
         {
-            quantity = 0;
-            reason = PostponeReason.InsufficientSourceMaterial;
-            return false;
+            return PostponeReason.InsufficientSourceMaterial;
         }
 
         quantity = Math.Min(quantity, _storage.RoomForHaul(transfer.To, transfer.Item));
-        if (quantity > 0)
-        {
-            reason = PostponeReason.SafetyLock;
-            return true;
-        }
-
-        reason = PostponeReason.DestinationFull;
-        return false;
+        return quantity > 0 ? null : PostponeReason.DestinationFull;
     }
 
     /// <summary>
@@ -311,7 +313,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     private bool TryLoad(TransportInstance hauler, TaskInstance task, List<TaskInstance> noRoom)
     {
-        if (!CanLoad(hauler, task, out var quantity, out var reason))
+        if (WhyNotLoad(hauler, task, out var quantity) is { } reason)
         {
             if (reason == PostponeReason.DestinationFull && !noRoom.Contains(task))
             {
@@ -331,9 +333,7 @@ public sealed partial class SimulationEngine
 
         task.LoadedQuantity += quantity;
         hauler.LoadedLastTick += quantity;
-        task.State = TaskState.Running;
-        task.LastReason = null;
-        task.PostponedAtTick = null;
+        task.Resume();
         task.FirstStartedAtTick ??= State.Clock.Tick;
         hauler.Current = task.Id;
         hauler.Status = ExecutorStatus.RunningTask;

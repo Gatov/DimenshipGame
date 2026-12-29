@@ -52,12 +52,7 @@ public static class ScreenSizes
             offered.Add(current);
         }
 
-        offered.Sort(static (a, b) =>
-        {
-            var byWidth = a.Width.CompareTo(b.Width);
-            return byWidth != 0 ? byWidth : a.Height.CompareTo(b.Height);
-        });
-
+        offered.Sort(static (a, b) => (a.Width, a.Height).CompareTo((b.Width, b.Height)));
         return offered;
     }
 }

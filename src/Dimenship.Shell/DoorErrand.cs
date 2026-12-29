@@ -43,6 +43,9 @@ public sealed record DoorErrand(
 {
     /// <summary>The middle of the doorway along x, where the viewfinder stands once she has gone.</summary>
     public double Middle => Hinge + (DoorLeaf.Width / 2);
+
+    /// <summary>Whether she has hold of her cart, which stands where she let go of it while she has not.</summary>
+    public bool Pushes(double permille) => permille < LetsGo || permille >= TakesHold;
 }
 
 /// <summary>Her mop: the middle of its head's foot in scene units, and how far its handle leans from upright, in radians, west negative.</summary>
@@ -111,7 +114,7 @@ public static class CleanerErrand
         ArgumentNullException.ThrowIfNull(errand);
         var her = Her(walk, permille);
         var parked = Her(walk, errand.LetsGo);
-        var cart = permille < errand.LetsGo || permille >= errand.TakesHold ? her : parked;
+        var cart = errand.Pushes(permille) ? her : parked;
         var wheel = permille < errand.LetsGo ? her.Wheel : parked.Wheel + (Math.Abs(cart.X - parked.X) / CleanerGait.WheelRadius);
 
         var open = Ease(permille, errand.Opens, errand.Opened);
@@ -155,17 +158,8 @@ public static class CleanerErrand
     public static (double X, double Y) Along(MopPose mop, double share) =>
         (mop.X + (MopLength * share * Math.Sin(mop.Turn)), mop.Y - (MopLength * share * Math.Cos(mop.Turn)));
 
-    /// <summary>Where along x the viewfinder holds her: between her and her cart, so both are in it while she is away from it.</summary>
-    /// <remarks>
-    /// It goes no further west than the frame that stands on the stairwell door. She goes on past the jamb behind the wall,
-    /// and a frame that went with her filmed blank wall and swung back to the door once she had gone.
-    /// </remarks>
-    public static double Middle(IReadOnlyList<WalkLeg> walk, DoorErrand errand, double permille) =>
-        Math.Max(
-            (Her(walk, permille).X + At(walk, errand, permille).Cart.X) / 2,
-            errand.Middle - CovertActors.DoorReach + CovertActors.AheadOfHer);
-
-    private static WalkPose Her(IReadOnlyList<WalkLeg> walk, double permille) =>
+    /// <summary>Her walk at <paramref name="permille"/>, held at its two ends before it starts and after it is over.</summary>
+    internal static WalkPose Her(IReadOnlyList<WalkLeg> walk, double permille) =>
         CleanerGait.At(walk, Math.Clamp(permille, walk[0].Start, walk[^1].End - 0.001))!.Value;
 
     private static (double X, double Y) Shoulder(WalkPose her, double lean)
@@ -203,13 +197,11 @@ public static class CleanerErrand
         var opening = Ease(permille, errand.Opens - HandTakes, errand.Opens) - Ease(permille, errand.Opened - 18, errand.Opened);
         var mopped = Ease(permille, errand.Plants, errand.Plants + HandTakes) - Ease(permille, errand.Planted + 10, errand.Planted + 10 + HandTakes);
         var handle = DoorLeaf.At(errand.Hinge, 1, open, DoorLeaf.Toward, DoorLeaf.HandleAcross, DoorLeaf.HandleUp);
-        return Reach(her, lean, -1, (handle, opening), (Along(mop, 0.72), mopped), (Handle(cart), OnCart(errand, permille)));
+        var carted = 1 - Ease(permille, errand.LetsGo - 2, errand.LetsGo + 10) + Ease(permille, errand.TakesHold - 6, errand.TakesHold);
+        return Reach(her, lean, -1, (handle, opening), (Along(mop, 0.72), mopped), (Handle(cart), carted));
     }
 
     private static (double X, double Y) Handle((double X, double Y) cart) => (cart.X + HandleX, cart.Y + HandleY);
-
-    private static double OnCart(DoorErrand errand, double permille) =>
-        1 - Ease(permille, errand.LetsGo - 2, errand.LetsGo + 10) + Ease(permille, errand.TakesHold - 6, errand.TakesHold);
 
     /// <summary>
     /// An arm whose hand is on what it holds, and hangs and swings against her legs for as much as it holds nothing.

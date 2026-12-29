@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
-using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Robotics;
@@ -139,7 +138,7 @@ public sealed partial class BotCardView : VBoxContainer
         if (card?.Bot != _card?.Bot || card is null)
         {
             // A name being typed is for the bot that was on the card.
-            EndRename();
+            Ladder.EndRename(_rename, _name);
         }
 
         _card = card;
@@ -158,7 +157,7 @@ public sealed partial class BotCardView : VBoxContainer
         _where.Text = card.Where;
         _autoFit.Visible = autoFits.Count > 0;
         _discard.Visible = card.IsDraft;
-        Refuse(_nameRefusal, refused is { Command: RenameBot } ? refused : null);
+        ShellTheme.Say(_nameRefusal, refused is { Command: RenameBot } ? Labels.Refusal(refused) : null);
         _kind.Text = $"{card.FrameLabel} · {card.Purpose}";
 
         _frames.Visible = card.Frames.Count > 0;
@@ -168,9 +167,8 @@ public sealed partial class BotCardView : VBoxContainer
 
         _program.Text = card.Program.Label;
         _change.Visible = card.Program.CanChange;
-        _why.Text = card.Program.Why ?? string.Empty;
-        _why.Visible = card.Program.Why is not null;
-        Refuse(_programRefusal, refused is { Command: SetBotProgram } ? refused : null);
+        ShellTheme.Say(_why, card.Program.Why);
+        ShellTheme.Say(_programRefusal, refused is { Command: SetBotProgram } ? Labels.Refusal(refused) : null);
         _record.Text = card.Record ?? string.Empty;
         _recordRow.Visible = card.Record is not null;
 
@@ -184,34 +182,17 @@ public sealed partial class BotCardView : VBoxContainer
         var row = Line();
         _column.AddChild(row);
 
-        _name = new Label
-        {
-            TextOverrunBehavior = TextServer.OverrunBehavior.NoTrimming,
-            VerticalAlignment = VerticalAlignment.Center,
-            ThemeTypeVariation = ShellTheme.Heading,
-        };
+        _name = ShellTheme.Text(string.Empty, ShellTheme.Heading);
+        _name.VerticalAlignment = VerticalAlignment.Center;
         row.AddChild(_name);
         _rename = new LineEdit { Visible = false, MaxLength = BotDesignation.MaxLength, ExpandToTextLength = true };
 
         // Room for the longest name from the start, or the field grows under the player as they type.
         _rename.AddThemeConstantOverride("minimum_character_width", BotDesignation.MaxLength);
-        _rename.TextSubmitted += text =>
-        {
-            EndRename();
-            NameTyped(text);
-        };
-        _rename.FocusExited += EndRename;
-        _rename.GuiInput += @event =>
-        {
-            if (@event is InputEventKey { Pressed: true, Keycode: Key.Escape })
-            {
-                _rename.AcceptEvent();
-                EndRename();
-            }
-        };
+        Ladder.WireRename(_rename, _name, NameTyped);
         row.AddChild(_rename);
 
-        _renameButton = Small("RENAME", BeginRename);
+        _renameButton = Ladder.Button("RENAME", () => Ladder.BeginRename(_rename, _name));
         row.AddChild(_renameButton);
         row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
 
@@ -220,7 +201,7 @@ public sealed partial class BotCardView : VBoxContainer
         row.AddChild(_where);
         _autoFit = Menu(CardWords.AutoFit, () => _purposes, (popup, purpose, id) => popup.AddItem(purpose.Label, id), purpose => AutoFitted(purpose.Id));
         row.AddChild(_autoFit);
-        _discard = Small("DISCARD", () => Discarded());
+        _discard = Ladder.Button("DISCARD", Discarded);
         row.AddChild(_discard);
 
         _nameRefusal = ShellTheme.RefusalLine();
@@ -260,33 +241,11 @@ public sealed partial class BotCardView : VBoxContainer
         _recordRow.AddChild(_record);
     }
 
-    private void BeginRename()
-    {
-        _rename.Text = _name.Text;
-        _name.Visible = false;
-        _rename.Visible = true;
-        _rename.GrabFocus();
-        _rename.SelectAll();
-    }
-
-    /// <summary>The name is no longer being typed: it was given, let go of with Esc or by a press elsewhere, or its bot left the card.</summary>
-    private void EndRename()
-    {
-        _rename.Visible = false;
-        _name.Visible = true;
-    }
-
     /// <summary>The button takes no focus, so a name being typed is let go of here, as a press on any other button lets go of it.</summary>
     private void Order()
     {
-        EndRename();
+        Ladder.EndRename(_rename, _name);
         Ordered();
-    }
-
-    private static void Refuse(Label line, CommandRefused? refused)
-    {
-        line.Text = refused is null ? string.Empty : Labels.Refusal(refused);
-        line.Visible = refused is not null;
     }
 
     private static HBoxContainer Line()
@@ -304,14 +263,6 @@ public sealed partial class BotCardView : VBoxContainer
         return gutter;
     }
 
-    private static Button Small(string text, Action pressed)
-    {
-        var button = new Button { Text = text };
-        ShellTheme.ApplyGlass(button);
-        Ladder.OnPress(button, pressed);
-        return button;
-    }
-
     /// <summary>
     /// A button that asks which, in a list filled as it opens, so a snapshot never remakes one under the pointer. The answer is
     /// looked up in the choices the list was filled from: the card can change while it is open, and the same place in the
@@ -324,7 +275,7 @@ public sealed partial class BotCardView : VBoxContainer
         var offered = choices();
         menu.AboutToPopup += () =>
         {
-            EndRename();
+            Ladder.EndRename(_rename, _name);
             offered = choices();
             menu.GetPopup().Clear();
             for (var i = 0; i < offered.Count; i++)

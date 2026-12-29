@@ -33,11 +33,12 @@ public sealed partial class MissionScene
         }
 
         var room = new StageBox(0f, _covered.Top, Size.X, Size.Y - _covered.Top - _covered.Bottom);
-        Span<StageBox> taken = stackalloc StageBox[3 * _lanes.Length];
+        Span<StageBox> taken = stackalloc StageBox[3 * _crew.Count];
         var held = 0;
 
-        foreach (var lane in _lanes)
+        foreach (var crew in _crew)
         {
+            var lane = crew.Reading;
             if (lane is { Seen: true, Flying: false })
             {
                 var half = lane.Side * 0.4f;
@@ -55,8 +56,9 @@ public sealed partial class MissionScene
 
         _readings.Bars.Clear();
 
-        foreach (var lane in _lanes)
+        foreach (var crew in _crew)
         {
+            var lane = crew.Reading;
             if (!lane.Seen)
             {
                 continue;

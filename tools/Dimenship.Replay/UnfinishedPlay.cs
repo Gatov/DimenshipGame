@@ -337,7 +337,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     }
 
     private static SpacePreparation? Space(ControllerContext context, ExecutorId slot) =>
-        SpacePreparation.For(context.Snapshot, slot, context.Hold);
+        SpacePreparation.For(context.Snapshot, slot);
 
     /// <summary>
     /// Orders <paramref name="slot"/> built, as BUILD does, unless it is built or an order for its

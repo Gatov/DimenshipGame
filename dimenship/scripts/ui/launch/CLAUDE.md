@@ -47,7 +47,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   program its bot keeps** (bots are individuals spec, Decision 5): its subline reads `PROGRAM: NEAREST ROCK`, or why its bot will stay aboard, and its picker's last
   row, `PROGRAM: …`, after LEAVE EMPTY so the bot rows keep their places, gives way to a second picker on the same
   bay, `BAY 2 · CHOOSE A PROGRAM`, listing the programs of its bot's purpose (`LaunchComposer.ProgramsFor`), built in first, the
-  one it keeps marked; a pick there **gives the bot that program at once** (`ProgramChange`, a `SetBotProgram`), whether or not the
+  one it keeps marked; a pick there **gives the bot that program at once** (`ChooseProgram`, a `SetBotProgram`), whether or not the
   launch is then confirmed. There is no button under the box: the stage places its
   boxes against the craft's drawing and has no room under them. The view's own spare count only
   chooses copy and `Fill` stays the arbiter. The route's ring draws one segment for the work, thick for one

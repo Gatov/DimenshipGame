@@ -37,20 +37,11 @@ internal sealed class StorageMath
 
     /// <summary>
     /// Launch Pads' own holds: where an expedition's yield lands, since a launch records its pad's
-    /// local storage as the destination. With <see cref="_hangars"/>, lets
+    /// local storage as the destination. With <see cref="ItemAcceptance.IsHangar"/>, lets
     /// <see cref="ReturningVolume"/> answer every other storage without reading the mission
     /// ledger, on the per-line, per-tick delivery path.
     /// </summary>
     private readonly HashSet<StorageId> _padHolds = new();
-
-    /// <summary>
-    /// The storages some Launch Pad names as its hangar: where an expedition's bots land. Rebuilt
-    /// from state like <see cref="_padHolds"/>, and never saved.
-    /// </summary>
-    private readonly HashSet<StorageId> _hangars = new();
-
-    /// <summary>The Launch Pads by id, so a mission's hangar is found from its dock.</summary>
-    private readonly Dictionary<ExecutorId, FacilityInstance> _docks = new();
 
     /// <summary>
     /// The lines ending at each storage, in declaration order: what <see cref="Aboard"/> walks, so
@@ -93,11 +84,6 @@ internal sealed class StorageMath
             if (_resolve.Archetype(facility).Type == FacilityType.MissionDock)
             {
                 _padHolds.Add(facility.LocalStorage);
-                _docks[facility.Id] = facility;
-                if (facility.Hangar is { } hangar)
-                {
-                    _hangars.Add(hangar);
-                }
             }
         }
 
@@ -140,9 +126,9 @@ internal sealed class StorageMath
     /// Everything aboard the lines bound for a storage (<see cref="Aboard"/>), one entry per item
     /// summed over every line, in the order the belts first show it: lines in declaration order,
     /// each belt from its destination end. A list and not a dictionary, so a sum over it visits
-    /// the items in an order a save reproduces.
+    /// the items in an order a save reproduces, and a new one at each question, so the asker may add to it.
     /// </summary>
-    public IReadOnlyList<ItemAmount> CargoBoundFor(StorageId storage)
+    public List<ItemAmount> CargoBoundFor(StorageId storage)
     {
         var cargo = new List<ItemAmount>();
         if (_linesInto.TryGetValue(storage, out var lines))
@@ -160,28 +146,6 @@ internal sealed class StorageMath
         }
 
         return cargo;
-    }
-
-    /// <summary>
-    /// Every occupied belt slot bound for a storage, lines in declaration order, each belt from its
-    /// destination end: <see cref="CargoBoundFor"/> before it is summed, so a reader that needs to
-    /// know whose transfer loaded the cargo can tell.
-    /// </summary>
-    public IEnumerable<BeltSlot> SlotsBoundFor(StorageId storage)
-    {
-        if (_linesInto.TryGetValue(storage, out var lines))
-        {
-            foreach (var line in lines)
-            {
-                foreach (var slot in line.Belt)
-                {
-                    if (slot is not null)
-                    {
-                        yield return slot;
-                    }
-                }
-            }
-        }
     }
 
     /// <summary>
@@ -255,31 +219,13 @@ internal sealed class StorageMath
     /// <summary>The storage with this id, or null when the vessel has none.</summary>
     public StorageInstance? Find(StorageId storage) => _storages.GetValueOrDefault(storage);
 
-    /// <summary>Whether the catalog names this item.</summary>
-    public bool Knows(ItemId item) => _items.ContainsKey(item);
-
     /// <summary>
     /// How much of an item a storage currently holds. Read from the instance's own stock list
     /// rather than from an index beside it: the state is authoritative, and a cache of it would be
     /// a second answer that a load could disagree with.
     /// </summary>
-    public long Available(StorageId storage, ItemId item)
-    {
-        if (!_storages.TryGetValue(storage, out var instance))
-        {
-            return 0;
-        }
-
-        foreach (var stored in instance.Stock)
-        {
-            if (stored.Item == item)
-            {
-                return stored.Amount;
-            }
-        }
-
-        return 0;
-    }
+    public long Available(StorageId storage, ItemId item) =>
+        _storages.TryGetValue(storage, out var instance) ? instance.AmountOf(item) : 0;
 
     /// <summary>
     /// Stock at a storage that no call or delivery has set aside (<see cref="SetAside"/>): free stock,
@@ -370,46 +316,37 @@ internal sealed class StorageMath
     /// </summary>
     private long OnItsWay(StorageId buffer, ItemId item)
     {
-        var coming = 0L;
-        foreach (var task in _state.Tasks.All)
-        {
-            if (task.IsFinished
-                || task.Script.Action is not Transfer { Quantity: { } quantity } transfer
-                || transfer.To != buffer
-                || transfer.Item != item)
-            {
-                continue;
-            }
+        var coming = StillToLand(buffer, item, static _ => true);
 
-            coming += Math.Max(0, quantity - task.MovedQuantity);
-        }
-
-        // And what unfinished orders sending the item here have still to send: each one's goal
-        // less what has arrived and less what its deliveries carry, which the loop above has counted
-        // already, so no order can be placed over another's.
+        // And what unfinished orders sending the item here have still to send, beyond what their deliveries carry, which is
+        // counted already, so no order can be placed over another's.
         foreach (var order in _state.Orders.Ranked)
         {
-            if (order.Goal.Item != item || DestinationOf(order) != buffer)
+            if (order.Goal.Item == item && DestinationOf(order) == buffer)
             {
-                continue;
+                coming += Math.Max(0, StillToSend(order));
             }
-
-            var carried = 0L;
-            foreach (var task in _state.Tasks.All)
-            {
-                if (!task.IsFinished
-                    && task.Purpose == HaulPurpose.Delivery
-                    && task.ForOrder == order.Id
-                    && task.Script.Action is Transfer { Quantity: { } quantity })
-                {
-                    carried += Math.Max(0, quantity - task.MovedQuantity);
-                }
-            }
-
-            coming += Math.Max(0, order.Goal.Quantity - order.Delivered - carried);
         }
 
         return coming;
+    }
+
+    /// <summary>
+    /// How much of its goods an order sending them from storage has still to send: its goal, less what has arrived and what
+    /// its unfinished deliveries have still to land. Below nothing where more has gone than the goal asked.
+    /// </summary>
+    public long StillToSend(Order order)
+    {
+        var left = order.Goal.Quantity - order.Delivered;
+        foreach (var task in _state.Tasks.All)
+        {
+            if (!task.IsFinished && task.Purpose == HaulPurpose.Delivery && task.ForOrder == order.Id)
+            {
+                left -= task.StillToLand;
+            }
+        }
+
+        return left;
     }
 
     /// <summary>
@@ -425,26 +362,8 @@ internal sealed class StorageMath
     /// Null for an order that names neither. A bot's hangar is the engine's to add, since it comes
     /// from the item and not the order.
     /// </summary>
-    public StorageId? DestinationOf(Order order)
-    {
-        if (order.Destination is { } destination)
-        {
-            return destination;
-        }
-
-        if (order.AssemblyTarget is { } target)
-        {
-            foreach (var facility in _state.Vessel.Facilities)
-            {
-                if (facility.Id == target)
-                {
-                    return facility.LocalStorage;
-                }
-            }
-        }
-
-        return null;
-    }
+    public StorageId? DestinationOf(Order order) =>
+        order.Destination ?? (order.AssemblyTarget is { } target ? _resolve.Facility(target)?.LocalStorage : null);
 
     /// <summary>
     /// How much of an item a delivery may still be sent toward a storage (Decision 7: goods go "as
@@ -455,29 +374,12 @@ internal sealed class StorageMath
     /// at its source for good. <paramref name="bound"/> is what the call being decided would send there before it,
     /// for the same reason (<see cref="CallTally.BoundFor"/>).
     /// </summary>
-    public long RoomToSend(StorageId storage, ItemId item, IReadOnlyList<ItemAmount> bound)
-    {
-        if (!_storages.TryGetValue(storage, out var instance) || !_items.ContainsKey(item) || !CanHold(storage, item))
-        {
-            return 0;
-        }
-
-        var coming = StillToLoadInto(storage, bound);
-        var change = new List<(ItemId Item, long Delta)>(coming.Count);
-        foreach (var amount in coming)
-        {
-            change.Add((amount.Item, amount.Quantity));
-        }
-
-        var holding = Available(storage, item) + Aboard(storage, item) + AmountIn(coming, item);
-        var others = OccupancyAfter(instance, change, countAboard: true) - VolumeOf(storage, item, holding);
-        var free = StorageArchetype.FullVolume - ReturningVolume(storage) - others;
-        return Math.Max(0, MostWithin(CapacityOf(storage, item), free) - holding);
-    }
+    public long RoomToSend(StorageId storage, ItemId item, IReadOnlyList<ItemAmount> bound) =>
+        RoomBeside(storage, item, StillToLoadInto(storage, bound), keepForReturns: true);
 
     /// <summary>
     /// Whether several amounts fit in a storage together beside every cargo aboard a line bound for it
-    /// and the room it holds back for expeditions away (<see cref="ReturningVolume(StorageId)"/>): a
+    /// and the room it holds back for expeditions away (<see cref="ReturningVolume"/>): a
     /// launch's question of its pad's hold, whether the yield can come home to it (launch holoscreen
     /// spec Decision 7). Each item's stock, cargo and amount are floored once, as the occupancy will
     /// read them. It answers from the storage alone, as the room programs' rules do, where the old
@@ -485,22 +387,10 @@ internal sealed class StorageMath
     /// goes away"). False for a storage the vessel lacks, an item the catalog does not know, and an
     /// item the storage does not accept or has no capacity for.
     /// </summary>
-    public bool FitsBesideReturns(StorageId storage, IReadOnlyList<ItemAmount> amounts)
-    {
-        if (!_storages.TryGetValue(storage, out var instance)
-            || amounts.Any(a => !_items.ContainsKey(a.Item) || !CanHold(storage, a.Item)))
-        {
-            return false;
-        }
-
-        var change = new List<(ItemId Item, long Delta)>(amounts.Count);
-        foreach (var amount in amounts)
-        {
-            change.Add((amount.Item, amount.Quantity));
-        }
-
-        return OccupancyAfter(instance, change, countAboard: true) <= StorageArchetype.FullVolume - ReturningVolume(storage);
-    }
+    public bool FitsBesideReturns(StorageId storage, IReadOnlyList<ItemAmount> amounts) =>
+        _storages.TryGetValue(storage, out var instance)
+        && amounts.All(a => CanHold(storage, a.Item))
+        && OccupancyAfter(instance, amounts) <= StorageArchetype.FullVolume - ReturningVolume(storage);
 
     /// <summary>
     /// What a call or a delivery has set aside at a storage and not yet loaded (room programs spec,
@@ -515,22 +405,51 @@ internal sealed class StorageMath
     /// The same over a task registry, for the roster, which asks how many whole bots of a hangar are free with no engine
     /// built (<see cref="WorldState.FreeWholeUnitsOf"/>).
     /// </summary>
-    internal static long SetAside(TaskRegistry tasks, StorageId storage, ItemId item)
+    internal static long SetAside(TaskRegistry tasks, StorageId storage, ItemId item) =>
+        StillToLoad(tasks, storage, item, static purpose => purpose is HaulPurpose.Call or HaulPurpose.Delivery);
+
+    /// <summary>
+    /// What the unfinished transfers of an item out of a storage have still to load, of those made for a purpose that
+    /// <paramref name="counts"/>.
+    /// </summary>
+    private static long StillToLoad(TaskRegistry tasks, StorageId from, ItemId item, Func<HaulPurpose, bool> counts)
     {
-        var aside = 0L;
+        var left = 0L;
         foreach (var task in tasks.All)
         {
             if (!task.IsFinished
-                && task.Purpose is HaulPurpose.Call or HaulPurpose.Delivery
-                && task.Script.Action is Transfer { Quantity: { } quantity } transfer
-                && transfer.From == storage
+                && counts(task.Purpose)
+                && task.Script.Action is Transfer transfer
+                && transfer.From == from
                 && transfer.Item == item)
             {
-                aside += Math.Max(0, quantity - task.LoadedQuantity);
+                left += task.StillToLoad;
             }
         }
 
-        return aside;
+        return left;
+    }
+
+    /// <summary>
+    /// What the unfinished transfers of an item into a storage have still to land, aboard or not yet loaded, of those made for a
+    /// purpose that <paramref name="counts"/>.
+    /// </summary>
+    private long StillToLand(StorageId to, ItemId item, Func<HaulPurpose, bool> counts)
+    {
+        var left = 0L;
+        foreach (var task in _state.Tasks.All)
+        {
+            if (!task.IsFinished
+                && counts(task.Purpose)
+                && task.Script.Action is Transfer transfer
+                && transfer.To == to
+                && transfer.Item == item)
+            {
+                left += task.StillToLand;
+            }
+        }
+
+        return left;
     }
 
     /// <summary>
@@ -645,46 +564,16 @@ internal sealed class StorageMath
     /// storage, at its quantity less what it has loaded. Still in the room and already spoken for, so
     /// it is neither sent home again nor read as a kit.
     /// </summary>
-    public long Leaving(StorageId storage, ItemId item)
-    {
-        var leaving = 0L;
-        foreach (var task in _state.Tasks.All)
-        {
-            if (!task.IsFinished
-                && task.Purpose == HaulPurpose.Return
-                && task.Script.Action is Transfer { Quantity: { } quantity } transfer
-                && transfer.From == storage
-                && transfer.Item == item)
-            {
-                leaving += Math.Max(0, quantity - task.LoadedQuantity);
-            }
-        }
-
-        return leaving;
-    }
+    public long Leaving(StorageId storage, ItemId item) =>
+        StillToLoad(_state.Tasks, storage, item, static purpose => purpose == HaulPurpose.Return);
 
     /// <summary>
     /// What calls and deliveries into a storage have still to land: each unfinished one at its quantity
     /// less what has arrived, so both what is still to be loaded and what is aboard. What a room sends
     /// home counts this as already its own, or a kit loading would be read as surplus and sent back.
     /// </summary>
-    public long OnItsWayIn(StorageId storage, ItemId item)
-    {
-        var coming = 0L;
-        foreach (var task in _state.Tasks.All)
-        {
-            if (!task.IsFinished
-                && task.Purpose is HaulPurpose.Call or HaulPurpose.Delivery
-                && task.Script.Action is Transfer { Quantity: { } quantity } transfer
-                && transfer.To == storage
-                && transfer.Item == item)
-            {
-                coming += Math.Max(0, quantity - task.MovedQuantity);
-            }
-        }
-
-        return coming;
-    }
+    public long OnItsWayIn(StorageId storage, ItemId item) =>
+        StillToLand(storage, item, static purpose => purpose is HaulPurpose.Call or HaulPurpose.Delivery);
 
     /// <summary>
     /// What calls and deliveries into a storage have still to load, per item in the order the registry
@@ -722,19 +611,8 @@ internal sealed class StorageMath
     /// from a trip. A haul loads only what will land, as every line has since the co-input rules, and
     /// what will not waits at its source.
     /// </summary>
-    public long RoomForHaul(StorageId storage, ItemId item)
-    {
-        if (!_storages.TryGetValue(storage, out var instance) || !_items.ContainsKey(item) || !CanHold(storage, item))
-        {
-            return 0;
-        }
-
-        var holding = Available(storage, item) + Aboard(storage, item);
-        var others = OccupancyAfter(instance, Array.Empty<(ItemId, long)>(), countAboard: true)
-            - VolumeOf(storage, item, holding);
-        var free = StorageArchetype.FullVolume - ReturningVolume(storage) - others;
-        return Math.Max(0, MostWithin(CapacityOf(storage, item), free) - holding);
-    }
+    public long RoomForHaul(StorageId storage, ItemId item) =>
+        RoomBeside(storage, item, Array.Empty<ItemAmount>(), keepForReturns: true);
 
     /// <summary>
     /// How much of an item the whole vessel holds, summed over its storages in declaration order.
@@ -768,20 +646,28 @@ internal sealed class StorageMath
     /// no pair of rules to disagree.
     /// </para>
     /// </summary>
-    public long Room(StorageId storage, ItemId item)
+    public long Room(StorageId storage, ItemId item) =>
+        RoomBeside(storage, item, Array.Empty<ItemAmount>(), keepForReturns: false);
+
+    /// <summary>
+    /// The one sum behind <see cref="Room"/>, <see cref="RoomForHaul"/> and <see cref="RoomToSend"/>: how much more of an item
+    /// a storage could take beside its stock, every cargo aboard, whatever else is <paramref name="coming"/> and, for
+    /// <paramref name="keepForReturns"/>, the room held back for expeditions away.
+    /// </summary>
+    private long RoomBeside(StorageId storage, ItemId item, IReadOnlyList<ItemAmount> coming, bool keepForReturns)
     {
         // An item has no room where it is not accepted (a bot outside a hangar or a buffer that works
         // it, anything else in a hangar). Placing an order already refuses a delivery
         // there; answering 0 keeps the one-answer rule true for a caller that forgets to ask.
-        if (!_storages.TryGetValue(storage, out var instance) || !_items.ContainsKey(item) || !CanHold(storage, item))
+        if (!_storages.TryGetValue(storage, out var instance) || !CanHold(storage, item))
         {
             return 0;
         }
 
-        var holding = Available(storage, item) + Aboard(storage, item);
-        var others = OccupancyAfter(instance, Array.Empty<(ItemId, long)>(), countAboard: true)
-            - VolumeOf(storage, item, holding);
-        return Math.Max(0, MostWithin(CapacityOf(storage, item), StorageArchetype.FullVolume - others) - holding);
+        var holding = Available(storage, item) + Aboard(storage, item) + AmountIn(coming, item);
+        var others = OccupancyAfter(instance, coming) - VolumeOf(storage, item, holding);
+        var free = StorageArchetype.FullVolume - (keepForReturns ? ReturningVolume(storage) : 0) - others;
+        return Math.Max(0, MostWithin(CapacityOf(storage, item), free) - holding);
     }
 
     /// <summary>
@@ -803,15 +689,10 @@ internal sealed class StorageMath
     /// room held, so whatever frees space goes to it before a delivery can take it again.
     /// </para>
     /// </summary>
-    public long ReturningVolume(StorageId storage) =>
-        _storages.TryGetValue(storage, out var instance) ? ReturningVolume(instance) : 0;
-
-    /// <inheritdoc cref="ReturningVolume(StorageId)"/>
-    private long ReturningVolume(StorageInstance storage)
+    public long ReturningVolume(StorageId storage)
     {
-        var padHold = _padHolds.Contains(storage.Id);
-        var hangar = _hangars.Contains(storage.Id);
-        if (!padHold && !hangar)
+        var padHold = _padHolds.Contains(storage);
+        if (!(padHold || _acceptance.IsHangar(storage)) || !_storages.TryGetValue(storage, out var instance))
         {
             return 0;
         }
@@ -824,15 +705,15 @@ internal sealed class StorageMath
                 continue;
             }
 
-            if (padHold && mission.Destination == storage.Id)
+            if (padHold && mission.Destination == storage)
             {
-                reserved += VolumeOf(storage, _resolve.MostYieldsOf(mission));
+                reserved += VolumeOf(instance, _resolve.MostYieldsOf(mission));
             }
 
-            if (hangar && HangarOf(mission) == storage.Id)
+            if (HangarOf(mission) == storage)
             {
                 // All that went out, for a trip that will be lost too: room let go early would say who is not coming back.
-                reserved += VolumeOf(storage, mission.Manifest);
+                reserved += VolumeOf(instance, mission.Manifest);
             }
         }
 
@@ -842,7 +723,7 @@ internal sealed class StorageMath
     /// <summary>
     /// The bots an expedition brings home to its pad's hangar: what went out (<see cref="Mission.Manifest"/>), less the fallen of a
     /// trip that is lost, whose material is gone. For the docking alone, since it knows how the trip ends from the launch on; the hangar keeps
-    /// room for all of them until then (<see cref="ReturningVolume(StorageId)"/>).
+    /// room for all of them until then (<see cref="ReturningVolume"/>).
     /// </summary>
     public IReadOnlyList<ItemAmount> ReturnedBots(Mission mission) =>
         _resolve.RunOf(mission) is { Lost: true } run
@@ -857,24 +738,12 @@ internal sealed class StorageMath
         frames.GroupBy(f => f, (frame, bots) => new ItemAmount(frame, bots.Count() * Units.MilliPerUnit)).ToList();
 
     /// <summary>
-    /// What an expedition brings home to its pad's hold: what its crew's run lands at a rock field, or a timed site's
-    /// yields (<c>Resolver.YieldsOf</c>). The hold keeps room for the most the site can land until then
-    /// (<see cref="ReturningVolume"/>), which this never passes. The
-    /// bots are not in it: they land in the hangar (<see cref="ReturnedBots"/>), because a pad's
-    /// hold accepts no bot, and a return that tried to land one there would wait in
-    /// <see cref="MissionPhase.Unloading"/> for ever. A site the catalog has lost yields nothing
-    /// here; a load reports it as drift before it gets this far.
-    /// </summary>
-    public IReadOnlyList<ItemAmount> ReturnedYield(Mission mission) => _resolve.YieldsOf(mission);
-
-    /// <summary>
     /// The hangar of the pad an expedition launched from, where its bots land: read from the pad
     /// and not stored on the mission, because the dock's hangar is already saved on the dock and a
     /// second copy could disagree with it. Null for a pad with no hangar, which only test content
     /// can author, and for a dock the vessel does not have, which a load reports as drift.
     /// </summary>
-    public StorageId? HangarOf(Mission mission) =>
-        _docks.TryGetValue(mission.Dock, out var dock) ? dock.Hangar : null;
+    public StorageId? HangarOf(Mission mission) => _resolve.Facility(mission.Dock)?.Hangar;
 
     /// <summary>
     /// How full a storage is, <c>1000</c> being full. The one reading the shell shows and the one
@@ -999,7 +868,7 @@ internal sealed class StorageMath
     /// nothing; and the inputs count as gone, because checking the output beside inputs still in the
     /// storage would deadlock a full buffer whose run frees more than it makes. It is the run rule of a
     /// facility that is not a room (a passive source and its standing order); a room calls only what
-    /// fits beside its first output (<c>RoomFit.Fits</c>), so it never asks.
+    /// fits beside its first output (<c>RoomFit.MostThatFit</c>), so it never asks.
     /// </summary>
     public bool RunFits(StorageId storage, SchematicDefinition schematic, int lots)
     {
@@ -1008,14 +877,14 @@ internal sealed class StorageMath
             return false;
         }
 
-        var change = new List<(ItemId Item, long Delta)>(schematic.Inputs.Count + 1);
+        var change = new List<ItemAmount>(schematic.Inputs.Count + 1);
         foreach (var input in schematic.Inputs)
         {
-            change.Add((input.Item, -lots * input.Quantity));
+            change.Add(new ItemAmount(input.Item, -lots * input.Quantity));
         }
 
-        change.Add((schematic.Output.Item, lots * schematic.Output.Quantity));
-        return OccupancyAfter(instance, change, countAboard: true) <= StorageArchetype.FullVolume;
+        change.Add(new ItemAmount(schematic.Output.Item, lots * schematic.Output.Quantity));
+        return OccupancyAfter(instance, change) <= StorageArchetype.FullVolume;
     }
 
     /// <summary>
@@ -1065,13 +934,7 @@ internal sealed class StorageMath
             // are floored once per item, as the occupancy will read them. Flooring the amounts
             // apart from the holding can accept an arrival one volume unit over full, and a
             // production deposit asking this must never leave its buffer over full.
-            var change = new List<(ItemId Item, long Delta)>(amounts.Count);
-            foreach (var amount in amounts)
-            {
-                change.Add((amount.Item, amount.Quantity));
-            }
-
-            return OccupancyAfter(instance, change, countAboard: true) <= StorageArchetype.FullVolume;
+            return OccupancyAfter(instance, amounts) <= StorageArchetype.FullVolume;
         }
 
         return OccupiedVolume(instance) + VolumeOf(instance, amounts) <= StorageArchetype.FullVolume;
@@ -1103,9 +966,7 @@ internal sealed class StorageMath
         Set(storage, item, Available(storage, item) - quantity);
 
     /// <summary>
-    /// Writes a storage's holding of one item. Appended in first-deposit order and updated in
-    /// place afterwards, so a storage's stock list has a stable order and no entry for an item it
-    /// has never held.
+    /// Writes a storage's holding of one item (<see cref="StorageInstance.Put"/>).
     /// <para>
     /// A storage the vessel does not have throws. Every caller asks first (room, stock or a
     /// validated transfer), and each of those answers nothing for an unknown storage, so the case
@@ -1122,101 +983,46 @@ internal sealed class StorageMath
                 $"No storage '{storage}' to write {amount} of '{item}' into; the material would be lost.");
         }
 
-        for (var i = 0; i < instance.Stock.Count; i++)
-        {
-            if (instance.Stock[i].Item == item)
-            {
-                instance.Stock[i] = instance.Stock[i] with { Amount = amount };
-                return;
-            }
-        }
-
-        instance.Stock.Add(new StoredItem(item, amount));
+        instance.Put(item, amount);
     }
 
     /// <summary>How much of one item a storage would hold if it held nothing else.</summary>
-    public long CapacityOf(StorageInstance storage, ItemDefinition item) =>
-        item.HoldCapacity * _resolve.Archetype(storage).CapacityPermille / StorageArchetype.FullHold;
+    public long CapacityOf(StorageInstance storage, ItemDefinition item) => _resolve.Archetype(storage).CapacityOf(item);
 
     /// <summary>
-    /// The occupancy a storage would read after a signed change to its holdings, in
-    /// <see cref="StorageArchetype.FullVolume"/>ths. Each item's resulting holding (what it holds
-    /// plus every delta that names it, never below nothing) is floored once through
+    /// The occupancy a storage would read once every cargo aboard a line bound for it has landed and a signed change to its
+    /// holdings is written, in <see cref="StorageArchetype.FullVolume"/>ths. Each item's resulting holding (what it holds,
+    /// its <see cref="Aboard"/> and every amount of the change that names it, never below nothing) is floored once through
     /// <see cref="VolumeOf(StorageInstance, ItemDefinition, long)"/>, which is how
     /// <see cref="OccupiedVolume"/> reads a holding, so the answer is what the occupancy would be
-    /// had the change been written. Summing floored volumes of the change on its own would round
+    /// had it all happened. Summing floored volumes of the change on its own would round
     /// the same holding twice, which is the rounding defect of the co-input spec's Decision 6: a
     /// run whose output took exactly its inputs' volume could not start in a full buffer.
     /// An item the catalog does not know takes none, as in <see cref="OccupiedVolume"/>.
-    /// <para>
-    /// <paramref name="countAboard"/> adds each item's <see cref="Aboard"/> to its holding before
-    /// the floor, so the answer is the occupancy once every cargo bound here has landed as well:
-    /// one floor per item over stock, change and cargo together, for the reason above.
-    /// </para>
     /// </summary>
-    private long OccupancyAfter(
-        StorageInstance storage, IReadOnlyList<(ItemId Item, long Delta)> change, bool countAboard = false)
+    private long OccupancyAfter(StorageInstance storage, IReadOnlyList<ItemAmount> change)
     {
-        var occupied = 0L;
-        var counted = new List<ItemId>();
+        var landing = CargoBoundFor(storage.Id);
+        foreach (var amount in change)
+        {
+            AddTo(landing, amount.Item, amount.Quantity);
+        }
 
+        var occupied = 0L;
         foreach (var stored in storage.Stock)
         {
-            occupied += VolumeAfter(storage, stored.Item, stored.Amount, change, countAboard);
-            counted.Add(stored.Item);
+            occupied += VolumeOf(storage.Id, stored.Item, stored.Amount + AmountIn(landing, stored.Item));
         }
 
-        // An item the storage has never held has no stock entry to find, so it is read from the
-        // change; one named twice is counted at its first mention, with every delta summed.
-        foreach (var (item, _) in change)
+        // An item the storage has never held has no stock entry to find, so what lands is all there will be of it.
+        foreach (var amount in landing)
         {
-            if (!counted.Contains(item))
+            if (storage.EntryOf(amount.Item) < 0)
             {
-                occupied += VolumeAfter(storage, item, 0, change, countAboard);
-                counted.Add(item);
-            }
-        }
-
-        // And one that is only aboard, from the belts in declaration order.
-        if (countAboard && _linesInto.TryGetValue(storage.Id, out var lines))
-        {
-            foreach (var line in lines)
-            {
-                foreach (var slot in line.Belt)
-                {
-                    if (slot is not null && !counted.Contains(slot.Item))
-                    {
-                        occupied += VolumeAfter(storage, slot.Item, 0, change, countAboard);
-                        counted.Add(slot.Item);
-                    }
-                }
+                occupied += VolumeOf(storage.Id, amount.Item, amount.Quantity);
             }
         }
 
         return occupied;
-    }
-
-    /// <summary>
-    /// One item's volume once every delta in the change that names it has been applied, and with
-    /// <paramref name="countAboard"/> its cargo bound here added too.
-    /// </summary>
-    private long VolumeAfter(
-        StorageInstance storage, ItemId item, long amount, IReadOnlyList<(ItemId Item, long Delta)> change,
-        bool countAboard)
-    {
-        foreach (var (changed, delta) in change)
-        {
-            if (changed == item)
-            {
-                amount += delta;
-            }
-        }
-
-        if (countAboard)
-        {
-            amount += Aboard(storage.Id, item);
-        }
-
-        return amount > 0 && _items.TryGetValue(item, out var known) ? VolumeOf(storage, known, amount) : 0;
     }
 }

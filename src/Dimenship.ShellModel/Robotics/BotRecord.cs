@@ -26,8 +26,7 @@ public sealed record BotRecord(int Trips, long Landed)
         long landed = 0;
         foreach (var mission in snapshot.Missions)
         {
-            var place = MissionPhases.IsHome(mission.Phase) ? mission.Bots.ToList().IndexOf(bot) : -1;
-            if (place < 0)
+            if (!MissionPhases.IsHome(mission.Phase) || !mission.Bots.Contains(bot))
             {
                 continue;
             }
@@ -35,7 +34,7 @@ public sealed record BotRecord(int Trips, long Landed)
             trips++;
             if (mission.Run is { } run && catalog.Item(run.Item) is { } item)
             {
-                landed += item.WeightOf(run.LandedBy(place));
+                landed += item.WeightOf(run.LandedBy(mission.Bots.ToList().IndexOf(bot)));
             }
         }
 

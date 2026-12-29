@@ -222,7 +222,7 @@ public class ComputingReportTests
         Assert.That(research.Tip, Is.EqualTo("Not installed yet."));
         Assert.That(ComputingService.NotInstalledTip, Is.EqualTo("Not installed yet."));
         Assert.That((research.Does, research.Command, research.Needs), Is.EqualTo(("Nothing to research yet.", "RESEARCH", "NEEDS 6 MICRO-CORES")));
-        Assert.That((research.Progress, research.Find, research.FindState), Is.EqualTo(("", "", "")));
+        Assert.That(new[] { research.Progress, research.Find, research.FindState }, Is.All.Null);
         Assert.That(report.ResearchShown, Is.False);
 
         Assert.That(vessel.Engine.Execute(new RecordStoryFlag("recon")), Is.InstanceOf<CommandAccepted>());
@@ -248,7 +248,7 @@ public class ComputingReportTests
         Assert.That((research.State, research.CanPress, research.Tip), Is.EqualTo(("READY", true, (string?)null)));
         Assert.That((research.Command, research.CardLine), Is.EqualTo(("SCAN FOR SITES", "RESEARCH · READY")));
         Assert.That(research.Does, Is.EqualTo("Searches the news of a faster stratum for a ship that was lost."));
-        Assert.That((research.Progress, research.Find, research.FindState), Is.EqualTo(("", "", "")));
+        Assert.That(new[] { research.Progress, research.Find, research.FindState }, Is.All.Null);
         Assert.That((Report.Research, Report.ResearchShown), Is.EqualTo(("0.0", true)));
     }
 

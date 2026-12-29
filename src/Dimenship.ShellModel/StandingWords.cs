@@ -70,14 +70,12 @@ public static class StandingWords
     {
         ExecutorStanding.Waiting when condition.Cause is { } cause && wayOut is { Length: > 0 } =>
             $"Waiting: {cause.ToLowerInvariant()}. {wayOut[..1]}{wayOut[1..].ToLowerInvariant()}.",
-        ExecutorStanding.Waiting when condition.Cause is { } cause =>
-            $"Waiting: {cause.ToLowerInvariant()}. Not a fault: it carries on by itself when that changes.",
+        ExecutorStanding.Waiting =>
+            $"Waiting: {(condition.Cause ?? $"it has work, but {Describe(condition.Reason)}").ToLowerInvariant()}. "
+            + "Not a fault: it carries on by itself when that changes.",
         ExecutorStanding.ChangingOver =>
             "Changeover: re-tooling for a different schematic; the headline counts the ticks left. "
             + "Nothing is made meanwhile, and every switch between schematics costs this time again.",
-        ExecutorStanding.Waiting =>
-            $"Waiting: it has work, but {Describe(condition.Reason).ToLowerInvariant()}. "
-            + "Not a fault: it carries on by itself when that changes.",
         ExecutorStanding.Throttled when condition.Reason == PostponeReason.ComputeDeferred =>
             "Throttled: the computer has too few micro-cores free for its next batch. It starts by itself, in its turn, as others finish.",
         ExecutorStanding.Throttled =>
@@ -121,15 +119,32 @@ public static class StandingWords
     /// to stop reading the colour. The waiting colour follows the same rule: it is for what may need the
     /// player (a missing material, no power, a program that leaves its room standing), and a step of the
     /// work that ends by itself reads as ordinary text.
-    /// </summary>
     /// <para>
     /// A room on its program carries its wait in the player's words (<see cref="ExecutorCondition.Cause"/>,
     /// which is the inspector's WAIT line word for word), and that is the reading here: no postponement
     /// reason says a kit is on its line, and the nearest one told a room waiting for its delivery that it
     /// was missing input (task 11 addendum, items 12 and 13).
     /// </para>
-    public static (string Text, Tone Tone) Standing(ExecutorCondition condition)
+    /// <para>
+    /// A Launch Pad whose craft is under way (<paramref name="underWay"/>, <see cref="PadMissions"/>'s) says so: a pad runs no
+    /// tasks, so its condition reads Idle for the whole trip, and "Idle" beside a mission line reading WORKING
+    /// told the player the pad was doing nothing while its craft was at the site. Preparing and
+    /// unloading are the two phases the pad itself is busy in, so they name themselves; the rest is
+    /// the craft away. The card and the inspector both read it, so they cannot word the pad apart.
+    /// </para>
+    /// </summary>
+    public static (string Text, Tone Tone) Standing(ExecutorCondition condition, MissionState? underWay)
     {
+        if (underWay is not null)
+        {
+            return (underWay.Phase switch
+            {
+                MissionPhase.Preparing => "Preparing launch",
+                MissionPhase.Unloading => "Unloading",
+                _ => "Craft away",
+            }, Tone.Good);
+        }
+
         var text = condition.Standing switch
         {
             ExecutorStanding.Working => "Production",
@@ -148,24 +163,6 @@ public static class StandingWords
         // No icon with it: that is StageIcons' choice, and a second one here could draw a held facility as idle.
         return (text, condition.Tone);
     }
-
-    /// <summary>
-    /// <see cref="Standing(ExecutorCondition)"/>, except that a Launch Pad whose craft is under way
-    /// (<paramref name="underWay"/>, <see cref="PadMissions"/>'s) says so: a pad runs no tasks, so
-    /// its condition reads Idle for the whole trip, and "Idle" beside a mission line reading WORKING
-    /// told the player the pad was doing nothing while its craft was at the site. Preparing and
-    /// unloading are the two phases the pad itself is busy in, so they name themselves; the rest is
-    /// the craft away. The card and the inspector both read it, so they cannot word the pad apart.
-    /// </summary>
-    public static (string Text, Tone Tone) Standing(ExecutorCondition condition, MissionState? underWay) =>
-        underWay is null
-            ? Standing(condition)
-            : (underWay.Phase switch
-            {
-                MissionPhase.Preparing => "Preparing launch",
-                MissionPhase.Unloading => "Unloading",
-                _ => "Craft away",
-            }, Tone.Good);
 
     /// <summary>
     /// The setup line: what the facility is set up for, and while a changeover runs, what it is

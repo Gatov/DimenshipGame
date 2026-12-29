@@ -31,21 +31,10 @@ public static class PadCargo
     /// on every tick.
     /// </para>
     /// </summary>
-    public static UnloadPad? UnloadCommand(WorldSnapshot snapshot, ExecutorId pad)
-    {
-        var executor = snapshot.Executor(pad);
-        if (executor is not { Built: true })
-        {
-            return null;
-        }
-
-        var hold = executor.LocalStorage;
-        if (snapshot.Tasks.Any(t => t.State != TaskState.Complete && t.Action is Transfer { From: var from } && from == hold))
-        {
-            return null;
-        }
-
-        var cargo = snapshot.Storage(hold)?.Items ?? Array.Empty<ItemStock>();
-        return cargo.Any(i => i.Amount - i.Held > 0) ? new UnloadPad(pad) : null;
-    }
+    public static UnloadPad? UnloadCommand(WorldSnapshot snapshot, ExecutorId pad) =>
+        snapshot.Executor(pad) is { Built: true, LocalStorage: var hold }
+        && !snapshot.Tasks.Any(t => t.State != TaskState.Complete && t.Action is Transfer { From: var from } && from == hold)
+        && snapshot.Storage(hold) is { } cargo && cargo.Items.Any(i => i.Free > 0)
+            ? new UnloadPad(pad)
+            : null;
 }

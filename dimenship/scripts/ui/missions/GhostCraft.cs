@@ -35,11 +35,8 @@ public sealed partial class GhostCraft : Control
         };
         Visible = _shown > 0f;
 
-        foreach (var copy in new[] { _near, _far })
-        {
-            copy.Stand(station, fit);
-        }
-
+        _near.Stand(station, fit);
+        _far.Stand(station, fit);
         Idle(0, 0);
     }
 
@@ -89,7 +86,7 @@ public sealed partial class GhostCraft : Control
             var at = CovertStage.StageIn(_fit, _station.X + _stray.X, _station.Y + _stray.Y);
             foreach (var (name, turn) in new[] { ("craft", 0f), ("craft_drive", _drive) })
             {
-                if (MissionArtLibrary.Glyph(name) is { } svg && SvgRaster.Rasterise($"glyph:{name}", svg, _fit.ScalePermille) is { } texture)
+                if (MissionArtLibrary.GlyphTexture(name, _fit.ScalePermille) is { } texture)
                 {
                     DrawSetTransform(at, turn, Vector2.One);
                     DrawTextureRect(texture, new Rect2(-side / 2, -side / 2, side, side), tile: false);

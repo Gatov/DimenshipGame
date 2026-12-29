@@ -55,7 +55,7 @@ public static class RecipeLoss
             return null;
         }
 
-        var inputs = string.Join(" + ", recipe.Inputs.Select(input => $"{Weight(input, lots, catalog)} {Label(input.Item, catalog)}"));
+        var inputs = string.Join(" + ", recipe.Inputs.Select(input => $"{Weight(input, lots, catalog)} {WaitText.Name(catalog, input.Item)}"));
         return $"FULL RUN {inputs} → {Weight(recipe.Output, lots, catalog)} · {ItemQuantity.Kilograms(lost)} LOST";
     }
 
@@ -73,7 +73,4 @@ public static class RecipeLoss
 
     private static string Weight(ItemAmount amount, long lots, ContentCatalog catalog) =>
         ItemQuantity.Format(catalog.Item(amount.Item)!, lots * amount.Quantity);
-
-    private static string Label(ItemId item, ContentCatalog catalog) =>
-        (catalog.Item(item)?.Label ?? item.Value).ToUpperInvariant();
 }
