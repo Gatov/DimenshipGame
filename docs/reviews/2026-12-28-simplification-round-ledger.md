@@ -41,7 +41,7 @@ changed. No game writes such a save: it takes an edit by hand or a damaged file.
 
 - **The vessel cannot be asked for one of its own by id.** 11 checks of the save scan `Vessel.Facilities`, `Storages` or `Transports`, mostly
   as `All(f => f.Id != x)` (`WorldSave.Checks.cs:370`, `425`, `437`, `442`, `496`, `501`, `547`, `711`, `717`, `991`;
-  `WorldSave.Restore.cs:242`), and so do `EngineOrderWorld.cs:172` and `203` and `SimulationEngine.Orders.cs:58`. Fix: `Storage(id)`,
+  `WorldSave.Restore.cs:242`), and so do `EngineOrderWorld.cs:172` and `203`. (`SimulationEngine.Orders.cs:58` asks `StorageMath.Find` since component 11.) Fix: `Storage(id)`,
   `Facility(id)` and `Transport(id)` on `VesselState`, null for none, as the catalog and the snapshot have. No fewer lines, and each
   condition reads as what it asks. Not done: `VesselState` belongs to component 13. `StorageMath` and `Resolver` are no substitute: they need
   the engine's parts, and `Resolver` throws on a repeated id.
@@ -340,9 +340,9 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 
 ### Outside the catalog's files
 
-- **"An item's label, or its id when the catalog has lost it" is written nine times**: `RecipeLoss.cs:78`, `JobRecipe.cs:86`, `EngineOrderWorld.cs:200`, `SimulationEngine.Expeditions.cs:187`,
-  `SimulationEngine.Orders.cs:154` and `242`, `CatalogWords.cs:18` and `31`, and `RoboticsScreen.cs:658`. Fix: `ContentCatalog.LabelOf(ItemId)`, as `WorldSnapshot.LabelOf` is for a facility. Few lines fewer, and nine
-  expressions with one name. Not done: the callers are of components 10, 11, 13, 14, 17 and 18, and no signature sends them there.
+- **"An item's label, or its id when the catalog has lost it" is written seven times**, and was nine until component 11 had `SimulationEngine.Orders.cs` ask `EngineOrderWorld.LabelOf`: `RecipeLoss.cs:78`, `JobRecipe.cs:86`, `EngineOrderWorld.cs:200`,
+  `SimulationEngine.Expeditions.cs:187`, `CatalogWords.cs:18` and `31`, and `RoboticsScreen.cs:658`. Fix: `ContentCatalog.LabelOf(ItemId)`, as `WorldSnapshot.LabelOf` is for a facility. Few lines fewer, and seven
+  expressions with one name. Not done: the callers are of components 10, 12, 13, 14, 17 and 18, and no signature sends them there.
 - **A power sink is looked up by hand in three places**, `Resolver.Sinks` (`Resolver.cs:157`, on every tick and in every snapshot), `WorldSave.Checks.cs:633` and `JsonContentSource.Vessel.cs:447`: `Sinks` is the one list of the
   catalog with no question of its own. Fix: `ContentCatalog.Sink(id)`, a line since this pass, and the loop inside a loop in `Resolver` goes. About five lines fewer. Not done: with component 12, whose loop is the gain.
 - **`StorageMath` keeps a set of the hangars beside the one it is handed** (`StorageMath.cs:50`, filled at `99`, read at `813`). Fix: ask `ItemAcceptance.IsHangar`, which only a test asks today. About nine lines fewer. The set
@@ -382,8 +382,7 @@ The pass found nothing in these files that plays wrongly.
 
 ### Outside these files
 
-- **Whether an order goes to storage is worked out once more where it is placed** (`SimulationEngine.Orders.cs:98`). Fix: `!OrderPlanner.SentElsewhere(_orders, request)`, which planning asks for any goal since this
-  pass. The two differ only for a bot sent to its hangar by name, and the answer is read only where the plan has no job, which a bot's always has by then. Two lines fewer. Not done: component 11.
+- *Done with component 11:* whether an order goes to storage was worked out once more where it is placed. It is `OrderPlanner.SentElsewhere` there too.
 - **A storage of the vessel is looked for by hand in three more places**, each behind a closure and on the paths of a tick or a plan: `EngineOrderWorld.cs:250`, `RoomWaits.cs:144` and
   `SimulationEngine.Rooms.cs:649`. Fix: `VesselState.Storage(id)`, as section 1 has it. Not done: component 13. `StorageMath.Find` is no substitute, since of two storages of one id, which a save may
   hold today, it gives the last and these take the first.
@@ -401,6 +400,38 @@ The pass found nothing in these files that plays wrongly.
   waits, on every tick.
 - **A plan's estimate is its job's again** (`OrderPlan.EstimatedTicks`, `Orders/OrderPlan.cs:124`): it is the job's, or 0 with none, wherever a plan is made. Fix: a property worked out from `Job`. Not done: no line
   fewer, and `dimenship/scripts/ui/SimulationDriver.cs:196` and four tests write a plan out in full.
+
+## 11. The engine's commands
+
+The pass found nothing in these files that plays wrongly. What stands under *Comments* says what is not so.
+
+### Comments
+
+Not done, each of them: a comment is edited where its code is, and none of this code changed.
+
+- **A program a bot keeps cannot be deleted either**: `Commands.DeleteProgram` (`Commands.cs:206`) names only a facility that runs it, and `DeleteProgram` (`SimulationEngine.Programs.cs:104`) refuses for both.
+- **An order has one job at most, and is complete at once by the stock at placing and not by its plan**: `Commands.PlaceOrder` (`Commands.cs:154`) speaks of jobs and rooms, and of what the plan covers. The engine's own comment has both right.
+- **The commissioning phase does build lines**: `CommissionFacilities` (`SimulationEngine.Production.cs:19`) says that nothing there does, and its first step, `FitSpaces`, lays a ready slot's.
+- **No command method is public**: `SimulationEngine.Space.cs:24` and `SimulationEngine.Expeditions.cs:50` and `262` say that theirs is. They are internal, for the kernel's own suite.
+- **A bot is more than an item by now**: the comment on expeditions (`SimulationEngine.Expeditions.cs:26`) says no robot is created until robots are designed.
+- **Three in the state name what is gone**: no priority reorders a queue (`State/VesselState.cs:353`), a pad's program has instructions (`375`), and there is neither a plan's task nor one queued by hand (`State/Orders.cs:121`).
+
+### Outside these files
+
+- **A new bot's order is asked the same three questions in two places**: one unit of the design's frame, sent nowhere but home, and nothing wrong with the design, in `OrderPlanner.ForDesign` (`OrderPlanner.cs:223`) and again in
+  `RequireBuildable` (`SimulationEngine.Orders.cs:182`). A refit's are `OrderPlanner.RefitFault`, which both ask. Fix: `DesignFault` takes the request and answers all three. About twelve lines fewer. Not done: `OrderPlanner` is of
+  component 10, and no signature here sends a change there.
+- **A run is begun alike by two methods of one name**, a room's (`SimulationEngine.Rooms.cs:487`) and a passive source's (`SimulationEngine.Production.cs:165`): the inputs withdrawn, the run in hand, its lots, the attempt recorded. Fix:
+  one beginning for both. About eight lines fewer. Not done: component 12, and the events and the first start differ, so each keeps an end of its own.
+- **`SimulationEngine.Production.cs` asks a few things twice**: `StepProducer` looks up the run in hand for each of its two questions (`83`, `93`), which `StepRoom` does once since this pass; `StartStandingRun` sets the run in hand
+  (`120`) that `StartRun` sets again (`175`); `TryDeposit` asks whether the storage is there (`275`) before `Fits`, which is false for one that is not. And `CommissionFacilities` passes a facility over in four steps that are one
+  condition. About fifteen lines fewer in all. Not done: component 12.
+- **The refusal of a launch short of bots looks one item up twice**, for its label and for itself (`SimulationEngine.Expeditions.cs:187`). Fix: with `ContentCatalog.LabelOf`, section 8. Not done: component 12.
+
+### Inside them, and left
+
+- **"Refuse it if there is a fault" is an `if` and a `throw` in four places** (`SimulationEngine.Orders.cs:42`, `194` and `213`, `SimulationEngine.Programs.cs:180`) and a fifth in `.Hauls`. Fix: a method that throws what it is given
+  unless that is null. About four lines fewer. Not done: a command's checks are read for where it can end, and there the `throw` would be out of sight.
 
 ## The moves X1 to X3
 

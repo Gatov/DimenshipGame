@@ -1,7 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
-using Dimenship.Core.Programs;
 using Dimenship.Core.State;
 
 namespace Dimenship.Core.Simulation;
@@ -98,19 +97,7 @@ public sealed partial class SimulationEngine
         }
 
         var recipe = decision.Recipe!;
-        var job = decision.Ordered;
-        if (job is null)
-        {
-            job = new TaskInstance
-            {
-                Id = State.Tasks.Mint(),
-                Script = new TaskScript(new Produce(recipe.Id, decision.Lots)),
-                ExecutorId = room.Id,
-                EnqueuedAtTick = State.Clock.Tick,
-            };
-            State.Tasks.Add(job);
-        }
-
+        var job = decision.Ordered ?? NewJob(room.Id, new Produce(recipe.Id, decision.Lots));
         var line = HaulLine(State.Vessel.Hold, room.LocalStorage)!;
         var order = State.Orders.Owning(job.Id)?.Id;
         room.Batch = new Batch { Job = job.Id, Lots = decision.Lots };
@@ -430,14 +417,12 @@ public sealed partial class SimulationEngine
             return PutDownScrap(room);
         }
 
-        if (CurrentOf(room) is { RunAwaitingDeposit: true } holding)
+        switch (CurrentOf(room))
         {
-            return PutDown(room, holding) ? RoomWait.None : RoomWait.StorageFull;
-        }
-
-        if (CurrentOf(room) is { RunActive: true } running)
-        {
-            return WorkRun(room, running);
+            case { RunAwaitingDeposit: true } holding:
+                return PutDown(room, holding) ? RoomWait.None : RoomWait.StorageFull;
+            case { RunActive: true } running:
+                return WorkRun(room, running);
         }
 
         room.Current = null;
@@ -646,7 +631,7 @@ public sealed partial class SimulationEngine
             var batch = room.Batch;
             var order = batch is null ? null : State.Orders.Owning(batch.Job);
 
-            foreach (var stored in State.Vessel.Storages.First(s => s.Id == buffer).Stock.ToList())
+            foreach (var stored in State.Vessel.Storages.First(s => s.Id == buffer).Stock)
             {
                 var send = _storage.ToSendHome(room, stored.Item);
                 var home = _orders.HangarFor(stored.Item) ?? State.Vessel.Hold;

@@ -55,19 +55,18 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"There is no item {request.Goal.Item}.");
         }
 
-        if (request.Destination is { } destination && State.Vessel.Storages.All(s => s.Id != destination))
+        if (request.Destination is { } destination && _storage.Find(destination) is null)
         {
             throw new ArgumentException($"There is no storage {destination}.");
         }
 
-        if (request.AssemblyTarget is { } target && !_facilitiesById.ContainsKey(target))
+        FacilityInstance? slot = null;
+        if (request.AssemblyTarget is { } target && !_facilitiesById.TryGetValue(target, out slot))
         {
             throw new ArgumentException($"There is no facility {target}.");
         }
 
-        var sentTo = request.Destination
-            ?? (request.AssemblyTarget is { } slot ? _facilitiesById[slot].LocalStorage : null);
-        if (sentTo is { } to && to != State.Vessel.Hold && _orders.HangarFor(request.Goal.Item) is null)
+        if ((request.Destination ?? slot?.LocalStorage) is { } to && to != State.Vessel.Hold && _orders.HangarFor(request.Goal.Item) is null)
         {
             if (_needs.ReactorGoods.Contains(request.Goal.Item))
             {
@@ -95,23 +94,14 @@ public sealed partial class SimulationEngine
         }
 
         // Read before the first write, as every check is: storage as it is at placing.
-        var toStorage = (request.Destination is null || request.Destination == State.Vessel.Hold)
-            && request.AssemblyTarget is null;
-        var coveredAtOnce = plan.Job is null && toStorage && _orders.Unbooked(request.Goal.Item) >= request.Goal.Quantity;
+        var coveredAtOnce = plan.Job is null
+            && !OrderPlanner.SentElsewhere(_orders, request)
+            && _orders.Unbooked(request.Goal.Item) >= request.Goal.Quantity;
 
         var jobs = new List<TaskId>();
         if (plan is { Job: { } job, Work: { } work })
         {
-            var task = new TaskInstance
-            {
-                Id = State.Tasks.Mint(),
-                Script = new TaskScript(work),
-                ExecutorId = job.Room,
-                EnqueuedAtTick = State.Clock.Tick,
-            };
-
-            State.Tasks.Add(task);
-            jobs.Add(task.Id);
+            jobs.Add(NewJob(job.Room, work).Id);
         }
 
         var order = new Order
@@ -135,6 +125,23 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
+    /// Makes a job for a room, an order's or one its program chose, in the task registry and in no executor's queue: the room
+    /// finds it through the order or through its batch.
+    /// </summary>
+    private TaskInstance NewJob(ExecutorId room, TaskAction work)
+    {
+        var job = new TaskInstance
+        {
+            Id = State.Tasks.Mint(),
+            Script = new TaskScript(work),
+            ExecutorId = room,
+            EnqueuedAtTick = State.Clock.Tick,
+        };
+        State.Tasks.Add(job);
+        return job;
+    }
+
+    /// <summary>
     /// Checks that an order's goods could be delivered where it sends them when that is not storage
     /// (Decision 7), before anything is placed. The destination must take the item; a line from
     /// storage must reach it, built or one the unfinished vessel lays itself (a slot's supply line when
@@ -151,7 +158,7 @@ public sealed partial class SimulationEngine
         var name = _storage.Find(to) is { } storage ? WorldState.NameOf(Catalog, storage) : to.Value;
         if (!Acceptance.Accepts(to, goal.Item))
         {
-            throw new ArgumentException($"{name} does not take {Catalog.Item(goal.Item)?.Label ?? goal.Item.Value}.");
+            throw new ArgumentException($"{name} does not take {_orders.LabelOf(goal.Item)}.");
         }
 
         var hold = State.Vessel.Hold;
@@ -239,7 +246,7 @@ public sealed partial class SimulationEngine
         }
 
         // The shell shows these as they are worded (ruling R26), so rooms and recipes go by their labels.
-        var recipe = RecipeWords.Of(schematic, item => Catalog.Item(item)?.Label ?? item.Value);
+        var recipe = RecipeWords.Of(schematic, _orders.LabelOf);
         if (!IsUnlocked(job.Schematic))
         {
             throw new ArgumentException($"{recipe} is not unlocked.");
@@ -255,11 +262,7 @@ public sealed partial class SimulationEngine
     /// <summary>The room a job was planned in: built, taking commands, and of the type that can <paramref name="what"/>.</summary>
     private void RequireRoom(ExecutorId id, FacilityType type, string what)
     {
-        if (!_facilitiesById.TryGetValue(id, out var room))
-        {
-            throw new ArgumentException($"There is no room {id}.");
-        }
-
+        var room = _facilitiesById.GetValueOrDefault(id) ?? throw new ArgumentException($"There is no room {id}.");
         var name = WorldState.NameOf(Catalog, room);
         if (!room.Built)
         {
@@ -303,11 +306,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     internal void SetRoomProgram(ExecutorId room, ProgramId program)
     {
-        if (!_facilitiesById.TryGetValue(room, out var facility))
-        {
-            throw new ArgumentException($"No facility '{room}'.");
-        }
-
+        var facility = _facilitiesById.GetValueOrDefault(room) ?? throw new ArgumentException($"No facility '{room}'.");
         if (facility.Program is null)
         {
             throw new ArgumentException($"'{room}' runs no program.");
@@ -487,26 +486,10 @@ public sealed partial class SimulationEngine
             }
         }
 
-        bool NothingNamesIt(Order finished)
-        {
-            foreach (var task in State.Tasks.All)
-            {
-                if (task.ForOrder == finished.Id)
-                {
-                    return false;
-                }
-            }
-
-            foreach (var facility in State.Vessel.Facilities)
-            {
-                if ((facility.Batch is { } batch && finished.Jobs.Contains(batch.Job))
-                    || (facility.SwitchTarget is { } target && finished.Jobs.Contains(target)))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
+        bool NothingNamesIt(Order finished) =>
+            !State.Tasks.All.Any(task => task.ForOrder == finished.Id)
+            && !State.Vessel.Facilities.Any(facility =>
+                (facility.Batch is { } batch && finished.Jobs.Contains(batch.Job))
+                || (facility.SwitchTarget is { } target && finished.Jobs.Contains(target)));
     }
 }

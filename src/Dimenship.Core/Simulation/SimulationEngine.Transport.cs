@@ -118,7 +118,8 @@ public sealed partial class SimulationEngine
                 ["task"] = task.Id.Value,
                 ["moved"] = task.MovedQuantity,
             });
-        Retire(hauler.Queue, task.Id);
+        hauler.Queue.Remove(task.Id);
+        State.Tasks.Retire(task.Id);
     }
 
     /// <summary>

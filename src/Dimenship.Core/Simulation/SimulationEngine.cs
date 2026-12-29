@@ -164,28 +164,14 @@ public sealed partial class SimulationEngine
 
         foreach (var executor in State.Vessel.Facilities)
         {
-            if (!executor.Built)
-            {
-                executor.PowerDrawLastTick = 0;
-                continue;
-            }
-
-            State.Vessel.Energy.DrawLastTick += Archetype(executor).StandingPowerDraw;
-            executor.PowerDrawLastTick = Archetype(executor).StandingPowerDraw;
+            executor.PowerDrawLastTick = executor.Built ? Archetype(executor).StandingPowerDraw : 0;
+            State.Vessel.Energy.DrawLastTick += executor.PowerDrawLastTick;
         }
 
         foreach (var hauler in State.Vessel.Transports)
         {
-            if (!hauler.Built)
-            {
-                hauler.PowerDrawLastTick = 0;
-                hauler.LoadedLastTick = 0;
-                hauler.DeliveredLastTick = 0;
-                continue;
-            }
-
-            State.Vessel.Energy.DrawLastTick += Archetype(hauler).StandingPowerDraw;
-            hauler.PowerDrawLastTick = Archetype(hauler).StandingPowerDraw;
+            hauler.PowerDrawLastTick = hauler.Built ? Archetype(hauler).StandingPowerDraw : 0;
+            State.Vessel.Energy.DrawLastTick += hauler.PowerDrawLastTick;
 
             // Reset beside the draw, and for the same reason: all three describe this tick alone,
             // and a line that moved nothing must report nothing rather than last tick's figure.
@@ -206,12 +192,10 @@ public sealed partial class SimulationEngine
         // facility that needs it this tick rather than next.
         foreach (var hauler in State.Vessel.Transports)
         {
-            if (!hauler.Built)
+            if (hauler.Built)
             {
-                continue;
+                StepHauler(hauler);
             }
-
-            StepHauler(hauler);
         }
 
         // A bot's second half may have come off its line just now. It is named before anything else reads the hangar, so no
@@ -221,14 +205,7 @@ public sealed partial class SimulationEngine
         // Facilities Built before commissioning this tick. Newly commissioned ones produce from
         // the next tick — the determinism contract with delivery: unit arrives → Built same tick,
         // work starts after.
-        var producers = new List<FacilityInstance>();
-        foreach (var executor in State.Vessel.Facilities)
-        {
-            if (executor.Built)
-            {
-                producers.Add(executor);
-            }
-        }
+        var producers = State.Vessel.Facilities.FindAll(f => f.Built);
 
         CommissionFacilities();
         GrantPowerToRunsInProgress(producers);
@@ -336,16 +313,4 @@ public sealed partial class SimulationEngine
     /// delivery has set aside and not loaded. What planning counts on and an eject may take.
     /// </summary>
     public long InHold(ItemId item) => _storage.Free(State.Vessel.Hold, item);
-
-    /// <summary>
-    /// Takes a finished standing task out of its executor's queue and into the registry's window of
-    /// finished tasks. A registry that only ever grew would make a snapshot rebuild grow without bound,
-    /// and a save that grows forever. A job or a haul never comes here: a job is forgotten with its
-    /// order and a haul as it lands, so neither pushes the other out of the window.
-    /// </summary>
-    private void Retire(List<TaskId> queue, TaskId task)
-    {
-        queue.Remove(task);
-        State.Tasks.Retire(task);
-    }
 }
