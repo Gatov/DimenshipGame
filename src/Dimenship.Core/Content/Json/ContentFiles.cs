@@ -332,6 +332,9 @@ public sealed record StratumDto
     /// <summary>Optional: the story flag this site waits for, an id matching the catalog pattern.</summary>
     public string? Unlock { get; init; }
 
+    /// <summary>Optional, and only on a timed site: the pattern in <c>patterns.json</c> a bot has to wear here.</summary>
+    public string? Disguise { get; init; }
+
     public string? Notes { get; init; }
 }
 
@@ -751,6 +754,9 @@ public sealed record FittingDto
     /// <summary>The story flag it waits for. Never on a tool, which waits with its purpose.</summary>
     public string? Unlock { get; init; }
 
+    /// <summary>Optional, and only on a defense fitting: it hides its bot, and is no armour.</summary>
+    public bool? Camouflage { get; init; }
+
     public string? Notes { get; init; }
 }
 
@@ -800,6 +806,25 @@ public sealed record ComputerDto
     public long? Simulation { get; init; }
 
     public long? Research { get; init; }
+
+    public string? Notes { get; init; }
+}
+
+/// <summary><c>catalog/patterns.json</c>: what camouflage can pass for (camouflage spec, Decision 3).</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record PatternsFile
+{
+    public IReadOnlyList<PatternDto>? Patterns { get; init; }
+
+    public string? Notes { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record PatternDto
+{
+    public string? Id { get; init; }
+
+    public string? Label { get; init; }
 
     public string? Notes { get; init; }
 }

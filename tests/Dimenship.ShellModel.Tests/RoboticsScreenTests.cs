@@ -501,9 +501,11 @@ public class RoboticsScreenTests
 
         Assert.That(_screen.AutoFits.Select(p => p.Id), Is.EqualTo(new[] { Runs.Mining, Runs.Evidence }));
         Assert.That(_screen.AutoFit(Fighting), Is.False);
-        Assert.That((Box("defense").Content, Box("defense").Fits), Is.EqualTo((SocketBoxes.NothingToFit, false)));
-        _screen.PickSocket("defense");
+        Assert.That((Box("sensor").Content, Box("sensor").Fits), Is.EqualTo((SocketBoxes.NothingToFit, false)));
+        _screen.PickSocket("sensor");
         Assert.That(_screen.Choices, Is.Empty);
+        _screen.PickSocket("defense");
+        Assert.That(_screen.Choices.Select(c => c.Fitting), Is.EquivalentTo(new FittingId?[] { null, new FittingId("camouflage") }), "a disguise is no part of a fight, and the plate is");
         _screen.PickSocket("tool");
         Assert.That(_screen.Choices.Select(c => c.Fitting), Is.EquivalentTo(new FittingId?[] { null, Laser, Camera }));
         Assert.That(_screen.Take(Pulse), Is.False);

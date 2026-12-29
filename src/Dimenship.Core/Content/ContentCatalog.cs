@@ -68,6 +68,9 @@ public sealed record ContentCatalog(
     /// <summary>The work a bot's tool can be for (<c>catalog/purposes.json</c>), in file order.</summary>
     public IReadOnlyList<PurposeDefinition> Purposes { get; init; } = Array.Empty<PurposeDefinition>();
 
+    /// <summary>What camouflage can pass for (<c>catalog/patterns.json</c>), in file order.</summary>
+    public IReadOnlyList<PatternDefinition> Patterns { get; init; } = Array.Empty<PatternDefinition>();
+
     /// <summary>
     /// The programs swarms run (drone swarm spec, Decision 10), in file order and apart from <see cref="Programs"/>: every
     /// list the player reads and every default is built from that one, so a program nobody has found is in none of them.
@@ -85,6 +88,8 @@ public sealed record ContentCatalog(
     public FacilityProgram? SwarmProgram(ProgramId id) => SwarmPrograms.FirstOrDefault(p => p.Id == id);
 
     public FittingDefinition? Fitting(FittingId id) => Fittings.FirstOrDefault(f => f.Id == id);
+
+    public PatternDefinition? Pattern(PatternId id) => Patterns.FirstOrDefault(p => p.Id == id);
 
     public PurposeDefinition? Purpose(PurposeId id) => Purposes.FirstOrDefault(p => p.Id == id);
 

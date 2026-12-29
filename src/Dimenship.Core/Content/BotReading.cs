@@ -99,7 +99,7 @@ public sealed record BotReading(
             frame.Volume, used, frame.Volume - used, mass, thrusterIsBroken ? 0 : repairedAcceleration,
             thruster?.TurnTicks ?? 0, toolIsBroken ? 0 : tool?.CutsPerTick ?? 0, frame.Power + whole.Sum(f => f.Power), tool?.Purpose,
             thruster is not null, tool?.Weapon, toolIsBroken, Feeds(frame.Power, whole), repairedPower, repairedAcceleration,
-            whole.Where(f => f.Kind == SocketKind.Defense).Sum(f => f.Strength ?? 0));
+            whole.Where(f => f.Part == PartKind.Armour).Sum(f => f.Strength ?? 0));
     }
 
     /// <summary>

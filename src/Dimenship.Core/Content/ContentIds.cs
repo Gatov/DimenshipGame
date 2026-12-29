@@ -85,6 +85,12 @@ public readonly record struct PurposeId(string Value)
     public override string ToString() => Value;
 }
 
+/// <summary>Identifier for what camouflage can pass for, <c>ceiling_light</c> (camouflage spec, Decision 3). Never a fitting's id: one fitting wears them all.</summary>
+public readonly record struct PatternId(string Value)
+{
+    public override string ToString() => Value;
+}
+
 /// <summary>
 /// Identifier for a kind of thing a bot can target: <c>rock</c>, and later an enemy, a gas cloud or salvage (target
 /// picker spec, Decision 2). An id of its own and not a string, so a kind and the item a bot carries home from it can

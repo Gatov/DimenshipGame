@@ -50,8 +50,8 @@ It has no `unlock`. Its picture is the old `active_camouflage.svg`, restored fro
 
 ### 2. Camouflage is not armour
 
-`FittingDefinition.IsArmour` is a defense fitting that is no camouflage, and it replaces each test of the socket's kind
-where armour is meant. A bot with camouflage alone reads `armour is 0 %`, as one with an empty socket does. In a fight
+`FittingDefinition.Part` says what a fitting is to its bot, a `PartKind`: the socket's kind, but for a defense fitting, which is
+armour or camouflage. It replaces each test of the socket's kind where armour is meant, and a report's parts are of it. A bot with camouflage alone reads `armour is 0 %`, as one with an empty socket does. In a fight
 camouflage breaks after any armour and before the tool, and the report calls it `CAMOUFLAGE`.
 
 *Why:* otherwise a disguised bot would show an armour figure, and a fighter's program would send it out as a plated one.
