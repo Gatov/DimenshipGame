@@ -5,9 +5,9 @@ namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
 /// What only the shell can say of the player's doings, read by the caller and handed to the director with the snapshot
-/// (demo shows why spec, Decision 3). None of the three sends a command, so no snapshot holds it: a camera may be only
-/// in the draft on the Robotics screen, and a replay and a simulation change nothing of the world. <c>default</c> is
-/// nothing done.
+/// (demo shows why spec, Decision 3). No snapshot holds any of the three: a camera may be only in the draft on
+/// the Robotics screen, a replay changes nothing of the world, and of a simulation the kernel knows that one is open and not what it
+/// flew. <c>default</c> is nothing done.
 /// <para>
 /// One value and not a parameter a fact, so a caller that reads them hands all of them or none: the overlay, the
 /// fast-forward and the playthrough each ask the director, and one that forgot a flag would tick a line the others do not.

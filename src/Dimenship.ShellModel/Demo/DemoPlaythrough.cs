@@ -88,7 +88,9 @@ public static class DemoPlaythrough
     /// Round that edit it uses the lesson's two tools (demo shows why spec, Decisions 1 and 7), each through the model
     /// its screen stands on: before it, the two-bot trip's replay opened on the Missions model and a bot's lane picked;
     /// after it, a simulation set up on that trip's field as the setup opens, run and handed to the Missions model.
-    /// Neither sends a command or takes a tick, so every trip and transition is on the tick it was. <paramref name="tools"/>
+    /// Neither takes a tick, so every trip and transition is on the tick it was. A simulation does hold micro-cores while it is
+    /// open (micro-cores spec, Decision 6), so it is opened and closed by the kernel's commands as the shell does it, and a
+    /// demo whose computer has no room for one there fails here and not in front of the publisher. <paramref name="tools"/>
     /// false leaves both out, which is how a test holds that the beat ends without them.
     /// </para>
     /// <para>
@@ -341,9 +343,11 @@ public static class DemoPlaythrough
         }
 
         // Try: SIMULATE on that trip opens the setup on its field with its bots in their bays, each copy on the program
-        // its bot keeps now, and RUN SIMULATION hands the trip to the Missions panel. Nothing is set on the setup.
+        // its bot keeps now, and RUN SIMULATION hands the trip to the Missions panel. Nothing is set on the setup. The
+        // kernel refuses it while the computer has no room, and the micro-cores go back once the presenter leaves the replay.
         void TryIt()
         {
+            Press(new OpenSimulation());
             var setup = new SimulationComposer(catalog, engine.Snapshot, new SimulationSetup(), CrewHome("open SIMULATE").Id);
             Pressed("SIMULATE");
             if (setup.Trip is not { } trip)
@@ -351,6 +355,8 @@ public static class DemoPlaythrough
             missions.OpenSimulation(trip, engine.Snapshot, catalog);
             Pressed("RUN SIMULATION");
             Settle();
+            missions.CloseReplay();
+            Press(new CloseSimulation());
         }
 
         // The pad is free for a crew: nothing of its own is under way, and its program has emptied its hold, which a launch
