@@ -1,7 +1,7 @@
 # A Round of Simplification: Implementation Plan
 
 Status: In progress, 2026-12-29. P1, P2 and component 1 are on `master`; components 2 to 6 are on `claude/simplify-wave-1-rest`, and
-wave 1 is closed. The moves X1 to X3 are next.
+wave 1 is closed. The moves X1 to X3 are done there too, and wave 2 is next.
 Review: `docs/reviews/2026-12-28-architecture-review.md` (findings B1 to B8).
 
 > **For agentic workers:** this plan is run one component at a time. The controller starts one fresh subagent for a component
@@ -144,6 +144,11 @@ These three wait for nothing. X2 and X3 change `using` lines in `MissionMonitorM
 - [x] **X3: `Content` and `Programs` stop reaching up (B3).** `NodePlacement` and `ItemQuantity` move to `Content/`; `RunNote.Text` becomes
       `Presentation/RunNoteText.Of`. New test in `CoreAssemblyTests`:
       `ContentAndPrograms_NameNothingInPresentation`.
+
+**What X1 to X3 came to (2026-12-29).** Nothing plays differently: the quick and the Medium tests pass, 29 replay and trip reports and the demo's 26 checkpoint files are
+identical, and so are 332 pictures, control listings and files of eleven scripted sessions of the game, played on a copy Godot had imported from nothing. X1 took `BusyChartView` too, which
+`master` had brought after the review, and the glass's notes went with the glass. X2 gave a shot's sums to a new `Gunnery`. The direction between the namespaces is held by two tests that read method bodies as
+well as signatures (`NamesInCode`); a constant leaves no trace there. `claude/demo-beat-9-c1289e`, which conflicted with `master` in seven files already, conflicts in one more, `PublisherDemoTests.cs`.
 
 These two edit `DemoOverlay`, so they wait until `claude/demo-beat-9-c1289e` is merged, and open wave 3:
 

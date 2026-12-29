@@ -278,3 +278,9 @@ RUNNING ×30 over a fault. The other two were not looked for.
 - **Comments that say what is no longer so.** `SettingsOverlay.cs:16` (the start screen has a theme), `370` (there is no ACTIVATE button) and `447` (the reason stands in `LayoutController` now). `SimulationDriver.cs:33` (`DemoHost`
   sets the speed) and `278` (a `cref` to an `Advance` the driver does not have). `Zone.cs:10` (there is no collapse control). `StatusBar.cs:335` (two buttons and not three, and a zone's picker is a glyph alone as well).
   `Settings.cs:12` (eleven values and not nine). Not done: a comment is edited where its code is, and none of this code changed.
+
+## The moves X1 to X3
+
+- **`dimenship/scripts/ui/panels/OverviewFocus.cs.uid` belongs to no script.** Godot ignores it. Fix: delete it, with component 26, whose folder it is in.
+- **`SimulationEngine.Expeditions.cs` and `.Space.cs` import `Dimenship.Core.Production`, and a few tests a namespace, that they do not use.** They did before the moves, which took out only
+  what the moves left over. Fix: with the components whose files they are.
