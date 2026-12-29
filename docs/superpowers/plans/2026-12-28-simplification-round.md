@@ -1,8 +1,8 @@
 # A Round of Simplification: Implementation Plan
 
-Status: In progress, 2026-12-29. P1, P2 and component 1 are on `master`; components 2 to 6 are on `claude/simplify-wave-1-rest`, and
-wave 1 is closed. The moves X1 to X3 are done there too. The kernel's half of wave 2, components 7 to 14, is on `claude/simplify-wave-2`;
-the screens' and the models' half, 15, 17, 18, 20, 21 and 23, is next. The long tests are parked until mid-January 2027 (*The net's commands*).
+Status: In progress, 2026-12-29. The preparation, wave 1, the moves X1 to X3 and wave 2 are done. Wave 3 is next: X5, X4 and
+components 24 and 25, and then 16, 19, 22 and 26, which wait for `claude/computer-scans-for-sites` (*Wave 3*).
+The long tests are parked until mid-January 2027 (*The net's commands*).
 Review: `docs/reviews/2026-12-28-architecture-review.md` (findings B1 to B8).
 
 > **For agentic workers:** this plan is run one component at a time. The controller starts one fresh subagent for a component
@@ -151,7 +151,7 @@ identical, and so are 332 pictures, control listings and files of eleven scripte
 `master` had brought after the review, and the glass's notes went with the glass. X2 gave a shot's sums to a new `Gunnery`. The direction between the namespaces is held by two tests that read method bodies as
 well as signatures (`NamesInCode`); a constant leaves no trace there. `claude/demo-beat-9-c1289e`, which conflicted with `master` in seven files already, conflicts in one more, `PublisherDemoTests.cs`.
 
-These two edit `DemoOverlay`, so they wait until `claude/demo-beat-9-c1289e` is merged, and open wave 3:
+These two edit `DemoOverlay`, so they waited for `claude/demo-beat-9-c1289e`, which is on `master` since 2026-12-29. They open wave 3:
 
 - [ ] **X4: one projector screen (B4).** A `GlassScreen` control in `ui/glass/` owns the scrim, frost, slab, panel, placing, the press
       that finishes a reveal, and closing once. `CampaignIntro`, `LaunchHoloscreen` and `DemoOverlay` fill it. The demo's
@@ -184,9 +184,21 @@ loader refuses and no engine starts on, gives both their work where it gave it a
 pictures and control listings of three of the eleven scripted sessions of the game. The Medium tests and `tools/replay-diff.sh` ran for 7 to 12 and not for 13, 14 and the whole, since
 the owner had parked them. Nobody played it by hand. The faults met are in the ledger, sections 7, 12 and 14, and none is mended.
 
-### Wave 3: after `claude/demo-beat-9-c1289e` is merged, and X4 and X5
+**What 15, 17, 18, 20, 21 and 23 came to (2026-12-29).** 793 lines of production code fewer: 62, 81, 79, 206, 183 and 182. What was written in several screens is now made in one place: a name typed
+in its place, a button that lets the focus go, a line hidden while it is empty, a container emptied, the walk behind a program's controls, and a scene's miners, which are one list where they were six
+fields and a list. The models were compared with the ones the half began on by what they answer: 8,411 readings of screens driven at random and 5,500 of programs edited so, all the same. The views were
+compared by playing scripts on copies of the game as it was before the half and after 18, 20 and 21, by picture, by listing of the controls and by file written. One or two pictures a run differ by a pixel, and do so
+between two runs of one build. **23's own run was void**: its copy held an older commit, which showed only when the demo's texts differed. So 23 is compared in the merged game alone, below, and a copy is now checked against its commit before it is played. The faults met are in the ledger, sections 17, 18, 20, 21 and 23, and none is mended. Nobody played it by hand.
 
-The branch edits files of components 16, 19, 24, 25 and 26. Component 22 is not among them, and waits for X4.
+**How wave 2 met `master` (2026-12-29).** Camouflage came in as a fitting (#124) while it was finished, and three files of the loader conflicted. The merged kernel answers as `master`'s does: 33,632
+broken content trees and what each is told, 30 random sessions with 150,900 commands, 4,000 trips and 180 worlds in odd states. The facility given twice, above, is the one difference here too.
+The quick tests pass and the demo's 26 checkpoint files are `master`'s byte for byte. The same 26 scripts were played on `master`'s game and on the merged one; what came of it is in the pull request.
+
+### Wave 3: after X4 and X5
+
+`claude/demo-beat-9-c1289e`, which this wave waited for, is on `master`. **`claude/computer-scans-for-sites` is being built since 2026-12-29** and edits, by its plan, `EventNews.cs` (16), `PublisherDemo.cs` and
+`DemoPlaythrough.cs` (19), `LaunchHoloscreen.cs` (22) and `ComputingSection.cs` (26), so those four wait for it, and 24 and 25 go first. X4 edits `LaunchHoloscreen.cs` as well, in the
+part that puts the screen up, which that plan leaves alone.
 
 | | # | Component | Lines | Net | Look here first |
 | :-- | --: | :--- | --: | :-- | :--- |
