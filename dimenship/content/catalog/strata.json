@@ -43,8 +43,8 @@
       "notes": "The publisher demo's evidence site, asked for by the lawyer contact on the native strata. It waits for the story flag 'lawyer_request': in a scenario with storyLocks it is closed to launches until the shell records that flag, and in every other scenario it is open. It yields no item: the evidence fragment is authored outside the kernel (spec D6). Its transit and work ticks are tuned as the Shallow Rift's are: the whole trip (10 + 2 x 20 + 200 = 250 ticks) plays in 50 seconds at the demo speed (MissionPace.DemoSpeed, x5), under a minute, and the animation spans the whole of it."
     },
     {
-      "id": "lost_ship",
-      "label": "Lost Ship",
+      "id": "ship_wreck",
+      "label": "Ship Wreck",
       "kind": "combat",
       "purpose": "combat",
       "yields": [ { "item": "scrap", "quantity": 0 } ],
@@ -75,8 +75,8 @@
       "energyCost": 0,
       "hazardPermille": 0,
       "botLimit": 2,
-      "unlock": "lost_ship",
-      "notes": "The first fight: a small ship that never had a crew drifts in the void, silent, and the drones of the AI that took it over guard it. The ship does not move, shoot or answer. Every trip meets a new swarm of the same make. It waits for the story flag 'lost_ship', which nothing records yet, so in a campaign nothing of a fight shows; in every other scenario it is open from the start. Every number is a placeholder for the owner to tune: no fight has been balanced or timed."
+      "unlock": "ship_wreck",
+      "notes": "The first fight: a small ship that never had a crew drifts in the void, silent, and the drones of the AI that took it over guard it. The ship does not move, shoot or answer. Every trip meets a new swarm of the same make. It waits for the story flag 'ship_wreck', which nothing records yet, so in a campaign nothing of a fight shows; in every other scenario it is open from the start. Every number is a placeholder for the owner to tune: no fight has been balanced or timed."
     }
   ]
 }

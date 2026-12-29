@@ -155,7 +155,7 @@ public class ScenarioSeederTests
         Assert.That(Shipped.Catalog.ContentVersion, Is.Not.Empty);
         Assert.That(Shipped.Catalog.Reactors, Is.Empty, "energy is still a constant");
         Assert.That(
-            Shipped.Catalog.Strata.Select(s => s.Id.Value), Is.EqualTo(new[] { "shallow_rift", "native_day_behind", "lost_ship" }),
+            Shipped.Catalog.Strata.Select(s => s.Id.Value), Is.EqualTo(new[] { "shallow_rift", "native_day_behind", "ship_wreck" }),
             "the publisher demo's two sites and the first fight's, and no more: acquisition beyond them is not a system");
     }
 

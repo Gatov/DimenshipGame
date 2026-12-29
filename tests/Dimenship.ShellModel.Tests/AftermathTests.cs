@@ -178,11 +178,11 @@ public class AftermathTests
     /// a mark on the lane of whom it is about, for everything that broke or fell, and the rule our bot was on.
     /// </summary>
     [Test]
-    public void AFightAtTheLostShip_IsReplayedWithWhatBroke_WhenAndToWhom_AndTheRule()
+    public void AFightAtTheShipWreck_IsReplayedWithWhatBroke_WhenAndToWhom_AndTheRule()
     {
         static bool Hurt(RunNote note) => note.Kind is RunNoteKind.ArmourLost or RunNoteKind.PartBroken or RunNoteKind.BotDown;
 
-        var engine = Enumerable.Range(0, 12).Select(AtTheLostShip).FirstOrDefault(e => e.Snapshot.Missions.Single().Run!.Report.Any(Hurt))
+        var engine = Enumerable.Range(0, 12).Select(AtTheShipWreck).FirstOrDefault(e => e.Snapshot.Missions.Single().Run!.Report.Any(Hurt))
             ?? throw new AssertionException("fixture: nothing broke in twelve fights");
         var trip = engine.Snapshot.Missions.Single();
         Assert.That(TripLog.CanSimulate(trip, engine.Snapshot, Shipped.Catalog), Is.False);
@@ -204,7 +204,7 @@ public class AftermathTests
     }
 
     /// <summary>One shipped fighter that never leaves a fight, sent to the shipped site and its trip over, on the world's field after <paramref name="draws"/> others.</summary>
-    private static SimulationEngine AtTheLostShip(int draws)
+    private static SimulationEngine AtTheShipWreck(int draws)
     {
         var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.StockedVessel);
         for (var i = 0; i < draws; i++)
@@ -217,7 +217,7 @@ public class AftermathTests
         var engine = new SimulationEngine(Shipped.Catalog, state);
         var toTheEnd = (CommandAccepted)engine.Execute(new AddProgram(Fights.ToTheEnd.For, Fights.ToTheEnd.Label, Fights.ToTheEnd.Rules));
         Assert.That(engine.Execute(new SetBotProgram(state.Bots.Bots[^1].Id, toTheEnd.Program!.Value)), Is.InstanceOf<CommandAccepted>());
-        var sent = Send(engine, Fights.LostShip, state.Bots.Bots[^1].Id);
+        var sent = Send(engine, Fights.ShipWreck, state.Bots.Bots[^1].Id);
         while (sent.IsUnderWay)
         {
             engine.Advance(1);

@@ -8,7 +8,7 @@ namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
 /// The mission scenes as timelines: the Rift's space miners flying the run the kernel worked out from their
-/// programs, the corridor's covert trip, and the fight at the lost ship, which the demo never shows, since a campaign has it closed.
+/// programs, the corridor's covert trip, and the fight at the ship wreck, which the demo never shows, since a campaign has it closed.
 /// </summary>
 /// <remarks>
 /// The corridor's trip is authored whole and is the same every time (<c>2026-12-17-evidence-drone-design.md</c>): the mission
@@ -41,13 +41,13 @@ public static class DemoTimelines
 
     private static readonly StratumId RiftSite = new("shallow_rift");
     private static readonly StratumId DayBehindSite = new("native_day_behind");
-    private static readonly StratumId LostShipSite = new("lost_ship");
+    private static readonly StratumId ShipWreckSite = new("ship_wreck");
 
-    /// <summary>Where the lost ship's scene has the first dock, which its field is counted from as the Rift's is from <see cref="RiftDock"/>.</summary>
-    private static readonly (int X, int Y) LostShipDock = (230, 150);
+    /// <summary>Where the ship wreck's scene has the first dock, which its field is counted from as the Rift's is from <see cref="RiftDock"/>.</summary>
+    private static readonly (int X, int Y) ShipWreckDock = (230, 150);
 
     /// <summary>The sites that have a scene. A trip to any other has nothing to animate.</summary>
-    public static IReadOnlyCollection<StratumId> Sites { get; } = new[] { RiftSite, DayBehindSite, LostShipSite };
+    public static IReadOnlyCollection<StratumId> Sites { get; } = new[] { RiftSite, DayBehindSite, ShipWreckSite };
 
     /// <summary>
     /// The timeline of <paramref name="mission"/>, or null for a site with no scene. Whether its bot is hidden is read off what
@@ -74,8 +74,8 @@ public static class DemoTimelines
             return run is null ? Unseen : Rift(run);
         if (site == DayBehindSite)
             return hidden ? DayBehind : DayBehindInTheOpen;
-        if (site == LostShipSite)
-            return run is null ? Unseen : LostShip(run);
+        if (site == ShipWreckSite)
+            return run is null ? Unseen : ShipWreck(run);
         return null;
     }
 
@@ -87,11 +87,11 @@ public static class DemoTimelines
     private static readonly MissionTimeline Unseen =
         new(Array.Empty<TimelineEvent>());
 
-    /// <summary>The fight at the lost ship, flown as <paramref name="run"/> has it (<see cref="FightStage"/>).</summary>
-    public static MissionTimeline LostShip(FieldRun run)
+    /// <summary>The fight at the ship wreck, flown as <paramref name="run"/> has it (<see cref="FightStage"/>).</summary>
+    public static MissionTimeline ShipWreck(FieldRun run)
     {
         ArgumentNullException.ThrowIfNull(run);
-        return new MissionTimeline(Array.Empty<TimelineEvent>(), WorkTicks: run.WorkTicks, Fight: new FightStage(run, LostShipDock));
+        return new MissionTimeline(Array.Empty<TimelineEvent>(), WorkTicks: run.WorkTicks, Fight: new FightStage(run, ShipWreckDock));
     }
 
     /// <summary>

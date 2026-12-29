@@ -40,8 +40,8 @@ public enum PlayedVessel
     /// </summary>
     Fighting,
 
-    /// <summary><see cref="Fighting"/> on the content that ships: the lost ship, its drones and what may be fitted against them.</summary>
-    LostShip,
+    /// <summary><see cref="Fighting"/> on the content that ships: the ship wreck, its drones and what may be fitted against them.</summary>
+    ShipWreck,
 }
 
 /// <summary>
@@ -256,7 +256,7 @@ internal sealed class RandomPlayer
                 Shipped.BasicSet(DefaultVessel.Surveyor)),
             PlayedVessel.Fighting => WithTwoBotFactories(
                 ShippedFight.Catalog, ShippedFight.Fighter, ShippedFight.Fighter, ShippedFight.Fighter, ShippedFight.Miner),
-            PlayedVessel.LostShip => WithTwoBotFactories(
+            PlayedVessel.ShipWreck => WithTwoBotFactories(
                 Shipped.Catalog, Shipped.BasicSet("combat", DefaultVessel.Hauler), Shipped.BasicSet("combat", DefaultVessel.Hauler),
                 Shipped.BasicSet("combat", DefaultVessel.Surveyor), ShippedFight.Miner),
             _ => SimulationEngine.NewGame(ShippedFight.Peace, Shipped.DefaultVessel.WithHoldStock(new[]
@@ -2008,7 +2008,7 @@ internal sealed class RandomPlayer
     }
 
     /// <summary>Whether this vessel's bots are sent to fight.</summary>
-    private bool ItFights => _vessel is PlayedVessel.Fighting or PlayedVessel.LostShip;
+    private bool ItFights => _vessel is PlayedVessel.Fighting or PlayedVessel.ShipWreck;
 
     private PurposeId? PurposeOf(Bot bot) => BotReading.Of(Catalog, bot.Build).Purpose;
 
@@ -2324,7 +2324,7 @@ internal sealed class RandomPlayer
         var loaded = WorldSave.Read(text, Catalog, _vessel switch
         {
             PlayedVessel.Stocked => Shipped.ReadyScenarios,
-            PlayedVessel.TwoBotFactories or PlayedVessel.Fighting or PlayedVessel.LostShip => new[] { LongWayHome },
+            PlayedVessel.TwoBotFactories or PlayedVessel.Fighting or PlayedVessel.ShipWreck => new[] { LongWayHome },
             _ => Shipped.Scenarios,
         });
         if (!loaded.Succeeded)

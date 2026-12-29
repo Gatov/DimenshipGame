@@ -103,7 +103,7 @@ shows `BarPermille` (the way to the site, `OutPermille`), and `TripClock.Countdo
 newest trip under way at a site with a scene, and `MissionPace.DemoSpeed` (×5) the speed the demo's
 trips are timed for. A `MissionTimeline` is the bots' `TimelineEvent`s over the work
 span in permille, and `StagePose.At` where the craft and the bots stand at a moment.
-`DemoTimelines.For` is every site with a scene: the Rift's mining trip, the lost ship's fight (`FightStage`, below), and `DayBehind`, the corridor's
+`DemoTimelines.For` is every site with a scene: the Rift's mining trip, the ship wreck's fight (`FightStage`, below), and `DayBehind`, the corridor's
 (`2026-12-17-evidence-drone-design.md`). **A trip that must not be seen carries a `CovertTrip`** (`MissionTimeline.Covert`,
 null for every other): when the bot is disguised, when it records, what the recording's clock reads, when the ripple stands
 open, where the eye looks and who walks through. `CovertTrip.At` answers the moment as a `CovertPose` on `StagePose.Covert`,

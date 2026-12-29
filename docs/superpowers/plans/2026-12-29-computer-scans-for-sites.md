@@ -1,11 +1,11 @@
 # Central Computing Scans for Sites: Implementation Plan
 
-Status: Draft, 2026-12-29. Nothing of it is built.
+Status: Approved by the owner, 2026-12-29. Being built.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** the player runs a scan on Central Computing, it finds the Lost Ship, and that location is good for one trip and a limited time.
+**Goal:** the player runs a scan on Central Computing, it finds the Ship Wreck, and that location is good for one trip and a limited time.
 
 **Architecture:** the vessel's computer holds the scan under way and the last location found, both saved. `CoreUse` says whether the scan may
 work on a tick, and `SiteLocation`, a pure function over the find and the mission ledger, says what a location is still good for. The launch and
@@ -25,11 +25,11 @@ Nothing in the campaign leads to a fight, and the computer's Research is a numbe
 - No `float`, `double` or `decimal` in `Dimenship.Core`, and no Godot there. Micro-cores are whole thousandths.
 - Every command validates before it mutates. Saved enums, and `EventCode`, are appended to.
 - `(catalog, state)` is sufficient: a save and load at any tick, with a scan half done or standing still, changes nothing.
-- The save goes from version 20 to 21 once, and `contentVersion` from `0.7.0` to `0.8.0` once, both in Task 2.
+- The save goes from version 20 to 21 once, and `contentVersion` from `0.8.0` to `0.9.0` once, both in Task 2.
 - A scan never makes a room or a simulation wait for micro-cores.
 - No screen of the publisher's demo changes. Until the flag `recon` is recorded, Research reads `NOT INSTALLED` in a campaign.
 - No screen shows a danger, `99.7` or a precision. Only the time left, and `COORDINATES OBSOLETE`.
-- Values, all placeholders: `goodForTicks` 14,400 for the Lost Ship; a scan is 600 ticks of work; it uses the computer's `research`, 6,000.
+- Values, all placeholders: `goodForTicks` 14,400 for the Ship Wreck; a scan is 600 ticks of work; it uses the computer's `research`, 6,000.
 - Words are decided in `Dimenship.Core/Presentation` or `Dimenship.ShellModel`, where they have a test. A Godot script draws.
 - **No `Slow` or `Medium` tests and no `tools/replay-diff.sh`**: the owner parked them until mid-January. The check after every task is
   `dotnet test DimenshipGame.sln --filter "TestCategory!=Slow&TestCategory!=Medium"`, called *the quick tests* below. Never report the others as passed.
@@ -45,9 +45,9 @@ Nothing in the campaign leads to a fight, and the computer's Research is a numbe
   then needs a rule of its own.
 - **`KindLock` and `SiteLock` answer a tag and a reason together** (`LaunchLock`), since `AWAITING A REQUEST` is no longer the only tag.
 - **The panel's `RESEARCH` row shows only once the scan is open**, or it would change the demo's panel.
-- **The event log names the site with its article**, `Central Computing found the Lost Ship`, as every line of `EventNews` does. A percentage has no space,
+- **The event log names the site with its article**, `Central Computing found the Ship Wreck`, as every line of `EventNews` does. A percentage has no space,
   `43%`, as the card's has none.
-- **The replay harness gains no command**, since no script or policy flies to the Lost Ship.
+- **The replay harness gains no command**, since no script or policy flies to the Ship Wreck.
 
 ## Review Focus
 
@@ -86,7 +86,7 @@ Nothing in the campaign leads to a fight, and the computer's Research is a numbe
 
 **Interfaces, produced:**
 - `sealed record SiteScan(long GoodForTicks)`; `sealed record ComputerScan(long WorkTicks, string? Unlock = null)`
-- `StratumDefinition(..., FieldRules? Field = null, SiteScan? Scan = null)`; `ComputerDefinition(..., long Research, ComputerScan Scan)`
+- `StratumDefinition(..., PatternId? Disguise = null, SiteScan? Scan = null)`; `ComputerDefinition(..., long Research, ComputerScan Scan)`
 - `StratumDefinition? ContentCatalog.SiteToFind`, the one site with a `Scan`, or null
 - `static string? StoryLock.ClosedBy(ComputerScan scan, bool storyLocks, IReadOnlyCollection<string> flags)`
 - `static bool StoryLock.IsWaitedFor(string flag, ContentCatalog catalog)`: some site's or some computer's scan names it
@@ -96,8 +96,8 @@ Nothing in the campaign leads to a fight, and the computer's Research is a numbe
 - [ ] **Step 1: Write the failing tests** in `SiteScanTests.cs`, breaking one thing each on a `ContentTree`:
 
 ```csharp
-TheShippedLostShip_MustBeFound_AndIsGoodForFourHours()
-    // Shipped.Catalog.SiteToFind!.Id is lost_ship; .Scan is new SiteScan(14_400); the other two sites have none
+TheShippedShipWreck_MustBeFound_AndIsGoodForFourHours()
+    // Shipped.Catalog.SiteToFind!.Id is ship_wreck; .Scan is new SiteScan(14_400); the other two sites have none
 TheShippedComputer_ScansForTenMinutes_AndWaitsForTheStory()   // Computers[0].Scan == new ComputerScan(600, "recon")
 AComputerWithNoScan_IsRefused()        // error at computers[0].scan, "is required"
 AScanOfNoLength_IsRefused()            // 0 at computers[0].scan.workTicks, and at strata[0].scan.goodForTicks
@@ -162,7 +162,7 @@ AScanDoneFurtherThanItNowTakes_Loads_AndEndsOnItsNextTick()
 - [ ] **Step 4: Write the tick's work**, `AdvanceScan(ComputerReading? computer)`, called after the vessel's standing draws and before
   `AdvanceExpeditions`. With `Scan.Runs` it adds one; at or past `WorkTicks` it sets `Found` to the site and this tick, clears `ScanDone` and emits.
 - [ ] **Step 5: Write the save**: `ComputerDto` gains `ScanDone` and `Found { Site, FoundAtTick }`, both optional; `CurrentVersion` is 21; `contentVersion` is
-  `0.8.0`. Record the checkpoints again:
+  `0.9.0`. Record the checkpoints again:
   `dotnet run --project tools/Dimenship.DemoCheckpoints -- dimenship/content dimenship/demo/checkpoints`
 - [ ] **Step 6: Run the quick tests.** Expected: all pass. The checkpoints differ from the old ones only in the two versions; read `git diff --stat` and one file.
 - [ ] **Step 7: Commit**, `feat: the computer scans for a site with the micro-cores nobody else needs`.
@@ -173,7 +173,7 @@ AScanDoneFurtherThanItNowTakes_Loads_AndEndsOnItsNextTick()
 - Create: `SiteLocation.cs`; Test: `tests/Dimenship.Core.Tests/Simulation/SiteLocationTests.cs`
 - Modify: `SimulationEngine.Expeditions.cs` (`RequireLaunchable`, after the story lock), `SimulationEngine.Scan.cs`, `Ids.cs`, `WorldSnapshot.cs`,
   `SnapshotBuilder.cs`, `src/Dimenship.Core/CLAUDE.md`
-- Test support: `LostShipTests.cs`, `LockedFightTests.cs`, `RandomPlayer.cs`, `AftermathTests.cs` (`AtTheLostShip`)
+- Test support: `ShipWreckTests.cs`, `LockedFightTests.cs`, `RandomPlayer.cs`, `AftermathTests.cs` (`AtTheShipWreck`)
 
 **Interfaces:**
 - Consumes: `ComputerInstance.Found`, `FoundSite`, `AdvanceScan`.
@@ -186,11 +186,11 @@ AScanDoneFurtherThanItNowTakes_Loads_AndEndsOnItsNextTick()
 - [ ] **Step 1: Write the failing tests** in `SiteLocationTests.cs`:
 
 ```csharp
-ASiteNobodyFound_IsRefused()        // "Lost Ship has not been found. Scan for it on Central Computing."
-ALaunch_TakesTheLocation_FromTheOtherPadToo()   // Taken; "A craft is already on its way to Lost Ship."
-ATripThatIsOver_HasUsedIt_HomeOrLost()          // Used; "The coordinates of Lost Ship are used. Scan again."
+ASiteNobodyFound_IsRefused()        // "Ship Wreck has not been found. Scan for it on Central Computing."
+ALaunch_TakesTheLocation_FromTheOtherPadToo()   // Taken; "A craft is already on its way to Ship Wreck."
+ATripThatIsOver_HasUsedIt_HomeOrLost()          // Used; "The coordinates of Ship Wreck are used. Scan again."
 ItIsGood_UntilItsLastTick_AndObsoleteOnTheNext()
-    // found at F, good for G: Good at F+G-1, Obsolete at F+G; "The coordinates of Lost Ship are obsolete. Scan again."
+    // found at F, good for G: Good at F+G-1, Obsolete at F+G; "The coordinates of Ship Wreck are obsolete. Scan again."
 ALaunchCalledBack_GivesItBack()                 // Good again
 ALaunchCalledBack_AfterItsTimeRanOut_LeavesItObsolete()
 ACraftAlreadyLaunched_FliesItsTrip_ThoughTheTimeRunsOut()       // also one still Preparing at F+G
@@ -204,8 +204,8 @@ AStoryLock_IsToldBeforeAMissingLocation()       // the campaign: "closed until t
 - [ ] **Step 3: Write `SiteLocation`.** `Of` looks for a mission with `Target` the site, `DepartedAtTick >= FoundAtTick` and a phase other than `Cancelled`:
   under way is `Taken`, over is `Used`. With none it is `Obsolete` from `FoundAtTick + GoodForTicks` on, else `Good`. The launch throws `Refusal`'s
   sentence. `AdvanceScan` emits `LocationObsolete` on exactly that tick if the standing is then `Obsolete`.
-- [ ] **Step 4: Give the tests that fly to the Lost Ship a location** by setting `state.Vessel.Computer!.Found` to the site and the clock's tick before the engine is
-  made. The random player's `LostShip` vessel plays `Shipped.Catalog` with a scan of 20 ticks, and `SendBots` first presses `StartScan` when the
+- [ ] **Step 4: Give the tests that fly to the Ship Wreck a location** by setting `state.Vessel.Computer!.Found` to the site and the clock's tick before the engine is
+  made. The random player's `ShipWreck` vessel plays `Shipped.Catalog` with a scan of 20 ticks, and `SendBots` first presses `StartScan` when the
   site needs a location, none is good and no scan runs. `LockedFightTests.TheFlag_OpensThemAllTogether` gives a location, so that its miner is still refused as one.
 - [ ] **Step 5: Run the quick tests.** Expected: all pass. The random player's Medium session is not run; it goes on the list in Task 7.
 - [ ] **Step 6: Commit**, `feat: a site that must be found takes one trip and only while its location is good`.
@@ -237,10 +237,10 @@ AStoryLock_IsToldBeforeAMissingLocation()       // the campaign: "closed until t
 
   Once open, *Does* is `Searches the news of a faster stratum for a ship that was lost.` The card's line is `RESEARCH · {chip}`.
 
-  With a location, `Find` is `LOST SHIP · COMBAT · 2 TO 4 DRONES` and `FindState` is `EXPIRES IN 2:50:00`, `A CRAFT IS ON ITS WAY`, `COORDINATES USED` or
+  With a location, `Find` is `SHIP WRECK · COMBAT · 2 TO 4 DRONES` and `FindState` is `EXPIRES IN 2:50:00`, `A CRAFT IS ON ITS WAY`, `COORDINATES USED` or
   `COORDINATES OBSOLETE`. A swarm of 3 to 3 reads `3 DRONES`, and of 1 to 1 `1 DRONE`. `TimeLeft` is `H:MM:SS`, `0:00:09` for nine ticks; `5:42` in `Progress` is `TripClock.Text`.
 
-  The event log: `Central Computing found the Lost Ship`; `The coordinates of the Lost Ship are obsolete`. Both are news. The inspector's row is
+  The event log: `Central Computing found the Ship Wreck`; `The coordinates of the Ship Wreck are obsolete`. Both are news. The inspector's row is
   `RESEARCH` under `SIMULATION`, absent while `ResearchShown` is false. One test looks through every word above for `99.7`, `DANGER` and `PRECIS` and finds none.
 - [ ] **Step 2: Run them.** Expected: they do not compile. `Research_IsNotInstalled_UntilItsCommandExists` becomes a test on the campaign's vessel.
 - [ ] **Step 3: Write the words and the report.**
@@ -265,7 +265,7 @@ AStoryLock_IsToldBeforeAMissingLocation()       // the campaign: "closed until t
 
 ```csharp
 ASiteNobodyFound_IsListed_AndCannotBeChosen_AndSaysWhy()
-    // KindLock(Combat) == new LaunchLock("NO COORDINATES", "Lost Ship has not been found. Scan for it on Central Computing.")
+    // KindLock(Combat) == new LaunchLock("NO COORDINATES", "Ship Wreck has not been found. Scan for it on Central Computing.")
 ASiteTheStoryHoldsBack_KeepsItsTagAndReason()    // "AWAITING A REQUEST", the lawyer's reason
 AFoundSite_CanBeChosen_AndSaysHowLongItIsGood()  // ExpiresIn == ExpiresAtTick - Tick
 WhenTheCoordinatesExpire_WithTheScreenOpen_TheCrewStays_AndNothingCanBeSent()
@@ -278,7 +278,7 @@ AFight_IsNamedByItsRangeOfDrones_AndNoAmountOfScrap()
     // FightDetail: "2 TO 4 DRONES\nEXPIRES IN 2:50:00", and with null "2 TO 4 DRONES\nHAULS SCRAP"
 ```
 
-  The last replaces `AFight_IsSaidToBeDangerous_AndNoNumberOfItsDronesOrScrapIsGiven`. The composer tests at the Lost Ship get their location from a real
+  The last replaces `AFight_IsSaidToBeDangerous_AndNoNumberOfItsDronesOrScrapIsGiven`. The composer tests at the Ship Wreck get their location from a real
   scan: `StartScan`, then `Advance(600)`.
 - [ ] **Step 2: Run them.** Expected: they do not compile.
 - [ ] **Step 3: Implement.** A lock is the story's first, then the location's. `Command` is null while the chosen site has a missing location. A site the *story*
@@ -310,27 +310,27 @@ AFight_IsNamedByItsRangeOfDrones_AndNoAmountOfScrap()
 - Modify: `Demo/PublisherDemo.cs`, `Demo/DemoPlaythrough.cs`, `src/Dimenship.ShellModel/CLAUDE.md`, and the documents listed in the spec's *Documents that change with the build*
 - Test: `PublisherDemoTests.cs`, `DemoPlaythroughTests.cs`
 
-**Interfaces:** consumes `StartScan`, `WorldSnapshot.Location`, `ComputerReading.Scan`, `Beat.RecordsFlag`. Produces the beats `scan` and `lost_ship`, after `share_field`.
+**Interfaces:** consumes `StartScan`, `WorldSnapshot.Location`, `ComputerReading.Scan`, `Beat.RecordsFlag`. Produces the beats `scan` and `ship_wreck`, after `share_field`.
 
 - [ ] **Step 1: Write the failing tests:**
 
 ```csharp
-TheCampaign_GoesOnToAScan_AndTheLostShip()
-    // the ids after "share_field" are "scan", "lost_ship"; their RecordsFlag "recon" and "lost_ship" are ones IsWaitedFor knows
+TheCampaign_GoesOnToAScan_AndTheShipWreck()
+    // the ids after "share_field" are "scan", "ship_wreck"; their RecordsFlag "recon" and "ship_wreck" are ones IsWaitedFor knows
 TheDemo_StillEndsAtMarasReply()                  // DemoBeatCount 13; every later beat is over
 TheScansSteps_LastOnceTheyHold()                 // after a scan ends, and after its find is used or obsolete, both are still done
-FromMarasReply_TheCampaignPlaysToTheLostShip_AndEnds()
-    // starts from the recorded checkpoint of `reply`, campaign: true; the last transition is "lost_ship -> finished"
+FromMarasReply_TheCampaignPlaysToTheShipWreck_AndEnds()
+    // starts from the recorded checkpoint of `reply`, campaign: true; the last transition is "ship_wreck -> finished"
 ```
 
 - [ ] **Step 2: Run them.** Expected: the ids fail.
-- [ ] **Step 3: Write the two beats**, `Directive(10, "scan", ...)` and `Directive(11, "lost_ship", ...)`, with the titles, bodies, steps and hints of the spec's
-  Decision 11 word for word, both drawn with `missions/scenes/lost_ship.svg`. The steps ask:
-  - *Central Computing is scanning*: `Computer.Scan` or `Location` is not null. *A ship is found*: `Location` is not null.
-  - *Two bots carry a weapon*: two bots on the roster with purpose `combat`, at no factory. *A crew comes home from the lost ship*: a mission there is `Delivered`.
+- [ ] **Step 3: Write the two beats**, `Directive(10, "scan", ...)` and `Directive(11, "ship_wreck", ...)`, with the titles, bodies, steps and hints of the spec's
+  Decision 11 word for word, both drawn with `missions/scenes/ship_wreck.svg`. The steps ask:
+  - *Central Computing is scanning*: `Computer.Scan` or `Location` is not null. *A ship wreck is found*: `Location` is not null.
+  - *Two bots carry a weapon*: two bots on the roster with purpose `combat`, at no factory. *A crew comes home from the ship wreck*: a mission there is `Delivered`.
 - [ ] **Step 4: Teach the playthrough**, each move read off the snapshot:
   - `scan`: with no scan and no location, press `StartScan`.
-  - `lost_ship`: with no trip there under way, no scan running and no good location, press `StartScan`; with fewer than two fighters and none on order, assemble
+  - `ship_wreck`: with no trip there under way, no scan running and no good location, press `StartScan`; with fewer than two fighters and none on order, assemble
     one by `UseFrame(Hauler)` and `AutoFit(combat)`; while the hold is short of what that bot takes, fly two miners to the Rift as `share_field` does; with
     two fighters, a good location and an idle pad, launch both. A lost crew brings it back here with nothing remembered.
 - [ ] **Step 5: Run the quick tests.** Expected: all pass. If the last test above takes more than ten seconds it becomes `Slow`, after passing once by its own name, and the
@@ -342,4 +342,4 @@ FromMarasReply_TheCampaignPlaysToTheLostShip_AndEnds()
 - [ ] **Step 8: Open the two tickets** of the spec's *Later*, 2 (a team against its own copy) and 3 (what the drones' AI leads to), in the form of #87 and #93, and note
   on #147 the owner's answer to its first question.
 - [ ] **Step 9: Commit**, `feat: the campaign goes on to a scan and the first fight`, and add to the project memory
-  `long-tests-parked-until-mid-january`: this change's `Slow` and `Medium` tests of the kernel and of ShellModel, the random player at the Lost Ship first.
+  `long-tests-parked-until-mid-january`: this change's `Slow` and `Medium` tests of the kernel and of ShellModel, the random player at the Ship Wreck first.

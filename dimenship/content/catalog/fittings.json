@@ -136,7 +136,7 @@
       "cost": [ { "item": "basic_metals", "quantity": 90000 } ],
       "energy": 900,
       "strength": 300,
-      "unlock": "lost_ship",
+      "unlock": "ship_wreck",
       "notes": "Placeholder numbers. It breaks before anything behind it, and its mass is what it costs: a bot that carries it flies slower."
     },
     {

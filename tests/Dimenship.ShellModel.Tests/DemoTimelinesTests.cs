@@ -314,7 +314,7 @@ public class DemoTimelinesTests
     public void ASiteWithNoScene_HasNoTimeline()
     {
         Assert.That(DemoTimelines.For(new StratumId("nowhere"), RiftWork, hidden: false), Is.Null);
-        Assert.That(DemoTimelines.Sites, Is.EquivalentTo(new[] { new StratumId("shallow_rift"), new StratumId("native_day_behind"), Fights.LostShip }));
+        Assert.That(DemoTimelines.Sites, Is.EquivalentTo(new[] { new StratumId("shallow_rift"), new StratumId("native_day_behind"), Fights.ShipWreck }));
         Assert.That(DemoTimelines.For(new StratumId("shallow_rift"), RiftWork, hidden: false)!.Bot, Is.EqualTo(DemoTimelines.Rift(RiftWork).Bot));
     }
 

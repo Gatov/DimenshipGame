@@ -38,7 +38,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   name a flag too** (drone swarm spec, Decision 20; `CheckUnlocks`), and the loader holds what waits together: some site waits for the
   flag, or nothing could record it; a site of a purpose that waits names the same flag; and a basic set of a purpose that is open holds no
   part that waits. A tool may name none, since it waits with its purpose, and a program has none to name. **Everything of a fight waits for
-  `lost_ship`, which nothing records yet**, so nothing of it shows in a campaign or the demo (`LockedFightTests`).
+  `ship_wreck`, which nothing records yet**, so nothing of it shows in a campaign or the demo (`LockedFightTests`).
 - **A scenario may open with bare slots** (unfinished vessel spec, Decision 6),
   in any scenario and beside `basedOn`. `unfinished`
   (`{ material, prices, linesLeftUnbuilt, slots: [{ facility, supplyLine, history }] }`) names the
@@ -84,7 +84,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   yields a quantity of 0; one of them given asks for the rest. Its drones stand inside the ring and the ring stops short of the
   craft, there are at most 32, and every tool for the site's purpose is a weapon.
   **Every fitting a bot sent there may carry has a `strength`**, which is asked of nothing else. Where a drone
-  leaves scrap the site's one yield is the Scrap item, whether or not it has rocks, and its purpose targets the `scrapKind`. Shipped, the `lost_ship` has one and no rocks, and every number of it is a placeholder. The Rift's fields hold
+  leaves scrap the site's one yield is the Scrap item, whether or not it has rocks, and its purpose targets the `scrapKind`. Shipped, the `ship_wreck` has one and no rocks, and every number of it is a placeholder. The Rift's fields hold
   at least 16,000 kg, twice the craft hold, so a trip ends when the hold is full
   and never by running out of rocks. A `mission_dock` archetype requires a positive `craftHold` (the most its
   craft brings back, and where a field trip stops) and no other archetype may carry one. **A `mission_dock` likewise requires a positive `craftBays`** (launch holoscreen spec step B: how

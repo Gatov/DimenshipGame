@@ -823,14 +823,14 @@ public class LaunchComposerTests
         Assert.That(composer.Command, Is.EqualTo(RiftLaunch(First)));
     }
 
-    /// <summary>The lost ship's bots cannot be built or named in a campaign that has not reached it, so its type of mission is not listed at all.</summary>
+    /// <summary>The ship wreck's bots cannot be built or named in a campaign that has not reached it, so its type of mission is not listed at all.</summary>
     [Test]
     public void WithStoryLocks_AFightIsNotListed_UntilTheStoryReachesIt()
     {
         var vessel = CampaignVessel();
         Assert.That(new LaunchComposer(Vessel.Catalog, vessel.Engine.Snapshot, DockA).Kinds, Has.None.EqualTo(MissionKind.Combat));
 
-        Assert.That(vessel.Engine.Execute(new RecordStoryFlag("lost_ship")), Is.InstanceOf<CommandAccepted>());
+        Assert.That(vessel.Engine.Execute(new RecordStoryFlag("ship_wreck")), Is.InstanceOf<CommandAccepted>());
         var told = new LaunchComposer(Vessel.Catalog, vessel.Engine.Snapshot, DockA);
 
         Assert.That(told.Kinds, Has.One.EqualTo(MissionKind.Combat));
@@ -839,7 +839,7 @@ public class LaunchComposerTests
 
     private static readonly PurposeId Fighting = new("combat");
 
-    private static LaunchComposer AtTheLostShip(params BotBuild[] bots)
+    private static LaunchComposer AtTheShipWreck(params BotBuild[] bots)
     {
         var composer = Composer(DockA, VesselOf(bots));
         composer.ChooseKind(MissionKind.Combat);
@@ -854,8 +854,8 @@ public class LaunchComposerTests
     public void AFight_IsMeasuredByItsLimit_TheSameForEveryCrew()
     {
         var hauler = Runs.Set(Fighting, Hauler);
-        var one = AtTheLostShip(hauler);
-        var two = AtTheLostShip(hauler.With("tool", new FittingId("rail_gun_mk1")), Runs.Set(Fighting, Surveyor));
+        var one = AtTheShipWreck(hauler);
+        var two = AtTheShipWreck(hauler.With("tool", new FittingId("rail_gun_mk1")), Runs.Set(Fighting, Surveyor));
         two.Fill(2, Second);
         var limit = one.Site.Field!.WorkLimit;
         var length = 50 + limit;
@@ -870,7 +870,7 @@ public class LaunchComposerTests
     [Test]
     public void NoFighter_IsSaidToSaveNoTime()
     {
-        var alike = AtTheLostShip(Runs.Set(Fighting, Hauler), Runs.Set(Fighting, Hauler));
+        var alike = AtTheShipWreck(Runs.Set(Fighting, Hauler), Runs.Set(Fighting, Hauler));
         alike.Fill(2, Second);
 
         Assert.That(alike.Crew, Is.EqualTo(2), "fixture");
@@ -906,7 +906,7 @@ public class LaunchComposerTests
     [Test]
     public void AFight_IsSaidToBeDangerous_AndNoNumberOfItsDronesOrScrapIsGiven()
     {
-        var trip = AtTheLostShip(Runs.Set(Fighting, Hauler)).Estimate;
+        var trip = AtTheShipWreck(Runs.Set(Fighting, Hauler)).Estimate;
 
         Assert.That(TripWords.Caption(trip), Is.EqualTo("RECALLED AFTER"));
         Assert.That(TripWords.Length(trip), Is.EqualTo("10:00"));
@@ -937,7 +937,7 @@ public class LaunchComposerTests
     public void WhatKeepsAFighterAboard_IsWhatTheKernelAsks()
     {
         var whole = Runs.Set(Fighting, Hauler);
-        string? NoteOf(BotBuild build) => AtTheLostShip(build).Bays[0].Note;
+        string? NoteOf(BotBuild build) => AtTheShipWreck(build).Bays[0].Note;
 
         Assert.That(NoteOf(whole.WithBroken("tool")), Is.Null);
         Assert.That(NoteOf(whole.WithBroken("defense")), Is.Null);
@@ -948,7 +948,7 @@ public class LaunchComposerTests
     [Test]
     public void OnlyABotWithAWeapon_IsTakenToAFight()
     {
-        var composer = AtTheLostShip(Runs.MinerBuild, Runs.Set(Fighting, Hauler));
+        var composer = AtTheShipWreck(Runs.MinerBuild, Runs.Set(Fighting, Hauler));
 
         Assert.That(composer.BotsFor(1).Select(b => b.Id), Is.EqualTo(new[] { Second }));
         Assert.That(composer.Command!.Bots, Is.EqualTo(new[] { Second }));

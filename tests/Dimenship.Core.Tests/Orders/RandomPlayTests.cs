@@ -81,9 +81,9 @@ public class RandomPlayTests
     /// what is asked of it is only that the sums agree and every session goes on, and not how many were lost.
     /// </summary>
     [Test, Category("Medium")]
-    public void RandomPlay_AtTheLostShip_AgreesWithTheShots_AndGoesOn()
+    public void RandomPlay_AtTheShipWreck_AgreesWithTheShots_AndGoesOn()
     {
-        var played = PlayWithBots(new[] { PlayedVessel.LostShip });
+        var played = PlayWithBots(new[] { PlayedVessel.ShipWreck });
 
         Assert.That(played.Select(p => p.Fault).OfType<string>(), Is.Empty);
         TestContext.Out.WriteLine(string.Join("\n", played.Select(p => $"{p.Bots}, parts {p.Parts}, sent out {p.BotMoves.GetValueOrDefault("sent out")}")));

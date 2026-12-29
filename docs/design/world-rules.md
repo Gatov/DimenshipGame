@@ -136,7 +136,7 @@ the Shallow Rift (the game's first site).*
 - **The Shallow Rift is safe.** It never costs a bot, so it is where a player learns and recovers. *Draft (GDD §5.12).*
 - **Each site's Matter Mix has its own make-up**, decided by the site. *Settled (GDD glossary).*
 
-### 2.7 The lost ship
+### 2.7 The ship wreck
 
 **In the void of one stratum drifts a small ship that nobody was ever aboard, and a swarm of rogue drones guards it.** *Settled (the owner, 2026-12-27;
 that it never had a crew and that an AI took it over were proposed with the spec and approved with it).*
@@ -387,7 +387,7 @@ For the team. A writer can skip this section.
 | A craft always returns; crew and cargo can be lost | GDD §5.12 | Bots are lost only in a fight, and only with their whole crew: `FieldRun.Lost`, the mission's `Lost` |
 | A trip is counted in ship seconds (one tick is one ship second) | `TripClock.TripLength`; `strata.json` `transitTicks`, `workTicks` | |
 | The Shallow Rift is 6 to 16 rocks 40 to 300 m out, new each trip, and holds more than one hold | `strata.json`, `shallow_rift`: the rules a field is grown by (`FieldRules`) | |
-| The lost ship, its swarm and the drones' one program | `strata.json`, `lost_ship`; `programs.json`, `swarmPrograms` | Every number is a placeholder |
+| The ship wreck, its swarm and the drones' one program | `strata.json`, `ship_wreck`; `programs.json`, `swarmPrograms` | Every number is a placeholder |
 | A trip on screen is redrawn from the bots' logs | `MissionFeedView`: RECONSTRUCTED FROM BOT LOGS | The log and the drawing both read the trip's own run |
 | How many bots a trip carries | `facilities.json` `craftBays`, `strata.json` `botLimit` | |
 | The time rate (1:30) | — | Words only: no code reads it |
@@ -403,7 +403,8 @@ For the team. A writer can skip this section.
 
 ## 11. Revision notes
 
-- 2026-12-28: new §2.7 (the lost ship and its swarm), §4.2 (the two returns are settled), §8 (a bot never fights by chance) and §10
+- 2026-12-29: the lost ship of §2.7 is called the ship wreck (the owner).
+- 2026-12-28: new §2.7 (the ship wreck and its swarm), §4.2 (the two returns are settled), §8 (a bot never fights by chance) and §10
   (`docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`, Decisions 1, 2 and 6).
 - 2026-12-25: §2.6: a trip sent again reaches a stratum like the last one and not the same one
   (GDD §5.13, a pad's program launching by a past mission as its template).

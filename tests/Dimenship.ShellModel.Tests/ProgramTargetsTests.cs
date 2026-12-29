@@ -57,7 +57,7 @@ public class ProgramTargetsTests
         Assert.That(Bots(), Is.EqualTo(new[] { "Mining rocks", "Story missions" }));
         Assert.That(ProgramTargets.Programs(vessel.Engine.Snapshot, fighters), Is.Empty);
 
-        vessel.Engine.Execute(new RecordStoryFlag("lost_ship"));
+        vessel.Engine.Execute(new RecordStoryFlag("ship_wreck"));
 
         Assert.That(Bots(), Is.EqualTo(new[] { "Mining rocks", "Fighting drones", "Story missions" }));
         Assert.That(ProgramTargets.Programs(vessel.Engine.Snapshot, fighters).Select(p => p.Name), Is.EqualTo(new[] { "Basic Fighter" }));

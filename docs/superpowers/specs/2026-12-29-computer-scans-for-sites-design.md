@@ -8,7 +8,7 @@ wrote this. The rest are the owner's, from the conversation of 2026-12-29.
 ## Goal
 
 The player gives Central Computing (CC) a scan to run. It takes some micro-cores and some game time, and it finds a place to
-go: the Lost Ship, whose drones are the game's first fight. The place it finds goes stale, and is good for one trip.
+go: the Ship Wreck, whose drones are the game's first fight. The place it finds goes stale, and is good for one trip.
 
 This gives the computer its first research and brings fights into the campaign, where nothing records the flag they wait for.
 
@@ -34,8 +34,8 @@ rules), `2026-12-27-bots-fight-a-drone-swarm-design.md` ("the fight spec"), `doc
 
 ## What exists, as read on 2026-12-29 at `bb3d781`
 
-- **One site has a fight, `lost_ship`.** In a scenario with story locks (the Campaign) the site, the combat purpose, the weapons, the
-  armour and the fighters' programs wait for the story flag `lost_ship`, which nothing records. Without locks (Sandbox) all
+- **One site has a fight, `ship_wreck`.** In a scenario with story locks (the Campaign) the site, the combat purpose, the weapons, the
+  armour and the fighters' programs wait for the story flag `ship_wreck`, which nothing records. Without locks (Sandbox) all
   are open from the start.
 - **A site is always there.** Any open site can be launched to at any time, and as often as the player likes.
 - **Research is a number**: `research: 6000` in `computers.json`, shown on the panel as `NOT INSTALLED`. No state, command or save
@@ -114,7 +114,7 @@ change that adds the second one (#148).
 A site in `strata.json` may have `"scan": { "goodForTicks": N }`. One that has it can be launched to only with a good location. One
 that has none is always there, as the Shallow Rift and the Native Strata are. *Per site: the owner's.*
 
-Placeholders for the owner to tune: the Lost Ship's location is good for 14,400 ticks, four hours aboard. The whole recorded demo
+Placeholders for the owner to tune: the Ship Wreck's location is good for 14,400 ticks, four hours aboard. The whole recorded demo
 takes about 1,800 ticks, and builds a pad and several bots in it. A scan is 600 ticks of work, ten minutes, and is a number of
 the computer (`computers.json`).
 
@@ -146,10 +146,10 @@ The reason is told in World Rules, and in the game once it has a place for such 
 
 After the story's lock and before the pad is asked about, as a closed site is:
 
-- `Lost Ship has not been found. Scan for it on Central Computing.`
-- `The coordinates of Lost Ship are obsolete. Scan again.`
-- `The coordinates of Lost Ship are used. Scan again.`
-- `A craft is already on its way to Lost Ship.`
+- `Ship Wreck has not been found. Scan for it on Central Computing.`
+- `The coordinates of Ship Wreck are obsolete. Scan again.`
+- `The coordinates of Ship Wreck are used. Scan again.`
+- `A craft is already on its way to Ship Wreck.`
 
 The rule holds in every scenario, Sandbox included, where weapons stay open from the start. *My call, not objected to.*
 
@@ -165,16 +165,16 @@ Searches the news of a faster stratum for a ship that was lost.
 SCANNING 43 %                                   5:42 LEFT
 WAITING FOR MICRO-CORES: NEEDS 6, 2.1 FREE. HOLD AN ORDER TO FREE SOME.
 
-LOST SHIP · COMBAT · 2 TO 4 DRONES
+SHIP WRECK · COMBAT · 2 TO 4 DRONES
 EXPIRES IN 2:50:00
 
-LOST SHIP · COORDINATES OBSOLETE
+SHIP WRECK · COORDINATES OBSOLETE
 ```
 
 The card's line reads `RESEARCH · READY`, `· SCANNING 43 %` or `· WAITING`. A row `RESEARCH 6.0` joins the panel's list of where the
 micro-cores go.
 
-The event log gains two lines: `Central Computing found the Lost Ship`, and `The coordinates of the Lost Ship are obsolete` for a location nobody
+The event log gains two lines: `Central Computing found the Ship Wreck`, and `The coordinates of the Ship Wreck are obsolete` for a location nobody
 used. No voice speaks, since the ship's AI is not introduced yet (story §3.6, item 2). ***My call.***
 
 #### 10. The launch screen names the drones as a range
@@ -197,7 +197,7 @@ Each records its flag as its briefing is closed, by the means the lawyer's chat 
 Until then, in a scenario with locks, the service reads `NOT INSTALLED` as it does today, so **no screen of the publisher's demo
 changes**.
 
-> **Find a ship that was lost**
+> **Find a ship wreck**
 >
 > *In a faster stratum more time has passed, and its news remembers ships that were lost. Central Computing can search it for one
 > and work out where it drifts.*
@@ -205,11 +205,11 @@ changes**.
 | Step | Hint |
 |---|---|
 | Central Computing is scanning | Click Central Computing and press SCAN FOR SITES. |
-| A ship is found | The scan uses micro-cores nothing else needs. If it waits, hold an order. |
+| A ship wreck is found | The scan uses micro-cores nothing else needs. If it waits, hold an order. |
 
-**DIRECTIVE 11** records `lost_ship`, which opens the site and everything of a fight.
+**DIRECTIVE 11** records `ship_wreck`, which opens the site and everything of a fight.
 
-> **Take the lost ship**
+> **Take the ship wreck**
 >
 > *A small ship that never had a crew, and its own drones guard it. The coordinates get worse with time, but there is time enough to
 > build two bots and arm them.*
@@ -217,7 +217,7 @@ changes**.
 | Step | Hint |
 |---|---|
 | Two bots carry a weapon | On Robotics, press NEW BOT and fit a weapon. |
-| A crew comes home from the lost ship | LAUNCH to COMBAT with both. If nobody comes home, build again and scan for another ship. |
+| A crew comes home from the ship wreck | LAUNCH to COMBAT with both. If nobody comes home, build again and scan for another wreck. |
 
 The words are drafts for the owner. *Weapons opening with the find follows from the owner's answer that the first location lasts long enough;
 the two lessons are* ***my call.***
@@ -293,13 +293,13 @@ refuse a campaign. Such a scan ends on the next tick it works. The demo's checkp
   work on that same reading.
 - The names of the content fields, the state and the new events, and how the snapshot carries a location.
 - How the launch screen lays out the time left, and how the panel fits the states of Decision 9.
-- How the tests and the random player get a location before they fly to the Lost Ship. The replay harness needs none, since nothing in it flies there.
+- How the tests and the random player get a location before they fly to the Ship Wreck. The replay harness needs none, since nothing in it flies there.
 - How the campaign's playthrough plays the two lessons, a lost crew included.
 
 ## Documents that change with the build
 
 - `docs/design/story.md` §3.6: item 3's Recon becomes the scan, and no longer waits for the AI's upgrade.
-- `docs/design/world-rules.md`: §2.5 (what the faster strata are searched for, and from where), §2.7 (a trip to a lost ship is a trip to one found
+- `docs/design/world-rules.md`: §2.5 (what the faster strata are searched for, and from where), §2.7 (a trip to a ship wreck is a trip to one found
   ship), a rule that coordinates drift, and §8 (no craft jumps past 99.7 %).
 - `docs/design/game-design.md`: §5.9 (research has a use), §5.13, the glossary (*Scan*, *Location*) and a revision note.
 - `docs/design/balance.md`: the scan's length and the location's, as placeholders.
@@ -308,7 +308,7 @@ refuse a campaign. Such a scan ends on the next tick it works. The demo's checkp
 
 ## Done when
 
-- In a campaign, a player who has finished DIRECTIVE 9 scans, finds the Lost Ship, reads its type and its drones, arms two bots, and
+- In a campaign, a player who has finished DIRECTIVE 9 scans, finds the Ship Wreck, reads its type and its drones, arms two bots, and
   flies there. In Sandbox the same works from the start.
 - A second launch on the same location is refused, and so is one after it is obsolete, each with its reason. A launch called back can be made again.
 - A scan standing still for want of micro-cores says so, and goes on by itself.

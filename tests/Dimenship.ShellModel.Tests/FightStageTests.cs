@@ -13,11 +13,11 @@ namespace Dimenship.ShellModel.Tests;
 [TestFixture]
 public sealed class FightStageTests
 {
-    private static readonly (int X, int Y) Dock = SceneArtTests.Scene("lost_ship").Places["dock"];
+    private static readonly (int X, int Y) Dock = SceneArtTests.Scene("ship_wreck").Places["dock"];
 
     private static StagePoint On(FieldPoint at) => new((Dock.X * 1000L) + at.X, (Dock.Y * 1000L) + at.Y);
 
-    private static FightStage Stage(FieldRun run) => DemoTimelines.For(Fights.LostShip, run, hidden: false)!.Fight!;
+    private static FightStage Stage(FieldRun run) => DemoTimelines.For(Fights.ShipWreck, run, hidden: false)!.Fight!;
 
     /// <summary>Every run with something of <paramref name="kind"/> in its report, which there must be, or the test asks nothing.</summary>
     private static IEnumerable<(FieldRun Run, RunNote Note)> Lines(params RunNoteKind[] kinds)
@@ -46,7 +46,7 @@ public sealed class FightStageTests
     public void TheShipAndItsRing_AreTheSites_AndTheDrawingHasTheShipThere()
     {
         var stage = Stage(Fights.Trips[0].Run);
-        var ship = SceneArtTests.Scene("lost_ship").Places["ship"];
+        var ship = SceneArtTests.Scene("ship_wreck").Places["ship"];
 
         Assert.That(stage.Ship, Is.EqualTo(new StagePoint(ship.X * 1000L, ship.Y * 1000L)));
         Assert.That(stage.Ring, Is.EqualTo(Fights.Site.Field!.Swarm!.Ring));
@@ -256,7 +256,7 @@ public sealed class FightStageTests
     [Test]
     public void ATripWhoseRunIsWithheld_IsTheCraftsFlight()
     {
-        var unseen = DemoTimelines.For(Fights.LostShip, null, hidden: false)!;
+        var unseen = DemoTimelines.For(Fights.ShipWreck, null, hidden: false)!;
 
         Assert.That(unseen.Fight, Is.Null);
         Assert.That(unseen.Lanes.SelectMany(lane => lane), Is.Empty);
