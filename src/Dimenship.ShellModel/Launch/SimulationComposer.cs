@@ -171,10 +171,13 @@ public sealed class SimulationComposer : ILaunchSetup
 
     public StratumDefinition Site => Field.Site;
 
-    /// <summary>Never locked: the story holds back a launch, and a field already flown was reached.</summary>
-    public string? KindLock(MissionKind kind) => null;
+    /// <summary>Never locked: the story and a missing location hold back a launch, and a field already flown was reached.</summary>
+    public LaunchLock? KindLock(MissionKind kind) => null;
 
-    public string? SiteLock(StratumId site) => null;
+    public LaunchLock? SiteLock(StratumId site) => null;
+
+    /// <summary>Null always: no craft leaves, so no time to leave in runs out.</summary>
+    public long? ExpiresIn(StratumId site) => null;
 
     /// <summary>True for the field's kind, which changes nothing; false for any other, which is not on offer.</summary>
     public bool ChooseKind(MissionKind kind) => kind == Kind;

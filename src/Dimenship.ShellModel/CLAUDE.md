@@ -179,7 +179,8 @@ individuals spec, Decisions 4 and 5): `BotsFor(bay)` are the free ones with a to
 that gives its bot another of `ProgramsFor(bay)`, sent at once and remembered by the bot and not by the bay. A bay starts on the bot
 that last flew from it to a site of this kind off this pad, when that bot is home, and else on the first free one in roster order;
 the crew's size is the last trip's. **At a fight nothing is flown behind the glass and nothing is promised** (drone swarm spec, Decisions 1 and 17):
-`TripWords` words the work by the site's limit, says `DANGEROUS`, and names neither a number of drones nor an amount of scrap, which is that
+`TripWords` words the work by the site's limit, says `DANGEROUS` and the range the drones are drawn from (`2 TO 4 DRONES`, `ScanWords.Drones`), and names neither
+how many this trip meets nor an amount of scrap, which is that
 number in kilograms. No crew is measured against another there, since the quicker one is the one that wins. The command names the bays that hold a bot (`Bays`), so a bot left alone in bay 2 flies from bay 2, and the report's names and
 the scene's dock are that bay's. At a field the estimate is the range the bays would make over twenty fixed sample fields (`TripSamples.Fly`, seeds 1
 to 20, the kernel's own `FieldRun.Of` over each bot aboard on its bay's program; the 3rd, 11th and 18th length, seeded
@@ -188,7 +189,8 @@ promised. `Estimate.Typical` is the range, and `Work`, `Total`, `OneBotTotal`, `
 middles. **A crew is flown once** (`_flown`, keyed by site, each bay's bot and number, and its bot's program's text, never a
 snapshot's object), because the screen reads the estimate on every snapshot; a kept range is the same object, which is how the tests tell. A timed site's bots run no program. `OneBotTotal` is the same trip flown by the first bay's bot alone, or by the first that can work, so `Saving` is
 what the crew buys (79 ticks for two on Nearest Rock between the middles, which the screen draws as the ghost of the one-bot
-trip and as `3:02 −1:19`, U+2212). The estimate keeps no rounds: a run's bots keep no common step. **It adds no launch rule of its own**: it greys by the kernel's `SiteWork.Takes`, `Command` is formed
+trip and as `3:02 −1:19`, U+2212). The estimate keeps no rounds: a run's bots keep no common step. **It adds no launch rule of its own**: it greys by the kernel's `SiteWork.Takes`, holds a site with no good location by the kernel's
+`SiteLocation.Refusal`, `Command` is otherwise formed
 whenever a bay holds a bot, and a refusal is the kernel's, worded by the kernel, because a
 composer that re-derived the launch's checks would one day hide a launch the kernel takes or offer
 one it refuses. It is **built afresh on each opening and never parked or saved**, because the bays' bots
@@ -222,13 +224,16 @@ demo, and a cancelled trip does not count), `Reason(flag)` (`Opens when the lawy
 that flag, `Opens later in the story.` for any other) and `Awaiting` (`AWAITING A REQUEST`). **The kernel
 never decides when a story beat happens**; it remembers that one did, and `Due` is the shell deciding.
 `LaunchComposer` shows a closed site and refuses it, and hides only one whose purpose is closed too (below): `KindLock(kind)` is null while some
-site of the kind is open, else the reason for the flag its first site waits for, `SiteLock(site)` the same
-for one site, and both read `StoryLock.ClosedBy` over the snapshot, never a site's `Unlock`. `ChooseKind`
+site of the kind is open, else its first site's lock, `SiteLock(site)` is the lock of one site, and both read `StoryLock.ClosedBy` over the snapshot, never a
+site's `Unlock`, and then `SiteLocation.Refusal`. **A `LaunchLock` is a tag and a reason together** (`AWAITING A REQUEST` and `LawyerRequest.Reason`, or
+`NO COORDINATES` and the kernel's sentence), so no view chooses the tag. `ChooseKind`
 and `ChooseSite` return `bool` (false, and no change, for a locked choice; they still throw for a kind or
 site that does not exist). It is built over a snapshot and opens on the first open kind and its first open site; when
 nothing is open anywhere it opens on the first of each and the kernel's refusal speaks. **A site whose purpose the story keeps back is not listed at
-all**, nor a kind with no other: a dashed row would tell of a trade nobody has heard of (drone swarm spec, Decision 20). Flags only accumulate, so a
-`Refresh` can only open.
+all**, nor a kind with no other: a dashed row would tell of a trade nobody has heard of (drone swarm spec, Decision 20). **A `Refresh` can close the site
+chosen** (computer scans spec, Decision 10): its location goes out of date, or the other pad takes it. The site stays chosen with its crew, `Command` is null
+and `SiteLock` says why, until a new find opens it with no press. A site the story closes keeps its command, for the kernel to refuse. `ExpiresIn(site)`
+is the ticks a good location has left, null for every other site and in a simulation, which has no locks either.
 `Programs/` holds the Programs screen's rules (facility programs spec, Decisions 8 and 9). **`ProgramEditor`** is one
 draft: it holds the kernel's immutable `ProgramRule`s and no form of its own, so undo is the list of earlier ones
 (`MostUndos` 64), places are `ProgramPath`s, and `Faults` is `ProgramCheck`'s own. `Insert` and `Move` answer false and

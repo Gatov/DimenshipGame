@@ -221,9 +221,9 @@ public static class DemoPlaythrough
             // ignored the answer would launch whatever the composer was left on: on a scenario whose
             // locks the demo's path never opens, the wrong trip, silently. It fails by name instead.
             if (!composer.ChooseKind(site.Kind))
-                throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the launch screen would not take the {site.Kind} kind for '{site.Id}': {composer.KindLock(site.Kind) ?? "it is not offered"}.");
+                throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the launch screen would not take the {site.Kind} kind for '{site.Id}': {composer.KindLock(site.Kind)?.Reason ?? "it is not offered"}.");
             if (!composer.ChooseSite(site.Id))
-                throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the launch screen would not take the site '{site.Id}': {composer.SiteLock(site.Id) ?? "it is not offered"}.");
+                throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the launch screen would not take the site '{site.Id}': {composer.SiteLock(site.Id)?.Reason ?? "it is not offered"}.");
             for (var bay = 2; bay <= bots; bay++)
             {
                 if (composer.BotsFor(bay).FirstOrDefault(b => !b.Refused) is not { } bot || !composer.Fill(bay, bot.Id))

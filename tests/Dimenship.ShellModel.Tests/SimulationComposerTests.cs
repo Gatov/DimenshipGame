@@ -146,6 +146,20 @@ public sealed class SimulationComposerTests
         Assert.That(setup.MissionNote, Is.Null);
     }
 
+    /// <summary>A copy flies a field a past trip found, so neither the story nor a scan has anything to hold back, and nothing about it runs out.</summary>
+    [Test]
+    public void ASimulation_HasNoLocks()
+    {
+        var home = Home().Engine.Snapshot;
+        var location = new LocationReading(new StratumId("ship_wreck"), home.Tick, home.Tick + 100, LocationStanding.Good);
+        ILaunchSetup setup = new SimulationComposer(Vessel.Catalog, home with { StoryLocks = true, Location = location }, new SimulationSetup());
+
+        Assert.That(Enum.GetValues<MissionKind>().Select(setup.KindLock), Is.All.Null);
+        Assert.That(Vessel.Catalog.Strata.Select(s => setup.SiteLock(s.Id)), Is.All.Null);
+        Assert.That(Vessel.Catalog.Strata.Select(s => setup.ExpiresIn(s.Id)), Is.All.Null);
+        Assert.That(setup.Ready, Is.True);
+    }
+
     [Test]
     public void TheScreensWords_AreASimulations()
     {

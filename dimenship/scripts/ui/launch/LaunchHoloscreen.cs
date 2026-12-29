@@ -8,7 +8,6 @@ using Dimenship.Core.Trips;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
-using Dimenship.ShellModel.Story;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -66,12 +65,12 @@ namespace Dimenship.Ui;
 /// ignores a modulate, so a transparent panel would still show them floating on the rising slab.
 /// </para>
 /// <para>
-/// <b>A mission type or site the story still holds back is drawn, never hidden</b> (spec Decision 4,
+/// <b>A locked mission type or site is drawn, never hidden</b> (spec Decision 4,
 /// step C), as the mockup draws Investigation in the Introduction: dashed glass with nothing in it,
-/// a lock, <see cref="LawyerRequest.Awaiting"/> and the composer's reason in a sentence beneath.
+/// a lock, and the composer's <see cref="LaunchLock"/>, its tag and its reason in a sentence beneath.
 /// Which entries are locked is the composer's (<see cref="LaunchComposer.KindLock"/>,
 /// <see cref="LaunchComposer.SiteLock"/>), read on every refresh, so the screen adds no lock rule
-/// and an entry the story opens while the screen is up opens with the next snapshot. A locked entry
+/// and an entry that opens or closes while the screen is up does so with the next snapshot, the one chosen included. A locked entry
 /// takes no press: a type is not a button while locked, and a site is a disabled one.
 /// </para>
 /// </summary>
@@ -148,7 +147,7 @@ public sealed partial class LaunchHoloscreen : Control
     private Button _cancel = null!;
     private Button _confirm = null!;
 
-    private readonly List<(MissionKind Kind, Button Button, Control Locked, Label Reason)> _kindButtons = new();
+    private readonly List<(MissionKind Kind, Button Button, Control Locked, Label Tag, Label Reason)> _kindButtons = new();
     private readonly List<(StratumId Site, Button Button, Label Detail)> _siteButtons = new();
     private MissionKind? _shownKind;
     private IReadOnlyList<(HangarBot Bot, string? Status)>? _shownStock;
@@ -508,10 +507,10 @@ public sealed partial class LaunchHoloscreen : Control
             button.Pressed += () => ChooseKind(kind);
             _kindList.AddChild(button);
 
-            var (locked, reason) = LockedEntry(name);
+            var (locked, tag, reason) = LockedEntry(name);
             locked.Visible = false;
             _kindList.AddChild(locked);
-            _kindButtons.Add((kind, button, locked, reason));
+            _kindButtons.Add((kind, button, locked, tag, reason));
         }
 
         rail.AddChild(Spacer());
@@ -679,12 +678,13 @@ public sealed partial class LaunchHoloscreen : Control
         var words = _setup.Words;
         _headline.Text = words.Headline;
 
-        foreach (var (kind, button, locked, reason) in _kindButtons)
+        foreach (var (kind, button, locked, tag, reason) in _kindButtons)
         {
             var why = _setup.KindLock(kind);
             button.Visible = why is null;
             locked.Visible = why is not null;
-            reason.Text = why ?? "";
+            tag.Text = why?.Tag ?? "";
+            reason.Text = why?.Reason ?? "";
             Mark(button, kind == _setup.Kind);
         }
 
@@ -706,13 +706,19 @@ public sealed partial class LaunchHoloscreen : Control
             if (button.Disabled != why is not null)
             {
                 button.Disabled = why is not null;
-                button.TooltipText = why ?? "";
                 button.QueueRedraw();
+            }
+
+            // Apart from the lock itself: a site stays locked while its reason changes, as a craft on its way there comes home.
+            var tooltip = why?.Reason ?? "";
+            if (button.TooltipText != tooltip)
+            {
+                button.TooltipText = tooltip;
             }
 
             // Written on every render: a simulation's rock count is the chosen field's, and another field of the same
             // site changes it with no lock or list of sites changing.
-            var under = why is null ? SiteDetail(sites.First(s => s.Id == id)) : LawyerRequest.Awaiting + "\n" + why;
+            var under = why is null ? SiteDetail(sites.First(s => s.Id == id)) : why.Tag + "\n" + why.Reason;
             if (detail.Text != under)
             {
                 detail.Text = under;
@@ -807,9 +813,9 @@ public sealed partial class LaunchHoloscreen : Control
             return $"{crew} · {TripClock.Text(estimate.Work)} ON SITE · NOTHING TO HAUL";
         }
 
-        if (estimate.ByLimit)
+        if (site.Field.Swarm is { } swarm)
         {
-            return TripWords.FightLine(crew, estimate, Labels.Item(site.Yields[0].Item));
+            return TripWords.FightLine(crew, estimate, swarm, Labels.Item(site.Yields[0].Item));
         }
 
         var haul = string.Concat(SiteWork.MostYields(site, _setup.Dock)
@@ -902,8 +908,8 @@ public sealed partial class LaunchHoloscreen : Control
     /// its name, and what it gives under the name. Still a plain <see cref="Button"/> whose text
     /// starts with the site's name, so the rehearsal's hands find it as they find every command.
     /// <para>
-    /// While the story holds the site back it is disabled and drawn as dashed glass, its two detail
-    /// lines saying <see cref="LawyerRequest.Awaiting"/> and the reason, which its tooltip carries
+    /// While the site is locked it is disabled and drawn as dashed glass, its two detail
+    /// lines saying the tag and the reason of its <see cref="LaunchLock"/>, which its tooltip carries
     /// whole in case the rail's width clips it. <see cref="Render"/> sets that, and hands back the
     /// detail line so it can.
     /// </para>
@@ -959,14 +965,14 @@ public sealed partial class LaunchHoloscreen : Control
     }
 
     /// <summary>
-    /// A mission type the story still holds back, as the mockup draws Investigation: dashed glass with
-    /// nothing in it, a lock beside the type's name, <see cref="LawyerRequest.Awaiting"/> beneath, and
+    /// A locked mission type, as the mockup draws Investigation: dashed glass with
+    /// nothing in it, a lock beside the type's name, the tag of its <see cref="LaunchLock"/> beneath, and
     /// the reason in a sentence under that, wrapped to the rail. A panel and not a disabled button,
     /// because a button lays out one line of text and the reason is a sentence; and a panel takes no
     /// press, which is what a locked type must do. It stops the mouse, so a click on it does not fall
-    /// through to the glass. The reason is set on each refresh, from the composer.
+    /// through to the glass. The tag and the reason are set on each refresh, from the composer.
     /// </summary>
-    private static (Control Card, Label Reason) LockedEntry(string name)
+    private static (Control Card, Label Tag, Label Reason) LockedEntry(string name)
     {
         var card = new DashedPanel { MouseFilter = MouseFilterEnum.Stop };
         card.AddThemeStyleboxOverride("panel", ShellTheme.GlassCard(selected: false, open: false));
@@ -985,7 +991,7 @@ public sealed partial class LaunchHoloscreen : Control
         title.AddThemeColorOverride("font_color", ShellPalette.TextDim);
         head.AddChild(title);
 
-        var tag = ShellTheme.Text(LawyerRequest.Awaiting, ShellTheme.Note);
+        var tag = ShellTheme.Text("", ShellTheme.Note);
         column.AddChild(tag);
 
         var reason = ShellTheme.Text("", ShellTheme.Prose);
@@ -995,7 +1001,7 @@ public sealed partial class LaunchHoloscreen : Control
         reason.MouseFilter = MouseFilterEnum.Ignore;
         column.AddChild(reason);
 
-        return (card, reason);
+        return (card, tag, reason);
     }
 
     /// <summary>
@@ -1022,9 +1028,9 @@ public sealed partial class LaunchHoloscreen : Control
     /// <summary>What a site gives and how it is worked, under its button.</summary>
     private string SiteDetail(StratumDefinition site)
     {
-        if (site.Field is { Swarm: not null })
+        if (site.Field?.Swarm is { } swarm)
         {
-            return TripWords.FightDetail(Labels.Item(site.Yields[0].Item));
+            return TripWords.FightDetail(swarm, Labels.Item(site.Yields[0].Item), _setup.ExpiresIn(site.Id));
         }
 
         if (site.Field is { } field)

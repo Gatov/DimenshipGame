@@ -1,3 +1,5 @@
+using Dimenship.Core.Content;
+using Dimenship.ShellModel.Computing;
 using Dimenship.ShellModel.Missions;
 
 namespace Dimenship.ShellModel.Launch;
@@ -6,14 +8,15 @@ namespace Dimenship.ShellModel.Launch;
 /// How the launch screen words a trip nobody has flown, one table for its readout, its bar and its stage. A number of the work is exact at a
 /// timed site, usual at a rock field and the site's limit at a fight, and three views that each chose the word would one day promise what no launch keeps.
 /// <para>
-/// <b>Of a fight it says only what the site's rules allow and that it is dangerous</b> (drone swarm spec, Decisions 1 and 17): not how many drones wait, nor
-/// the most it could bring, which is that number in kilograms, nor how long a fight takes, from which a player could read off which weapon wins.
+/// <b>Of a fight it says only what the site's rules allow and that it is dangerous</b> (drone swarm spec, Decisions 1 and 17; computer scans spec, Decision
+/// 10): the range its drones are drawn from and never how many wait on this trip, which nobody aboard knows, nor an amount of scrap, which would tell the
+/// number in kilograms, nor how long a fight takes, from which a player could read off which weapon wins.
 /// What it does say is when the craft calls its bots back. That is not the most a trip takes, since one far out has still to fly home.
 /// </para>
 /// </summary>
 public static class TripWords
 {
-    /// <summary>What a site of a fight is, under its name and in the trip's line.</summary>
+    /// <summary>What a site of a fight is, in the trip's line.</summary>
     public const string Dangerous = "DANGEROUS";
 
     /// <summary>The caption over the readout.</summary>
@@ -34,11 +37,15 @@ public static class TripWords
         trip.ByLimit ? $"RECALLED AT {TripClock.Text(trip.Work)}" : $"WORK {Hedge(trip)}{TripClock.Text(trip.Work)}";
 
     /// <summary>A fight's line under the readout. <paramref name="item"/> is what it may bring, by name and with no amount.</summary>
-    public static string FightLine(string crew, TripEstimate trip, string item) =>
-        $"{crew} · {Dangerous} · RECALLED AFTER {TripClock.Text(trip.Work)} · HAUL WHAT {item} IT CAN";
+    public static string FightLine(string crew, TripEstimate trip, SwarmRules swarm, string item) =>
+        $"{crew} · {Dangerous} · {ScanWords.Drones(swarm)} · RECALLED AFTER {TripClock.Text(trip.Work)} · HAUL WHAT {item} IT CAN";
 
-    /// <summary>The two lines under a fight's site in the rail, where a rock field says its haul and its rocks.</summary>
-    public static string FightDetail(string item) => $"{Dangerous}\nHAULS {item}";
+    /// <summary>
+    /// The two lines under a fight's site in the rail, where a rock field says its haul and its rocks: its drones, and how long its location is good
+    /// for yet (<see cref="ILaunchSetup.ExpiresIn"/>), which takes the haul's place because the haul can wait and the time cannot.
+    /// </summary>
+    public static string FightDetail(SwarmRules swarm, string item, long? expiresIn) =>
+        $"{ScanWords.Drones(swarm)}\n{(expiresIn is { } left ? ScanWords.Expires(left) : $"HAULS {item}")}";
 
     /// <summary>What stands before a rock field's number, which could be read as a promise, with its space.</summary>
     private static string Hedge(TripEstimate trip) => trip.Sampled ? "TYPICALLY " : "";
