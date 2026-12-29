@@ -86,7 +86,7 @@ public class IdleTripTests
         for (var t = 0; t <= Home; t++, engine.Advance(1))
         {
             var mission = engine.Snapshot.Missions.Single();
-            var timeline = DemoTimelines.For(mission.Site, mission.Run)!;
+            var timeline = DemoTimelines.For(mission.Site, mission.Run, hidden: false)!;
 
             foreach (var sub in new[] { 0, 1, 500, 999 })
             {
@@ -151,7 +151,7 @@ public class IdleTripTests
             var mission = replay.Mission;
             var moment = TripClock.Of(mission, Runs.Rift, replay.Tick, replay.SubTickPermille)!;
             var past = TripClock.PhaseSubPermille(mission, Runs.Rift, replay.Tick, replay.SubTickPermille);
-            var pose = StagePose.At(moment, DemoTimelines.For(mission.Site, mission.Run)!, CraftShift.Of(moment), past);
+            var pose = StagePose.At(moment, DemoTimelines.For(mission.Site, mission.Run, hidden: false)!, CraftShift.Of(moment), past);
 
             Assert.That(moment.Phase, Is.EqualTo(
                 at < 10_000 ? MissionPhase.Preparing : at < WayOut * 1000 ? MissionPhase.Outbound : at < Home * 1000 ? MissionPhase.Inbound : MissionPhase.Delivered), $"at {at}");

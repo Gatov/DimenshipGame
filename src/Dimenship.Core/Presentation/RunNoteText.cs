@@ -55,19 +55,20 @@ public static class RunNoteText
     };
 
     /// <summary>A fitting by what a fight takes from its bot, not by its make: which make it was is on the bot's card.</summary>
-    private static string PartWord(SocketKind part) => part switch
+    private static string PartWord(PartKind part) => part switch
     {
-        SocketKind.Defense => "ARMOUR",
-        SocketKind.Tool => "WEAPON",
-        SocketKind.Sensor => "SENSOR",
-        SocketKind.Power => "POWER CORE",
-        SocketKind.Thruster => "THRUSTER",
+        PartKind.Armour => "ARMOUR",
+        PartKind.Camouflage => "CAMOUFLAGE",
+        PartKind.Tool => "WEAPON",
+        PartKind.Sensor => "SENSOR",
+        PartKind.Power => "POWER CORE",
+        PartKind.Thruster => "THRUSTER",
         _ => throw new ArgumentOutOfRangeException(nameof(part), part, "A part the report does not word."),
     };
 
     /// <summary><c>A BROKEN WEAPON</c>, <c>BROKEN ARMOUR</c>, <c>BROKEN ARMOUR, WEAPON AND THRUSTER</c>.</summary>
-    private static string BrokenWords(IReadOnlyList<SocketKind> parts) =>
-        $"{(parts is [not SocketKind.Defense] ? "A BROKEN" : "BROKEN")} {List(parts.Select(PartWord).ToList())}";
+    private static string BrokenWords(IReadOnlyList<PartKind> parts) =>
+        $"{(parts is [not (PartKind.Armour or PartKind.Camouflage)] ? "A BROKEN" : "BROKEN")} {List(parts.Select(PartWord).ToList())}";
 
     private static string SplitWords(int rock, IReadOnlyList<BotShare> shares, IReadOnlyDictionary<int, string> crew)
     {

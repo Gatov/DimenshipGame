@@ -657,7 +657,7 @@ public sealed partial class MissionScene : Control
     public void Reveal(MissionState mission)
     {
         if (_run is not null || _art is null || _site is null
-            || mission.Run is not { } run || DemoTimelines.For(_site.Id, run) is not { } timeline)
+            || mission.Run is null || DemoTimelines.For(mission, ShellContent.Catalog) is not { } timeline)
         {
             return;
         }

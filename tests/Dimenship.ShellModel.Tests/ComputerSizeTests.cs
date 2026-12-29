@@ -51,6 +51,6 @@ public class ComputerSizeTests
                 .Select(e => $"{director.Current.Id}: {e.Id} at tick {seen.Snapshot.Tick}")));
 
         Assert.That(waited, Is.Empty);
-        Assert.That(last, Is.EqualTo(2_151));
+        Assert.That(last, Is.EqualTo(2_153));
     }
 }

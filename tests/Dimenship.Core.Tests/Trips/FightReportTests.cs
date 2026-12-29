@@ -20,15 +20,17 @@ public class FightReportTests
         var lines = new[]
         {
             (new RunNote(RunNoteKind.ArmourLost, 1), "HF-B7 LOST ITS ARMOUR"),
-            (new RunNote(RunNoteKind.PartBroken, 1, Parts: new[] { SocketKind.Tool }), "HF-B7 LOST ITS WEAPON"),
-            (new RunNote(RunNoteKind.PartBroken, 1, Parts: new[] { SocketKind.Sensor }), "HF-B7 LOST ITS SENSOR"),
-            (new RunNote(RunNoteKind.PartBroken, 1, Parts: new[] { SocketKind.Power }), "HF-B7 LOST ITS POWER CORE"),
-            (new RunNote(RunNoteKind.BotDown, 1, Parts: new[] { SocketKind.Thruster }), "HF-B7 IS DOWN: THRUSTER BROKEN"),
-            (new RunNote(RunNoteKind.BotDown, 1, Parts: new[] { SocketKind.Power }), "HF-B7 IS DOWN: POWER CORE BROKEN"),
+            (new RunNote(RunNoteKind.PartBroken, 1, Parts: new[] { PartKind.Tool }), "HF-B7 LOST ITS WEAPON"),
+            (new RunNote(RunNoteKind.PartBroken, 1, Parts: new[] { PartKind.Sensor }), "HF-B7 LOST ITS SENSOR"),
+            (new RunNote(RunNoteKind.PartBroken, 1, Parts: new[] { PartKind.Power }), "HF-B7 LOST ITS POWER CORE"),
+            (new RunNote(RunNoteKind.BotDown, 1, Parts: new[] { PartKind.Thruster }), "HF-B7 IS DOWN: THRUSTER BROKEN"),
+            (new RunNote(RunNoteKind.BotDown, 1, Parts: new[] { PartKind.Power }), "HF-B7 IS DOWN: POWER CORE BROKEN"),
             (new RunNote(RunNoteKind.DroneDown, 2, Drone: 3), "DRONE 3 IS DOWN: HF-K2"),
-            (new RunNote(RunNoteKind.CameHomeBroken, 1, Parts: new[] { SocketKind.Defense }), "HF-B7 CAME HOME WITH BROKEN ARMOUR"),
-            (new RunNote(RunNoteKind.CameHomeBroken, 1, Parts: new[] { SocketKind.Tool }), "HF-B7 CAME HOME WITH A BROKEN WEAPON"),
-            (new RunNote(RunNoteKind.CameHomeBroken, 1, Parts: new[] { SocketKind.Defense, SocketKind.Tool, SocketKind.Thruster }), "HF-B7 CAME HOME WITH BROKEN ARMOUR, WEAPON AND THRUSTER"),
+            (new RunNote(RunNoteKind.CameHomeBroken, 1, Parts: new[] { PartKind.Armour }), "HF-B7 CAME HOME WITH BROKEN ARMOUR"),
+            (new RunNote(RunNoteKind.PartBroken, 1, Parts: new[] { PartKind.Camouflage }), "HF-B7 LOST ITS CAMOUFLAGE"),
+            (new RunNote(RunNoteKind.CameHomeBroken, 1, Parts: new[] { PartKind.Camouflage }), "HF-B7 CAME HOME WITH BROKEN CAMOUFLAGE"),
+            (new RunNote(RunNoteKind.CameHomeBroken, 1, Parts: new[] { PartKind.Tool }), "HF-B7 CAME HOME WITH A BROKEN WEAPON"),
+            (new RunNote(RunNoteKind.CameHomeBroken, 1, Parts: new[] { PartKind.Armour, PartKind.Tool, PartKind.Thruster }), "HF-B7 CAME HOME WITH BROKEN ARMOUR, WEAPON AND THRUSTER"),
             (new RunNote(RunNoteKind.EveryBotDown), "EVERY BOT IS DOWN: THE CRAFT CAME HOME EMPTY"),
             (new RunNote(RunNoteKind.EveryBotOutDown), "EVERY BOT THAT LEFT IS DOWN: THE CRAFT CAME HOME WITH NO CARGO"),
             (new RunNote(RunNoteKind.NothingMatched, 1, BotLeg.OpenSpace, Ticks: 9), "HF-B7 WAITED 9 S IN OPEN SPACE: NOTHING MATCHED ITS TARGET"),
@@ -69,7 +71,7 @@ public class FightReportTests
 
         Assert.That(run.Outcomes.Single().Left, Is.True, "it flies, so it leaves");
         Assert.That(run.Shots.Any(s => !s.ByDrone), Is.False, "and fires nothing");
-        Assert.That(run.Outcomes.Single().Broken, Is.EqualTo(new[] { new BrokenPart("defense", SocketKind.Defense) }));
+        Assert.That(run.Outcomes.Single().Broken, Is.EqualTo(new[] { new BrokenPart("defense", PartKind.Armour) }));
         Assert.That(Lines(run), Is.EqualTo(new[] { "HF-B7 LOST ITS ARMOUR", "RECALLED AT THE WORK LIMIT", "HF-B7 CAME HOME WITH BROKEN ARMOUR" }));
     }
 
@@ -187,10 +189,10 @@ public class FightReportTests
     [Test]
     public void TwoNotes_AreUnequal_WhereOnlyTheDroneOrThePartsDiffer()
     {
-        var note = new RunNote(RunNoteKind.BotDown, 1, Parts: new[] { SocketKind.Power });
+        var note = new RunNote(RunNoteKind.BotDown, 1, Parts: new[] { PartKind.Power });
 
-        Assert.That(note, Is.EqualTo(new RunNote(RunNoteKind.BotDown, 1, Parts: new[] { SocketKind.Power })));
-        Assert.That(note, Is.Not.EqualTo(note with { Parts = new[] { SocketKind.Thruster } }));
+        Assert.That(note, Is.EqualTo(new RunNote(RunNoteKind.BotDown, 1, Parts: new[] { PartKind.Power })));
+        Assert.That(note, Is.Not.EqualTo(note with { Parts = new[] { PartKind.Thruster } }));
         Assert.That(note, Is.Not.EqualTo(note with { Drone = 1 }));
     }
 }

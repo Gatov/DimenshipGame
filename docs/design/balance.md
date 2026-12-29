@@ -40,7 +40,7 @@ The Matter Reactor refines Matter Mix one way or the other, never both at once.
 | Basic Metals | 200 kg (20%) | 5 kg of rock |
 | Technical Materials | 5 kg (0.5%) | 200 kg of rock |
 
-Technical Materials are the rare part of the rock. That is what lets a 100 kg evidence bot cost
+Technical Materials are the rare part of the rock. That is what lets a 120 kg evidence bot cost
 nearly a whole trip while a 300 kg miner does not.
 
 ## The opening
@@ -50,7 +50,7 @@ nearly a whole trip while a 300 kg miner does not.
 | Launch Pad, with its craft | 6,000 kg metal | 30,000 kg |
 | Miner: a Hauler with the mining set | 300 kg metal | 1,500 kg |
 | **Opening stock** | 6,200 kg metal + 1,500 kg Matter Mix | **32,500 kg, 1,000 left over** |
-| Evidence bot: a Surveyor with the camera | 65 kg metal + 35 kg Technical Materials | 7,500 kg (7,325 before rounding to whole runs) |
+| Evidence bot: a Surveyor with the camera and camouflage | 85 kg metal + 35 kg Technical Materials | 7,500 kg (7,425 before rounding to whole runs) |
 | **One Shallow Rift trip** | | **8,000 kg, 500 over** |
 
 The pad takes 6,000 of the 6,200 kg of metal. The miner takes the last 200 kg and 100 kg refined from
@@ -213,7 +213,8 @@ A bot is a frame and what is fitted to it (`docs/superpowers/specs/2026-12-25-bo
 12). `items.json` holds the two frames' numbers and `fittings.json` the fittings'. All of them are preliminary. They stand on these reasons:
 
 - **The sums of two builds are fixed, and the parts are shared out within them.** The Hauler with the laser, the standard thruster and the
-  core Mk1 costs, carries and flies what the Extraction Bot did, and the Surveyor with the camera alone costs what the Evidence Bot did, so
+  core Mk1 costs, carries and flies what the Extraction Bot did, and the Surveyor with the camera alone costs what the Evidence Bot did. Camouflage
+  adds 20 kg of metal to that, which is the same two reactor runs, so
   the opening and the demo stand on the numbers they had. `ShippedBotTests` and `DesignOrderTests` hold both.
 - **The hold is the volume left over.** Every fitting takes the place of the load it could have carried, kilogram for kilogram, so each
   gain has one price the player can read. The Hauler has twice the Surveyor's volume, and that is what the frame is for.
@@ -233,7 +234,9 @@ A bot is a frame and what is fitted to it (`docs/superpowers/specs/2026-12-25-bo
 - **The three power cores differ in what they cost the bot.** The Mk1 is the light, plain one, and runs any miner that can be built with one tool and
   one thruster. The Mk2 supplies the most and takes Technical Materials, which only mining makes. The Endurance Cell stands between them
   and needs none, and pays in mass. Nothing that ships needs more than the Mk1 yet: the other two are room for sensors and defense.
-- **The Surveyor has 200 of power of its own**, so it runs the camera with no core, and the demo's evidence bot is one fitting by hand.
+- **The Surveyor has 200 of power of its own**, so it runs the camera and the camouflage with no core and nothing to spare, and the demo's evidence bot is two fittings by hand.
+- **Camouflage takes 50 of power because that is all the Surveyor has left beside the camera.** So the evidence bot needs no core, and anything more on it does. Its
+  20 kg of metal keep the bot within the rock one trip brings. Its strength is a placeholder like every fitting's.
 - **A part taken out is Scrap, as heavy as what it was built from.** Scrap recycles at ninety percent and into metal only, so changing a bot's
   mind always loses material, and the Technical Materials in a camera do not come back.
 
@@ -285,14 +288,14 @@ ticks; divide by 5 for seconds at the demo's ×5.
   of rock and changing over twice. A presenter skips the wait with F8, as today.
 - At 60, the second miner and the two-bot trip finish 102 ticks before Mara replies. At 120, the trip
   is still out when she does. Those are this measurement's, taken before the seeded field and on a shorter wait: today
-  the play-through's first two-bot trip is home at tick 1640 and its second, on the program that leaves small rocks, at
-  1804, 347 ticks before her reply (lead at tick 1221, reply 930 after it).
+  the play-through's first two-bot trip is home at tick 1642 and its second, on the program that leaves small rocks, at
+  1806, 347 ticks before her reply (lead at tick 1223, reply 930 after it).
 - A second pad, once its rock is in the hold, takes 1,059 ticks, nearly all of it refining. One
   reactor is the bottleneck by then, which is the reason to build a second.
 
 This table was measured under the production rules that came before the room programs, and has not been
 measured again. The demo's checkpoints have since been re-recorded on the room programs, where the
-evidence bot's beat is 413 ticks, about 83 s at ×5, since reactors run on need and fill their room (it was
+evidence bot's beat is 425 ticks, about 85 s at ×5, since reactors run on need and fill their room (it was
 709 ticks, about 142 s, while a reactor called one kit at a time).
 Numbers are preliminary, and tuning comes later.
 

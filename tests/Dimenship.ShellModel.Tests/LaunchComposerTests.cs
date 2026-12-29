@@ -761,21 +761,21 @@ public class LaunchComposerTests
     }
 
     [Test]
-    public void AnEvidenceLaunch_SaysItsMissionIsUploaded_WhileABotIsAboard()
+    public void AnEvidenceLaunch_SaysItsMissionIsUploaded_AndWhatTheBotPassesFor_WhileABotIsAboard()
     {
         var vessel = VesselWith(Surveyor);
         var composer = Composer(DockA);
         composer.ChooseKind(MissionKind.Investigation);
         composer.Refresh(vessel.Engine.Snapshot);
 
-        Assert.That(composer.MissionNote, Is.EqualTo("MISSION IS UPLOADED"));
+        Assert.That(composer.MissionNote, Is.EqualTo("MISSION IS UPLOADED · CAMOUFLAGE: CEILING LIGHT"));
         Assert.That(composer.Command, Is.Not.Null);
 
         composer.Fill(1, null);
         Assert.That(composer.MissionNote, Is.Null, "with nobody aboard there is nobody to have uploaded it to");
 
         composer.Fill(1, First);
-        Assert.That(composer.MissionNote, Is.EqualTo("MISSION IS UPLOADED"));
+        Assert.That(composer.MissionNote, Is.EqualTo("MISSION IS UPLOADED · CAMOUFLAGE: CEILING LIGHT"));
     }
 
     [Test]

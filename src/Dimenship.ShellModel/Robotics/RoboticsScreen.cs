@@ -529,7 +529,10 @@ public sealed class RoboticsScreen : IParked
             // By the socket whole: a new part of the make that is broken is another part, and is there to be chosen.
             var here = new SocketFitting(name, fitting) == inBox;
             var mark = FittingWords.MarkOf(fitting, here, new SocketFitting(name, fitting) == carried, inBox.Broken && inBox.Fitting == fitting);
-            return new FittingChoice(fitting, label, here, mark, BotFigures.Between(now, with), BotFigures.Lack(with, _catalog), refusal);
+            return new FittingChoice(fitting, label, here, mark, BotFigures.Between(now, with), BotFigures.Lack(with, _catalog), refusal)
+            {
+                Patterns = FittingWords.Patterns(_catalog, fitting),
+            };
         }
     }
 

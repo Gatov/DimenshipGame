@@ -68,8 +68,8 @@ public readonly record struct BotShare(int Bay, long Amount);
 /// two ways (<see cref="Presentation.BotLackText"/>), and a report that looked the bot up would tell of what it is fitted with now. A
 /// report is worked out again with its run and never saved.
 /// <para>
-/// <see cref="Drone"/> is the number of the drone a line is about, and <see cref="Parts"/> what is broken of a bot, by the kind
-/// of its socket and in the order it broke: one for a break, all of them for a bot that came home so. A wait's
+/// <see cref="Drone"/> is the number of the drone a line is about, and <see cref="Parts"/> what is broken of a bot, by what
+/// each part was to it and in the order it broke: one for a break, all of them for a bot that came home so. A wait's
 /// <see cref="Rock"/> is <see cref="BotLeg.OpenSpace"/> where it was at none.
 /// </para>
 /// <para>
@@ -85,7 +85,7 @@ public readonly record struct BotShare(int Bay, long Amount);
 public sealed record RunNote(
     RunNoteKind Kind, int Bay = 0, int Rock = 0, int OtherBay = 0, long Ticks = 0, long Amount = 0,
     IReadOnlyList<int>? Untargeted = null, IReadOnlyList<BotShare>? Shares = null, BotLack Lack = BotLack.None, BotReading? Reading = null,
-    long? At = null, int Drone = 0, IReadOnlyList<SocketKind>? Parts = null)
+    long? At = null, int Drone = 0, IReadOnlyList<PartKind>? Parts = null)
 {
     /// <summary>A stretch a bot stood with a target asked for and nothing to answer it, in a field of any sort.</summary>
     public bool IsWait => Kind is RunNoteKind.NoRockMatched or RunNoteKind.NothingMatched;
@@ -97,7 +97,7 @@ public sealed record RunNote(
     public bool Equals(RunNote? other) =>
         other is not null && Kind == other.Kind && Bay == other.Bay && Rock == other.Rock && OtherBay == other.OtherBay
         && Ticks == other.Ticks && Amount == other.Amount && Lack == other.Lack && Reading == other.Reading && At == other.At
-        && Drone == other.Drone && (Parts ?? Array.Empty<SocketKind>()).SequenceEqual(other.Parts ?? Array.Empty<SocketKind>())
+        && Drone == other.Drone && (Parts ?? Array.Empty<PartKind>()).SequenceEqual(other.Parts ?? Array.Empty<PartKind>())
         && (Untargeted ?? Array.Empty<int>()).SequenceEqual(other.Untargeted ?? Array.Empty<int>())
         && (Shares ?? Array.Empty<BotShare>()).SequenceEqual(other.Shares ?? Array.Empty<BotShare>());
 

@@ -102,7 +102,7 @@ public class FightTests
             .Fly((Fights.Bare.With("tool", Fights.FragileGun), Fights.Attack));
 
         var hit = run.Shots.First(s => s.ByDrone && s.Damage > 0).At;
-        Assert.That(run.Outcomes[0].Broken, Is.EqualTo(new[] { new BrokenPart("tool", SocketKind.Tool) }));
+        Assert.That(run.Outcomes[0].Broken, Is.EqualTo(new[] { new BrokenPart("tool", PartKind.Tool) }));
         Assert.That(run.Shots.Where(s => !s.ByDrone).Select(s => s.At), Is.Not.Empty.And.All.LessThanOrEqualTo(hit));
         Assert.That(run.Bots[0][0].End, Is.EqualTo(SwarmVessel.Field.WorkLimit), "a program that does not ask fights on with nothing");
     }

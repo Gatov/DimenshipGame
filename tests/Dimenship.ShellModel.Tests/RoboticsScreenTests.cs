@@ -501,9 +501,11 @@ public class RoboticsScreenTests
 
         Assert.That(_screen.AutoFits.Select(p => p.Id), Is.EqualTo(new[] { Runs.Mining, Runs.Evidence }));
         Assert.That(_screen.AutoFit(Fighting), Is.False);
-        Assert.That((Box("defense").Content, Box("defense").Fits), Is.EqualTo((SocketBoxes.NothingToFit, false)));
-        _screen.PickSocket("defense");
+        Assert.That((Box("sensor").Content, Box("sensor").Fits), Is.EqualTo((SocketBoxes.NothingToFit, false)));
+        _screen.PickSocket("sensor");
         Assert.That(_screen.Choices, Is.Empty);
+        _screen.PickSocket("defense");
+        Assert.That(_screen.Choices.Select(c => c.Fitting), Is.EquivalentTo(new FittingId?[] { null, new FittingId("camouflage") }), "a disguise is no part of a fight, and the plate is");
         _screen.PickSocket("tool");
         Assert.That(_screen.Choices.Select(c => c.Fitting), Is.EquivalentTo(new FittingId?[] { null, Laser, Camera }));
         Assert.That(_screen.Take(Pulse), Is.False);
@@ -513,6 +515,18 @@ public class RoboticsScreenTests
         Assert.That(_screen.AutoFits.Select(p => p.Id), Has.One.EqualTo(Fighting));
         Assert.That(Box("defense").Content, Is.EqualTo(SocketBoxes.Empty));
         Assert.That(_screen.Choices.Select(c => c.Fitting), Has.One.EqualTo((FittingId?)Pulse));
+    }
+
+    [Test]
+    public void TheCamouflagesChoice_SaysItIsADisguise_AndListsItsPatterns_AndNoOtherDoes()
+    {
+        Open(Runs.MinerBuild);
+        _screen.PickSocket("defense");
+        Assert.That(_screen.Choices.Where(c => c.Patterns is not null).Select(c => (c.Fitting, c.Patterns)),
+            Is.EqualTo(new[] { ((FittingId?)new FittingId("camouflage"), "DISGUISE · PATTERNS: CEILING LIGHT") }));
+
+        _screen.PickSocket("tool");
+        Assert.That(_screen.Choices.Select(c => c.Patterns), Is.All.Null);
     }
 
     [Test]
@@ -527,7 +541,7 @@ public class RoboticsScreenTests
 
         Assert.That(_screen.AutoFit(Runs.Evidence), Is.True);
         Assert.That(Card.Boxes.Where(b => b.Mark is not null).Select(b => (b.Socket, b.Fitting)),
-            Is.EqualTo(new[] { ("tool", (FittingId?)Camera), ("thruster", null) }), "a socket the set leaves empty is emptied");
+            Is.EqualTo(new[] { ("tool", (FittingId?)Camera), ("thruster", null), ("defense", new FittingId("camouflage")) }), "a socket the set leaves empty is emptied");
     }
 
     [Test]

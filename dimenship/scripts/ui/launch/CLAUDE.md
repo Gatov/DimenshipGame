@@ -32,7 +32,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   is unreachable on shipped content. The screen is built afresh on each opening, so one opened before the
   flag shows Investigation locked and one opened after it shows it open, and in Sandbox no
   lock is ever drawn, because `KindLock` is null there.
-  **The line beside CANCEL says `MISSION IS UPLOADED`, lit, for an investigation with a bot aboard**
+  **The line beside CANCEL says `MISSION IS UPLOADED`, lit, for an investigation with a bot aboard**, and what the bot passes for where the site names a disguise (`· CAMOUFLAGE: CEILING LIGHT`)
   (`LaunchComposer.MissionNote`), and what CONFIRM LAUNCH will do otherwise; CONFIRM LAUNCH does not read it.
   The craft's bays are authored on its drawing: `assets/missions/glyphs/craft.json` is a
   `FrameArtSerializer` sidecar, as a bot frame's is, naming each bay's anchor and its box, and

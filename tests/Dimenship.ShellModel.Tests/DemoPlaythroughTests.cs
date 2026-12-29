@@ -52,7 +52,7 @@ public class DemoPlaythroughTests
         Assert.That(entered, Is.EqualTo(new[]
         {
             ("intro", 0L), ("build_pad", 0L), ("extraction_bot", 146L), ("rift", 265L), ("automate_pad", 548L), ("lawyer", 548L),
-            ("evidence_bot", 548L), ("watch", 971L), ("lead", 1221L), ("answer", 1221L), ("prepare", 1221L), ("tune_miners", 1640L), ("reply", 2151L),
+            ("evidence_bot", 548L), ("watch", 973L), ("lead", 1223L), ("answer", 1223L), ("prepare", 1223L), ("tune_miners", 1642L), ("reply", 2153L),
         }));
     }
 
@@ -79,13 +79,14 @@ public class DemoPlaythroughTests
     }
 
     [Test]
-    public void TheEvidenceBot_IsASurveyor_WithTheCameraFittedByHand()
+    public void TheEvidenceBot_IsASurveyor_WithTheCameraAndTheCamouflageFittedByHand()
     {
         var (presses, bots) = PressedOn("evidence_bot");
 
         Assert.That(presses, Is.EqualTo(new[]
         {
-            "take NEW BOT", "take SURVEYOR", "open the TOOL box", "fit the High-Res Evidence Camera", "take ASSEMBLE", "take CONFIRM ASSEMBLE",
+            "take NEW BOT", "take SURVEYOR", "open the TOOL box", "fit the High-Res Evidence Camera",
+            "open the DEFENSE box", "fit the Camouflage", "take ASSEMBLE", "take CONFIRM ASSEMBLE",
         }));
         Assert.That(bots[1].Build, Is.EqualTo(Runs.Set(Runs.Evidence, new ItemId("surveyor"))));
     }

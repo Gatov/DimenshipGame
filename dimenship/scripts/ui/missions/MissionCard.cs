@@ -251,7 +251,7 @@ public sealed partial class MissionCard : PanelContainer
 
     private void Bind(MissionState mission, StratumDefinition? site)
     {
-        var timeline = site is null ? null : DemoTimelines.For(site.Id, mission.Run);
+        var timeline = site is null ? null : DemoTimelines.For(mission, _catalog);
         _hasScene = _scene is not null && site is not null && timeline is not null;
 
         if (_hasScene)

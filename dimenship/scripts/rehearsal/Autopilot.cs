@@ -192,12 +192,15 @@ public partial class Autopilot : Node
                     new("press AUTO FIT and choose Mining rocks", () => AutoFit("Mining rocks")));
 
             case "evidence_bot":
-                // The camera before ASSEMBLE, which would make the bot without it. A click on its row only highlights it.
+                // The camera and the camouflage before ASSEMBLE, which would make the bot without them. A click on its row only highlights it.
                 return Assemble(
                     ClickWhen("press SURVEYOR", () => Choice(CardWords.Frame, "SURVEYOR")),
                     ClickWhen("press the TOOL box", () => SocketOnStage("TOOL")),
                     ClickWhen("click the High-Res Evidence Camera", () => Hands.All<Control>("PanelContainer").OfType<PickerRow>().FirstOrDefault(row => Says(row, "High-Res Evidence Camera"))),
-                    Press("press FIT HIGH-RES EVIDENCE CAMERA", "FIT HIGH-RES"));
+                    Press("press FIT HIGH-RES EVIDENCE CAMERA", "FIT HIGH-RES"),
+                    ClickWhen("press the DEFENSE box", () => SocketOnStage("DEFENSE")),
+                    ClickWhen("click the Camouflage", () => Hands.All<Control>("PanelContainer").OfType<PickerRow>().FirstOrDefault(row => Says(row, "Camouflage"))),
+                    Press("press FIT CAMOUFLAGE", "FIT CAMOUFLAGE"));
 
             case "rift":
                 return

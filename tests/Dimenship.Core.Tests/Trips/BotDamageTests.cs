@@ -22,6 +22,7 @@ public class BotDamageTests
         .Fitting(Part("thruster", SocketKind.Thruster, 10_000, power: -40) with { Thruster = new ThrusterPart(1_000, 1) })
         .Fitting(Part("light_thruster", SocketKind.Thruster, 10_000, power: -10) with { Thruster = new ThrusterPart(1_000, 1) })
         .Fitting(Part("plate", SocketKind.Defense, 200, power: 0))
+        .Fitting(Part("veil", SocketKind.Defense, 50, power: 0) with { IsCamouflage = true })
         .Catalog();
 
     private static FittingDefinition Part(string id, SocketKind kind, long strength, long power) =>
@@ -49,9 +50,39 @@ public class BotDamageTests
         Assert.That(bot.IsDown, Is.True);
         Assert.That(bot.Broken, Is.EqualTo(new BrokenPart[]
         {
-            new("defense", SocketKind.Defense), new("tool", SocketKind.Tool), new("sensor", SocketKind.Sensor),
-            new("power", SocketKind.Power), new("thruster", SocketKind.Thruster),
+            new("defense", PartKind.Armour), new("tool", PartKind.Tool), new("sensor", PartKind.Sensor),
+            new("power", PartKind.Power), new("thruster", PartKind.Thruster),
         }));
+    }
+
+    /// <summary>Camouflage goes in armour's socket and is none, or a program would send a disguised bot out as a plated one.</summary>
+    [Test]
+    public void Camouflage_IsNoArmour_AndBreaksBeforeTheTool()
+    {
+        var bot = Bot(armour: "veil");
+
+        Assert.That((bot.ArmourPercent, bot.IsBare), Is.EqualTo((0, true)));
+        Assert.That(BotReading.Of(Catalog, BotBuilds.Empty(Catalog, Frame).With("defense", new FittingId("veil"))).Armour, Is.Zero);
+        Assert.That(BotReading.Of(Catalog, BotBuilds.Empty(Catalog, Frame).With("defense", new FittingId("plate"))).Armour, Is.EqualTo(200));
+        Assert.That(bot.Take(50), Is.EqualTo(new[] { new BrokenPart("defense", PartKind.Camouflage) }));
+        Assert.That(Sockets(bot.Take(10)), Is.EqualTo(new[] { "tool" }));
+    }
+
+    /// <summary>The plates are counted as the first parts, so camouflage in an earlier socket has to wait its turn.</summary>
+    [Test]
+    public void BesideAPlate_CamouflageBreaksSecond_WhicheverSocketItIsIn()
+    {
+        var sockets = WorldBuilder.Frame('F', power: 100).Sockets.Append(new SocketDefinition("defense_2", SocketKind.Defense)).ToList();
+        var catalog = Catalog with
+        {
+            Items = Catalog.Items.Select(i => i.Id == Frame ? i with { Frame = i.Frame! with { Sockets = sockets } } : i).ToList(),
+        };
+        var bot = BotDamage.Of(catalog, BotBuilds.Empty(catalog, Frame).With("defense", new FittingId("veil"))
+            .With("defense_2", new FittingId("plate")).With("tool", new FittingId("gun")).With("thruster", new FittingId("light_thruster")));
+
+        Assert.That(Sockets(bot.Take(100)), Is.Empty);
+        Assert.That(bot.ArmourPercent, Is.EqualTo(50));
+        Assert.That(Sockets(bot.Take(150)), Is.EqualTo(new[] { "defense_2", "defense" }));
     }
 
     /// <summary>The percent a program reads is rounded down, so it is 0 before the armour is gone.</summary>

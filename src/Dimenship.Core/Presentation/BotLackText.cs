@@ -25,6 +25,8 @@ public static class BotLackText
             BotLack.BrokenTool => reading.Weapon is null ? "BROKEN TOOL" : "BROKEN WEAPON",
             BotLack.BrokenPowerCore => "BROKEN POWER CORE",
             BotLack.BrokenThruster => "BROKEN THRUSTER",
+            BotLack.NoCamouflage => "NO CAMOUFLAGE",
+            BotLack.BrokenCamouflage => "BROKEN CAMOUFLAGE",
             _ => throw new ArgumentOutOfRangeException(nameof(lack), lack, "A lack with no words."),
         };
     }
@@ -46,6 +48,8 @@ public static class BotLackText
             BotLack.BrokenTool => $"{name} has a broken {(reading.Weapon is null ? "tool" : "weapon")}.",
             BotLack.BrokenPowerCore => $"{name} has a broken power core.",
             BotLack.BrokenThruster => $"{name} has a broken thruster.",
+            BotLack.NoCamouflage => $"{name} has no camouflage.",
+            BotLack.BrokenCamouflage => $"{name} has broken camouflage.",
             _ => throw new InvalidOperationException($"{name} was refused, and lacks nothing with words ({lack})."),
         };
     }

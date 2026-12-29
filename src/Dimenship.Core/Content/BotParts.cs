@@ -16,8 +16,23 @@ public enum SocketKind
     /// <summary>On the frames already, though no fitting of the kind ships.</summary>
     Sensor,
 
-    /// <summary>On the frames already, though no fitting of the kind ships.</summary>
+    /// <summary>For armour or for camouflage, so a bot has one or the other (<see cref="PartKind"/> tells them apart).</summary>
     Defense,
+}
+
+/// <summary>
+/// What a fitting is to the bot that carries it: the kind of its socket, but for the defense socket, which takes two things
+/// (camouflage spec, Decision 2). Whoever means armour asks this. By the socket alone a disguised bot would show an armour
+/// figure, and a fighter's program would send it out as a plated one.
+/// </summary>
+public enum PartKind
+{
+    Tool,
+    Thruster,
+    Power,
+    Sensor,
+    Armour,
+    Camouflage,
 }
 
 /// <summary>
@@ -65,6 +80,10 @@ public sealed record FrameDefinition(
 /// <see cref="Unlock"/> is the story flag it waits for (Decision 20), and never set on a tool, which is closed with the work it is for
 /// (<see cref="StoryLock"/>).
 /// </para>
+/// <para>
+/// <see cref="IsCamouflage"/> is a defense fitting that hides its bot and stops nothing (camouflage spec, Decision 1). What it
+/// looks like is the site's to name (<see cref="StratumDefinition.Disguise"/>) and not its own, or every new look would be a refit.
+/// </para>
 /// </summary>
 public sealed record FittingDefinition(
     FittingId Id,
@@ -78,7 +97,26 @@ public sealed record FittingDefinition(
     ToolPart? Tool,
     ThrusterPart? Thruster,
     long? Strength = null,
-    string? Unlock = null);
+    string? Unlock = null,
+    bool IsCamouflage = false)
+{
+    /// <summary>What it is to its bot, which its socket's kind does not say of the defense one.</summary>
+    public PartKind Part => Kind switch
+    {
+        SocketKind.Tool => PartKind.Tool,
+        SocketKind.Thruster => PartKind.Thruster,
+        SocketKind.Power => PartKind.Power,
+        SocketKind.Sensor => PartKind.Sensor,
+        SocketKind.Defense => IsCamouflage ? PartKind.Camouflage : PartKind.Armour,
+        _ => throw new ArgumentOutOfRangeException(nameof(Kind), Kind, "A socket kind whose fittings are no part."),
+    };
+}
+
+/// <summary>
+/// Something camouflage can pass for (<c>catalog/patterns.json</c>; camouflage spec, Decision 3). Content of its own and not a
+/// word on the fitting, so that a site which needs another look needs no other part.
+/// </summary>
+public sealed record PatternDefinition(PatternId Id, string Label);
 
 /// <summary>
 /// What a tool adds: the work it is for, how much of a target it cuts in a tick, in milli-units, which is 0 for a tool that
