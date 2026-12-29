@@ -274,6 +274,10 @@ public sealed record ReactorArchetype(
 /// <see cref="Disguise"/> is what a bot has to pass for here, or null where nobody looks (camouflage spec, Decision 3). Only a timed
 /// site has one: at a field a bot works in the open. Its bot wears it without being told, so no launch can carry the wrong one.
 /// </para>
+/// <para>
+/// <see cref="Scan"/> is there on a site that has to be found before a launch may go to it, and null on one that is always there. At most
+/// one site of a catalog has one (<see cref="ContentCatalog.SiteToFind"/>).
+/// </para>
 /// </summary>
 public sealed record StratumDefinition(
     StratumId Id,
@@ -288,7 +292,8 @@ public sealed record StratumDefinition(
     int BotLimit,
     string? Unlock = null,
     FieldRules? Field = null,
-    PatternId? Disguise = null)
+    PatternId? Disguise = null,
+    SiteScan? Scan = null)
 {
     /// <summary>
     /// The yields a trip goes there for. A site of a swarm and no rocks names an item and yields 0 of it, since a run has to

@@ -157,10 +157,10 @@ public sealed partial class SimulationEngine
     /// rebuilds the snapshot. Public, like the other command methods, for the kernel suite.
     /// <para>
     /// Every check runs before the first write, so a refusal leaves the world and its snapshot as
-    /// they were. A flag must be one some site's <see cref="StratumDefinition.Unlock"/> names, read
+    /// they were. A flag must be one something waits for (<see cref="StoryLock.IsWaitedFor"/>), read
     /// off the catalog and not off <see cref="WorldState.StoryLocks"/>: a flag nothing waits for
     /// would be saved, then reported as drift on the next load, and a load that refuses a save the
-    /// game just wrote is a campaign lost. An id outside the catalog's pattern can name no site, and
+    /// game just wrote is a campaign lost. An id outside the catalog's pattern can be waited for by nothing, and
     /// is refused in the same words before the catalog is searched, so a null or empty flag is an
     /// answer and not a fault.
     /// </para>
@@ -169,9 +169,9 @@ public sealed partial class SimulationEngine
     {
         if (flag is null
             || !System.Text.RegularExpressions.Regex.IsMatch(flag, ContentCatalog.IdPattern)
-            || Catalog.Strata.All(s => s.Unlock != flag))
+            || !StoryLock.IsWaitedFor(flag, Catalog))
         {
-            throw new ArgumentException($"No site waits for '{flag}'.");
+            throw new ArgumentException($"No site or scan waits for '{flag}'.");
         }
 
         if (State.StoryFlags.Contains(flag))

@@ -340,14 +340,14 @@ public static partial class WorldSave
 
     private static void CheckStoryFlags(WorldState state, ContentCatalog catalog, List<SaveError> errors)
     {
-        // A flag no site waits for is one the catalog lost (an `unlock` renamed or removed). Each is
-        // listed, never dropped: dropping one would close again a site the player already opened
+        // A flag no site or scan waits for is one the catalog lost (an `unlock` renamed or removed). Each is
+        // listed, never dropped: dropping one would close again what the player already opened
         // the day the content puts the name back.
         foreach (var flag in state.StoryFlags)
         {
-            if (catalog.Strata.All(s => s.Unlock != flag))
+            if (!StoryLock.IsWaitedFor(flag, catalog))
             {
-                errors.Add("storyFlags", $"no site in the catalog loaded waits for the story flag '{flag}'.");
+                errors.Add("storyFlags", $"no site or scan in the catalog loaded waits for the story flag '{flag}'.");
             }
         }
     }

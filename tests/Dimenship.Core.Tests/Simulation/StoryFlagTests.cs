@@ -85,7 +85,7 @@ public class StoryFlagTests
         var result = engine.Execute(new RecordStoryFlag(flag));
 
         Assert.That(result, Is.InstanceOf<CommandRefused>());
-        Assert.That(((CommandRefused)result).Reason, Is.EqualTo($"No site waits for '{flag}'."));
+        Assert.That(((CommandRefused)result).Reason, Is.EqualTo($"No site or scan waits for '{flag}'."));
         Assert.That(engine.State.StoryFlags, Is.Empty);
         Assert.That(engine.Snapshot, Is.SameAs(before));
     }

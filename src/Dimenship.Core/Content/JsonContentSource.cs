@@ -886,15 +886,17 @@ public sealed partial class JsonContentSource : IContentSource
             var perStep = NonNegative(dto.PerProgramStep, path, $"{at}.perProgramStep", errors);
             var simulation = Need(dto.Simulation, "simulation");
             var research = Need(dto.Research, "research");
+            var scan = ScanOf(dto.Scan, path, $"{at}.scan", errors);
 
             if (id is null || label is null || capacity is null || draw is null || perCore is null || perStep is null
-                || simulation is null || research is null)
+                || simulation is null || research is null || scan is null)
             {
                 continue;
             }
 
             result.Add(new ComputerDefinition(
-                new ComputerId(id), label, capacity.Value, draw.Value, perCore.Value, perStep.Value, simulation.Value, research.Value));
+                new ComputerId(id), label, capacity.Value, draw.Value, perCore.Value, perStep.Value, simulation.Value, research.Value,
+                scan));
 
             long? Need(long? value, string field)
             {
@@ -1021,12 +1023,29 @@ public sealed partial class JsonContentSource : IContentSource
         return result;
     }
 
+    /// <summary>
+    /// A computer's scan. Required, since a computer that said nothing of one would leave a site that has to be found with no way to it.
+    /// </summary>
+    private static ComputerScan? ScanOf(ComputerScanDto? dto, string path, string at, List<ContentError> errors)
+    {
+        if (dto is null)
+        {
+            errors.Add(new ContentError(path, at, "is required."));
+            return null;
+        }
+
+        var work = Positive(dto.WorkTicks, path, $"{at}.workTicks", errors);
+        var unlockValid = Flag(dto.Unlock, path, $"{at}.unlock", errors);
+        return work is null || !unlockValid ? null : new ComputerScan(work.Value, dto.Unlock);
+    }
+
     private static IReadOnlyList<StratumDefinition> LinkStrata(
         StrataFile file, string path, HashSet<ItemId> items, ItemId? scrap, IReadOnlyList<PurposeDefinition> purposes,
         IReadOnlyList<FacilityArchetype> facilities, IReadOnlyList<TargetKind> kinds, IReadOnlyList<PatternDefinition> patterns, List<ContentError> errors)
     {
         var result = new List<StratumDefinition>();
         var seen = new HashSet<string>();
+        string? toFind = null;
 
         for (var i = 0; i < (file.Strata?.Count ?? 0); i++)
         {
@@ -1042,6 +1061,17 @@ public sealed partial class JsonContentSource : IContentSource
             var botLimit = Count(dto.BotLimit, path, $"{at}.botLimit", errors);
             var unlockValid = Flag(dto.Unlock, path, $"{at}.unlock", errors);
             var disguiseValid = Disguise(dto, patterns, path, $"{at}.disguise", errors);
+            long? goodFor = null;
+            if (dto.Scan is { } found)
+            {
+                goodFor = Positive(found.GoodForTicks, path, $"{at}.scan.goodForTicks", errors);
+                if (toFind is not null)
+                {
+                    errors.Add(new ContentError(path, $"{at}.scan", $"only one site can be the one a scan finds, and '{toFind}' is."));
+                }
+
+                toFind ??= dto.Id;
+            }
 
             var purpose = SitePurpose(dto.Purpose, purposes, path, $"{at}.purpose", errors);
 
@@ -1124,7 +1154,8 @@ public sealed partial class JsonContentSource : IContentSource
             }
 
             if (id is null || label is null || kind is null || transit is null || (purpose is null && dto.Purpose is not { Length: 0 })
-                || !workValid || energy is null || hazard is null || botLimit is null || !unlockValid || !disguiseValid)
+                || !workValid || energy is null || hazard is null || botLimit is null || !unlockValid || !disguiseValid
+                || (dto.Scan is not null && goodFor is null))
             {
                 continue;
             }
@@ -1132,7 +1163,8 @@ public sealed partial class JsonContentSource : IContentSource
             result.Add(new StratumDefinition(
                 new StratumId(id), label, kind.Value, purpose?.Id, yields, transit.Value,
                 work, energy.Value, hazard.Value, botLimit.Value, dto.Unlock, field,
-                dto.Disguise is { } worn ? new PatternId(worn) : null));
+                dto.Disguise is { } worn ? new PatternId(worn) : null,
+                goodFor is { } lasts ? new SiteScan(lasts) : null));
         }
 
         return result;

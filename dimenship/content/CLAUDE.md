@@ -39,6 +39,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   flag, or nothing could record it; a site of a purpose that waits names the same flag; and a basic set of a purpose that is open holds no
   part that waits. A tool may name none, since it waits with its purpose, and a program has none to name. **Everything of a fight waits for
   `ship_wreck`, which nothing records yet**, so nothing of it shows in a campaign or the demo (`LockedFightTests`).
+- **One site may have to be found** (`2026-12-29-computer-scans-for-sites-design.md`, Decision 5): `"scan": { "goodForTicks" }` on it, and a second
+  such site is refused. A computer's `scan` is `workTicks` and an optional `unlock`, a story flag that need be no site's (`StoryLock.IsWaitedFor`;
+  shipped, `recon`). Content only so far: no scan runs and no launch asks for a find.
 - **A scenario may open with bare slots** (unfinished vessel spec, Decision 6),
   in any scenario and beside `basedOn`. `unfinished`
   (`{ material, prices, linesLeftUnbuilt, slots: [{ facility, supplyLine, history }] }`) names the
@@ -197,7 +200,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   those two by a straight stub and the stub would miss. Two rows apart is not held. So a facility
   added at a new column fails the load until both spans are lengthened, which is the reminder.
 - **`catalog/computers.json` holds the computers** (`docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md`, Decision 2): `capacity`, `perProgramStep`,
-  `simulation` and `research` in thousandths of a micro-core, and `powerDraw` and `powerPerCore`, the draw to be on and for each whole micro-core in use.
+  `simulation` and `research` in thousandths of a micro-core, a `scan` (above), and `powerDraw` and `powerPerCore`, the draw to be on and for each whole micro-core in use.
   The first one's capacity follows a rule (Decision 8) that `ComputerSizeTests` holds, and its message says which capacities are allowed.
 - **A scenario's `computing` is the vessel's computer** (optional; a vessel field, so refused beside `basedOn`): `column`, `row` and `badge` as any
   card's, with no `span`, and `model`, a computer's id. Its cell is held to the "both sit at" rule. The loader counts a full computer's draw in its check

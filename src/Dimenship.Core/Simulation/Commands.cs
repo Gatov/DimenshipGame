@@ -128,7 +128,7 @@ public sealed record CancelExpedition(MissionId Mission) : Command;
 /// <c>unlock</c> names the flag opens in a campaign with story locks. The kernel never decides when
 /// a beat happens; this is how it is told that one did.
 /// <para>
-/// Refused, changing nothing, for a flag no site's <c>unlock</c> names (an id outside the catalog's
+/// Refused, changing nothing, for a flag no site's <c>unlock</c> and no computer's scan names (an id outside the catalog's
 /// pattern is one) and for a flag already recorded, because a second record would be a second
 /// event for one beat. It is checked against the catalog and not the campaign's locks, so a
 /// campaign without them may still record a flag; nothing in the shell sends one there.

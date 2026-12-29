@@ -31,7 +31,8 @@ public class ComputerCatalogTests
         {
             new ComputerDefinition(
                 new ComputerId("central_computing_mk1"), "Central Computing Mk1", Capacity: 23_000, PowerDraw: 300, PowerPerCore: 20,
-                PerProgramStep: 50, Simulation: 8_000, Research: 6_000),
+                PerProgramStep: 50, Simulation: 8_000, Research: 6_000,
+                Scan: new ComputerScan(600, "recon")),
         }));
         Assert.That(Shipped.DefaultVessel.EnergyCapacity, Is.EqualTo(11_000));
     }
@@ -53,7 +54,7 @@ public class ComputerCatalogTests
         var result = ContentTree.WithComputer().Load();
 
         Assert.That(result.Errors, Is.Empty, Report(result));
-        var thinker = new ComputerDefinition(new ComputerId("thinker"), "Thinker", 8_000, 250, 30, 40, 3_000, 2_000);
+        var thinker = new ComputerDefinition(new ComputerId("thinker"), "Thinker", 8_000, 250, 30, 40, 3_000, 2_000, new ComputerScan(70));
         Assert.That(result.Catalog!.Computers, Is.EqualTo(new[] { thinker }));
         Assert.That(result.Catalog.Computer(new ComputerId("thinker")), Is.EqualTo(thinker));
         Assert.That(result.Catalog.Computer(new ComputerId("abacus")), Is.Null);

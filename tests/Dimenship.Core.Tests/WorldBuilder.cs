@@ -101,10 +101,12 @@ internal sealed class WorldBuilder
 
     /// <summary>The vessel's computer. With none, which is what a world has unless a test says otherwise, no micro-core is counted.</summary>
     public WorldBuilder Computer(
-        long capacity, long powerDraw = 0, long powerPerCore = 0, long perProgramStep = 0, long simulation = 1000, long research = 1000)
+        long capacity, long powerDraw = 0, long powerPerCore = 0, long perProgramStep = 0, long simulation = 1000, long research = 1000,
+        long scanTicks = 600, string? scanUnlock = null)
     {
         _computer = new ComputerDefinition(
-            new ComputerId("computer"), "Computer", capacity, powerDraw, powerPerCore, perProgramStep, simulation, research);
+            new ComputerId("computer"), "Computer", capacity, powerDraw, powerPerCore, perProgramStep, simulation, research,
+            new ComputerScan(scanTicks, scanUnlock));
         return this;
     }
 
@@ -416,6 +418,18 @@ internal sealed class WorldBuilder
     {
         _strata.Add(new StratumDefinition(
             id, id.Value, kind, purpose, new[] { new ItemAmount(yield, field.LeastTotal) }, transitTicks, null, 0, 0, botLimit, Field: field));
+        return this;
+    }
+
+    /// <summary>
+    /// Makes a site already declared one a scan has to find, good for <paramref name="goodForTicks"/> once it is. After
+    /// <see cref="Stratum(StratumId, MissionKind, PurposeId?, IReadOnlyList{ItemAmount}, long, long, int, string?)"/>, so that every
+    /// kind of site may be found and neither of its two forms takes another parameter.
+    /// </summary>
+    public WorldBuilder Found(StratumId site, long goodForTicks)
+    {
+        var at = _strata.FindIndex(s => s.Id == site);
+        _strata[at] = _strata[at] with { Scan = new SiteScan(goodForTicks) };
         return this;
     }
 
