@@ -2,9 +2,10 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Simulation;
+using Dimenship.Core.Trips;
 using NUnit.Framework;
 
-namespace Dimenship.Core.Tests.Content;
+namespace Dimenship.Core.Tests.Trips;
 
 /// <summary>
 /// A site's work as the kernel derives it: a timed site's authored ticks, or a rock field's run, worked out from the

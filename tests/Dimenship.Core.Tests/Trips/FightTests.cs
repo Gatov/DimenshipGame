@@ -1,9 +1,10 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Tests.Simulation;
+using Dimenship.Core.Trips;
 using NUnit.Framework;
 
-namespace Dimenship.Core.Tests.Content;
+namespace Dimenship.Core.Tests.Trips;
 
 /// <summary>Two crews that shoot (drone swarm spec, Decisions 3 to 5): when a gun fires, what lands, and what a flier that is down is.</summary>
 public class FightTests

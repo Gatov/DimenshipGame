@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
+using Dimenship.Core.Trips;
 using static Dimenship.Replay.ReplayReport;
 using static System.FormattableString;
 

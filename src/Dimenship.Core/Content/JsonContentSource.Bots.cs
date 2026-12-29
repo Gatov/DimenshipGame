@@ -216,7 +216,7 @@ public sealed partial class JsonContentSource
     /// <summary>
     /// No thruster may fly any frame it fits past <see cref="FieldRules.LongestDistance"/> a tick, every tick, with nothing
     /// else fitted, which is as light as a bot that flies can be. A stronger one has nothing left to save on a field that
-    /// wide, and <see cref="Flight"/>'s sums, which multiply the acceleration by a time squared, hold only up to there.
+    /// wide, and <see cref="Trips.Flight"/>'s sums, which multiply the acceleration by a time squared, hold only up to there.
     /// </summary>
     private static void CheckAcceleration(
         ThrusterPart? thruster, long? mass, IReadOnlyList<ItemDefinition> items, string path, string at, List<ContentError> errors)

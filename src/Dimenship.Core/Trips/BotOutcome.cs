@@ -1,6 +1,7 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 
-namespace Dimenship.Core.Content;
+namespace Dimenship.Core.Trips;
 
 /// <summary>
 /// What became of one bot of a crew (drone swarm spec, Decisions 4 to 6). <see cref="Left"/> is whether it ever left the craft,

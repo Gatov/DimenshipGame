@@ -1,7 +1,8 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 
-namespace Dimenship.Core.Content;
+namespace Dimenship.Core.Trips;
 
 /// <summary>Who flies in a trip, and what a program run for one of them asks and sets.</summary>
 internal sealed partial class FieldTrip

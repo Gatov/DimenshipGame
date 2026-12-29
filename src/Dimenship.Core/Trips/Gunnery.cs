@@ -1,4 +1,6 @@
-namespace Dimenship.Core.Content;
+using Dimenship.Core.Content;
+
+namespace Dimenship.Core.Trips;
 
 /// <summary>
 /// What a shot of a weapon does, between two that fly (drone swarm spec, Decisions 3, 8 and 9). It is the fight's and not

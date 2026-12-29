@@ -1,4 +1,6 @@
-namespace Dimenship.Core.Content;
+using Dimenship.Core.Content;
+
+namespace Dimenship.Core.Trips;
 
 /// <summary>
 /// The shooting (drone swarm spec, Decisions 3 to 6): who fires, what it does, and who falls.

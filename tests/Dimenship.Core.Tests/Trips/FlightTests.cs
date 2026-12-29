@@ -1,7 +1,8 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Trips;
 using NUnit.Framework;
 
-namespace Dimenship.Core.Tests.Content;
+namespace Dimenship.Core.Tests.Trips;
 
 /// <summary>
 /// A flight's length and place. The crew's run counts the ticks and the drawing asks for the places, so a number that

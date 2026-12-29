@@ -1,9 +1,10 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Tests.Simulation;
+using Dimenship.Core.Trips;
 using NUnit.Framework;
 
-namespace Dimenship.Core.Tests.Content;
+namespace Dimenship.Core.Tests.Trips;
 
 /// <summary>What the report of a fight says (drone swarm spec, Decision 16): what broke, of whom and when, and who came home.</summary>
 public class FightReportTests

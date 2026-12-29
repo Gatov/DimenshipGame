@@ -1,9 +1,10 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Tests.Simulation;
+using Dimenship.Core.Trips;
 using NUnit.Framework;
 
-namespace Dimenship.Core.Tests.Content;
+namespace Dimenship.Core.Tests.Trips;
 
 /// <summary>What a fallen drone leaves, who loads it, and what lands of it (drone swarm spec, Decision 14).</summary>
 public class ScrapTests

@@ -1,6 +1,7 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 
-namespace Dimenship.Core.Content;
+namespace Dimenship.Core.Trips;
 
 /// <summary>What a line of a field trip's report is about (seeded rock field spec, Decision 8).</summary>
 public enum RunNoteKind

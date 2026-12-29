@@ -1,5 +1,6 @@
 using System.Reflection;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.Trips;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Content;
@@ -92,6 +93,26 @@ public class CoreAssemblyTests
 
         Assert.That(left, Is.Empty);
     }
+
+    [Test]
+    public void TheRulebook_NamesNothingOfATrip()
+    {
+        // A trip is flown by the rules, so it reads the rulebook. A rulebook that read a trip as well could not be opened, changed or
+        // tested without the whole flight, which is how the two once stood in one folder and one circle.
+        Assert.That(NamesInCode.From(Core, "Dimenship.Core.Content", "Dimenship.Core.Trips"), Is.Empty);
+    }
+
+    [Test]
+    public void ASearchForNames_FindsThoseInABodyToo()
+    {
+        // The rules above pass when nothing is found, so a search gone blind would pass them for ever.
+        Assert.That(NamesInCode.From(Core, "Dimenship.Core.Trips", "Dimenship.Core.Content"), Is.Not.Empty);
+        var body = typeof(CoreAssemblyTests).GetMethod(nameof(CallsTheFlight), BindingFlags.NonPublic | BindingFlags.Static)!;
+        Assert.That(NamesInCode.InBody(body), Has.Member(typeof(Flight)));
+    }
+
+    /// <summary>Names a trip's type in its body and in nothing it declares.</summary>
+    private static long CallsTheFlight() => Flight.Ticks(1_000, 1_000, 0);
 
     private static bool IsFloating(Type type)
     {

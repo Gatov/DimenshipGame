@@ -1,6 +1,7 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 
-namespace Dimenship.Core.Content;
+namespace Dimenship.Core.Trips;
 
 /// <summary>
 /// What the fallen drones leave (drone swarm spec, Decision 14): a heap each, where it fell, which any bot with a hold loads

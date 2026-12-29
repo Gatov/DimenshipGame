@@ -7,6 +7,7 @@ using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Programs;
 using Dimenship.Core.Tests.Simulation;
+using Dimenship.Core.Tests.Trips;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Orders;

@@ -7,6 +7,7 @@ using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Orders;
+using Dimenship.Core.Trips;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
 using static Dimenship.Core.Tests.Simulation.ShippedFight;

@@ -3,6 +3,7 @@ using Dimenship.Core.Orders;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 using Dimenship.ShellModel.Missions;
 
 namespace Dimenship.ShellModel.Tests;

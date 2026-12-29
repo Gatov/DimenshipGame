@@ -1,12 +1,14 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Programs;
 using Dimenship.Core.Tests.Simulation;
+using Dimenship.Core.Trips;
 using NUnit.Framework;
-using static Dimenship.Core.Tests.Content.FieldRunTests;
+using static Dimenship.Core.Tests.Trips.FieldRunTests;
 
-namespace Dimenship.Core.Tests.Content;
+namespace Dimenship.Core.Tests.Trips;
 
 /// <summary>
 /// What a trip says of each bot's orders and their reason (trip simulation spec, Decision 16), on the Rift's rules and the

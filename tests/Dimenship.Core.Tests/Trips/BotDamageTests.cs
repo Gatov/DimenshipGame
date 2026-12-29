@@ -1,8 +1,10 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Trips;
 using NUnit.Framework;
 
-namespace Dimenship.Core.Tests.Content;
+namespace Dimenship.Core.Tests.Trips;
 
 /// <summary>What damage does to a bot (drone swarm spec, Decisions 4 and 5): the order things break in, and when it is down.</summary>
 public class BotDamageTests

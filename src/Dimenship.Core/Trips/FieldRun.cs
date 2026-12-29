@@ -1,7 +1,8 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 
-namespace Dimenship.Core.Content;
+namespace Dimenship.Core.Trips;
 
 /// <summary>
 /// One bot of a crew, the program it flies (mining bot programs spec, Decision 7) and the bay it flies from, counted from

@@ -1,7 +1,8 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 
-namespace Dimenship.Core.Content;
+namespace Dimenship.Core.Trips;
 
 /// <summary>
 /// The working state of one trip while <see cref="FieldRun.Of"/> works it out, and the rules it is flown by. Made for one

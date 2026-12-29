@@ -120,7 +120,7 @@ public sealed record PowerSinkDefinition(PowerSinkId Id, string Label, long Powe
 /// from a rock field, in milli-units (the mining bot programs spec: a trip stops when it is full). It is the pad's rather than the
 /// site's because the craft is the pad's, as its preparation time is. The loader requires it on a
 /// dock and refuses it elsewhere; a test-built dock may leave it null, which
-/// <see cref="SiteWork"/> reads as uncapped.
+/// <see cref="Trips.SiteWork"/> reads as uncapped.
 /// </para>
 /// <para>
 /// <see cref="CraftBays"/> is a mission dock's as well: how many bays its craft has, each holding one
@@ -256,9 +256,9 @@ public sealed record ReactorArchetype(
 /// A site authors its work one of two ways, and exactly one. A <b>timed</b> site authors
 /// <see cref="WorkTicks"/>. A <b>rock field</b> authors <see cref="Field"/> instead, the rules each trip's rocks are grown
 /// by from its seed (seeded rock field spec): its crew fly the programs they launched with among them until the craft's
-/// hold is full, and the work is as long as that takes, which <see cref="FieldRun"/> works out. <see cref="WorkTicks"/> is null exactly when <see cref="Field"/>
+/// hold is full, and the work is as long as that takes, which <see cref="Trips.FieldRun"/> works out. <see cref="WorkTicks"/> is null exactly when <see cref="Field"/>
 /// is set, and it is nullable on purpose: a reader that took it as the work would be wrong for every field, so every
-/// reader goes through <see cref="SiteWork"/> instead, which the compiler insists on. A field trip was once authored as
+/// reader goes through <see cref="Trips.SiteWork"/> instead, which the compiler insists on. A field trip was once authored as
 /// sorties, even rounds of equal loads; the run replaced them.
 /// </para>
 /// <para>
@@ -288,7 +288,7 @@ public sealed record StratumDefinition(
     /// <summary>
     /// The yields a trip goes there for. A site of a swarm and no rocks names an item and yields 0 of it, since a run has to
     /// name one, so whoever asks where an item is to be had asks this: by <see cref="Yields"/> alone a fighter is a miner. The scrap a
-    /// won fight lands is not in it. What a trip did land is its run's to say, and the most one could, <see cref="FieldRun.MostLanded"/>'s.
+    /// won fight lands is not in it. What a trip did land is its run's to say, and the most one could, <see cref="Trips.FieldRun.MostLanded"/>'s.
     /// </summary>
     public IEnumerable<ItemAmount> Brings => Yields.Where(y => y.Quantity > 0);
 }

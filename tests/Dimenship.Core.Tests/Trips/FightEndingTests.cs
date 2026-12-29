@@ -1,9 +1,10 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Tests.Simulation;
+using Dimenship.Core.Trips;
 using NUnit.Framework;
 
-namespace Dimenship.Core.Tests.Content;
+namespace Dimenship.Core.Tests.Trips;
 
 /// <summary>How a trip to a swarm ends (drone swarm spec, Decisions 6 and 15), and what the run says became of its crew.</summary>
 public class FightEndingTests

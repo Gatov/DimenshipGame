@@ -95,7 +95,7 @@ public sealed record FieldRock(FieldPoint At, long Load)
 /// <para>
 /// <see cref="Swarm"/> is the drones the field holds beside its rocks (drone swarm spec, Decision 1), or null for a field
 /// where nobody else flies. It decides how the field is flown: with one every flight is steered, a tick at a time, and
-/// without one each is planned from rest to rest (<see cref="Flight"/>). A field may hold a swarm and no rocks
+/// without one each is planned from rest to rest (<see cref="Trips.Flight"/>). A field may hold a swarm and no rocks
 /// (<see cref="WithoutRocks"/>).
 /// </para>
 /// </summary>
@@ -116,7 +116,7 @@ public sealed record FieldRules(
 {
     /// <summary>
     /// The longest any distance of a field may be, in millimetres. A flight's sums multiply a distance by the square of its
-    /// time (<see cref="Flight"/>), and in a field this wide or less they stay inside a <c>long</c> for any thrust, so a
+    /// time (<see cref="Trips.Flight"/>), and in a field this wide or less they stay inside a <c>long</c> for any thrust, so a
     /// typo in content is refused at the load and never wraps round into a rock beside the craft.
     /// </summary>
     public const long LongestDistance = 500_000;
@@ -162,7 +162,7 @@ public sealed record FieldRules(
     internal const long BotWidth = 16_000;
 
     /// <summary>
-    /// The least acceleration a flier may have (<see cref="Steering"/>). At an acceleration of 1 a tick's turn can round to nothing on both axes,
+    /// The least acceleration a flier may have (<see cref="Trips.Steering"/>). At an acceleration of 1 a tick's turn can round to nothing on both axes,
     /// and the flier never moves; this keeps well clear of that.
     /// </summary>
     public const long LeastAcceleration = 100;

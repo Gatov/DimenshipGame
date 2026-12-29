@@ -5,6 +5,7 @@ using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Programs;
+using Dimenship.Core.Trips;
 
 namespace Dimenship.Core.Tests;
 

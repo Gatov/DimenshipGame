@@ -1,4 +1,6 @@
-namespace Dimenship.Core.Content;
+using Dimenship.Core.Content;
+
+namespace Dimenship.Core.Trips;
 
 /// <summary>A socket whose fitting broke, by its name on the frame, and the kind of it, which is what a report calls the part.</summary>
 public readonly record struct BrokenPart(string Socket, SocketKind Kind);

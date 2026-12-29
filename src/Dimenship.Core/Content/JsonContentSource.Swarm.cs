@@ -7,7 +7,7 @@ namespace Dimenship.Core.Content;
 
 /// <summary>
 /// A site's swarm (drone swarm spec, Decisions 1, 9 and 10). What is refused is what a launch would find out: it works its
-/// trip out whole, so a drone with no program, or a number <see cref="Steering"/> throws at, would stop the game there.
+/// trip out whole, so a drone with no program, or a number <see cref="Trips.Steering"/> throws at, would stop the game there.
 /// </summary>
 public sealed partial class JsonContentSource
 {

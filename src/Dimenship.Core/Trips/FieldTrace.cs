@@ -1,6 +1,7 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 
-namespace Dimenship.Core.Content;
+namespace Dimenship.Core.Trips;
 
 /// <summary>
 /// Why a bot of a field trip is told what it is told (trip simulation spec, Decision 16): the branch of the trip's own

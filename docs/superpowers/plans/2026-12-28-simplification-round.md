@@ -135,7 +135,7 @@ These three wait for nothing. X2 and X3 change `using` lines in `MissionMonitorM
 - [x] **X1: shared controls get a place (B5).** `ui/widgets/`: `IconSlot`, `BusyChartView` (new from `master` since the review), `SvgRaster`, `FittingBox`, `PickerRow`, `LeaderLayer`,
       `LineArtThumb`, `FrameArtEntry`, `Ladder`, `LadderIndent`. `ui/glass/`: `GlassSlab`, `ProjectorGlass`, `PlateFrame`,
       `LaserArt`, `DemoArtLibrary`. Moves only, with their `.uid` files. The notes and the layout in the root `CLAUDE.md` follow.
-- [ ] **X2: trips leave `Content/` (B2).** Component 9's files and `BotOutcome` move to `src/Dimenship.Core/Trips/`, namespace
+- [x] **X2: trips leave `Content/` (B2).** Component 9's files and `BotOutcome` move to `src/Dimenship.Core/Trips/`, namespace
       `Dimenship.Core.Trips`, and their tests to a folder of the same name. `FieldRules`, `SwarmRules` and `SeededSequence`, which grow a
       field from its authored rules, stay. What points back goes first, or the cycle only gets a new name: the limits
       `Steering.LeastAcceleration`, `FieldRun.BotWidth` and `FieldRun.PlacesAtARock` move to `FieldRules`, and a weapon's
@@ -211,8 +211,8 @@ file is followed to its new place.
 5 dimenship/scripts/ui/focus/*.cs dimenship/scripts/ui/widgets/{IconSlot,BusyChartView}.cs
 6 dimenship/scripts/*.cs dimenship/scripts/ui/{AudioBuses,LayoutController,LayoutStore,MusicPlayer,PanelBase,PanelRegistry,Rail,Settings,SettingsApplier,SettingsOverlay,SettingsStore,ShellActions,ShellContext,ShellRoot,SimulationDriver,StatusBar,UserFile,Zone}.cs
 7 src/Dimenship.Core/Content/JsonContentSource*.cs src/Dimenship.Core/Content/Json/{ContentFiles,ContentJsonContext}.cs src/Dimenship.Core/Content/{ContentLoad,DirectoryContentFileSystem}.cs
-8 src/Dimenship.Core/Content/{Archetypes,BotAcceptance,BotBuild,BotDesignation,BotOutcome,BotParts,BotReading,ComputerDefinition,ContentCatalog,ContentIds,ItemAcceptance,Scenario,StoryLock,TargetKinds,WeaponPart}.cs
-9 src/Dimenship.Core/Content/{FieldTrip*,FieldRun,FieldRules,FieldTrace,Flight,Steering,SwarmRules,BotDamage,RunNote,SeededSequence,SiteWork}.cs
+8 src/Dimenship.Core/Content/{Archetypes,BotAcceptance,BotBuild,BotDesignation,BotParts,BotReading,ComputerDefinition,ContentCatalog,ContentIds,ItemAcceptance,Scenario,StoryLock,TargetKinds,WeaponPart}.cs
+9 src/Dimenship.Core/Trips/*.cs src/Dimenship.Core/Content/{FieldRules,SwarmRules,SeededSequence}.cs
 10 src/Dimenship.Core/Orders/*.cs src/Dimenship.Core/Simulation/{Bookings,Needs,RoomCall,RoomFit,RoomHelp,HelpReading,RoomWaits,RoomWaitTable,WaitingLoop,EngineOrderWorld}.cs
 11 src/Dimenship.Core/Simulation/{SimulationEngine,SimulationEngine.Commands,SimulationEngine.Orders,SimulationEngine.Rooms,SimulationEngine.Programs,SimulationEngine.Bots,Commands}.cs
 12 src/Dimenship.Core/Simulation/{SimulationEngine.Production,SimulationEngine.Transport,SimulationEngine.Hauls,SimulationEngine.Power,SimulationEngine.Space,SimulationEngine.Expeditions,SimulationEngine.Cores,CoreUse,StorageMath,Resolver,IntMath}.cs

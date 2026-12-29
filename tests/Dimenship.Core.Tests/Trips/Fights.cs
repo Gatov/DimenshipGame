@@ -2,8 +2,9 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.Tests.Simulation;
+using Dimenship.Core.Trips;
 
-namespace Dimenship.Core.Tests.Content;
+namespace Dimenship.Core.Tests.Trips;
 
 /// <summary>
 /// Fights in which somebody falls, for the tests of what comes of it. The numbers are made up and are each test's own: a gun

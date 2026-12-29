@@ -1,6 +1,7 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 
-namespace Dimenship.Core.Content;
+namespace Dimenship.Core.Trips;
 
 /// <summary>
 /// What a trip does at its site, as the kernel decides it: how long the work lasts and what lands. It is the one answer

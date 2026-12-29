@@ -1,4 +1,6 @@
-namespace Dimenship.Core.Content;
+using Dimenship.Core.Content;
+
+namespace Dimenship.Core.Trips;
 
 /// <summary>
 /// How fast a flier goes and which way, in millimetres per tick along each axis. A type of its own beside

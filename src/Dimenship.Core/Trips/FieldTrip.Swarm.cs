@@ -1,6 +1,7 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 
-namespace Dimenship.Core.Content;
+namespace Dimenship.Core.Trips;
 
 /// <summary>
 /// A field two crews fly (drone swarm spec, Decisions 1, 11 and 12): ours and the swarm. Both are <see cref="Unit"/>s, each

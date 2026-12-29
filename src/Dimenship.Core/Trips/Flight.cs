@@ -1,6 +1,7 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 
-namespace Dimenship.Core.Content;
+namespace Dimenship.Core.Trips;
 
 /// <summary>What a bot in flight is doing, in the order it does them.</summary>
 public enum FlightStage

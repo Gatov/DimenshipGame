@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
+using Dimenship.Core.Trips;
 using Dimenship.ShellModel.Missions;
 
 namespace Dimenship.ShellModel.Launch;

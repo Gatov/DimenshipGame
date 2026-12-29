@@ -1,7 +1,8 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Trips;
 using NUnit.Framework;
 
-namespace Dimenship.Core.Tests.Content;
+namespace Dimenship.Core.Tests.Trips;
 
 /// <summary>What one shot does (drone swarm spec, Decision 3): the damage, less a share for the range and one for the following.</summary>
 public class WeaponTests

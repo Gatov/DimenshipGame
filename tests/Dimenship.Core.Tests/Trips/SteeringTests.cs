@@ -1,7 +1,8 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Trips;
 using NUnit.Framework;
 
-namespace Dimenship.Core.Tests.Content;
+namespace Dimenship.Core.Tests.Trips;
 
 /// <summary>
 /// How a flier steers, a tick at a time. The exact places and velocities are pinned because a fight is worked out from
