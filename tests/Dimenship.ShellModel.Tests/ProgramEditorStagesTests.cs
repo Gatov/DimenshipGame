@@ -46,6 +46,9 @@ public class ProgramEditorStagesTests
 
     private static IReadOnlyList<TargetStage> StagesOf(ProgramEditor editor) => ((SetTarget)ProgramPath.Step(editor.Rules, Target)!).Stages;
 
+    private static RuleStep With(RuleStep step, int slot, string? value, long number, TargetKind within) => ProgramBlocks.With(
+        step, slot, value, number, ProgramFor.OfPurpose(Runs.Mining), new Vessel().Engine.Snapshot, StagesCatalog.Catalog, within);
+
     [Test]
     public void AStage_GoesOnlyIntoAStagesList()
     {
@@ -119,11 +122,11 @@ public class ProgramEditorStagesTests
     {
         var pile = StagesCatalog.ScrapPile;
 
-        Assert.That(ProgramBlocks.With(new WhereNumber("mass", Comparison.GreaterThan, 5000), 0, "size", 0, pile),
+        Assert.That(With(new WhereNumber("mass", Comparison.GreaterThan, 5000), 0, "size", 0, pile),
             Is.EqualTo(new WhereTag("size", Comparison.Equal, "small")));
-        Assert.That(ProgramBlocks.With(new WhereTag("size", Comparison.NotEqual, "large"), 0, "mass", 0, pile),
+        Assert.That(With(new WhereTag("size", Comparison.NotEqual, "large"), 0, "mass", 0, pile),
             Is.EqualTo(new WhereNumber("mass", Comparison.GreaterOrEqual, 0)));
-        Assert.That(ProgramBlocks.With(new WhereNumber("locks", Comparison.LessThan, 1), 0, "distance", 0, pile),
+        Assert.That(With(new WhereNumber("locks", Comparison.LessThan, 1), 0, "distance", 0, pile),
             Is.EqualTo(new WhereNumber("distance", Comparison.GreaterOrEqual, 0)),
             "a where switched to a number lets every thing through until the player sets it (final review, Minor 2)");
 

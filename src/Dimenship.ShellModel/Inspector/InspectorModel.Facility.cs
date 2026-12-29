@@ -60,7 +60,7 @@ public sealed partial class InspectorModel
     private InspectorSubject Pad(Rows rows, WorldSnapshot snapshot, ExecutorState pad)
     {
         Standing(rows, ExecutorCondition.For(snapshot, catalog, pad.Id), PadMissions.For(snapshot, pad.Id).UnderWay, pad);
-        PowerDraw(rows, pad);
+        PowerDraw(rows, pad.PowerDraw);
         MicroCores(rows, pad);
         rows.Heading("PAD HOLD", StorageIcon);
         Contents(rows, snapshot, pad.LocalStorage, presentOnly: true);
@@ -76,7 +76,7 @@ public sealed partial class InspectorModel
         // this is where the player learns which icon is which.
         rows.Add("SETUP", StandingWords.Setup(condition, _words),
             icon: condition.Setup is { } setup && MadeBy(setup) is { } made ? ItemIcon(made) : null);
-        PowerDraw(rows, executor);
+        PowerDraw(rows, executor.PowerDraw);
         MicroCores(rows, executor);
 
         if (condition.Standing == ExecutorStanding.ChangingOver)
@@ -125,8 +125,8 @@ public sealed partial class InspectorModel
         rows.Add("STATUS", status, ColourOf(tone), icon: StageIcons.For(condition, underWay, executor.Room));
     }
 
-    private static void PowerDraw(Rows rows, ExecutorState executor) =>
-        rows.Add("POWER", $"{Units.Format(executor.PowerDraw)} MW", icon: EnergyIcon);
+    private static void PowerDraw(Rows rows, long draw) =>
+        rows.Add("POWER", $"{Units.Format(draw)} MW", icon: EnergyIcon);
 
     /// <summary>
     /// What it uses of the vessel's computer, its program's share beside the whole, so that a player who trims a program sees what that

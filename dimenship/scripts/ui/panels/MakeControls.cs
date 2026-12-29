@@ -87,7 +87,7 @@ public sealed partial class MakeControls : VBoxContainer
 
     /// <summary>Of the context alone: the model outlives these controls, and a delegate that held them would keep a freed panel.</summary>
     private static MakeHereModel NewModel(ShellContext context) => new(
-        (snapshot, machine) => MakeTargets.For(context.Catalog, snapshot, machine, Labels.Item),
+        (snapshot, machine) => MakeTargets.For(context.Catalog, snapshot, machine),
         context.PlanOrder,
         plan => context.Actions.Execute(new PlaceOrder(plan)));
 

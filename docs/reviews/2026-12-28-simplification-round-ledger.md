@@ -79,20 +79,12 @@ changed. No game writes such a save: it takes an edit by hand or a damaged file.
 
 - *Done with component 8:* a property looked up without its kind was written three times, and "the engine's properties, then the kind's" twice. They are
   `TargetProperties.Find` and `TargetProperties.Of`.
-- **Two files of the editor take a path's text apart**, which the notes say only `ProgramPath` does: `ProgramBlocks.cs:236` and
-  `ProgramEditor.cs:393` both ask `EndsWith("." + ProgramPath.Stages)`. Fix: `ProgramPath.IsStages(list)` beside `IsElse`. No fewer lines. Not done: its
-  only callers are component 18's.
-- **The editor keeps two of the check's rules a second time.** "Every where above every sort, and at most six" is
-  `ProgramCheck.Target` (`Programs/ProgramCheck.cs:356`) and `ProgramEditor.Ordered` (`ProgramEditor.cs:396`), and the most a where may compare with is
-  `ProgramCheck.Stage` (`ProgramCheck.cs:415` to `431`) and `ProgramBlocks.cs:333` and `453`. Fix: questions the check answers for both, as `AfterExit` is, a
-  stage's place and `MostOf(property)`. With them a constant for `MostAmount / Units.MilliPerUnit`, which the check writes four times and
-  `ProgramBlocks` six. Not done: nothing is gained before the editor asks them, which is component 18.
-- **Conditions of one shape have no shape in common.** `NeedIs` and `StockIs` hold the same three things, and `StorageFillIs`, `CargoFillIs`
-  and `ArmourIs` the same two, so `ProgramBlocks.Slots` and `With` have an arm for each part of each. Fix: abstract records for the two shapes. Not
-  done: here they take as many lines as they save, and the gain is component 18's.
-- **The words of the nine facts are written again as the blocks' labels.** `ProgramBlocks.For` spells ten labels that
-  `RuleText.Words` gives for the same `FactHolds`, and `ProgramBlocks.Plain` asks it for them already. Fix: the label from there. Not
-  done: component 18.
+- *Done with component 18:* two files of the editor took a path's text apart, which only `ProgramPath` does. They ask `ProgramPath.IsStages`.
+- *Done with component 18:* "every where above every sort" was a rule of the check and of the editor, and is `ProgramCheck.BelowSort`, beside `AfterExit`. The most an amount can be in whole units,
+  written ten times, is `ProgramCheck.MostUnits`. `MostOf(property)` was not made: since `ProgramBlocks` says a where's bound once (`StageAmount`), the check and the editor each have it in one place, and the
+  check's three cases differ in their words too.
+- *Settled with component 18:* conditions of one shape have no shape in common. Each is one line of `ProgramBlocks.Walk` now, and records for the two shapes would save none of them.
+- *Done with component 18:* the words of the nine facts were written again as the blocks' labels. A block with no controls takes its words from `ProgramBlocks.Plain`, which asks `RuleText`.
 - **21 `[JsonIgnore]` on `RuleStepDto` say what the save's context says for every DTO** (`ProgramJson.cs:34` to `95`;
   `DefaultIgnoreCondition` in `State/Save/WorldSave.cs`), and the content's context only reads. Fix: drop them, at least 21 lines fewer. Not
   done: three test files write programs with options of their own (`ProgramJsonTests.cs:17`, `NamedRuleTests.cs:17`,
@@ -604,6 +596,44 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 - **A length that is known is written as a range of three equal ones in three places** (`Launch/LaunchComposer.cs:344`, `Launch/SimulationComposer.cs:356`, `Launch/TripSamples.cs:58`). Not done: a maker of its own saves nothing but the repetition.
 - **`LaunchComposer` and `SimulationComposer` look more alike than they are.** They share one contract (`ILaunchSetup`), the words of a shut bay, and since this pass the words of a lack. Their bays, `Fill`, `BotsFor` and `ProgramsFor` were read side by side and left apart: a launch's
   bay fills by itself and remembers a choice, takes a bot from the pad's hangar only, and gives a program by a command, and a copy's does none of it.
+
+## 18. Programs, inspector and words
+
+### Faults, which a pass may not mend
+
+- **A step dragged down into an `if` that stands below it in the same list is judged by another list.** `ProgramEditor.CanMove` (`Programs/ProgramEditor.cs:114`) looks at the rules with the step moved, and asks them for the list by the
+  path it had before. Taking the step out moves every step below it up by one, so that path is then one too far. Where nothing stands below that `if`, or a step that is no `if`, there is no such list and `Lands` throws a
+  `NullReferenceException`: the game logs the error and the drop is refused. Where another `if` stands below it, that one's `then` is judged instead: a place under an `exit` is taken, which the check then refuses, and a good place is refused if that
+  other list is itself at fault. Found by random play on the Programs screen; it came with `2b65e62` (2026-12-22). Fix: judge the list the step stands in once it is moved, found by the step being itself, as `Moved` finds its stand-in. The test
+  it needs, in `ProgramEditorTests`: a body of a LOAD and an `if` below it with nothing after, where `CanMove` of the LOAD into the `if`'s `then` is true and `Move` puts it there; and the same body with an `exit` in that `then` and an empty `if`
+  after, where a place under the `exit` is refused. Not done: it changes what a drop answers.
+- **A full run is read off the content and not off the machine** (`ProgramBlocks.Walk.FullRunOf`, `Programs/ProgramBlocks.cs:395`): the first facility of the type in the catalog. `ExecutorState.Run` (`Simulation/WorldSnapshot.cs:148`) says a screen never does that, so that an
+  upgrade reaches every one of them. Nothing upgrades a machine yet, so both say the same today. Fix: the run of the snapshot's facilities of the type, and an answer to which one when they differ, since a program is for all of them. Not done: that answer is the owner's.
+
+### Comments
+
+Each says what is no longer so, and none was touched, since the code beside it is as it was.
+
+- `SubjectGate.cs:7` says EJECT and an order's CANCEL are "the two today", and `ConfirmGate.cs:7` names the same two. A program's DELETE is a third (`FacilityEditor.cs:19`).
+- `CatalogWords.cs:82` gives a recipe as `BASIC METALS FROM MATTER MIX`. The word between is not a label and stays small: `BASIC METALS from MATTER MIX`.
+- `ProgramEditor.cs:186` speaks of "the rule's kind". A rule has none since named rules; it is the program's type.
+
+### Outside these files
+
+- **What colour a tone has is two tables held "one for one" by a comment**: `InspectorModel.ColourOf` (`Inspector/InspectorModel.cs:115`) to a row's colour, and `Conditions.Colour(Tone)` (`dimenship/scripts/ui/Conditions.cs:21`) to the palette's. Fix: `ColourOf` made public, and
+  the view's colour of a tone is its colour of that row colour. Not done: `Conditions` is component 20's, and no signature changed here sends it there.
+- **`CategoryOf(ExecutorStatus.AllQueuedTasksBlocked, reason)` is written three times** (`StandingWords.cs:52`, `Presentation/ExecutorCondition.cs:189`, `Presentation/Tone.cs:45`), each to ask what a reason alone means. Fix: an overload of `UtilizationWindow.CategoryOf` that takes the
+  reason. As many lines, and one question with one name. Not done: two of the three are component 14's.
+- **The three stages all have a property and no stage has one** (`Core/Programs/TargetStages.cs`), so `ProgramCheck.Stage` and `ProgramEditor.Answers` take it out arm by arm. Fix: `TargetStage(string Property)`. Not done: it saves about four lines here for a change of three
+  records that the save, the loader and the runner read.
+- **The whole reading of a room is made for one path on every snapshot** (`ProgramScreen.JobStep`, asked by `FacilityEditor.MarkJob`): `RoomReport.For` words the room, its wait and its queue. Fix: the line alone from `RoomReport`. Not done: a second way into component 14's projection, for work nobody has measured.
+
+### Inside them, and left
+
+- **`TargetGroup.Type` is read by one test** (`Programs/ProgramTargets.cs:17`, `ProgramTargetsTests.cs:20`). Without it that test would have to look the type of each facility up to say as much.
+- **`ComputingReport.SimulationOpen` is always `Simulating.Running`.** Not done: a property in its place is as long.
+- **The inspector names five icons that `StageIcons` names too** (`Inspector/InspectorModel.cs:31` to `34`, `InspectorModel.Slot.cs:17`). They are a row's icons and not a stage's, and one list for both would tie the two.
+- **`ProgramScreen.Edit` and `Clone` both copy a program, hand it to the bots and open the copy.** One helper for the two is longer than what they share.
 
 ## The moves X1 to X3
 

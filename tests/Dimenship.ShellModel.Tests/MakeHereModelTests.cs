@@ -30,7 +30,7 @@ public class MakeHereModelTests
     private static IReadOnlyList<MakeTarget> Targets(string machine)
     {
         var snapshot = new Vessel().Engine.Snapshot;
-        return MakeTargets.For(Vessel.Catalog, snapshot, snapshot.Executors.First(e => e.Archetype.Value == machine), item => item.Value);
+        return MakeTargets.For(Vessel.Catalog, snapshot, snapshot.Executors.First(e => e.Archetype.Value == machine));
     }
 
     private static ExecutorState Of(Vessel vessel, ExecutorId facility) => vessel.Engine.Snapshot.Executor(facility)!;
@@ -57,14 +57,14 @@ public class MakeHereModelTests
 
         Assert.That(factory.Select(t => t.Item.Value), Is.EqualTo(new[] { "component", "module", "robot_frame", "bulkhead" }));
         Assert.That((factory[0].Lot, factory[0].FullRun), Is.EqualTo((1_000, 16_000)));
-        Assert.That(factory[0].Label, Is.EqualTo("component"), "one source, so nothing to name");
+        Assert.That(factory[0].Label, Is.EqualTo("COMPONENT"), "one source, so nothing to name");
     }
 
     [Test]
     public void AReactor_OffersEachSourceByName() =>
         Assert.That(Targets("matter_reactor").Select(t => t.Label), Is.EqualTo(new[]
         {
-            "basic_metals from matter_mix", "technical_materials", "basic_metals from hydrogen", "basic_metals from scrap",
+            "BASIC METALS from MATTER MIX", "TECHNICAL MATERIALS", "BASIC METALS from VOID DUST", "BASIC METALS from SCRAP",
         }));
 
     [Test]

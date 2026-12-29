@@ -1,6 +1,7 @@
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.ShellModel.Computing;
 
 namespace Dimenship.ShellModel;
 
@@ -41,7 +42,7 @@ public static class StageIcons
     private static readonly StageIcon Incoming = new("status", "incoming");
     private static readonly StageIcon Outgoing = new("status", "outgoing");
     private static readonly StageIcon Commissioning = new("status", "commissioning");
-    private static readonly StageIcon Computer = new("facility", "computing");
+    private static readonly StageIcon Computer = ComputingServices.Icon;
 
     /// <summary>
     /// A built facility's stage. A pad with a craft under way is busy whatever its condition says (it
@@ -51,20 +52,8 @@ public static class StageIcons
     /// full storage, and the card's headline names the Scrap beside the icon. Anything else, the
     /// extractor included, is read by its standing.
     /// </summary>
-    public static StageIcon For(ExecutorCondition condition, MissionState? underWay, RoomState? room)
-    {
-        if (underWay is not null)
-        {
-            return Active;
-        }
-
-        if (room is not null)
-        {
-            return For(room.Wait);
-        }
-
-        return For(condition.Standing);
-    }
+    public static StageIcon For(ExecutorCondition condition, MissionState? underWay, RoomState? room) =>
+        underWay is not null ? Active : room is not null ? For(room.Wait) : For(condition.Standing);
 
     /// <summary>The icon of the standing alone.</summary>
     public static StageIcon For(ExecutorStanding standing) => standing switch

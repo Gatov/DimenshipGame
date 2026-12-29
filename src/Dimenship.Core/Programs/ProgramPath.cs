@@ -54,6 +54,13 @@ public static class ProgramPath
         return path.EndsWith("." + Else, StringComparison.Ordinal);
     }
 
+    /// <summary>Whether a path names a target's <c>stages</c>, the whole list and not one of them.</summary>
+    public static bool IsStages(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        return path.EndsWith("." + Stages, StringComparison.Ordinal);
+    }
+
     /// <summary>The rule or the step a list hangs from.</summary>
     public static string OwnerOf(string list)
     {

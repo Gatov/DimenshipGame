@@ -399,9 +399,8 @@ public sealed partial class FacilityCanvas : ScrollContainer
             }
             else
             {
-                var step = ProgramPath.Step(e.Rules, path)!;
-                var fullRun = ProgramBlocks.FullRunOf(step, _screen.Type!.Value, _snapshot!, _screen.Catalog);
-                e.Replace(path, ProgramBlocks.With(step, slot, value, number, Within(e.Rules, path), fullRun));
+                e.Replace(path, ProgramBlocks.With(
+                    ProgramPath.Step(e.Rules, path)!, slot, value, number, _screen.Type!.Value, _snapshot!, _screen.Catalog, Within(e.Rules, path)));
             }
         });
         if (!changed)

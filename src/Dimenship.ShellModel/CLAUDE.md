@@ -236,10 +236,10 @@ change nothing where the program's type does not take the step, or where a step 
 canvas judges nothing itself); a `Move`'s index is the gap the player sees, counted with
 the step still in place; taking out an `else if` keeps the choices after it, and `MoveChoiceUp`
 swaps one with the choice above. `Revert` is an edit like any other. `AddRule()` appends an empty `RULE n` (the first n free in any case) and
-`RenameRule(index, name)` answers false and changes nothing for a name `ProgramCheck.RuleNameFault` refuses; a rename is
+`RenameRule(index, name)` changes nothing for a name `ProgramCheck.RuleNameFault` refuses and answers its words, and null for one it takes; a rename is
 an edit, undone like one, and enough to make the draft `Changed`. `Apply`
 is the command, `AddProgram` or `ChangeProgram`, or null, and a rename is its own command outside the draft.
-**A job's size has a number and a unit** (`SlotUse.Number`, `SlotUse.Unit`): `FullRunOf` is the full run it converts by, null where the product has several recipes, and then
+**A job's size has a number and a unit** (`SlotUse.Number`, `SlotUse.Unit`): one unit is turned into the other by what a full run makes, which cannot be said where the product has several recipes, and then
 a change of unit starts at 1 and there is no hint.
 
 **`ProgramBlocks`** is what can be dropped for a type (a `ProgramFor`: a facility type or the purpose of a bot's tool; a bot is offered
@@ -253,8 +253,8 @@ six (`CanInsert`, `CanMove`), and `SetKind` changes a target's kind in one edit,
 answer. The campaign's lesson step is `PublisherDemo.PrefersFreeRocks`: a first sort on locks low first, or a where on
 locks that keeps only free rocks; the demo's is `LeavesSmallRocks`, a where on load that refuses less than a bot carries.
 A pad's blocks begin with `if this carries cargo`, its own hold's answer (`Fact.CarriesCargo`), since `storage has` reads Resource
-Storage and not the pad. Each block carrying the step it drops, and the controls on a step (`Slots`, changed by `With`, both by
-the one order `Uses` writes), offering products and sources of unlocked recipes only (`WorldSnapshot.UnlockedRecipes`)
+Storage and not the pad. Each block carrying the step it drops, and the controls on a step (`Slots`, changed by `With`, both
+one walk of the step: a control is one call in `ProgramBlocks.Walk`, and a new one is written there alone), offering products and sources of unlocked recipes only (`WorldSnapshot.UnlockedRecipes`)
 but always what the program already names. **`ProgramScreen`** is the screen's state, kept by the shell across a view change:
 the facility or the bots' purpose picked (`PickPurpose(purpose)`: one with programs is `Purpose`, and RUN, worded GIVE TO ALL, sends
 `SetNewBotProgram` and a `SetBotProgram` for each bot of the purpose in a hangar that keeps another; `KeptAway` names the ones in none,

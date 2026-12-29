@@ -41,7 +41,7 @@ public sealed partial class InspectorModel
                 ? $"{_words.Quantity(carried, line.Cargo.Sum(c => c.Amount))} / {_words.Quantity(carried, line.Capacity)}"
                 : Units.FormatPermille(line.CargoFillPermille),
             fill: line.CargoFillPermille / 1000f, icon: QueueIcon);
-        rows.Add("POWER", $"{Units.Format(line.PowerDraw)} MW", icon: EnergyIcon);
+        PowerDraw(rows, line.PowerDraw);
 
         // Two readings, because a belt makes them differ: a line whose source has run dry is still
         // delivering, and one that has just started is loading without having arrived.

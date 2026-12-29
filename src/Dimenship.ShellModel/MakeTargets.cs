@@ -29,8 +29,6 @@ public static class MakeTargets
     /// The recipes <paramref name="machine"/> can run that are unlocked in the world, in catalog order, which is the order the planner
     /// itself prefers a producer in. The world's (<see cref="WorldSnapshot.UnlockedRecipes"/>) and not the
     /// scenario's opening set, or a recipe unlocked during play would be offered by the Programs view and not here.
-    /// <paramref name="label"/> is the shell's item wording, passed in because it lives with the rest of the shell's
-    /// words.
     /// <para>
     /// <b>Bots and construction units are left out</b>, read from content and not from a list of ids: Robotics'
     /// ASSEMBLE is the one way to a bot, and a slot's BUILD the one way to its unit. A unit made for stock here
@@ -43,17 +41,17 @@ public static class MakeTargets
     /// player has to see which one they are choosing.
     /// </para>
     /// </summary>
-    public static IReadOnlyList<MakeTarget> For(ContentCatalog catalog, WorldSnapshot snapshot, ExecutorState machine, Func<ItemId, string> label)
+    public static IReadOnlyList<MakeTarget> For(ContentCatalog catalog, WorldSnapshot snapshot, ExecutorState machine)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(snapshot);
-        ArgumentNullException.ThrowIfNull(label);
 
         if (machine.Run is not { } run)
         {
             return Array.Empty<MakeTarget>();
         }
 
+        var words = new CatalogWords(catalog);
         var unlocked = catalog.Schematics.All.Where(r => snapshot.UnlockedRecipes.Contains(r.Id)).ToList();
 
         return unlocked
@@ -63,7 +61,7 @@ public static class MakeTargets
             .Select(r => new MakeTarget(
                 r.Id,
                 catalog.Item(r.Output.Item)!,
-                NamesItsSource(r, unlocked) ? RecipeWords.Of(r, label) : label(r.Output.Item),
+                NamesItsSource(r, unlocked) ? words.Recipe(r.Id) : words.Item(r.Output.Item),
                 r.Output.Quantity,
                 run.Of(r)))
             .ToList();

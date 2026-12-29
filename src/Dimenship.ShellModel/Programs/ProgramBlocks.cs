@@ -30,7 +30,7 @@ public enum SlotUse
     Percent,
     Size,
 
-    /// <summary>The kind of thing a target takes, of those the bot's item lists (target picker spec, Decision 2).</summary>
+    /// <summary>The kind of thing a target takes, of those the program's purpose lists (target picker spec, Decision 2).</summary>
     Kind,
 
     /// <summary>What a stage asks of the thing: the engine's distance and locks, then the kind's own.</summary>
@@ -69,8 +69,7 @@ public sealed record BlockSlot(
 /// The blocks each type of facility, or of bot, has, and the controls on each (facility programs spec, Decisions 6 and
 /// 9; mining bot programs spec, Decision 7).
 /// Written from what <see cref="ProgramCheck"/> allows, so the screen offers nothing the vessel would refuse, and
-/// each control is found by its place among <see cref="Uses"/>, which reading and changing both go by: two lists
-/// of a block's controls would one day put a number where a product was picked.
+/// each control is found by its place among <see cref="Slots"/>.
 /// </summary>
 public static class ProgramBlocks
 {
@@ -88,134 +87,116 @@ public static class ProgramBlocks
         new SlotOption(nameof(SortOrder.Low), "low first"), new SlotOption(nameof(SortOrder.High), "high first"),
     };
 
-    /// <summary>
-    /// What a fresh target picks, so a target dropped as it comes flies as Nearest Rock does (target picker spec,
-    /// Decision 4): with no sort it would take the lowest-numbered thing, which reads as no choice at all.
-    /// </summary>
-    public static IReadOnlyList<TargetStage> FreshStages => new TargetStage[] { new SortBy(TargetProperties.Distance.Id, SortOrder.Low) };
-
     /// <summary>The kinds a program's purpose lists, in its order, which its TARGET offers and nothing else.</summary>
-    public static IReadOnlyList<TargetKind> KindsFor(ProgramFor program, ContentCatalog catalog)
-    {
-        ArgumentNullException.ThrowIfNull(catalog);
-        return program.Purpose is { } purpose && catalog.Purpose(purpose) is { } work
+    private static IReadOnlyList<TargetKind> KindsFor(ProgramFor program, ContentCatalog catalog) =>
+        program.Purpose is { } purpose && catalog.Purpose(purpose) is { } work
             ? work.Targets.Select(catalog.TargetKind).OfType<TargetKind>().ToList()
             : Array.Empty<TargetKind>();
-    }
 
     /// <summary>
-    /// The blocks for a type of facility or bot, questions first, each filled in with values that can run. A bot is
-    /// offered its own four questions and two actions and nothing of a facility's, which the kernel would refuse. What a fight
-    /// asks (<see cref="ArmourIs"/>, <see cref="Fact.CannotFire"/>) is offered to bots whose tool is a weapon and to no other: the kernel takes both in any
+    /// The blocks for a type of facility or bot, questions first, each filled in with values that can run, and none the kernel would
+    /// refuse. What a fight asks (<see cref="ArmourIs"/>, <see cref="Fact.CannotFire"/>) is offered to bots whose tool is a weapon and to no other: the kernel takes both in any
     /// bot's program, and a miner's would read a question that is always answered one way. A program that has them is shown and edited as any other.
     /// </summary>
     public static IReadOnlyList<ProgramBlock> For(ProgramFor program, WorldSnapshot snapshot, ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(catalog);
+        var blocks = new List<ProgramBlock>();
         if (program.IsBot)
         {
-            var bot = new List<ProgramBlock>
-            {
-                new("this has no target", Asking(Fact.HasNoTarget)),
-                new("this carries cargo", Asking(Fact.CarriesCargo)),
-                new("this is at the craft", Asking(Fact.AtCraft)),
+            Ask(new FactHolds(Fact.HasNoTarget));
+            Ask(new FactHolds(Fact.CarriesCargo));
+            Ask(new FactHolds(Fact.AtCraft));
 
-                // Dropped as it comes it asks for a full bot: put for "this carries cargo" in Nearest Rock, it is the
-                // whole of the improvement a field of small rocks asks for (seeded rock field spec, Decision 7).
-                new("cargo is [n] % full", new Branch(new CargoFillIs(Comparison.GreaterOrEqual, 100), Array.Empty<RuleStep>(), null)),
-            };
+            // Dropped as it comes it asks for a full bot: put for "this carries cargo" in Nearest Rock, it is the
+            // whole of the improvement a field of small rocks asks for (seeded rock field spec, Decision 7).
+            Ask(new CargoFillIs(Comparison.GreaterOrEqual, 100), "cargo is [n] % full");
             if (catalog.Fittings.Any(f => f.Tool is { Weapon: not null } tool && tool.Purpose == program.Purpose))
             {
                 // As the shipped fighter asks them: armour nearly gone, and the weapon out of use.
-                bot.Add(new ProgramBlock("armour is [n] %", new Branch(new ArmourIs(Comparison.LessThan, 30), Array.Empty<RuleStep>(), null)));
-                bot.Add(new ProgramBlock("this cannot fire", Asking(Fact.CannotFire)));
+                Ask(new ArmourIs(Comparison.LessThan, 30), "armour is [n] %");
+                Ask(new FactHolds(Fact.CannotFire));
             }
 
             if (KindsFor(program, catalog) is [var first, ..])
             {
-                bot.Add(new ProgramBlock("= [kind]", new SetTarget(first.Id, FreshStages)));
+                // A target dropped as it comes flies as Nearest Rock does (target picker spec, Decision 4): with no sort it
+                // would take the lowest-numbered thing, which reads as no choice at all.
+                Do(new SetTarget(first.Id, new TargetStage[] { new SortBy(TargetProperties.Distance.Id, SortOrder.Low) }), "= [kind]");
 
                 // The stages of the lesson (target picker spec, Decision 4): a where that skips a taken thing, and the sort
                 // that prefers a free one, each a block of its own dropped into a target's stages.
-                bot.Add(new ProgramBlock("[property] [cmp] [n]",
-                    new WhereNumber(TargetProperties.Locks.Id, Comparison.LessThan, 1)));
-                bot.Add(new ProgramBlock("[property] [low|high] first",
-                    new SortBy(TargetProperties.Locks.Id, SortOrder.Low)));
+                Do(new WhereNumber(TargetProperties.Locks.Id, Comparison.LessThan, 1), "[property] [cmp] [n]");
+                Do(new SortBy(TargetProperties.Locks.Id, SortOrder.Low), "[property] [low|high] first");
             }
 
-            bot.Add(new ProgramBlock("to craft", new ReturnToCraft()));
-            bot.Add(new ProgramBlock(string.Empty, new ExitProgram()));
-            return bot;
+            Do(new ReturnToCraft());
+            Do(new ExitProgram());
+            return blocks;
         }
 
         var type = program.Facility!.Value;
-        var blocks = new List<ProgramBlock>();
         var makes = Products(type, snapshot, catalog);
         var takes = Inputs(type, snapshot, catalog);
         var stored = Stored(catalog);
 
-        if (type == FacilityType.MissionDock)
-        {
-            // The pad's first question, and the first lesson's (demo teaches the miners spec, Decision 1).
-            Ask("this carries cargo", new FactHolds(Fact.CarriesCargo));
-        }
-
-        Ask("this has no job", new FactHolds(Fact.HasNoJob));
-        Ask("this has queued work", new FactHolds(Fact.HasOrderedWork));
+        // The pad's first question, and the first lesson's (demo teaches the miners spec, Decision 1). No other facility can ask it.
+        Ask(new FactHolds(Fact.CarriesCargo));
+        Ask(new FactHolds(Fact.HasNoJob));
+        Ask(new FactHolds(Fact.HasOrderedWork));
         if (makes.Count > 0)
         {
-            Ask("need [item]", new NeedIs(makes[0], Comparison.GreaterThan, 0));
+            Ask(new NeedIs(makes[0], Comparison.GreaterThan, 0), "need [item]");
         }
 
-        Ask("job needs material", new FactHolds(Fact.JobNeedsMaterial));
-        Ask("job lacks material", new FactHolds(Fact.JobLacksMaterial));
-        Ask("job is queued work", new FactHolds(Fact.JobIsOrderedWork));
+        Ask(new FactHolds(Fact.JobNeedsMaterial));
+        Ask(new FactHolds(Fact.JobLacksMaterial));
+        Ask(new FactHolds(Fact.JobIsOrderedWork));
         if (takes.Count > 0)
         {
-            Ask("storage has [item] for [n] runs", new StockCovers(takes[0], 1));
+            Ask(new StockCovers(takes[0], 1), "storage has [item] for [n] runs");
         }
 
         if (stored.Count > 0)
         {
-            Ask("storage has [item]", new StockIs(stored[0], Comparison.GreaterThan, 0));
+            Ask(new StockIs(stored[0], Comparison.GreaterThan, 0), "storage has [item]");
         }
 
-        Ask("storage is [n] % full", new StorageFillIs(Comparison.LessThan, 80));
+        Ask(new StorageFillIs(Comparison.LessThan, 80), "storage is [n] % full");
         if (makes.Count > 0)
         {
-            Do("= [product], [size]", new SetJob(makes[0], new JobSize(SizeKind.UpToNeed, SizeUnit.FullRuns, 1)));
+            Do(new SetJob(makes[0], new JobSize(SizeKind.UpToNeed, SizeUnit.FullRuns, 1)), "= [product], [size]");
         }
 
-        Do("= next queued work, [size]", new TakeOrderedWork(JobSize.FullRuns(1)));
-        Do("what job needs", new LoadJob(null));
+        Do(new TakeOrderedWork(JobSize.FullRuns(1)), "= next queued work, [size]");
+        Do(new LoadJob(null));
         if (takes.Count > 0)
         {
-            Do("[item] for job", new LoadJob(takes[0]));
+            Do(new LoadJob(takes[0]), "[item] for job");
         }
 
-        Do("this", new UnloadThis());
-        blocks.Add(new ProgramBlock(string.Empty, new ExitProgram()));
+        Do(new UnloadThis());
+        Do(new ExitProgram());
         return blocks;
 
-        void Ask(string words, RuleCondition condition)
+        void Ask(RuleCondition condition, string? words = null)
         {
             if (ProgramCheck.Fits(condition, program))
             {
-                blocks.Add(new ProgramBlock(words, new Branch(condition, Array.Empty<RuleStep>(), null)));
+                Do(new Branch(condition, Array.Empty<RuleStep>(), null), words);
             }
         }
 
-        void Do(string words, RuleStep step)
+        // A block with controls is given its words, with what is picked in brackets. One with none has them already.
+        void Do(RuleStep step, string? words = null)
         {
             if (ProgramCheck.Takes(program, step))
             {
-                blocks.Add(new ProgramBlock(words, step));
+                blocks.Add(new ProgramBlock(words ?? Plain(step, catalog), step));
             }
         }
     }
-
-    private static Branch Asking(Fact fact) => new(new FactHolds(fact), Array.Empty<RuleStep>(), null);
 
     /// <summary>The cap of a step's block: its verb, a stage's its own and not its target's, and <c>IF</c> for a question.</summary>
     public static string Keyword(RuleStep step) => step switch
@@ -233,18 +214,11 @@ public static class ProgramBlocks
     public static TargetKind? Within(IReadOnlyList<ProgramRule> rules, string stagePath, ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        return ProgramPath.Split(stagePath) is { } at && at.List.EndsWith("." + ProgramPath.Stages, StringComparison.Ordinal)
+        return ProgramPath.Split(stagePath) is { } at && ProgramPath.IsStages(at.List)
             && ProgramPath.Step(rules, ProgramPath.OwnerOf(at.List)) is SetTarget target
                 ? catalog.TargetKind(target.Kind)
                 : null;
     }
-
-    /// <summary>
-    /// The properties a stage may ask, the engine's first and then the kind's, as a list: every one for a where, the
-    /// numbers only for a sort. Without a kind, only the engine's, which every kind has.
-    /// </summary>
-    private static IReadOnlyList<TargetProperty> PropertiesOf(TargetKind? kind, bool numbersOnly) =>
-        TargetProperties.Of(kind).Where(p => !numbersOnly || p.Type == PropertyType.Number).ToList();
 
     /// <summary>The words after the cap of a block with no controls, and empty for one whose controls carry them.</summary>
     public static string Plain(RuleStep step, ContentCatalog catalog) => step switch
@@ -260,255 +234,229 @@ public static class ProgramBlocks
     public static IReadOnlyList<BlockSlot> Slots(
         RuleStep step, ProgramFor program, WorldSnapshot snapshot, ContentCatalog catalog, TargetKind? within = null)
     {
-        ArgumentNullException.ThrowIfNull(snapshot);
-        ArgumentNullException.ThrowIfNull(catalog);
+        var walk = new Walk(program, snapshot, catalog, within, picked: -1, value: null, number: 0);
+        walk.Over(step);
+        return walk.Slots;
+    }
+
+    /// <summary>
+    /// The step with one control of <see cref="Slots"/> changed: to <paramref name="value"/> for a list, or to
+    /// <paramref name="number"/>, brought into the control's range, for a number. Amounts are in whole units, as the player sees them.
+    /// </summary>
+    public static RuleStep With(
+        RuleStep step, int slot, string? value, long number,
+        ProgramFor program, WorldSnapshot snapshot, ContentCatalog catalog, TargetKind? within = null)
+    {
+        var walk = new Walk(program, snapshot, catalog, within, slot, value, number);
+        var changed = walk.Over(step);
+
+        // Throws for a place where the step has no control, or it would come back as it was and a press be lost in silence.
+        _ = walk.Slots[slot];
+        return changed;
+    }
+
+    /// <summary>
+    /// One step taken control by control: each is a call that puts the control on <see cref="Slots"/> and answers what stands in its
+    /// place, which is what the step has, or what was picked for the control at <paramref name="picked"/>. Reading a block and
+    /// changing it are this one walk, since two lists of a block's controls would one day put a number where a product was picked.
+    /// <para>
+    /// The step is made again from the answers, and a record's values are worked out in the order they are written, so that is the
+    /// order of the controls.
+    /// </para>
+    /// </summary>
+    private sealed class Walk(
+        ProgramFor program, WorldSnapshot snapshot, ContentCatalog catalog, TargetKind? within, int picked, string? value, long number)
+    {
+        private readonly List<BlockSlot> _slots = new();
+
+        public IReadOnlyList<BlockSlot> Slots => _slots;
 
         // Only a facility's steps name its products and inputs; a bot's never reach the lines that ask.
-        var type = program.Facility ?? default;
-        return Uses(step).Select(use => (step, use) switch
+        private FacilityType Type => program.Facility ?? default;
+
+        public RuleStep Over(RuleStep step)
         {
-            (SetTarget target, _) => new BlockSlot(use, "=", "", target.Kind.Value, 0, 0, 0, null, Kinds(target.Kind)),
-            (WhereNumber where, SlotUse.Property) => Property(where.Property, numbersOnly: false),
-            (WhereNumber where, SlotUse.Comparison) => Compare("", where.Compare),
-            (WhereNumber where, _) => StageAmount(where),
-            (WhereTag tag, SlotUse.Property) => Property(tag.Property, numbersOnly: false),
-            (WhereTag tag, SlotUse.Comparison) => new BlockSlot(use, "", "", tag.Compare.ToString(), 0, 0, 0, null, TagComparisons),
-            (WhereTag tag, _) => new BlockSlot(use, "", "", tag.Value, 0, 0, 0, null,
-                (TargetProperties.Find(within, tag.Property)?.Values ?? Array.Empty<string>()).Select(v => new SlotOption(v, v)).ToList()),
-            (SortBy sort, SlotUse.Property) => Property(sort.Property, numbersOnly: true),
-            (SortBy sort, _) => new BlockSlot(use, "", "", sort.Order.ToString(), 0, 0, 0, null, Orders),
-            (Branch { If: NeedIs need }, SlotUse.Item) => Item("need", "", need.Item, Products(type, snapshot, catalog)),
-            (Branch { If: NeedIs need }, SlotUse.Comparison) => Compare("", need.Compare),
-            (Branch { If: NeedIs need }, _) => Amount(need.Item, need.Amount),
-            (Branch { If: StockIs stock }, SlotUse.Item) => Item("storage has", "", stock.Item, Stored(catalog)),
-            (Branch { If: StockIs stock }, SlotUse.Comparison) => Compare("", stock.Compare),
-            (Branch { If: StockIs stock }, _) => Amount(stock.Item, stock.Amount),
-            (Branch { If: StockCovers covers }, SlotUse.Item) => Item("storage has", "", covers.Item, Inputs(type, snapshot, catalog)),
-            (Branch { If: StockCovers covers }, _) => Runs("for", covers.Runs == 1 ? "run" : "runs", covers.Runs),
-            (Branch { If: StorageFillIs fill }, SlotUse.Comparison) => Compare("storage is", fill.Compare),
-            (Branch { If: StorageFillIs fill }, _) =>
-                new BlockSlot(use, "", "% full", "", fill.Percent, 0, ProgramCheck.MostPercent, null, NoOptions),
-            (Branch { If: CargoFillIs fill }, SlotUse.Comparison) => Compare("cargo is", fill.Compare),
-            (Branch { If: CargoFillIs fill }, _) =>
-                new BlockSlot(use, "", "% full", "", fill.Percent, 0, ProgramCheck.MostPercent, null, NoOptions),
-            (Branch { If: ArmourIs armour }, SlotUse.Comparison) => Compare("armour is", armour.Compare),
-            (Branch { If: ArmourIs armour }, _) =>
-                new BlockSlot(use, "", "%", "", armour.Percent, 0, ProgramCheck.MostPercent, null, NoOptions),
-            (SetJob job, SlotUse.Item) => Item("=", ",", job.Product, Products(type, snapshot, catalog)),
-            (SetJob job, SlotUse.Size) => Size("", job.Size, SizeKind.UpToNeed),
-            (SetJob job, SlotUse.Unit) => UnitOf(job),
-            (SetJob { Size.Unit: SizeUnit.Amount } job, _) => new BlockSlot(use, "", "", "",
-                job.Size.Number / Units.MilliPerUnit, 1, ProgramCheck.MostAmount / Units.MilliPerUnit, null, NoOptions),
-            (SetJob job, _) => Runs("", "", job.Size.Number),
-            (TakeOrderedWork work, SlotUse.Size) => Size("= next queued work,", work.Size, SizeKind.All),
-            (TakeOrderedWork work, _) => Runs("", RuleText.FullRuns(work.Size.Number), work.Size.Number),
-            (LoadJob { Item: { } item }, _) => Item("", "for job", item, Inputs(type, snapshot, catalog)),
-            _ => throw new InvalidOperationException($"No control picks the {use} of {step}."),
-        }).ToList();
-
-        // What a program already names is offered even when nothing new may name it, such as a product whose recipe
-        // is locked in this campaign: a list without it would show the player another item than the program has.
-        BlockSlot Item(string lead, string trail, ItemId value, IReadOnlyList<ItemId> offered) => new(
-            SlotUse.Item, lead, trail, value.Value, 0, 0, 0, null,
-            (offered.Contains(value) ? offered : offered.Prepend(value)).Select(i => new SlotOption(i.Value, RuleText.Name(i, catalog))).ToList());
-
-        // What a stage already asks is offered even when its kind has no such property, as an item is above.
-        BlockSlot Property(string named, bool numbersOnly)
-        {
-            var offered = PropertiesOf(within, numbersOnly).Select(p => new SlotOption(p.Id, p.Label)).ToList();
-            return new BlockSlot(SlotUse.Property, "", "", named, 0, 0, 0, null,
-                offered.Any(o => o.Id == named) ? offered : offered.Prepend(new SlotOption(named, named)).ToList());
-        }
-
-        // Locks are a plain count of a crew's bots; a property in kg or m is boxed in whole units, as an amount is.
-        BlockSlot StageAmount(WhereNumber where)
-        {
-            var property = TargetProperties.Find(within, where.Property);
-            var milli = property?.Milli ?? false;
-            var max = where.Property == TargetProperties.Locks.Id ? ProgramCheck.MostLocks : ProgramCheck.MostAmount / Units.MilliPerUnit;
-            return new BlockSlot(SlotUse.Amount, "", "", "", milli ? where.Amount / Units.MilliPerUnit : where.Amount, 0, max,
-                milli ? property!.Unit : null, NoOptions);
-        }
-
-        // What the target already names is offered even when the bot no longer lists it, as an item is above.
-        IReadOnlyList<SlotOption> Kinds(TargetKindId named)
-        {
-            var offered = KindsFor(program, catalog).Select(k => new SlotOption(k.Id.Value, k.Label.ToLowerInvariant())).ToList();
-            return offered.Any(o => o.Id == named.Value) ? offered : offered.Prepend(new SlotOption(named.Value, named.Value)).ToList();
-        }
-
-        BlockSlot Amount(ItemId item, long milliUnits) => new(
-            SlotUse.Amount, "", "", "", milliUnits / Units.MilliPerUnit, 0, ProgramCheck.MostAmount / Units.MilliPerUnit,
-            catalog.Item(item)?.Unit == ItemUnit.Kilogram ? "kg" : null, NoOptions);
-
-        BlockSlot UnitOf(SetJob job)
-        {
-            var good = catalog.Item(job.Product);
-            var own = good?.Unit == ItemUnit.Kilogram ? "kg" : RuleText.Name(job.Product, catalog);
-            var runs = job.Size is { Unit: SizeUnit.FullRuns, Number: var number } ? number : 0;
-            return new BlockSlot(
-                SlotUse.Unit, "", job.Size.Kind == SizeKind.UpToNeed ? ")" : "", job.Size.Unit.ToString(), 0, 0, 0, null,
-                new[] { new SlotOption(nameof(SizeUnit.FullRuns), RuleText.FullRuns(runs)), new SlotOption(nameof(SizeUnit.Amount), own) })
+            ArgumentNullException.ThrowIfNull(snapshot);
+            ArgumentNullException.ThrowIfNull(catalog);
+            return step switch
             {
-                Hint = runs > 0 && good is not null && FullRunOf(step, program, snapshot, catalog) is { } each
-                    ? $"{runs} {RuleText.FullRuns(runs)} = {ItemQuantity.Plain(good, runs * each)}"
-                    : string.Empty,
+                Branch branch => branch with { If = Question(branch.If) },
+                SetJob job => Job(job),
+                TakeOrderedWork work => new TakeOrderedWork(Ordered(work.Size)),
+                LoadJob { Item: { } item } => new LoadJob(Item("", item, Inputs(Type, snapshot, catalog), "for job")),
+                SetTarget target => target with { Kind = new TargetKindId(Pick(SlotUse.Kind, "=", target.Kind.Value,
+                    Offering(target.Kind.Value, KindsFor(program, catalog).Select(k => new SlotOption(k.Id.Value, k.Label.ToLowerInvariant()))))) },
+                WhereNumber where => Where(new WhereNumber(Property(where.Property), Compare("", where.Compare), StageAmount(where))),
+                WhereTag tag => Where(new WhereTag(
+                    Property(tag.Property),
+                    Pick(SlotUse.Comparison, "", tag.Compare, TagComparisons),
+                    Pick(SlotUse.Tag, "", tag.Value,
+                        (TargetProperties.Find(within, tag.Property)?.Values ?? Array.Empty<string>()).Select(v => new SlotOption(v, v)).ToList()))),
+                SortBy sort => new SortBy(Property(sort.Property, numbersOnly: true), Pick(SlotUse.Order, "", sort.Order, Orders)),
+                _ => step,
             };
         }
 
-        static BlockSlot Compare(string lead, Comparison value) =>
-            new(SlotUse.Comparison, lead, "", value.ToString(), 0, 0, 0, null, Comparisons);
-
-        static BlockSlot Runs(string lead, string trail, long value) =>
-            new(SlotUse.Number, lead, trail, "", value, 1, ProgramCheck.MostRuns, null, NoOptions);
-
-        static BlockSlot Size(string lead, JobSize size, SizeKind other) => new(
-            SlotUse.Size, lead, "", size.Kind.ToString(), 0, 0, 0, null,
-            new[] { SizeKind.Exactly, other }.Select(k => new SlotOption(k.ToString(), SizeWords(k))).ToList());
-    }
-
-    /// <summary>
-    /// What a full run of a job line's product makes, in milli-units, or null where that cannot be said: for any other step, and
-    /// for a product with no recipe or with several, since which one a facility takes is chosen when it loads.
-    /// </summary>
-    public static long? FullRunOf(RuleStep step, ProgramFor program, WorldSnapshot snapshot, ContentCatalog catalog)
-    {
-        ArgumentNullException.ThrowIfNull(snapshot);
-        ArgumentNullException.ThrowIfNull(catalog);
-        return step is SetJob job && program.Facility is { } type
-            && Unlocked(snapshot, catalog)
-                .Where(s => s.Output.Item == job.Product && s.RequiredFacilityType == type && !s.ByRequestOnly).ToList() is [var recipe]
-            && catalog.Facilities.FirstOrDefault(f => f.Type == type)?.Run is { } run
-                ? run.Of(recipe).FullRun * recipe.Output.Quantity
-                : null;
-    }
-
-    /// <summary>
-    /// The step with one control changed: to <paramref name="value"/> for a list, or to <paramref name="number"/>,
-    /// brought into the control's range, for a number. Amounts are in whole units, as the player sees them.
-    /// <paramref name="fullRun"/> is <see cref="FullRunOf"/> the step, by which a size keeps its meaning when its unit changes.
-    /// </summary>
-    public static RuleStep With(RuleStep step, int slot, string? value, long number, TargetKind? within = null, long? fullRun = null)
-    {
-        var use = Uses(step)[slot];
-        return step switch
+        private RuleCondition Question(RuleCondition condition) => condition switch
         {
-            WhereNumber or WhereTag when use == SlotUse.Property => Asking(Named()),
-            WhereNumber where when use == SlotUse.Comparison => where with { Compare = Compared() },
-            WhereNumber where => where with { Amount = Counted(where.Property) },
-            WhereTag tag when use == SlotUse.Comparison => tag with { Compare = Compared() },
-            WhereTag tag => tag with { Value = value ?? throw new ArgumentNullException(nameof(value)) },
-            SortBy sort when use == SlotUse.Property => sort with { Property = Named() },
-            SortBy sort => sort with { Order = Enum.Parse<SortOrder>(value ?? throw new ArgumentNullException(nameof(value))) },
-            Branch branch => branch with { If = Asked(branch.If) },
-            // An amount was of the old product, and 48 Components are 48 Bulkheads only by accident.
-            SetJob job when use == SlotUse.Item => job with
-            {
-                Product = Picked(), Size = job.Size.Unit == SizeUnit.Amount ? new JobSize(job.Size.Kind, SizeUnit.FullRuns, 1) : job.Size,
-            },
-            SetJob job when use == SlotUse.Unit => job with { Size = Converted(job.Size) },
-            SetJob job => job with { Size = Sized(job.Size) },
-            TakeOrderedWork work => work with { Size = Sized(work.Size) },
-            LoadJob load => load with { Item = Picked() },
-            SetTarget target => Targeted(target),
-            _ => throw new InvalidOperationException($"{step} has no controls."),
-        };
-
-        SetTarget Targeted(SetTarget target) =>
-            target with { Kind = new TargetKindId(value ?? throw new ArgumentNullException(nameof(value))) };
-
-        RuleCondition Asked(RuleCondition condition) => (condition, use) switch
-        {
-            (NeedIs need, SlotUse.Item) => need with { Item = Picked() },
-            (NeedIs need, SlotUse.Comparison) => need with { Compare = Compared() },
-            (NeedIs need, _) => need with { Amount = MilliUnits() },
-            (StockIs stock, SlotUse.Item) => stock with { Item = Picked() },
-            (StockIs stock, SlotUse.Comparison) => stock with { Compare = Compared() },
-            (StockIs stock, _) => stock with { Amount = MilliUnits() },
-            (StockCovers covers, SlotUse.Item) => covers with { Item = Picked() },
-            (StockCovers covers, _) => covers with { Runs = Runs() },
-            (StorageFillIs fill, SlotUse.Comparison) => fill with { Compare = Compared() },
-            (StorageFillIs fill, _) => fill with { Percent = Percent() },
-            (CargoFillIs fill, SlotUse.Comparison) => fill with { Compare = Compared() },
-            (CargoFillIs fill, _) => fill with { Percent = Percent() },
-            (ArmourIs armour, SlotUse.Comparison) => armour with { Compare = Compared() },
-            (ArmourIs armour, _) => armour with { Percent = Percent() },
-            _ => throw new InvalidOperationException($"{condition} has no controls."),
+            NeedIs need => new NeedIs(
+                Item("need", need.Item, Products(Type, snapshot, catalog)), Compare("", need.Compare), Amount(need.Item, need.Amount)),
+            StockIs stock => new StockIs(
+                Item("storage has", stock.Item, Stored(catalog)), Compare("", stock.Compare), Amount(stock.Item, stock.Amount)),
+            StockCovers covers => new StockCovers(
+                Item("storage has", covers.Item, Inputs(Type, snapshot, catalog)), (int)Runs("for", covers.Runs == 1 ? "run" : "runs", covers.Runs)),
+            StorageFillIs fill => new StorageFillIs(Compare("storage is", fill.Compare), Percent(fill.Percent, "% full")),
+            CargoFillIs fill => new CargoFillIs(Compare("cargo is", fill.Compare), Percent(fill.Percent, "% full")),
+            ArmourIs armour => new ArmourIs(Compare("armour is", armour.Compare), Percent(armour.Percent, "%")),
+            _ => condition,
         };
 
         // A where asking another property starts over, since the old amount was in another unit: a tag at its first value,
         // a number at >= 0, which lets every thing through until the player sets it. "< 0" would let nothing through, and
         // a bot applied on it would never leave.
-        TargetStage Asking(string property) => TargetProperties.Find(within, property) is { Type: PropertyType.Tag, Values: [var first, ..] }
-            ? new WhereTag(property, Comparison.Equal, first)
-            : new WhereNumber(property, Comparison.GreaterOrEqual, 0);
-
-        long Counted(string property)
+        private TargetStage Where(TargetStage asked)
         {
-            if (property == TargetProperties.Locks.Id)
+            if (picked != 0)
             {
-                return Math.Clamp(number, 0, ProgramCheck.MostLocks);
+                return asked;
             }
 
-            var whole = Math.Clamp(number, 0, ProgramCheck.MostAmount / Units.MilliPerUnit);
-            return TargetProperties.Find(within, property)?.Milli ?? false ? whole * Units.MilliPerUnit : whole;
+            var property = Picked();
+            return TargetProperties.Find(within, property) is { Type: PropertyType.Tag, Values: [var first, ..] }
+                ? new WhereTag(property, Comparison.Equal, first)
+                : new WhereNumber(property, Comparison.GreaterOrEqual, 0);
         }
 
-        ItemId Picked() => new(Named());
-        string Named() => value ?? throw new ArgumentNullException(nameof(value));
-        Comparison Compared() => Enum.Parse<Comparison>(value ?? throw new ArgumentNullException(nameof(value)));
-        long MilliUnits() => Math.Clamp(number, 0, ProgramCheck.MostAmount / Units.MilliPerUnit) * Units.MilliPerUnit;
-        int Runs() => (int)Math.Clamp(number, 1, ProgramCheck.MostRuns);
-        int Percent() => (int)Math.Clamp(number, 0, ProgramCheck.MostPercent);
-
-        // The same size said in the other unit, rounded up as a load is, and one of it where a full run is not known.
-        JobSize Converted(JobSize size)
+        private SetJob Job(SetJob job)
         {
-            var unit = Enum.Parse<SizeUnit>(value ?? throw new ArgumentNullException(nameof(value)));
+            var product = Item("=", job.Product, Products(Type, snapshot, catalog), ",");
+
+            // An amount was of the old product, and 48 Components are 48 Bulkheads only by accident.
+            var size = Size(
+                "", picked == 0 && job.Size.Unit == SizeUnit.Amount ? new JobSize(job.Size.Kind, SizeUnit.FullRuns, 1) : job.Size, SizeKind.UpToNeed);
+            size = size with
+            {
+                Number = size.Unit == SizeUnit.Amount
+                    ? Number(SlotUse.Number, "", "", size.Number, 1, ProgramCheck.MostUnits, null, Units.MilliPerUnit)
+                    : Runs("", "", size.Number),
+            };
+            return new SetJob(product, InUnit(size, job.Product));
+        }
+
+        private JobSize Ordered(JobSize now)
+        {
+            var size = Size("= next queued work,", now, SizeKind.All);
+            return size.Kind == SizeKind.All ? size : size with { Number = Runs("", RuleText.FullRuns(size.Number), size.Number) };
+        }
+
+        private JobSize Size(string lead, JobSize now, SizeKind other)
+        {
+            var kind = Pick(SlotUse.Size, lead, now.Kind,
+                new[] { SizeKind.Exactly, other }.Select(k => new SlotOption(k.ToString(), SizeWords(k))).ToList());
+
+            // "all" has no number, so one picked after it starts at the least there is.
+            return kind == now.Kind ? now : kind == SizeKind.All ? JobSize.All : new JobSize(kind, now.Unit, Math.Max(1, now.Number));
+        }
+
+        private JobSize InUnit(JobSize size, ItemId product)
+        {
+            var good = catalog.Item(product);
+            var own = good?.Unit == ItemUnit.Kilogram ? "kg" : RuleText.Name(product, catalog);
+            var runs = size.Unit == SizeUnit.FullRuns ? size.Number : 0;
+            var slot = new BlockSlot(
+                SlotUse.Unit, "", size.Kind == SizeKind.UpToNeed ? ")" : "", size.Unit.ToString(), 0, 0, 0, null,
+                new[] { new SlotOption(nameof(SizeUnit.FullRuns), RuleText.FullRuns(runs)), new SlotOption(nameof(SizeUnit.Amount), own) })
+            {
+                Hint = runs > 0 && good is not null && FullRunOf(product) is { } each
+                    ? $"{runs} {RuleText.FullRuns(runs)} = {ItemQuantity.Plain(good, runs * each)}"
+                    : string.Empty,
+            };
+            var unit = Put(slot) ? Enum.Parse<SizeUnit>(Picked()) : size.Unit;
             if (unit == size.Unit)
             {
                 return size;
             }
 
-            var most = ProgramCheck.MostAmount / Units.MilliPerUnit;
+            // The same size said in the other unit, rounded up as a load is, and one of it where a full run is not known.
+            var full = FullRunOf(product);
             return size with
             {
                 Unit = unit,
                 Number = unit == SizeUnit.FullRuns
-                    ? Math.Clamp(fullRun is { } each ? IntMath.CeilDiv(size.Number, each) : 1, 1, ProgramCheck.MostRuns)
-                    : Math.Clamp(fullRun is { } made ? IntMath.CeilDiv(size.Number * made, Units.MilliPerUnit) : 1, 1, most) * Units.MilliPerUnit,
+                    ? Math.Clamp(full is { } one ? IntMath.CeilDiv(size.Number, one) : 1, 1, ProgramCheck.MostRuns)
+                    : Math.Clamp(full is { } made ? IntMath.CeilDiv(size.Number * made, Units.MilliPerUnit) : 1, 1, ProgramCheck.MostUnits) * Units.MilliPerUnit,
             };
         }
 
-        JobSize Sized(JobSize size)
+        /// <summary>
+        /// What a full run makes of a product, in milli-units, or null where that cannot be said: with no recipe or with several, since
+        /// which one a facility takes is chosen when it loads.
+        /// </summary>
+        private long? FullRunOf(ItemId product) =>
+            program.Facility is { } type
+            && Unlocked(snapshot, catalog)
+                .Where(s => s.Output.Item == product && s.RequiredFacilityType == type && !s.ByRequestOnly).ToList() is [var recipe]
+            && catalog.Facilities.FirstOrDefault(f => f.Type == type)?.Run is { } run
+                ? run.Of(recipe).FullRun * recipe.Output.Quantity
+                : null;
+
+        // What a program already names is offered even when nothing new may name it, such as a product whose recipe is locked
+        // in this campaign: a list without it would show the player another item than the program has.
+        private ItemId Item(string lead, ItemId now, IReadOnlyList<ItemId> offered, string trail = "") => new(Pick(
+            SlotUse.Item, lead, now.Value,
+            (offered.Contains(now) ? offered : offered.Prepend(now)).Select(i => new SlotOption(i.Value, RuleText.Name(i, catalog))).ToList(), trail));
+
+        // Every property for a where, and the numbers only for a sort.
+        private string Property(string now, bool numbersOnly = false) => Pick(
+            SlotUse.Property, "", now,
+            Offering(now, TargetProperties.Of(within).Where(p => !numbersOnly || p.Type == PropertyType.Number).Select(p => new SlotOption(p.Id, p.Label))));
+
+        // Locks are a plain count of a crew's bots; a property in kg or m is boxed in whole units, as an amount is.
+        private long StageAmount(WhereNumber where)
         {
-            if (use == SlotUse.Number)
-            {
-                return size with { Number = size.Unit == SizeUnit.Amount ? Math.Max(Units.MilliPerUnit, MilliUnits()) : Runs() };
-            }
-
-            // "all" has no number, so one picked after it starts at the least there is.
-            var kind = Enum.Parse<SizeKind>(value ?? throw new ArgumentNullException(nameof(value)));
-            return kind == SizeKind.All ? JobSize.All : new JobSize(kind, size.Unit, Math.Max(1, size.Number));
+            var property = TargetProperties.Find(within, where.Property);
+            var milli = property?.Milli ?? false;
+            return Number(
+                SlotUse.Amount, "", "", where.Amount, 0,
+                where.Property == TargetProperties.Locks.Id ? ProgramCheck.MostLocks : ProgramCheck.MostUnits,
+                milli ? property!.Unit : null, milli ? Units.MilliPerUnit : 1);
         }
-    }
 
-    /// <summary>What each control of a step picks, in the order they are read.</summary>
-    private static IReadOnlyList<SlotUse> Uses(RuleStep step) => step switch
-    {
-        Branch { If: NeedIs or StockIs } => new[] { SlotUse.Item, SlotUse.Comparison, SlotUse.Amount },
-        Branch { If: StockCovers } => new[] { SlotUse.Item, SlotUse.Number },
-        Branch { If: StorageFillIs or CargoFillIs or ArmourIs } => new[] { SlotUse.Comparison, SlotUse.Percent },
-        SetJob => new[] { SlotUse.Item, SlotUse.Size, SlotUse.Number, SlotUse.Unit },
-        TakeOrderedWork { Size.Kind: SizeKind.All } => new[] { SlotUse.Size },
-        TakeOrderedWork => new[] { SlotUse.Size, SlotUse.Number },
-        LoadJob { Item: not null } => new[] { SlotUse.Item },
-        SetTarget => new[] { SlotUse.Kind },
-        WhereNumber => new[] { SlotUse.Property, SlotUse.Comparison, SlotUse.Amount },
-        WhereTag => new[] { SlotUse.Property, SlotUse.Comparison, SlotUse.Tag },
-        SortBy => new[] { SlotUse.Property, SlotUse.Order },
-        _ => Array.Empty<SlotUse>(),
-    };
+        private long Amount(ItemId item, long now) => Number(
+            SlotUse.Amount, "", "", now, 0, ProgramCheck.MostUnits, catalog.Item(item)?.Unit == ItemUnit.Kilogram ? "kg" : null, Units.MilliPerUnit);
+
+        private long Runs(string lead, string trail, long now) => Number(SlotUse.Number, lead, trail, now, 1, ProgramCheck.MostRuns);
+
+        private int Percent(int now, string trail) => (int)Number(SlotUse.Percent, "", trail, now, 0, ProgramCheck.MostPercent);
+
+        private Comparison Compare(string lead, Comparison now) => Pick(SlotUse.Comparison, lead, now, Comparisons);
+
+        // A property its kind has not, or a kind the bot no longer lists, is offered where a stage or a target names it, as an item is.
+        private static IReadOnlyList<SlotOption> Offering(string now, IEnumerable<SlotOption> options)
+        {
+            var offered = options.ToList();
+            return offered.Any(o => o.Id == now) ? offered : offered.Prepend(new SlotOption(now, now)).ToList();
+        }
+
+        private string Pick(SlotUse use, string lead, string now, IReadOnlyList<SlotOption> options, string trail = "") =>
+            Put(new BlockSlot(use, lead, trail, now, 0, 0, 0, null, options)) ? Picked() : now;
+
+        private T Pick<T>(SlotUse use, string lead, T now, IReadOnlyList<SlotOption> options) where T : struct, Enum =>
+            Put(new BlockSlot(use, lead, "", now.ToString(), 0, 0, 0, null, options)) ? Enum.Parse<T>(Picked()) : now;
+
+        // A number is shown in whole units and kept in units of 1 / scale.
+        private long Number(SlotUse use, string lead, string trail, long now, long min, long max, string? unit = null, long scale = 1) =>
+            Put(new BlockSlot(use, lead, trail, "", now / scale, min, max, unit, NoOptions)) ? Math.Clamp(number, min, max) * scale : now;
+
+        /// <summary>Puts a control on the list, and says whether it is the one being changed.</summary>
+        private bool Put(BlockSlot slot)
+        {
+            _slots.Add(slot);
+            return _slots.Count - 1 == picked;
+        }
+
+        private string Picked() => value ?? throw new ArgumentNullException(nameof(value));
+    }
 
     /// <summary>How a size is picked, with its number, if it has one, in the control after it.</summary>
     private static string SizeWords(SizeKind kind) => kind switch
