@@ -199,6 +199,29 @@ public class EventNewsTests
         }
     }
 
+    /// <summary>
+    /// What the computer found and what became of it with nobody sent are both news, since neither is anything the player has just pressed. Each names
+    /// the site with its article, as a trip's line does.
+    /// </summary>
+    [Test]
+    public void AFind_AndCoordinatesGoneObsolete_AreNews_AndNameTheSite()
+    {
+        var vessel = new Vessel();
+        Assert.That(vessel.Engine.Execute(new StartScan()), Is.InstanceOf<CommandAccepted>());
+        vessel.Engine.Advance(600);
+        Assert.That(Told(EventCode.SiteFound), Is.EqualTo("Central Computing found the Ship Wreck"));
+
+        vessel.Engine.Advance(14_400);
+        Assert.That(Told(EventCode.LocationObsolete), Is.EqualTo("The coordinates of the Ship Wreck are obsolete"));
+
+        string? Told(EventCode code)
+        {
+            var e = Last(vessel, code);
+            Assert.That(EventNews.IsNews(e), Is.True, $"{code}");
+            return EventNews.Sentence(e, vessel.Engine.Snapshot, Vessel.Catalog);
+        }
+    }
+
     /// <summary>A refit's goal is one unit of the frame, as a new bot's is, and "Order done: ×1 Hauler" said a bot was made.</summary>
     [Test]
     public void ARefitDone_NamesItsBot_AndANewBotIsStillAnOrderDone()

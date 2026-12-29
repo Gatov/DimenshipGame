@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.Tests.Simulation;
@@ -201,14 +202,18 @@ public class ComputingReportTests
             }));
     }
 
+    private static ComputingService Research(WorldSnapshot snapshot, ContentCatalog? catalog = null) =>
+        ComputingReport.For(Vessel.Scenario, snapshot, catalog ?? Vessel.Catalog)!.Researching;
+
     /// <summary>
-    /// A service marked installed has a live button, so it is marked in the change that gives the button something to do:
-    /// that change wires the press in the inspector's section and takes its service out of this test.
+    /// A campaign that has not come to its first scan shows the service as it always did, so that no screen of the publisher's demo changes.
     /// </summary>
     [Test]
-    public void Research_IsNotInstalled_UntilItsCommandExists()
+    public void Research_IsNotInstalled_UntilTheStoryOpensTheScan()
     {
-        var research = Report.Services.Single(s => s.Label == "Research");
+        var vessel = new Vessel(Vessel.Campaign);
+        var report = ReportOf(vessel);
+        var research = report.Researching;
 
         Assert.That(research.Installed, Is.False);
         Assert.That(research.CanPress, Is.False);
@@ -216,7 +221,129 @@ public class ComputingReportTests
         Assert.That(research.CardLine, Is.EqualTo("RESEARCH · NOT INSTALLED"));
         Assert.That(research.Tip, Is.EqualTo("Not installed yet."));
         Assert.That(ComputingService.NotInstalledTip, Is.EqualTo("Not installed yet."));
-        Assert.That(ReportOf(WithATripHome()).Services.Single(s => s.Label == "Research"), Is.EqualTo(research), "whatever has flown");
+        Assert.That((research.Does, research.Command, research.Needs), Is.EqualTo(("Nothing to research yet.", "RESEARCH", "NEEDS 6 MICRO-CORES")));
+        Assert.That((research.Progress, research.Find, research.FindState), Is.EqualTo(("", "", "")));
+        Assert.That(report.ResearchShown, Is.False);
+
+        Assert.That(vessel.Engine.Execute(new RecordStoryFlag("recon")), Is.InstanceOf<CommandAccepted>());
+
+        Assert.That(ReportOf(vessel).Researching.State, Is.EqualTo("READY"));
+        Assert.That(ReportOf(vessel).ResearchShown, Is.True);
+    }
+
+    /// <summary>A press would be refused for good, so the service is not there rather than ready.</summary>
+    [Test]
+    public void Research_IsNotInstalled_WhereNoSiteHasToBeFound()
+    {
+        var nothingToFind = Vessel.Catalog with { Strata = Vessel.Catalog.Strata.Where(s => s.Scan is null).ToList() };
+
+        Assert.That(Research(new Vessel().Engine.Snapshot, nothingToFind).State, Is.EqualTo("NOT INSTALLED"));
+    }
+
+    [Test]
+    public void Research_IsReady_WhereTheScanIsOpen()
+    {
+        var research = Report.Researching;
+
+        Assert.That((research.State, research.CanPress, research.Tip), Is.EqualTo(("READY", true, (string?)null)));
+        Assert.That((research.Command, research.CardLine), Is.EqualTo(("SCAN FOR SITES", "RESEARCH · READY")));
+        Assert.That(research.Does, Is.EqualTo("Searches the news of a faster stratum for a ship that was lost."));
+        Assert.That((research.Progress, research.Find, research.FindState), Is.EqualTo(("", "", "")));
+        Assert.That((Report.Research, Report.ResearchShown), Is.EqualTo(("0.0", true)));
+    }
+
+    /// <summary>A scan may be started on a full computer and then waits by itself, so what is free never turns its button off.</summary>
+    [Test]
+    public void Research_IsReady_WhileNoCoresAreFree()
+    {
+        Assert.That(Research(Computers.With(23_000)).CanPress, Is.True);
+    }
+
+    [Test]
+    public void AScanThatWorks_SaysHowFarItIs_AndHowLongItTakesYet()
+    {
+        var research = Research(Computers.With(12_000, scan: new ScanReading(258, 600, Runs: true)));
+
+        Assert.That((research.State, research.CardLine), Is.EqualTo(("SCANNING 43%", "RESEARCH · SCANNING 43%")));
+        Assert.That((research.Command, research.CanPress, research.Tip), Is.EqualTo(("SCAN FOR SITES", false, "One scan runs at a time.")));
+        Assert.That(research.Progress, Is.EqualTo("5:42 LEFT"));
+    }
+
+    /// <summary>
+    /// The length of a scan is content, so a save may hold more work than one takes today. Such a scan ends on its next tick of work, and
+    /// <c>116%</c> with less than no time left would say it had broken.
+    /// </summary>
+    [Test]
+    public void AScanWithMoreWorkDoneThanItTakes_HasOneTickLeft()
+    {
+        var research = Research(Computers.With(12_000, scan: new ScanReading(700, 600, Runs: true)));
+
+        Assert.That((research.State, research.Progress), Is.EqualTo(("SCANNING 99%", "0:01 LEFT")));
+    }
+
+    [TestCase(false, "WAITING FOR MICRO-CORES: NEEDS 6, 2.1 FREE. HOLD AN ORDER TO FREE SOME.")]
+    [TestCase(true, "WAITING FOR MICRO-CORES: NEEDS 6, 2.1 FREE · A SIMULATION USES 8")]
+    public void AScanThatStandsStill_SaysWhatItWaitsFor_AndWhatWouldFreeSome(bool simulation, string progress)
+    {
+        var research = Research(Computers.With(20_900, simulation, scan: new ScanReading(258, 600, Runs: false)));
+
+        Assert.That((research.State, research.CardLine), Is.EqualTo(("WAITING", "RESEARCH · WAITING")));
+        Assert.That((research.CanPress, research.Tip), Is.EqualTo((false, "One scan runs at a time.")));
+        Assert.That(research.Progress, Is.EqualTo(progress));
+    }
+
+    /// <summary>The snapshot with a location at the Ship Wreck of this standing, good for 2:50:00 yet.</summary>
+    private static WorldSnapshot Found(LocationStanding standing, WorldSnapshot? on = null)
+    {
+        var snapshot = on ?? new Vessel().Engine.Snapshot;
+        return snapshot with { Location = new LocationReading(Fights.ShipWreck, snapshot.Tick - 4_200, snapshot.Tick + 10_200, standing) };
+    }
+
+    [TestCase(LocationStanding.Good, "EXPIRES IN 2:50:00")]
+    [TestCase(LocationStanding.Taken, "A CRAFT IS ON ITS WAY")]
+    [TestCase(LocationStanding.Used, "COORDINATES USED")]
+    [TestCase(LocationStanding.Obsolete, "COORDINATES OBSOLETE")]
+    public void ALocation_IsNamed_AndSaysWhatItIsWorth(LocationStanding standing, string words)
+    {
+        var research = Research(Found(standing));
+
+        Assert.That((research.Find, research.FindState), Is.EqualTo(("SHIP WRECK · COMBAT · 2 TO 4 DRONES", words)));
+        Assert.That((research.State, research.CanPress), Is.EqualTo(("READY", true)), "another scan may be started while one is held");
+    }
+
+    /// <summary>The old location stays good until the new one takes its place, so a scan under way must not hide it.</summary>
+    [Test]
+    public void AScanUnderWay_KeepsTheLocationHeldOnThePanel()
+    {
+        var research = Research(Found(LocationStanding.Good, Computers.With(12_000, scan: new ScanReading(258, 600, Runs: true))));
+
+        Assert.That((research.Progress, research.FindState), Is.EqualTo(("5:42 LEFT", "EXPIRES IN 2:50:00")));
+    }
+
+    /// <summary>
+    /// The kernel's own scan, start to find: what the panel's rows say adds up to IN USE while it works, or the player would look for the micro-cores the
+    /// rows leave out.
+    /// </summary>
+    [Test]
+    public void APlayedScan_TakesItsShareOfInUse_AndEndsInAFind()
+    {
+        var vessel = new Vessel();
+        Assert.That(vessel.Engine.Execute(new StartScan()), Is.InstanceOf<CommandAccepted>());
+        vessel.Engine.Advance(258);
+
+        var report = ReportOf(vessel);
+        Assert.That(report.Researching.State, Is.EqualTo("SCANNING 43%"));
+        Assert.That((report.Research, report.ScanWorks), Is.EqualTo(("6.0", true)));
+        var reading = vessel.Engine.Snapshot.Computer!;
+        Assert.That(reading.Facilities + reading.Programs + reading.Simulation + reading.Research, Is.EqualTo(reading.InUse));
+        Assert.That(ReportOf(vessel), Is.EqualTo(report), "a panel told the same report again leaves its buttons alone");
+
+        vessel.Engine.Advance(342);
+
+        Assert.That(ReportOf(vessel).Researching.State, Is.EqualTo("READY"));
+        Assert.That(ReportOf(vessel).Researching.FindState, Is.EqualTo("EXPIRES IN 4:00:00"));
+        Assert.That(ReportOf(vessel).Research, Is.EqualTo("0.0"));
+        Assert.That(ReportOf(vessel), Is.EqualTo(ReportOf(vessel)));
     }
 
     /// <summary>

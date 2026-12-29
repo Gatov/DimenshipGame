@@ -26,20 +26,28 @@ namespace Dimenship.Core.Presentation;
 public static class WaitText
 {
     /// <summary>
-    /// What a room waits for on the computer: <c>WAITING FOR MICRO-CORES: NEEDS 4, 2.1 FREE</c>, with what an open simulation
-    /// uses, because closing it is the one way to have them sooner. With enough free the figures would read as a fault, so a
+    /// What a room waits for on the computer (<see cref="LacksCores"/>). With enough free the figures would read as a fault, so a
     /// room behind another says that; and the first in line, which starts as time runs, says no more than that it waits.
     /// </summary>
     private static string ForCores(CoreWait wait, ComputerReading computer)
     {
-        var waiting = RoomWaitTable.Of(RoomWait.NoCores).Words;
-        if (wait.Needs <= wait.Free)
+        if (wait.Needs > wait.Free)
         {
-            return wait.AnotherIsFirst ? $"{waiting}: ANOTHER FACILITY IS FIRST" : waiting;
+            return LacksCores(wait.Needs, wait.Free, computer);
         }
 
+        var waiting = RoomWaitTable.Of(RoomWait.NoCores).Words;
+        return wait.AnotherIsFirst ? $"{waiting}: ANOTHER FACILITY IS FIRST" : waiting;
+    }
+
+    /// <summary>
+    /// What a room, or the computer's scan, lacks of the computer: <c>WAITING FOR MICRO-CORES: NEEDS 4, 2.1 FREE</c>, with what an open
+    /// simulation uses, because closing it is the one way to have them sooner.
+    /// </summary>
+    public static string LacksCores(long needs, long free, ComputerReading computer)
+    {
         var simulation = computer.SimulationOpen ? $" · A SIMULATION USES {CoreText.Figure(computer.Simulation)}" : string.Empty;
-        return $"{waiting}: NEEDS {CoreText.Figure(wait.Needs)}, {CoreText.Reading(wait.Free)} FREE{simulation}";
+        return $"{RoomWaitTable.Of(RoomWait.NoCores).Words}: NEEDS {CoreText.Figure(needs)}, {CoreText.Reading(free)} FREE{simulation}";
     }
 
     /// <summary>A room's wait other than for material, which is <see cref="Lacking"/>'s to word.</summary>

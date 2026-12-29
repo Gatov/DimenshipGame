@@ -410,3 +410,7 @@ is words and one chart over the kernel's `ComputerReading`. Nothing here adds up
 - **`ComputingReport` holds its services as members**, so two reports of an unchanged vessel are equal, and so are their services, which is how the panel leaves a button alone
   that a press is in progress on. A vessel with no
   computer has no report, and offers no simulation anywhere (`TripLog.CanSimulate`).
+- **Research is the scan for a site** (`2026-12-29-computer-scans-for-sites-design.md`, Decisions 2, 7 and 9), and reads `NOT INSTALLED` until the story opens it, or
+  where the content has no site to find. Its button is off only while a scan is under way: with too few micro-cores free it can be pressed, and the scan then waits by
+  itself. `ScanWords` has every word of a scan and of a location, for this panel and the launch screen, and **none of them says a danger or a precision**. The panel's `RESEARCH`
+  row shows once the scan is open (`ResearchShown`), so a campaign's panel before that is the demo's.
