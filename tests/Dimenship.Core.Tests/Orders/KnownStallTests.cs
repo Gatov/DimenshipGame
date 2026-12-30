@@ -8,6 +8,7 @@ using Dimenship.Core.Tests.Programs;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
 using static Dimenship.Core.Tests.Orders.OrderEngine;
+using static Dimenship.Core.Tests.Simulation.Commands;
 
 namespace Dimenship.Core.Tests.Orders;
 
@@ -22,12 +23,6 @@ namespace Dimenship.Core.Tests.Orders;
 public class KnownStallTests
 {
     private const long Limit = 200_000;
-
-    private static void Accept(SimulationEngine engine, Command command)
-    {
-        var result = engine.Execute(command);
-        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-    }
 
     private static Order Place(SimulationEngine engine, ItemId item, long quantity) => OrderWithParts(engine, item, quantity);
 

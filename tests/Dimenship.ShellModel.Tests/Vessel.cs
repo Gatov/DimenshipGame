@@ -3,10 +3,8 @@ using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
-using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Simulation;
-using NUnit.Framework;
 
 namespace Dimenship.ShellModel.Tests;
 
@@ -67,54 +65,29 @@ internal sealed class Vessel
         Engine.State.Vessel.Facilities.Single(f => f.Id == slot).Built = true;
 
     /// <summary>The hangar both Launch Pads crew from, the one place a launch takes a bot.</summary>
-    public static readonly StorageId Hangar = new("hangar");
+    public static readonly StorageId Hangar = DefaultVessel.Hangar;
 
     /// <summary>
     /// Puts one whole <paramref name="bot"/> in the hangar, written into state as a test seeds a
     /// crew rather than assembled, which takes hundreds of ticks and proves nothing a launch test
     /// needs. The hangar is where a launch takes its bot from (launch holoscreen spec Decision 7):
-    /// a bot seeded anywhere else is one no pad can send, and a pad's hold refuses it.
+    /// a bot seeded anywhere else is one no pad can send, and a pad's hold refuses it. It is fitted as the demo builds one
+    /// on this frame: a hauler to mine and a surveyor to gather evidence.
     /// </summary>
-    public void PutInHangar(ItemId bot) => Put(Hangar, bot, 1_000);
+    public void PutInHangar(ItemId bot) => PutInHangar(Shipped.BasicSet(bot));
 
     /// <summary>The same with these fittings, for a test in which the frame does not say what the bot is for.</summary>
-    public void PutInHangar(BotBuild build)
-    {
-        AddStock(Hangar, build.Frame, 1_000);
-        Engine.State.Enrol(Catalog, new BotDesign(build, null), Hangar);
-    }
+    public void PutInHangar(BotBuild build) => Roster.Put(Engine.State, Catalog, Hangar, build);
 
     /// <summary>The frame with nothing fitted.</summary>
     public static BotBuild Bare(ItemId frame) => BotBuilds.Empty(Catalog, frame);
 
-    /// <summary>What a bot put in the hangar is fitted with: a hauler to mine and a surveyor to gather evidence, as one made is.</summary>
-    private static BotBuild BuildOf(ItemId bot) => Runs.Set(bot == Runs.Miner ? Runs.Mining : Runs.Evidence, bot);
-
     /// <summary>ASSEMBLE's order for one more bot of the set the demo flies on this frame, planned against the vessel as it stands.</summary>
     public static OrderPlan PlanABot(SimulationEngine engine, ItemId frame) =>
-        engine.PlanOrder(BotOrder.New(engine.Snapshot, new BotDesign(BuildOf(frame), null)));
+        engine.PlanOrder(BotOrder.New(engine.Snapshot, new BotDesign(Shipped.BasicSet(frame), null)));
 
-    private void AddStock(StorageId storage, ItemId item, long amount)
-    {
-        var stock = Engine.State.Vessel.Storages.Single(s => s.Id == storage).Stock;
-        var at = stock.FindIndex(i => i.Item == item);
-        if (at < 0)
-            stock.Add(new StoredItem(item, amount));
-        else
-            stock[at] = stock[at] with { Amount = stock[at].Amount + amount };
-    }
-
-    /// <summary>Adds goods to a storage, written into state.</summary>
-    public void Put(StorageId storage, ItemId item, long amount)
-    {
-        AddStock(storage, item, amount);
-
-        // A whole bot in a hangar is on the roster, or no launch could say which one flies.
-        var bots = Engine.State.Bots;
-        var whole = Engine.State.Vessel.Storages.Single(s => s.Id == storage).WholeUnitsOf(item);
-        while (storage == Hangar && bots.Bots.Count(b => b.Hangar == Hangar && b.Kind == item) < whole)
-            Engine.State.Enrol(Engine.Catalog, new BotDesign(BuildOf(item), null), Hangar);
-    }
+    /// <summary>Adds goods to a storage, written into state. A bot goes to <see cref="PutInHangar(ItemId)"/>, or no launch could say which one flies.</summary>
+    public void Put(StorageId storage, ItemId item, long amount) => Stocks.Add(Engine.State, storage, item, amount);
 
     /// <summary>
     /// Sends an evidence bot to the corridor from a pad built directly, with a bot put in the
@@ -124,15 +97,11 @@ internal sealed class Vessel
     /// </summary>
     public void LaunchToTheDayBehind()
     {
-        var pad = new ExecutorId("dock_a");
-        var evidenceBot = new ItemId("surveyor");
+        Commission(DefaultVessel.DockA);
+        if (Engine.Available(Hangar, DefaultVessel.Surveyor) < 1_000)
+            PutInHangar(DefaultVessel.Surveyor);
 
-        Commission(pad);
-        if (Engine.Available(Hangar, evidenceBot) < 1_000)
-            PutInHangar(evidenceBot);
-
-        var result = Engine.Execute(Launches.Of(Engine, pad, new StratumId("native_day_behind")));
-        Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
+        Launches.Send(Engine, DefaultVessel.DockA, DefaultVessel.NativeDayBehind);
     }
 
     /// <summary>

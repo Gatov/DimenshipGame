@@ -3,7 +3,6 @@ using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
-using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Simulation;
 
@@ -60,8 +59,7 @@ internal static class ShippedFight
     /// <summary>Sends these bots from Launch Pad Alpha, which must be accepted, and answers the mission.</summary>
     public static Mission Send(SimulationEngine engine, StratumId site, params BotId[] bots)
     {
-        var result = engine.Execute(new LaunchExpedition(DefaultVessel.DockA, site, bots));
-        Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
+        Commands.Accept(engine, new LaunchExpedition(DefaultVessel.DockA, site, bots));
         return engine.State.Missions.Missions[^1];
     }
 

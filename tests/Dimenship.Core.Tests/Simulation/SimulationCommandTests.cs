@@ -1,6 +1,7 @@
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State.Save;
 using NUnit.Framework;
+using static Dimenship.Core.Tests.Simulation.Commands;
 using static Dimenship.Core.Tests.Simulation.CoreVessel;
 
 namespace Dimenship.Core.Tests.Simulation;
@@ -14,12 +15,6 @@ public class SimulationCommandTests
     /// <summary>Three factories, 3.75 in use while idle, on a computer that draws 300 and 20 for each micro-core in use.</summary>
     private static SimulationEngine Vessel(long capacity) =>
         CoreVessel.Of(3).Computer(capacity, powerDraw: 300, powerPerCore: 20, perProgramStep: 50, simulation: 8_000).Engine();
-
-    private static void Accepted(SimulationEngine engine, Command command)
-    {
-        var result = engine.Execute(command);
-        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-    }
 
     private static void Refused(SimulationEngine engine, Command command, string reason)
     {
@@ -38,7 +33,7 @@ public class SimulationCommandTests
         engine.Advance(1);
         Assert.That(engine.Snapshot.Energy.Draw, Is.EqualTo(375), "fixture");
 
-        Accepted(engine, new OpenSimulation());
+        Accept(engine, new OpenSimulation());
 
         var read = engine.Snapshot.Computer!;
         Assert.That((read.SimulationOpen, read.Simulation, read.InUse, read.PowerDraw), Is.EqualTo((true, 8_000L, 11_750L, 535L)), "while paused");
@@ -49,7 +44,7 @@ public class SimulationCommandTests
     [Test]
     public void ASimulation_TakesExactlyWhatIsFree_AndNoMore()
     {
-        Accepted(Vessel(11_750), new OpenSimulation());
+        Accept(Vessel(11_750), new OpenSimulation());
         Refused(Vessel(11_749), new OpenSimulation(), "A simulation needs 8 micro-cores and 7.9 are free.");
     }
 
@@ -72,7 +67,7 @@ public class SimulationCommandTests
 
         var engine = Vessel(40_000);
         Refused(engine, new CloseSimulation(), "No simulation is open.");
-        Accepted(engine, new OpenSimulation());
+        Accept(engine, new OpenSimulation());
         Refused(engine, new OpenSimulation(), "A simulation is already open.");
     }
 
@@ -87,14 +82,14 @@ public class SimulationCommandTests
             Ordered(world, A, 5);
         }
 
-        Accepted(engine, new OpenSimulation());
+        Accept(engine, new OpenSimulation());
         engine.Advance(1_000);
         twin.Advance(1_000);
 
         Assert.That(engine.Snapshot.Energy.Draw, Is.EqualTo(twin.Snapshot.Energy.Draw + 160));
         engine.State.Vessel.Energy.DrawLastTick -= 160;
         engine.State.Vessel.Computer!.PowerDrawLastTick -= 160;
-        Accepted(engine, new CloseSimulation());
+        Accept(engine, new CloseSimulation());
         Assert.That(WorldSave.Write(engine.Catalog, engine.State), Is.EqualTo(WorldSave.Write(twin.Catalog, twin.State)));
     }
 
@@ -102,13 +97,13 @@ public class SimulationCommandTests
     public void ClosingASimulation_LetsTheNextInLineStart()
     {
         var engine = Vessel(16_000);
-        Accepted(engine, new OpenSimulation());
+        Accept(engine, new OpenSimulation());
         Ordered(engine, A, 1);
         Ordered(engine, B, 1);
         Until(engine, () => Runs(engine, A));
         Assert.That(Room(engine, B).Wait, Is.EqualTo(RoomWait.NoCores), "fixture");
 
-        Accepted(engine, new CloseSimulation());
+        Accept(engine, new CloseSimulation());
 
         Assert.That(engine.Snapshot.Computer!.SimulationOpen, Is.False);
         engine.Advance(1);

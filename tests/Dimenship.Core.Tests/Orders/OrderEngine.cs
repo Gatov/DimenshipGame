@@ -45,9 +45,7 @@ internal static class OrderEngine
     public static Order Place(SimulationEngine engine, OrderPlan plan)
     {
         Assert.That(plan.Refusal, Is.Null, "fixture: the plan is refused");
-        var result = engine.Execute(new PlaceOrder(plan));
-        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-        return engine.State.Orders.Find(((CommandAccepted)result).Order!.Value)!;
+        return engine.State.Orders.Find(Commands.Accept(engine, new PlaceOrder(plan)).Order!.Value)!;
     }
 
     /// <summary>Plays until <paramref name="reached"/>, holding the roster and the vessel's material to their rules after every tick.</summary>
@@ -113,8 +111,7 @@ internal static class OrderEngine
             return;
         }
 
-        var result = engine.Execute(new SetRoomProgram(room, program));
-        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
+        Commands.Accept(engine, new SetRoomProgram(room, program));
     }
 
     /// <summary>Writes a copy of Basic whose queued work goes <paramref name="batches"/> at a time, and runs it in the room.</summary>
@@ -128,27 +125,14 @@ internal static class OrderEngine
     public static ProgramId Run(SimulationEngine engine, ExecutorId room, string name, params ProgramRule[] rules)
     {
         var type = engine.Catalog.Facility(Room(engine, room).Archetype)!.Type;
-        var result = engine.Execute(new AddProgram(type, name, rules));
-        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-        var program = ((CommandAccepted)result).Program!.Value;
+        var program = Commands.Accept(engine, new AddProgram(type, name, rules)).Program!.Value;
         Program(engine, room, program);
         return program;
     }
 
     /// <summary>Puts stock into the main hold as if it had always been there.</summary>
-    public static void Deposit(SimulationEngine engine, ItemId item, long quantity)
-    {
-        var stock = engine.State.Vessel.Storages.Single(s => s.Id == engine.State.Vessel.Hold).Stock;
-        var at = stock.FindIndex(s => s.Item == item);
-        if (at < 0)
-        {
-            stock.Add(new StoredItem(item, quantity));
-        }
-        else
-        {
-            stock[at] = stock[at] with { Amount = stock[at].Amount + quantity };
-        }
-    }
+    public static void Deposit(SimulationEngine engine, ItemId item, long quantity) =>
+        Stocks.Add(engine.State, engine.State.Vessel.Hold, item, quantity);
 
     /// <summary>
     /// Advances one tick at a time until the order is complete, and answers the ticks it took. Fails,
@@ -192,18 +176,15 @@ internal static class OrderEngine
         SimulationEngine.NewGame(Shipped.Catalog, Shipped.ReadyHull.WithHoldStock(stock));
 
     /// <summary>The same, with Reactor Beta built, so two reactors can want one kit.</summary>
-    public static SimulationEngine WithReactorBeta(params ItemAmount[] stock)
-    {
-        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.ReadyHull.WithHoldStock(stock));
-        state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.ReactorB).Built = true;
-        return new SimulationEngine(Shipped.Catalog, state);
-    }
+    public static SimulationEngine WithReactorBeta(params ItemAmount[] stock) => WithAlso(DefaultVessel.ReactorB, stock);
 
     /// <summary>The same, with Factory Beta built, so two rooms can want one kit by their orders' rank.</summary>
-    public static SimulationEngine WithFactoryBeta(params ItemAmount[] stock)
+    public static SimulationEngine WithFactoryBeta(params ItemAmount[] stock) => WithAlso(DefaultVessel.FactoryB, stock);
+
+    private static SimulationEngine WithAlso(ExecutorId built, ItemAmount[] stock)
     {
         var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.ReadyHull.WithHoldStock(stock));
-        state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryB).Built = true;
+        state.Vessel.Facilities.Single(f => f.Id == built).Built = true;
         return new SimulationEngine(Shipped.Catalog, state);
     }
 

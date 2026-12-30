@@ -4,6 +4,7 @@ using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
 using NUnit.Framework;
+using static Dimenship.Core.Tests.Simulation.Commands;
 using static Dimenship.Core.Tests.Simulation.FieldVessel;
 
 namespace Dimenship.Core.Tests.Simulation;
@@ -19,12 +20,6 @@ public class BotProgramKeptTests
     private static readonly BotId Second = new(2);
 
     private static ProgramId? Kept(SimulationEngine engine, BotId bot) => engine.State.Bots.Find(bot)!.Program;
-
-    private static void Accept(SimulationEngine engine, Command command)
-    {
-        var result = engine.Execute(command);
-        Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-    }
 
     private static void AssertRefused(SimulationEngine engine, Command command, string reason)
     {

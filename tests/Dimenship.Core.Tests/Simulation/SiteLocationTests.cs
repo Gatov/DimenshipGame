@@ -5,6 +5,7 @@ using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
+using static Dimenship.Core.Tests.Simulation.Commands;
 
 namespace Dimenship.Core.Tests.Simulation;
 
@@ -60,15 +61,9 @@ public class SiteLocationTests
 
     private static void Scan(SimulationEngine engine)
     {
-        Accepted(engine, new StartScan());
+        Accept(engine, new StartScan());
         engine.Advance(ScanTicks);
         Assert.That(engine.State.Vessel.Computer!.Found!.FoundAtTick, Is.EqualTo(engine.State.Clock.Tick), "fixture: the scan stood still");
-    }
-
-    private static void Accepted(SimulationEngine engine, Command command)
-    {
-        var result = engine.Execute(command);
-        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
     }
 
     private static string? Refusal(SimulationEngine engine, Command command) => (engine.Execute(command) as CommandRefused)?.Reason;
@@ -113,7 +108,7 @@ public class SiteLocationTests
         var engine = Found(ShippedFight.Skirmish);
         Assert.That(Standing(engine), Is.EqualTo(LocationStanding.Good));
 
-        Accepted(engine, To(ShippedFight.Skirmish, DockA, First));
+        Accept(engine, To(ShippedFight.Skirmish, DockA, First));
 
         Assert.That(Standing(engine), Is.EqualTo(LocationStanding.Taken), "launched on the very tick of the find, and while paused");
         Assert.That(Refusal(engine, To(ShippedFight.Skirmish, DockB, Second)), Is.EqualTo(Taken));
@@ -126,7 +121,7 @@ public class SiteLocationTests
         foreach (var (site, end) in new[] { (ShippedFight.Skirmish, MissionPhase.Delivered), (ShippedFight.Nest, MissionPhase.Lost) })
         {
             var engine = Found(site, goodFor: 5_000);
-            Accepted(engine, To(site, DockA, First));
+            Accept(engine, To(site, DockA, First));
 
             Assert.That(Fly(engine).Phase, Is.EqualTo(end), "fixture");
 
@@ -154,13 +149,13 @@ public class SiteLocationTests
     public void ALaunchCalledBack_GivesItBack()
     {
         var engine = Found(ShippedFight.Skirmish);
-        Accepted(engine, To(ShippedFight.Skirmish, DockA, First));
+        Accept(engine, To(ShippedFight.Skirmish, DockA, First));
         engine.Advance(3);
 
-        Accepted(engine, new CancelExpedition(engine.State.Missions.Missions[^1].Id));
+        Accept(engine, new CancelExpedition(engine.State.Missions.Missions[^1].Id));
 
         Assert.That(Standing(engine), Is.EqualTo(LocationStanding.Good));
-        Accepted(engine, To(ShippedFight.Skirmish, DockB, First));
+        Accept(engine, To(ShippedFight.Skirmish, DockB, First));
     }
 
     [Test]
@@ -168,11 +163,11 @@ public class SiteLocationTests
     {
         var engine = Found(ShippedFight.Skirmish);
         engine.Advance(GoodFor - 1);
-        Accepted(engine, To(ShippedFight.Skirmish, DockA, First));
+        Accept(engine, To(ShippedFight.Skirmish, DockA, First));
         engine.Advance(3);
         Assert.That(Standing(engine), Is.EqualTo(LocationStanding.Taken), "fixture");
 
-        Accepted(engine, new CancelExpedition(engine.State.Missions.Missions[^1].Id));
+        Accept(engine, new CancelExpedition(engine.State.Missions.Missions[^1].Id));
 
         Assert.That(Standing(engine), Is.EqualTo(LocationStanding.Obsolete));
         Assert.That(Refusal(engine, To(ShippedFight.Skirmish, DockA, First)), Is.EqualTo(Obsolete));
@@ -187,7 +182,7 @@ public class SiteLocationTests
             var engine = Found(ShippedFight.Skirmish);
             var found = engine.State.Clock.Tick;
             engine.Advance(wait);
-            Accepted(engine, To(ShippedFight.Skirmish, DockA, First));
+            Accept(engine, To(ShippedFight.Skirmish, DockA, First));
 
             engine.Advance(found + GoodFor - engine.State.Clock.Tick);
             Assert.That(engine.State.Missions.Missions[^1].Phase, Is.EqualTo(phase), "fixture: where it is as the time runs out");
@@ -202,7 +197,7 @@ public class SiteLocationTests
     public void ANewFind_WhileACraftIsAway_IsGood_AndThatTripsEndDoesNotUseIt()
     {
         var engine = Found(ShippedFight.Skirmish, goodFor: 5_000);
-        Accepted(engine, To(ShippedFight.Skirmish, DockA, First));
+        Accept(engine, To(ShippedFight.Skirmish, DockA, First));
 
         Scan(engine);
         Assert.That(engine.State.Missions.Missions[^1].IsUnderWay, Is.True, "fixture");
@@ -210,7 +205,7 @@ public class SiteLocationTests
 
         Fly(engine);
         Assert.That(Standing(engine), Is.EqualTo(LocationStanding.Good));
-        Accepted(engine, To(ShippedFight.Skirmish, DockB, Second));
+        Accept(engine, To(ShippedFight.Skirmish, DockB, Second));
         Assert.That(Standing(engine), Is.EqualTo(LocationStanding.Taken));
     }
 
@@ -227,7 +222,7 @@ public class SiteLocationTests
         Assert.That((told.Category, told.Subject), Is.EqualTo((EventCategory.Planning, ShippedFight.Skirmish.Value)));
 
         var used = Found(ShippedFight.Skirmish);
-        Accepted(used, To(ShippedFight.Skirmish, DockA, First));
+        Accept(used, To(ShippedFight.Skirmish, DockA, First));
         Fly(used);
         used.Advance(20);
         Assert.That(used.State.Clock.Tick, Is.GreaterThan(used.Snapshot.Location!.ExpiresAtTick), "fixture");
@@ -271,7 +266,7 @@ public class SiteLocationTests
         var engine = Vessel(ShippedFight.Skirmish);
         Assert.That(engine.Snapshot.Location, Is.Null, "fixture");
 
-        Accepted(engine, To(ShallowRift, DockA, Miner));
+        Accept(engine, To(ShallowRift, DockA, Miner));
     }
 
     /// <summary>A player sent to scan for a site the story keeps closed would find it and still be refused.</summary>
@@ -284,7 +279,7 @@ public class SiteLocationTests
         var launch = To(new StratumId("ship_wreck"), DockA, First);
 
         Assert.That(Refusal(engine, launch), Is.EqualTo("Ship Wreck is closed until the story reaches it."));
-        Accepted(engine, new RecordStoryFlag("ship_wreck"));
+        Accept(engine, new RecordStoryFlag("ship_wreck"));
         Assert.That(Refusal(engine, launch), Is.EqualTo(NotFound));
     }
 }

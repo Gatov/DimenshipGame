@@ -12,6 +12,8 @@
     <!-- A launch of so many bots, and a way to put them in a hangar, written once for both suites. -->
     <Compile Include="..\Dimenship.Core.Tests\Simulation\Launches.cs" Link="Launches.cs" />
     <Compile Include="..\Dimenship.Core.Tests\Simulation\Roster.cs" Link="Roster.cs" />
+    <Compile Include="..\Dimenship.Core.Tests\Simulation\Commands.cs" Link="Commands.cs" />
+    <Compile Include="..\Dimenship.Core.Tests\Simulation\Stocks.cs" Link="Stocks.cs" />
     <!-- The kernel suite's vessel that fights, since nothing of a fight ships: what a screen makes of a crew that is lost or comes home broken. -->
     <Compile Include="..\Dimenship.Core.Tests\Simulation\ShippedFight.cs" Link="Fight\ShippedFight.cs" />
     <Compile Include="..\Dimenship.Core.Tests\Simulation\SwarmVessel.cs" Link="Fight\SwarmVessel.cs" />

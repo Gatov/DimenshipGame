@@ -6,6 +6,7 @@ using Dimenship.Core.Tests.Programs;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
 using static Dimenship.Core.Tests.Orders.OrderEngine;
+using static Dimenship.Core.Tests.Simulation.Commands;
 
 namespace Dimenship.Core.Tests.Orders;
 
@@ -21,12 +22,6 @@ public class BookingPlayTests
 
     private static RoomState Reading(SimulationEngine engine, ExecutorId room) =>
         engine.Snapshot.Executors.Single(e => e.Id == room).Room!;
-
-    private static void Accept(SimulationEngine engine, Command command)
-    {
-        var result = engine.Execute(command);
-        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-    }
 
     /// <summary>Two press runs ordered, the first at Factory Alpha, which never loads, and metal for one of them.</summary>
     private static (SimulationEngine Engine, OrderId First) TheMetalOfOneRunIsTheFirstOrders()

@@ -92,7 +92,7 @@ internal static class SpecPrograms
 
     public static ProgramRule Load(params RuleStep[] body) => new("Load for it", body);
 
-    /// <summary>Load for it, Basic's second rule,, which any factory program can use as it stands.</summary>
+    /// <summary>Load for it, Basic's second rule, which any factory program can use as it stands.</summary>
     public static ProgramRule LoadWhatJobNeeds => Load(If(new FactHolds(Fact.JobNeedsMaterial), new RuleStep[] { new LoadJob(null) }));
 
     /// <summary>Two full runs of each product, whatever is wanted: a later line overwrites an earlier one, so the last one stands.</summary>

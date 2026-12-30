@@ -72,14 +72,9 @@ internal sealed class FakeOrderWorld : IOrderWorld
         return this;
     }
 
-    /// <summary>A built reactor with the shipped feed (33 kg a tick) and return (7 kg a tick), unless told otherwise.</summary>
-    public FakeOrderWorld Reactor(
-        ExecutorId id,
-        long listed = 0,
-        SchematicId? last = null,
-        long feed = 33_000,
-        long? home = 7_000) =>
-        Room(id, FacilityType.MatterReactor, listed, last, feed, home, hangarLine: null);
+    /// <summary>A built reactor with the shipped feed (33 kg a tick), and the shipped return (7 kg a tick) unless told otherwise.</summary>
+    public FakeOrderWorld Reactor(ExecutorId id, long listed = 0, SchematicId? last = null, long? home = 7_000) =>
+        Room(id, FacilityType.MatterReactor, listed, last, feed: 33_000, home, hangarLine: null);
 
     /// <summary>A built factory with the shipped feed and return (50 kg a tick each), unless told otherwise.</summary>
     public FakeOrderWorld Factory(
