@@ -1,7 +1,7 @@
 # A Round of Simplification: Implementation Plan
 
-Status: In progress, 2026-12-29. The preparation, wave 1, the moves X1 to X3 and wave 2 are done. Of wave 3, X5, X4 and
-components 16, 19, 22, 24 and 25 are done, and 26 is next (*Wave 3*).
+Status: In progress, 2026-12-30. The preparation, the 26 components and the moves X1 to X5 are done. The ledger's sorting is next
+(*After the components*).
 The long tests are parked until mid-January 2027 (*The net's commands*).
 Review: `docs/reviews/2026-12-28-architecture-review.md` (findings B1 to B8).
 
@@ -209,6 +209,11 @@ The quick tests pass and the demo's 26 checkpoint files are `master`'s byte for 
 | [x] | 25 | **The demo's glass and the intro** (Godot) | 3,988 | G | After X4; `BriefingPanel`'s constructor is 112 lines |
 | [x] | 26 | **Panels and inspector** (Godot) | 3,387 | G | `OrderCards.Redraw` 90 lines and `Fill` with 20 branches |
 
+**What wave 3 came to (2026-12-30).** 1,127 lines of production code fewer: 6 and 46 for the moves X5 and X4, and 134, 114, 315, 84, 150 and 282 for components 16, 19, 22, 24, 25 and 26. The intro and the launch screen are one kind of glass, a
+fact that a view kept beside its owner is asked of the owner, and what the ledger had kept for the panels is made in the theme. After each Godot component the game before and after it was played by script and compared by picture and by listing of the controls. For
+component 26 that is 39 scripts and 2,050 files, nine random walks among them. One walk differed once, while its window stood 126 pixels taller for some twenty steps, and was the same on both when it was played again. The demo's 26 checkpoint files
+are `master`'s byte for byte. The exported game loads every checkpoint. Of its three rehearsals two are clean, in 6:26, and the first stopped at NEW BOT in the evidence bot's beat, whose press did nothing. Pressed 42 times more in real time, at that very step, it never failed; with the mouse moved between the press and its release it fails each time, in the same way. So a hand on the mouse is the likely cause, and it was not seen. Nothing of the wave touches that step. The faults met are in the ledger, sections 22 and 26, and in issue #159; none is mended but the launch screen's white flash, which went to `master` by itself (#155).
+
 ### After the components
 
 - [ ] **L1: the ledger.** Sort it into: done as one more commit, a GitHub issue, or declined with a line saying why. The owner
@@ -302,7 +307,7 @@ tools/replay-diff.sh <the commit the pass started from>
 ```
 
 **The last two lines are parked until mid-January 2027, and every Slow test with them** (the owner, 2026-12-29): a pass runs the first two and says that the others are parked. Owed then:
-the Medium tests of Core and Replay, `tools/replay-diff.sh a4f1ffe` over components 7 to 14, the Slow tests of Replay and ShellModel, and the kernel's own.
+the Medium tests of Core and Replay, `tools/replay-diff.sh a4f1ffe` over components 7 to 14, the Slow tests of Replay and ShellModel, and the kernel's own. Wave 3 owes the same, but for the comparison: it left the rules of the kernel alone.
 
 ## What the controller does
 
