@@ -229,7 +229,7 @@ Programs for bots in this language, words found on missions and rules that load 
 
 **State-card systems.** Power Core, Stabilization Array, drives, research systems and similar passive/support systems are not shown as optimization nodes. Their current state, capacity and warnings are exposed through bars/text and relevant dedicated screens.
 
-**Central Computing.** The vessel's computer is one of these, with a card of its own on the schematic beside the Power Core. It is there from the start. Its card says how busy it is and what it offers, and its panel holds one command for each service: a Simulation of a trip, and Research, which scans for sites. **Simulation** (§5.12) can be pressed once a trip is home from a rock field, and until then it is disabled and says why. No line reaches the computer and no program can name it.
+**Central Computing.** The vessel's computer is one of these, with a card of its own on the schematic beside the Power Core. It is there from the start. Its card says how busy it is and what it offers, and its panel holds one command for each service: a Simulation of a trip, and Research, which scans for sites. **Simulation** (§5.12) can be pressed once a trip is home from a rock field or a fight, and until then it is disabled and says why. No line reaches the computer and no program can name it.
 
 **The computer has a limit, counted in micro-cores** (`docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md`). A micro-core is an abstract unit, chosen so that a small program can matter. The numbers are placeholders, in `docs/design/balance.md`.
 

@@ -123,7 +123,7 @@ public static class ComputingServices
             Installed: false),
     };
 
-    /// <summary>Simulation's hold until a trip has come home from a rock field (trip simulation spec, Decision 11).</summary>
+    /// <summary>Simulation's hold until a trip has come home from a rock field or a fight (trip simulation spec, Decision 11).</summary>
     public static readonly ServiceHold NoFieldYet = new(SimulationWords.NoFieldYet, SimulationWords.NoFieldYetTip);
 
     /// <summary>

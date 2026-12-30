@@ -24,7 +24,7 @@ namespace Dimenship.Ui;
 /// <b>A service that cannot be pressed has a disabled button, and one nothing answers has no handler.</b> The button is
 /// there so the player sees what the machine will do. Whether it can be pressed, its state and the reason it cannot are
 /// the report's, read on every refresh (trip simulation spec, Decision 11): Simulation is held until a trip has come
-/// home from a rock field and while its micro-cores are not free, its SIMULATE opens the setup on the report's <c>Field</c>, the
+/// home from a rock field or a fight and while its micro-cores are not free, its SIMULATE opens the setup on the report's <c>Field</c>, the
 /// latest, through <c>ShellActions.SimulationRequested</c>, and while one is open the same button is CLOSE SIMULATION,
 /// <c>ShellActions.SimulationClosed</c>. Research's SCAN FOR SITES is a <see cref="StartScan"/> once the story has opened the scan, and is off only
 /// while one is under way (<c>docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md</c>, Decisions 2 and 9). A

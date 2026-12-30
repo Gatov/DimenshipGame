@@ -409,7 +409,7 @@ public sealed class MissionMonitorModel : IParked
     /// <summary>
     /// The reasons of a flown trip, traced from the crew the mission kept: its bots' builds and programs as they left
     /// (<see cref="SimulatedTrip.AsFlown"/>), on the field it found. None for a trip that found none, the corridor's among them, which runs no
-    /// program. Asked of the field found and not of the fields on offer, or a fight, which nobody may simulate, would have no reasons.
+    /// program. Asked of the field found and not of the fields on offer, or a trip that lost everybody, whose field nobody may simulate, would have no reasons.
     /// </summary>
     private static ReplayReasons? ReasonsOf(MissionState mission, ReplayLanes? lanes, WorldSnapshot snapshot, ContentCatalog catalog) =>
         lanes is not null && PastFields.FoundBy(mission, snapshot, catalog) is { } field

@@ -43,7 +43,7 @@ public static class SimulationWords
     /// <summary>The door: the computer's service button, and a past trip's link.</summary>
     public const string Simulate = "SIMULATE";
 
-    /// <summary>The service's state while no trip has come home from a rock field, and why its button is off.</summary>
+    /// <summary>The service's state while no trip has come home from a rock field or a fight, and why its button is off.</summary>
     public const string NoFieldYet = "NO FIELD YET";
 
     /// <inheritdoc cref="NoFieldYet"/>
@@ -182,7 +182,7 @@ public static class SimulationWords
     public static string WonAsFlown(int won) => $"AS FLOWN {won}";
 
     /// <summary>
-    /// A crew's twenty fights beside the crew as flown over the same twenty: <c>WON 14 OF 20, AS FLOWN 9 · BROKE 12 PARTS, AS FLOWN 18 · LANDED 9,600 KG,
+    /// A crew's twenty fights beside the crew as flown over the same twenty: <c>WON 14 OF 20, AS FLOWN 9 · 12 BOT PARTS BROKEN, AS FLOWN 18 · LANDED 9,600 KG,
     /// AS FLOWN 8,000 KG</c>. Both numbers and no verdict, as <see cref="Compared"/> has it, since which is worth more is the player's to say.
     /// </summary>
     public static string Totals(FightTotals crew, FightTotals flown) =>
@@ -192,16 +192,17 @@ public static class SimulationWords
     public static string FightLine(int bots, FightTotals crew, FightTotals flown) => $"{Crew(bots)} · {Cost(crew, flown)}";
 
     /// <summary>
-    /// One of the twenty, by its place from 0: <c>SWARM 4 OF 20 · 3 DRONES · WON, AS FLOWN CREW LOST · BROKE 2 PARTS, AS FLOWN 5 · …</c>.
+    /// One of the twenty, by its place from 0: <c>SWARM 4 OF 20 · 3 DRONES · WON, AS FLOWN CREW LOST · 2 BOT PARTS BROKEN, AS FLOWN 5 · …</c>.
     /// </summary>
     public static string OneOf(int swarm, int drones, string outcome, string asFlown, FightTotals crew, FightTotals flown) =>
         $"SWARM {swarm + 1} OF {SimulatedFights.Count} · {Drones(drones)} · {outcome}, AS FLOWN {asFlown} · {Cost(crew, flown)}";
 
-    /// <summary>What fights broke, whom they lost and what they landed. Bots are left out where neither crew lost one: a zero beside a zero says nothing.</summary>
+    /// <summary>What fights broke, whom they lost and what they landed. Bots are left out where neither crew lost one: a zero beside a zero says nothing.
+    /// The parts are said to be the bots', or a crew that is hurt more reads as one that did more to the drones.</summary>
     private static string Cost(FightTotals crew, FightTotals flown)
     {
         var lost = crew.BotsLost + flown.BotsLost > 0 ? $" · LOST {Plural(crew.BotsLost, "BOT")}, AS FLOWN {flown.BotsLost}" : "";
-        return $"BROKE {Plural(crew.Broken, "PART")}, AS FLOWN {flown.Broken}{lost}"
+        return $"{Plural(crew.Broken, "BOT PART")} BROKEN, AS FLOWN {flown.Broken}{lost}"
                + $" · LANDED {ItemQuantity.Digits(crew.Landed)} KG, AS FLOWN {ItemQuantity.Digits(flown.Landed)} KG";
     }
 

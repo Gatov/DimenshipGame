@@ -92,12 +92,12 @@ public sealed class SimulationWordsTests
     public void AFightsTotals_StandBesideTheCrewAsFlowns()
     {
         Assert.That(SimulationWords.Totals(Better, Flown), Is.EqualTo(
-            "WON 14 OF 20, AS FLOWN 9 · BROKE 12 PARTS, AS FLOWN 1 · LOST 0 BOTS, AS FLOWN 3 · LANDED 9,600 KG, AS FLOWN 8,000 KG"));
-        Assert.That(SimulationWords.Totals(Flown with { BotsLost = 1 }, Better), Does.Contain("BROKE 1 PART, AS FLOWN 12 · LOST 1 BOT, AS FLOWN 0"));
-        Assert.That(SimulationWords.Totals(Better, Better), Is.EqualTo("WON 14 OF 20, AS FLOWN 14 · BROKE 12 PARTS, AS FLOWN 12 · LANDED 9,600 KG, AS FLOWN 9,600 KG"));
-        Assert.That(SimulationWords.FightLine(2, Better, Better), Is.EqualTo("2 VIRTUAL BOTS · BROKE 12 PARTS, AS FLOWN 12 · LANDED 9,600 KG, AS FLOWN 9,600 KG"));
+            "WON 14 OF 20, AS FLOWN 9 · 12 BOT PARTS BROKEN, AS FLOWN 1 · LOST 0 BOTS, AS FLOWN 3 · LANDED 9,600 KG, AS FLOWN 8,000 KG"));
+        Assert.That(SimulationWords.Totals(Flown with { BotsLost = 1 }, Better), Does.Contain("1 BOT PART BROKEN, AS FLOWN 12 · LOST 1 BOT, AS FLOWN 0"));
+        Assert.That(SimulationWords.Totals(Better, Better), Is.EqualTo("WON 14 OF 20, AS FLOWN 14 · 12 BOT PARTS BROKEN, AS FLOWN 12 · LANDED 9,600 KG, AS FLOWN 9,600 KG"));
+        Assert.That(SimulationWords.FightLine(2, Better, Better), Is.EqualTo("2 VIRTUAL BOTS · 12 BOT PARTS BROKEN, AS FLOWN 12 · LANDED 9,600 KG, AS FLOWN 9,600 KG"));
         Assert.That(SimulationWords.OneOf(3, 1, SimulationWords.Won, SimulationWords.NotWon, new(1, 1, 2, 0, 800_000), new(1, 0, 5, 0, 0)), Is.EqualTo(
-            "SWARM 4 OF 20 · 1 DRONE · WON, AS FLOWN NOT WON · BROKE 2 PARTS, AS FLOWN 5 · LANDED 800 KG, AS FLOWN 0 KG"));
+            "SWARM 4 OF 20 · 1 DRONE · WON, AS FLOWN NOT WON · 2 BOT PARTS BROKEN, AS FLOWN 5 · LANDED 800 KG, AS FLOWN 0 KG"));
     }
 
     [Test]

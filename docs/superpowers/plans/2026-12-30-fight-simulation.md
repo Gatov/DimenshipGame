@@ -145,6 +145,7 @@ Tests, each red first:
 ## As built
 
 - The site's line in the rail is `20 SWARMS · 3 DRONES MET`. The first wording was longer than the rail and was cut in its last word.
+- The bots' broken parts read `12 BOT PARTS BROKEN`. `BROKE 12 PARTS` read as what the crew did to the drones, which turned the number round.
 - Checked in the game on a throwaway copy, with fighters added to the scenario: a real fight's SIMULATE, another program, a mining trip's field and back,
   RUN, another swarm, its report, a console dragged short, and a window of 1280 by 720. Taking the shipped fighter's first rule out moved the twenty.
 
