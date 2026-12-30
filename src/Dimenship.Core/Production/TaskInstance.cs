@@ -33,7 +33,8 @@ public enum HaulPurpose
 }
 
 /// <summary>
-/// A queued request sitting on one executor — produce or transfer, one mutable body.
+/// A request that one executor carries out — produce or transfer, one mutable body. A haul and a passive source's standing order wait
+/// in their executor's queue. A room's job is in none: the room finds it through the orders, or its program made it.
 /// <para>
 /// Progress is a flat union (runs / work / energy / moved quantity) rather than a nested
 /// <c>Progress</c> record: one save DTO is what makes the file diffable, and a nested optional
@@ -63,7 +64,7 @@ public sealed class TaskInstance
     /// </summary>
     public required TaskScript Script { get => _script; init => _script = value; }
 
-    /// <summary>The executor whose queue this task was injected into.</summary>
+    /// <summary>The executor that carries this task out, whether or not it waits in a queue there.</summary>
     public required ExecutorId ExecutorId { get; init; }
 
     public TaskId Id { get; internal set; }

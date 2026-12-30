@@ -50,8 +50,8 @@ public sealed partial class GraphLegend : PanelContainer
 }
 
 /// <summary>
-/// The short word for a flow band. One place, so the legend and the labels drawn along the edges
-/// cannot drift apart and describe the same colour differently.
+/// The short word for a flow band, which the legend puts beside the band's colour. The edges carry the colour alone, so this is the
+/// one place that says what it means.
 /// </summary>
 public static class GraphCode
 {

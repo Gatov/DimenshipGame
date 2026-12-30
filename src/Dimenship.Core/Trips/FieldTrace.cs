@@ -9,10 +9,10 @@ namespace Dimenship.Core.Trips;
 /// </summary>
 public enum TraceCause
 {
-    /// <summary>A <c>target</c> action chose a rock this cycle.</summary>
+    /// <summary>A <c>target</c> action chose a target this cycle: a rock, a drone or scrap, as the action names the kind.</summary>
     Picked,
 
-    /// <summary>No target, and a <c>target</c> action was reached that no rock answered.</summary>
+    /// <summary>No target, and a <c>target</c> action was reached that nothing of its kind answered.</summary>
     FoundNothing,
 
     /// <summary>A target held from an earlier cycle, which no action of this one changed.</summary>
@@ -158,9 +158,9 @@ public sealed class FieldTrace
 /// What <see cref="FieldTrip"/> writes its causes into while a trace is asked for. It keeps a decision only when it
 /// differs from the bot's last, so a bot that waits forty ticks has one entry and not forty.
 /// <para>
-/// Two decisions are the same when they have the same cause, rock, action, pick, recall and lack, and their weighings
-/// chose the same rock and refused each rock by the same stage. A rock's distance and load are not compared: they move
-/// every tick a bot flies or another cuts, and comparing them would make every tick of a wait an entry of its own.
+/// Two decisions are the same when they have the same cause, target, action, pick, recall and lack, and their weighings
+/// chose the same target and refused each candidate by the same stage. A candidate's distance and load are not compared: they
+/// move every tick a flier flies or a bot cuts, and comparing them would make every tick of a wait an entry of its own.
 /// </para>
 /// </summary>
 internal sealed class TraceRecorder

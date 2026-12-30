@@ -92,7 +92,7 @@ public readonly record struct PatternId(string Value)
 }
 
 /// <summary>
-/// Identifier for a kind of thing a bot can target: <c>rock</c>, and later an enemy, a gas cloud or salvage (target
+/// Identifier for a kind of thing a bot can target: a rock, an enemy, the scrap an enemy leaves (target
 /// picker spec, Decision 2). An id of its own and not a string, so a kind and the item a bot carries home from it can
 /// never be passed for each other.
 /// </summary>

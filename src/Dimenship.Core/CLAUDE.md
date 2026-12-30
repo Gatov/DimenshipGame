@@ -221,7 +221,7 @@ and `2026-12-25-bot-equipment-and-robotics-design.md` ("the equipment spec").
   order the seeder gives it from its configured schematic, no program may target it, and an item it makes is never a
   job (`IOrderWorld.IsMadePassively`). This is a GDD rule.
 - Declaration order of `PostponeReason` is root-cause priority (see `PostponeReasons.RootCause` in
-  `Simulation/Ids.cs`). A reason is appended, never inserted.
+  `Simulation/Ids.cs`). A new reason is placed where its priority is, and never merely appended: a save holds a reason by its name.
 - Dictionaries built in the engine constructor are **indexes rebuilt from state, never saved**.
 - The save contract is that `(catalog, state)` is sufficient: advance 500 ticks, save, load, advance
   500 more must equal advancing 1,000 in one go, byte-for-byte.

@@ -30,7 +30,7 @@ public readonly record struct ScreenSize(int Width, int Height)
 /// What the player chose about how the game is drawn.
 /// <para>
 /// <see cref="UiScalePermille"/> is permille like every other ratio in this repository — 1000 is
-/// 100%. It matters more here than a list of effect toggles would: the console is 11px text laid
+/// 100%. It matters more here than a list of effect toggles would: the console is 11 to 13px text laid
 /// out against a 1920x1080 design, and on a dense laptop panel that is the first thing a player
 /// needs to change.
 /// </para>
@@ -41,9 +41,9 @@ public readonly record struct ScreenSize(int Width, int Height)
 /// choice the player actually made instead of silently resetting it.
 /// </para>
 /// <para>
-/// <see cref="ReduceMotion"/> turns decorative motion off: the campaign intro then appears whole,
-/// its glass already up and its drawings already drawn, instead of rising, tracing and flickering
-/// on (<c>docs/superpowers/specs/2026-12-12-projection-panel-and-campaign-intro-design.md</c>,
+/// <see cref="ReduceMotion"/> turns decorative motion off: what stands on the projector glass (the start screen, the campaign
+/// intro, the launch) then appears whole, its glass already up and its drawings already drawn, instead of rising, tracing and
+/// flickering on, and the backdrops, the mission scene's own motion and the pulse round a selected card stand still (<c>docs/superpowers/specs/2026-12-12-projection-panel-and-campaign-intro-design.md</c>,
 /// Decision 9). The demo's glass does not read it, because a presenter shows that motion on
 /// purpose and runs the demo on a machine they set up. It is a graphics setting rather than a gameplay one because it is about how things
 /// are drawn. It does not reach the belt pips' glide, which is information rather than decoration:

@@ -20,11 +20,11 @@ public sealed record OrderJobRow(
 
 /// <summary>
 /// One unfinished order as the order list shows it (room programs spec, "What the player sees"): its
-/// place in the rank (0 the top), the goal, how much of it is done, what it is doing in words, whether it is held, and its jobs makers first.
+/// place in the rank (0 the top), the goal, how much of it is done, what it is doing in words, whether it is held, and its job.
 /// <para>
 /// <paramref name="Done"/> is what has arrived where the order sends it, for an order whose goods leave
-/// storage (a slot, or a bot's hangar), and otherwise what its last job has made, never more than the
-/// goal. An order fully covered by storage when placed has no jobs and is complete at once, so it is
+/// storage (a slot, or a bot's hangar), and otherwise what its job has made, never more than the
+/// goal. An order fully covered by storage when placed has no job and is complete at once, so it is
 /// never listed here.
 /// </para>
 /// </summary>
@@ -59,10 +59,10 @@ public sealed record OrderRow(
 
 /// <summary>
 /// The unfinished orders in rank order, each with its jobs and what it is doing, projected from the
-/// snapshot and thrown away (room programs spec, Decisions 1, 2 and 7). The inspector shows it, whole
-/// with nothing selected and a facility's part of it (<see cref="At"/>) as its queue, and
-/// <see cref="WaitText.Warnings"/> names orders by it (<see cref="NameOf"/>), so a warning's <c>BULKHEADS #1</c> is
-/// the card the list shows as <c>#1 BULKHEADS</c>.
+/// snapshot and thrown away (room programs spec, Decisions 1, 2 and 7). The inspector shows it whole
+/// with nothing selected, and the MAKE form a facility's part of it (<see cref="At"/>), which is not that facility's
+/// queue: a queue has its program's tasks too (<see cref="RoomReport.Queue"/>). <see cref="HeldStock"/> names orders by it
+/// (<see cref="NameOf"/>), so its <c>BULKHEADS #1</c> is the card the list shows as <c>#1 BULKHEADS</c>.
 /// <para>
 /// An order is named by its item and its place in the rank, not its id: the id is the kernel's and
 /// grows with every order ever placed, while the place is the number on the list beside it. The cost

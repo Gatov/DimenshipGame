@@ -4,7 +4,7 @@ namespace Dimenship.ShellModel;
 /// A control that acts only on its second press: the first arms it, the second confirms, and
 /// anything else in between disarms it. Inspector BUILD, PREPARE SPACE and the Robotics
 /// screen's order button use it;
-/// EJECT and an order's CANCEL, whose subject can change under the player, use <see cref="SubjectGate{T}"/>. Each
+/// EJECT, an order's CANCEL and a program's DELETE, whose subject can change under the player, use <see cref="SubjectGate{T}"/>. Each
 /// once carried its own flag and its own copy of the arm, confirm and reset steps, and a third
 /// irreversible control would have been a third copy to keep in step by hand.
 /// <para>

@@ -332,8 +332,8 @@ public sealed partial class StatusBar : HBoxContainer
     }
 
     /// <summary>
-    /// A transport control: the glyph alone, with the word for it as the tooltip. These three sit
-    /// together in a fixed order and are the only icon-only controls in the shell, which is what
+    /// A control of the clock: the glyph alone, with the word for it as the tooltip. PAUSE and STEP sit
+    /// together in a fixed order and are the only two of the bar's controls with no text, which is what
     /// makes them readable without labels; anything else on the bar keeps its text.
     /// </summary>
     private Button AddIconButton(string name, Action onPressed)

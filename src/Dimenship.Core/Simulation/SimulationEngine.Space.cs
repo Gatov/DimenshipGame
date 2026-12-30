@@ -8,8 +8,8 @@ namespace Dimenship.Core.Simulation;
 /// reach it, and laying its lines when it is ready
 /// (<c>docs/superpowers/specs/2026-12-15-unfinished-vessel-design.md</c>, Decisions 2, 4 and 5).
 /// <para>
-/// Nothing here is a task. The bulkheads are an ordinary plan delivering into the slot's own buffer,
-/// so production, hauling, priority, hold and cancel are the ones the player already knows; this
+/// Nothing here is a task. The bulkheads are an ordinary order delivering into the slot's own buffer,
+/// so production, hauling, rank, hold and cancel are the ones the player already knows; this
 /// file consumes what arrives, which is what keeps a 24-bulkhead order from filling a buffer
 /// that holds two and a half and freezing the line its construction unit must come in on, and
 /// refuses at the order anything that would send a slot more than it is still owed.
@@ -20,7 +20,7 @@ public sealed partial class SimulationEngine
     /// <summary>
     /// Starts preparing a bare slot's space (<see cref="Simulation.PrepareSpace"/>): fixes its price
     /// at <c>Prices[Started]</c>, counts the start, builds the supply line and emits
-    /// <see cref="EventCode.SpacePreparationStarted"/>. Moves no material. Public, like the other
+    /// <see cref="EventCode.SpacePreparationStarted"/>. Moves no material. Internal and not private, like the other
     /// command methods, for the kernel suite.
     /// <para>
     /// Every check runs before the first write, so a refusal leaves the world and its snapshot as

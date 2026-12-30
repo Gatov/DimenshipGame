@@ -7,7 +7,7 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// A host for exactly one panel, with a header carrying the panel picker and a collapse control.
+/// A host for exactly one panel, with a header carrying its title and the panel picker.
 /// Panels cannot be dragged between zones — that was a deliberate scope decision.
 /// </summary>
 public sealed partial class Zone : VBoxContainer

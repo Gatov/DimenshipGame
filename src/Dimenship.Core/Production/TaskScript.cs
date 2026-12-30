@@ -5,8 +5,8 @@ using Dimenship.Core.State;
 namespace Dimenship.Core.Production;
 
 /// <summary>
-/// What a task does when it runs. Production and transport collapse into one shape so a plan can
-/// be one ordered list of scripts rather than two parallel queues that Commit has to stitch.
+/// What a task does when it runs. One shape for production and for transport, so that a task is one
+/// thing to rank, save and show, whichever kind of executor carries it out.
 /// </summary>
 public abstract record TaskAction;
 

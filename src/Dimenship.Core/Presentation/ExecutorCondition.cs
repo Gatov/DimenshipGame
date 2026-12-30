@@ -19,7 +19,7 @@ public enum ExecutorStanding
     /// <summary>A changeover is loading another setup.</summary>
     ChangingOver,
 
-    /// <summary>Work is queued and its input is not here, or is held for another plan.</summary>
+    /// <summary>Work is queued and its input is not here.</summary>
     Waiting,
 
     /// <summary>Work is queued and energy, fuel or compute is short.</summary>
@@ -42,8 +42,7 @@ public enum ExecutorStanding
 
 /// <summary>
 /// A production facility's standing, the reason behind it, and its setup, projected from a
-/// snapshot and thrown away (U3), like <see cref="ConstructionProgress"/> and
-/// <see cref="WaitCause"/>. The executor card and the inspector both read it, so the two cannot
+/// snapshot and thrown away (U3), like <see cref="ConstructionProgress"/>. The executor card and the inspector both read it, so the two cannot
 /// name one condition two ways.
 /// <para>
 /// <b>Blocked means output it cannot put down, and nothing else.</b> That is the rule a transport

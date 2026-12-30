@@ -20,7 +20,7 @@ public static class CovertActors
     /// <summary>How high above her feet the eye looks at her, and above the threshold at the door she comes out of.</summary>
     private const double LookHeight = 60;
 
-    /// <summary>How far the viewfinder reaches either side of the middle of the lab's door, and ahead of the cleaner and behind her, in scene units.</summary>
+    /// <summary>How far the viewfinder reaches either side of the middle of a door, the stairwell's or the lab's, and ahead of the cleaner and behind her, in scene units.</summary>
     public const int DoorReach = 70, AheadOfHer = 100, BehindHer = 26;
 
     /// <summary>How long the viewfinder takes to swing from one subject to the next, in permille of the work.</summary>

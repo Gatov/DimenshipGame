@@ -12,9 +12,8 @@ namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
 /// The publisher demo's beats (<c>2026-12-19-demo-wins-mara-over-design.md</c>, Decision 1): the one demo-specific part
-/// of the director (D5), which owns no story of its own. The shell runs it only from the DEMO
-/// entry (D10), never in a new campaign, so a player who starts a real game is not walked through
-/// a script.
+/// of the director (D5), which owns no story of its own. The start screen's Campaign opens it, for a player as for a
+/// presenter, and Sandbox never does, so a player who wants the vessel without the script has a door of their own.
 /// <para>
 /// Every objective reads the snapshot, so it ticks from what the vessel did and not from a button
 /// the player presses to say so; Mara's reply alone also needs the tick the lead went to her. The

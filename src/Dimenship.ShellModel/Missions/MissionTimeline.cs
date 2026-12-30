@@ -448,7 +448,7 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
 
     /// <summary>
     /// The pose of a trip at <paramref name="moment"/>, its craft shifting by the moment alone
-    /// (<see cref="CraftShift.Of"/>): a card's, or the demo's, which is tick-locked.
+    /// (<see cref="CraftShift.Of"/>). The tests ask it: a scene reads the craft from its own clock and asks the other one.
     /// </summary>
     public static StagePose At(TripMoment moment, MissionTimeline timeline) => At(moment, timeline, CraftShift.Of(moment));
 
@@ -459,8 +459,8 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
     /// to invent.
     /// <para>
     /// <paramref name="phaseSubPermille"/> is how far the moment is between its phase permille and the next
-    /// (<see cref="TripClock.PhaseSubPermille"/>): the featured feed's, which is drawn every frame. A card is a still
-    /// and the demo tick-locked, so they leave it 0 and their poses are the moment's alone.
+    /// (<see cref="TripClock.PhaseSubPermille"/>), which the featured feed reads every frame and a card with every snapshot.
+    /// Left 0, the pose is the moment's alone.
     /// </para>
     /// </summary>
     public static StagePose At(TripMoment moment, MissionTimeline timeline, CraftShift craft, int phaseSubPermille = 0)

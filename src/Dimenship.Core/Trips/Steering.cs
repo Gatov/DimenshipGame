@@ -304,8 +304,8 @@ public static class Steering
     /// <summary>
     /// The place a flier is drawn at, so many thousandths of the way from one tick to the next: on the straight line
     /// between its two places, each axis rounding toward the earlier one. A moment before the tick is its start and one
-    /// past it its end. The kernel and the drawing both ask here, as they ask <see cref="Flight.Place"/>, so that a flier
-    /// is never drawn somewhere the kernel does not have it.
+    /// past it its end. <see cref="FieldRun.Place"/> asks here for a fight, as it asks <see cref="Flight.Place"/> for a leg, and the
+    /// drawing asks nobody but the run, so that a flier is never drawn somewhere the kernel does not have it.
     /// </summary>
     public static FieldPoint Between(Flier before, Flier after, long milliTick)
     {

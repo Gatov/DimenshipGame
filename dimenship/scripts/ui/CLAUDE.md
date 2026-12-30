@@ -211,8 +211,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   facility's card too; it parks the facility as a `PendingProgram` through
   `ShellActions.ProgramRequested` (`BotProgramRequested` is the same for a purpose's bots) and opens Programs on it, the one place a program is chosen), the program's text with
   the line that set the job marked `← LAST CHOICE`, JOB (`COMPONENTS 2 / 5`,
-  whoever it is for; the product alone while a reactor has found no source), under it what each run of the room's
-  `Recipe` loses (`RecipeLoss.EachRun`: `EACH RUN 250 kg MATTER MIX → 50 kg · 200 kg LOST`, issue #98; hidden with no
+  whoever it is for; the product alone while a reactor has found no source), under it what a full run of the room's
+  `Recipe` loses (`RecipeLoss.FullRun`: `FULL RUN 250 kg MATTER MIX → 50 kg · 200 kg LOST`, issue #98; hidden with no
   recipe, and for every factory recipe, which turns kilograms into pieces), WAIT in the colour of the STATUS row above it (`RoomControls.Refresh` is handed it and chooses none) with, under it, a button to what the wait names (`RoomReport.WaitSubject`, captioned by `Labels.WaitSubject`: `INSPECT {storage or facility}` selects it, `SHOW ORDERS` clears the selection to ORDERS, `GO TO LAUNCH PAD` is that command; hidden when the wait names nothing; issue #80), and between the two, in `StateWarn`, how to get a factory going that waits for a part nobody makes (`InspectorView.WayOut`), TIME shares (named by
   `WaitText.Time`, so a share holds the words of the wait line, and the one that counts two waits names both: NO POWER OR MICRO-CORES), NEEDED from `RoomReport.Needs` (always
   for a reactor, for a factory only when something is needed of it), and
