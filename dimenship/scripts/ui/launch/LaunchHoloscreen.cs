@@ -61,11 +61,16 @@ namespace Dimenship.Ui;
 /// picker when one is open, and the screen otherwise, as CANCEL does.
 /// </para>
 /// <para>
-/// <b>The content stays hidden while the glass rises, and a row is then lit or fully transparent, never between</b>: the
-/// craft, the thumbnails and the site are drawn through the projection shader, which writes its own colour and ignores a
-/// modulate, so a row fading in would show them at full strength from its first frame. Fully transparent hides them,
-/// because the engine skips an item with no alpha left, and its children, before any shader runs. The row is never
-/// hidden by a clip (<see cref="CanvasItem.ClipChildren"/>), because the site's window is one and they do not nest.
+/// <b>A row is lit or fully transparent, never between</b>: the craft, the thumbnails and the site are drawn through the
+/// projection shader, which writes its own colour and ignores a modulate, so a row fading in would show them at full
+/// strength from its first frame. Fully transparent hides them, because the engine skips an item with no alpha left, and
+/// its children, before any shader runs. The row is never hidden by a clip (<see cref="CanvasItem.ClipChildren"/>),
+/// because the site's window is one and they do not nest.
+/// </para>
+/// <para>
+/// <b>While the glass rises the content is transparent and never <c>Visible = false</c></b>, because a hidden control is not
+/// laid out: a wrapped sentence with no width yet claims a line for every letter, and the glass, which grows to what it
+/// holds, would be shown far too tall for the first lit frame.
 /// </para>
 /// <para>
 /// <b>A locked mission type or site is drawn, never hidden</b> (spec Decision 4,
@@ -388,7 +393,6 @@ public sealed partial class LaunchHoloscreen : Control
 
         _scrim.Modulate = new Color(Colors.White, moment.RisePermille / 1000f);
         _panel.Modulate = rising ? Colors.Transparent : Colors.White;
-        DemoOverlay.SetShown(_column, !rising);
 
         var target = _panel.GetGlobalRect();
         target.Position -= GlobalPosition;
