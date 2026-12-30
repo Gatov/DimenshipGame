@@ -149,6 +149,12 @@ public sealed record PurposeDefinition(
     IReadOnlyList<BotBuild> BasicSets,
     string? Unlock = null)
 {
+    /// <summary>
+    /// The tactics its programs may set, in the order the editor offers them: none for work that is no fight. An init property, since
+    /// most work has none and would say so at every place that makes a purpose.
+    /// </summary>
+    public IReadOnlyList<TacticId> Tactics { get; init; } = Array.Empty<TacticId>();
+
     /// <summary>What a bot on <paramref name="frame"/> is fitted with for this purpose, or null where the purpose has no set for it.</summary>
     public BotBuild? BasicSet(ItemId frame) => BasicSets.FirstOrDefault(set => set.Frame == frame);
 }

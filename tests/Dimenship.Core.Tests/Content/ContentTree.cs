@@ -69,6 +69,7 @@ internal static class ContentTree
     public const string Programs = "catalog/programs.json";
     public const string Strata = "catalog/strata.json";
     public const string Targets = "catalog/targets.json";
+    public const string Tactics = "catalog/tactics.json";
     public const string Fittings = "catalog/fittings.json";
     public const string Purposes = "catalog/purposes.json";
     public const string Computers = "catalog/computers.json";
@@ -200,7 +201,7 @@ internal static class ContentTree
                   "catalog": [
                     "items.json", "schematics.json", "facilities.json", "transports.json",
                     "storages.json", "sinks.json", "reactors.json", "programs.json", "strata.json",
-                    "targets.json", "fittings.json", "purposes.json", "computers.json", "patterns.json"
+                    "targets.json", "tactics.json", "fittings.json", "purposes.json", "computers.json", "patterns.json"
                   ],
                   "scenarios": [ "vessel.json" ]
                 }
@@ -313,6 +314,7 @@ internal static class ContentTree
                 { "targetKinds": [
                     { "id": "rock", "label": "Rock", "properties": [ { "id": "load", "label": "load", "type": "number", "unit": "kg" } ] } ] }
                 """)
+            .Write(Tactics, """{ "tactics": [] }""")
             .Write(Fittings, """{ "fittings": [] }""")
             .Write(Purposes, """{ "purposes": [] }""")
             .Write(Computers, """{ "computers": [] }""")

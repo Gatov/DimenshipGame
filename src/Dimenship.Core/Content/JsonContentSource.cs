@@ -43,6 +43,7 @@ public sealed partial class JsonContentSource
         "programs.json",
         "strata.json",
         "targets.json",
+        "tactics.json",
         "fittings.json",
         "purposes.json",
         "computers.json",
@@ -111,6 +112,7 @@ public sealed partial class JsonContentSource
         var programs = Parse(files["programs.json"], ContentJsonContext.Default.ProgramsFile);
         var strata = Parse(files["strata.json"], ContentJsonContext.Default.StrataFile);
         var targets = Parse(files["targets.json"], ContentJsonContext.Default.TargetKindsFile);
+        var tactics = Parse(files["tactics.json"], ContentJsonContext.Default.TacticsFile);
         var fittings = Parse(files["fittings.json"], ContentJsonContext.Default.FittingsFile);
         var purposes = Parse(files["purposes.json"], ContentJsonContext.Default.PurposesFile);
         var computers = Parse(files["computers.json"], ContentJsonContext.Default.ComputersFile);
@@ -133,7 +135,7 @@ public sealed partial class JsonContentSource
 
         var catalog = Link(
             version!, items!, schematics!, facilities!, transports!, storages!, sinks!, reactors!,
-            programs!, strata!, targets!, fittings!, purposes!, computers!, patterns!, files);
+            programs!, strata!, targets!, tactics!, fittings!, purposes!, computers!, patterns!, files);
 
         var scenarios = LinkScenarios(catalog, scenarioSources);
 
@@ -212,6 +214,7 @@ public sealed partial class JsonContentSource
         ProgramsFile programs,
         StrataFile strata,
         TargetKindsFile targets,
+        TacticsFile tactics,
         FittingsFile fittings,
         PurposesFile purposes,
         ComputersFile computers,
@@ -219,10 +222,11 @@ public sealed partial class JsonContentSource
         IReadOnlyDictionary<string, ContentFields> read)
     {
         var kindList = LinkTargetKinds(targets, read["targets.json"]);
+        var tacticList = LinkTactics(tactics, read["tactics.json"]);
         var itemList = LinkFrames(items, LinkItems(items, read["items.json"], out var scrap), read["items.json"]);
         var fittingList = LinkFittings(
             fittings, itemList, purposes.Purposes ?? Array.Empty<PurposeDto>(), scrap, read["fittings.json"]);
-        var purposeList = LinkPurposes(purposes, itemList, fittingList, kindList, read["purposes.json"]);
+        var purposeList = LinkPurposes(purposes, itemList, fittingList, kindList, tacticList, read["purposes.json"]);
         var known = itemList.Select(i => i.Id).ToHashSet();
         var schematicList = LinkSchematics(schematics, known, read["schematics.json"]);
         var facilityList = LinkFacilities(facilities, known, read["facilities.json"]);
@@ -256,6 +260,7 @@ public sealed partial class JsonContentSource
         {
             Scrap = scrap,
             TargetKinds = kindList,
+            Tactics = tacticList,
             Fittings = fittingList,
             Purposes = purposeList,
             SwarmPrograms = swarmList,

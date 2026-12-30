@@ -1,0 +1,29 @@
+{
+  "notes": "How a bot may fly a fight (docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md, Decisions 15 to 19). A program says tactics = <tactic>, by its 'label', and the last one a run reaches is flown until the next run; with none reached the bot flies head on. 'maneuver' is the kernel's way of flying it, one of head_on, circle, break_distance and retreat, and no two tactics have the same one. A tactic has no number: how near and how long is the program's to say, in the question above it. A purpose lists the tactics its programs may set in its 'tactics' (purposes.json), as it lists its targets.",
+  "tactics": [
+    {
+      "id": "head_on",
+      "label": "head on",
+      "maneuver": "head_on",
+      "notes": "Closes to the weapon's best range and holds it."
+    },
+    {
+      "id": "circle",
+      "label": "circle",
+      "maneuver": "circle",
+      "notes": "Flies round the target at the weapon's best range."
+    },
+    {
+      "id": "break_distance",
+      "label": "break distance",
+      "maneuver": "break_distance",
+      "notes": "Flies straight away from the target and keeps it, for as long as the program says so."
+    },
+    {
+      "id": "retreat",
+      "label": "retreat",
+      "maneuver": "retreat",
+      "notes": "Flies to the craft and stays there: once aboard, the program is off."
+    }
+  ]
+}

@@ -61,6 +61,17 @@ public sealed record ContentCatalog(
     public TargetKind? TargetKind(TargetKindId id) => Find(TargetKinds, id, static k => k.Id);
 
     /// <summary>
+    /// The tactics a fighter's program may set (<c>catalog/tactics.json</c>), in file order. An init property as
+    /// <see cref="TargetKinds"/> is, and for its reason.
+    /// </summary>
+    public IReadOnlyList<TacticDefinition> Tactics { get; init; } = Array.Empty<TacticDefinition>();
+
+    public TacticDefinition? Tactic(TacticId id) => Find(Tactics, id, static t => t.Id);
+
+    /// <summary>The tactic that is flown this way, for a report, which knows what a bot flew. No two are the same.</summary>
+    public TacticDefinition? Tactic(Maneuver maneuver) => Tactics.FirstOrDefault(t => t.Maneuver == maneuver);
+
+    /// <summary>
     /// What goes in a bot's sockets (<c>catalog/fittings.json</c>, bot equipment spec, Decision 1), in file order. An init
     /// property as <see cref="TargetKinds"/> is, and for its reason.
     /// </summary>

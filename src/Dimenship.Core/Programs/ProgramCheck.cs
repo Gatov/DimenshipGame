@@ -147,7 +147,7 @@ public static class ProgramCheck
     /// </summary>
     private static IReadOnlyList<Sets> SetsFor(ProgramFor type) => type switch
     {
-        { IsBot: true } => new[] { Sets.Course },
+        { IsBot: true } => new[] { Sets.Course, Sets.Tactics },
         { Facility: FacilityType.Factory or FacilityType.MatterReactor } => new[] { Sets.Job, Sets.Load },
         { Facility: FacilityType.MissionDock } => new[] { Sets.Unload },
         _ => Array.Empty<Sets>(),
@@ -163,6 +163,7 @@ public static class ProgramCheck
         LoadJob => Sets.Load,
         UnloadThis => Sets.Unload,
         SetTarget or TargetStage or ReturnToCraft => Sets.Course,
+        SetTactics => Sets.Tactics,
         Branch or ExitProgram => null,
         _ => throw new ArgumentOutOfRangeException(nameof(step), step, "A step no program takes."),
     };
@@ -355,7 +356,25 @@ public static class ProgramCheck
                 case SetTarget target:
                     Target(target, at);
                     break;
+                case SetTactics tactics:
+                    Tactics(tactics.Tactic, at);
+                    break;
             }
+        }
+
+        /// <summary>
+        /// Which tactics there are is the purpose's to say (fighter programs spec, Decision 19): work that is no fight lists none, and a
+        /// tactic in its program would be a line nothing ever reads.
+        /// </summary>
+        private void Tactics(TacticId tactic, string at)
+        {
+            if (_purpose is not { } purpose || purpose.Tactics.Contains(tactic))
+            {
+                return;
+            }
+
+            var work = purpose.Label.ToLowerInvariant();
+            Refuse(at, "tactics", purpose.Tactics.Count == 0 ? $"A bot for {work} has no tactics." : $"There are no tactics '{tactic}' for {work}.");
         }
 
         /// <summary>

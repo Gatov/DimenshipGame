@@ -624,6 +624,26 @@ public sealed record WeaponDto
     public long? TurnSpeed { get; init; }
 }
 
+/// <summary><c>catalog/tactics.json</c>: the ways a program may fly a fight (fighter programs spec, Decision 19).</summary>
+public sealed record TacticsFile
+{
+    public IReadOnlyList<TacticDto>? Tactics { get; init; }
+
+    public string? Notes { get; init; }
+}
+
+/// <summary>One tactic: an id, a label, and which of the kernel's <c>maneuver</c>s it is.</summary>
+public sealed record TacticDto
+{
+    public string? Id { get; init; }
+
+    public string? Label { get; init; }
+
+    public string? Maneuver { get; init; }
+
+    public string? Notes { get; init; }
+}
+
 /// <summary><c>catalog/targets.json</c>: the kinds of thing a bot can target (target picker spec, Decision 2).</summary>
 public sealed record TargetKindsFile
 {
@@ -818,6 +838,9 @@ public sealed record PurposeDto
     public string? Letter { get; init; }
 
     public IReadOnlyList<string>? Targets { get; init; }
+
+    /// <summary>Optional: the tactics of <c>tactics.json</c> its programs may set. Only work done with a weapon has any.</summary>
+    public IReadOnlyList<string>? Tactics { get; init; }
 
     public IReadOnlyList<BasicSetDto>? BasicSets { get; init; }
 

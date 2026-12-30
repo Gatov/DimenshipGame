@@ -28,6 +28,9 @@ public enum Sets
 
     /// <summary>Where a bot goes: a target, or home (<c>target =</c>, <c>return to craft</c>).</summary>
     Course,
+
+    /// <summary>How a bot flies a fight: <c>tactics =</c>. Apart from <see cref="Course"/>, so that a pick below leaves the tactic above it standing.</summary>
+    Tactics,
 }
 
 /// <summary>
@@ -114,6 +117,14 @@ public sealed record SetTarget(TargetKindId Kind, IReadOnlyList<TargetStage> Sta
     public override int GetHashCode() =>
         Stages.Aggregate(Kind.GetHashCode(), HashCode.Combine);
 }
+
+/// <summary>
+/// <c>tactics = circle</c>: how the bot flies at the enemy it has as its target (fighter programs spec, Decisions 15 to 18). Beside the
+/// target and never instead of it, and it changes nothing about shooting. The last one a run reaches is flown until the next run, and with
+/// none reached the bot flies <see cref="Maneuver.HeadOn"/>: a tactic kept from an earlier tick would be a reason nobody can read off the
+/// program.
+/// </summary>
+public sealed record SetTactics(TacticId Tactic) : RuleStep;
 
 /// <summary><c>return to craft</c>: fly home and unload, dropping the target.</summary>
 public sealed record ReturnToCraft : RuleStep;

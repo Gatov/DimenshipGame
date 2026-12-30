@@ -18,7 +18,7 @@ public sealed record RuleDto
 
 /// <summary>
 /// One step, as written: exactly one verb, <c>if</c> (with <c>then</c> and an optional <c>else</c>),
-/// <c>job</c>, <c>load</c>, <c>unload</c>, <c>target</c> (with its <c>stages</c>), <c>return</c> or <c>exit</c>, and the operands that
+/// <c>job</c>, <c>load</c>, <c>unload</c>, <c>target</c> (with its <c>stages</c>), <c>tactics</c>, <c>return</c> or <c>exit</c>, and the operands that
 /// verb's word takes. A target's stage is one too, in its <c>stages</c> list only: <c>where</c> (with <c>compare</c> and an
 /// <c>amount</c> or a <c>tag</c>) or <c>sort</c> (with <c>order</c>, <c>low</c> or <c>high</c>).
 /// <para>
@@ -45,6 +45,9 @@ public sealed record RuleStepDto
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Target { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Tactics { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Return { get; init; }
@@ -173,6 +176,7 @@ public static class ProgramJson
         LoadJob => new RuleStepDto { Load = JobNeeds },
         UnloadThis => new RuleStepDto { Unload = This },
         SetTarget target => new RuleStepDto { Target = target.Kind.Value, Stages = target.Stages.Select(Write).ToList() },
+        SetTactics tactics => new RuleStepDto { Tactics = tactics.Tactic.Value },
         WhereNumber where => new RuleStepDto { Where = where.Property, Compare = Name(Compares, where.Compare), Amount = where.Amount },
         WhereTag tag => new RuleStepDto { Where = tag.Property, Compare = Name(Compares, tag.Compare), Tag = tag.Value },
         SortBy sort => new RuleStepDto { Sort = sort.Property, Order = Name(Orders, sort.Order) },
@@ -245,8 +249,8 @@ public static class ProgramJson
         /// </summary>
         private static (string Name, object? Value)[] Verbs(RuleStepDto dto) => new (string, object?)[]
         {
-            ("if", dto.If), ("job", dto.Job), ("load", dto.Load), ("unload", dto.Unload), ("target", dto.Target), ("return", dto.Return),
-            ("exit", dto.Exit),
+            ("if", dto.If), ("job", dto.Job), ("load", dto.Load), ("unload", dto.Unload), ("target", dto.Target),
+            ("tactics", dto.Tactics), ("return", dto.Return), ("exit", dto.Exit),
         };
 
         private RuleStep? Step(RuleStepDto dto, string at)
@@ -261,8 +265,8 @@ public static class ProgramJson
             if (verbs.Count != 1)
             {
                 Refuse(at, verbs.Count == 0
-                    ? "names no verb; a step is one of if, job, load, unload, target, return or exit."
-                    : $"names {string.Join(" and ", verbs)}; a step is exactly one of if, job, load, unload, target, return or exit.");
+                    ? "names no verb; a step is one of if, job, load, unload, target, tactics, return or exit."
+                    : $"names {string.Join(" and ", verbs)}; a step is exactly one of if, job, load, unload, target, tactics, return or exit.");
                 return null;
             }
 
@@ -278,6 +282,7 @@ public static class ProgramJson
                 "job" => Job(dto, at),
                 "load" => Load(dto, at),
                 "target" => Target(dto, at),
+                "tactics" => Tactics(dto, at),
                 "return" => OneWord(dto, at, "return", dto.Return, Craft, "nowhere to return to", new ReturnToCraft()),
                 "exit" => OneWord(dto, at, "exit", dto.Exit, Here, "no exit", new ExitProgram()),
                 _ => OneWord(dto, at, "unload", dto.Unload, This, "nothing to unload", new UnloadThis()),
@@ -401,6 +406,19 @@ public static class ProgramJson
             var list = ProgramPath.List(at, ProgramPath.Stages);
             var stages = (dto.Stages ?? Array.Empty<RuleStepDto>()).Select((stage, i) => Stage(stage, ProgramPath.At(list, i)));
             return new SetTarget(new TargetKindId(dto.Target), stages.OfType<TargetStage>().ToList());
+        }
+
+        /// <summary><c>tactics</c> names a tactic; which there are, and whose programs may set it, is <see cref="ProgramCheck"/>'s to say.</summary>
+        private RuleStep? Tactics(RuleStepDto dto, string at)
+        {
+            Only(dto, at, "tactics");
+            if (!string.IsNullOrEmpty(dto.Tactics))
+            {
+                return new SetTactics(new TacticId(dto.Tactics));
+            }
+
+            Refuse($"{at}.tactics", "is required: the tactic to fly.");
+            return null;
         }
 
         /// <summary>One stage: exactly one of <c>where</c> and <c>sort</c>, and nothing a step of a rule says.</summary>

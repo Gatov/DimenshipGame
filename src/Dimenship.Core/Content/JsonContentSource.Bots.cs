@@ -189,6 +189,46 @@ public sealed partial class JsonContentSource
         return result;
     }
 
+    private static readonly (string Name, Maneuver Value)[] Maneuvers =
+    {
+        ("head_on", Maneuver.HeadOn), ("circle", Maneuver.Circle), ("break_distance", Maneuver.BreakDistance), ("retreat", Maneuver.Retreat),
+    };
+
+    /// <summary>
+    /// The tactics in file order, each one of the kernel's maneuvers and no two the same: a report has the maneuver a bot flew and says
+    /// it by the tactic's name, so a second name for one would leave it a choice.
+    /// </summary>
+    private static IReadOnlyList<TacticDefinition> LinkTactics(TacticsFile file, ContentFields read)
+    {
+        var result = new List<TacticDefinition>();
+        var seen = new HashSet<string>();
+        var flown = new HashSet<string>();
+        foreach (var (dto, at) in read.Each(file.Tactics, "tactics"))
+        {
+            var before = read.Faults;
+            var id = read.Id(dto.Id, at, seen);
+            var label = read.Required(dto.Label, $"{at}.label");
+            var known = Array.FindIndex(Maneuvers, m => m.Name == dto.Maneuver);
+            if (known < 0)
+            {
+                read.Refuse($"{at}.maneuver", dto.Maneuver is null
+                    ? "is required."
+                    : $"'{dto.Maneuver}' is not one of {string.Join(", ", Maneuvers.Select(m => m.Name))}.");
+            }
+            else if (!flown.Add(dto.Maneuver!))
+            {
+                read.Refuse($"{at}.maneuver", $"'{dto.Maneuver}' is another tactic's already.");
+            }
+
+            if (read.Faults == before)
+            {
+                result.Add(new TacticDefinition(new TacticId(id!), label!, Maneuvers[known].Value));
+            }
+        }
+
+        return result;
+    }
+
     private static ToolPart? Tool(
         ToolDto? dto, SocketKind? kind, IReadOnlyList<PurposeDto> purposes, string at, ContentFields read)
     {
@@ -277,7 +317,7 @@ public sealed partial class JsonContentSource
     /// <summary>The purposes in file order, each with the basic set of every frame it can be built on.</summary>
     private static IReadOnlyList<PurposeDefinition> LinkPurposes(
         PurposesFile file, IReadOnlyList<ItemDefinition> items, IReadOnlyList<FittingDefinition> fittings,
-        IReadOnlyList<TargetKind> kinds, ContentFields read)
+        IReadOnlyList<TargetKind> kinds, IReadOnlyList<TacticDefinition> tactics, ContentFields read)
     {
         var result = new List<PurposeDefinition>();
         var seen = new HashSet<string>();
@@ -308,12 +348,56 @@ public sealed partial class JsonContentSource
                 }
             }
 
+            var flown = Tactics(dto, tactics, fittings, $"{at}.tactics", read);
             var sets = BasicSets(dto.BasicSets, items, fittings, $"{at}.basicSets", read);
             read.StoryFlag(dto.Unlock, $"{at}.unlock");
             if (read.Faults == before)
             {
-                result.Add(new PurposeDefinition(new PurposeId(id!), label!, letter!.Value, targets, sets, dto.Unlock));
+                result.Add(new PurposeDefinition(new PurposeId(id!), label!, letter!.Value, targets, sets, dto.Unlock) { Tactics = flown });
             }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// The tactics a purpose lists, or none where it says nothing: most work has none. They are for work whose every tool is a weapon,
+    /// since a tactic is how a bot flies at an enemy it shoots at. And one of them all flies head on, or a report of a bot whose program set
+    /// nothing would have no word for what it did.
+    /// </summary>
+    private static IReadOnlyList<TacticId> Tactics(
+        PurposeDto dto, IReadOnlyList<TacticDefinition> tactics, IReadOnlyList<FittingDefinition> fittings, string at, ContentFields read)
+    {
+        var result = new List<TacticId>();
+        if (dto.Tactics is not { Count: > 0 })
+        {
+            return result;
+        }
+
+        foreach (var (written, where) in read.Each(dto.Tactics, at))
+        {
+            if (tactics.FirstOrDefault(t => t.Id.Value == written) is not { } tactic)
+            {
+                read.Refuse(where, $"'{written}' is no tactic in tactics.json.");
+            }
+            else if (result.Contains(tactic.Id))
+            {
+                read.Refuse(where, $"'{written}' is listed already.");
+            }
+            else
+            {
+                result.Add(tactic.Id);
+            }
+        }
+
+        if (fittings.FirstOrDefault(f => f.Tool is { Weapon: null } tool && tool.Purpose.Value == dto.Id) is { } harmless)
+        {
+            read.Refuse(at, $"are for a fight, and '{dto.Id}' has a tool that is no weapon, {harmless.Label}.");
+        }
+
+        if (tactics.All(t => t.Maneuver != Maneuver.HeadOn))
+        {
+            read.Refuse(at, "need a tactic in tactics.json that flies head_on: it is what a bot flies while its program sets none.");
         }
 
         return result;
