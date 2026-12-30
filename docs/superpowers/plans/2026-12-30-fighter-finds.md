@@ -1,8 +1,8 @@
 # Fighter Finds Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
-Status: Draft
+Status: Built, 2026-12-30. `Medium`, `Slow` and `tools/replay-diff.sh` are owed: they are parked until mid-January 2027.
 
 **Goal:** a fighter's program can ask whom the drones aim at, whether there is any of a thing, and how far its target is, and can let that target go; a
 vessel finds these words, and two of the tactics, in the programs of swarms it beats; and a second swarm, which gives ground, is where most of them come from.
@@ -89,26 +89,26 @@ a fight is worth more than one given.
 
 Tests, each red first (`FightWordTests.cs`, and the path, text, JSON and picker suites):
 
-- [ ] The path walks, reads and replaces a where line under an `if any`, in a `then` and in an `else if`
-- [ ] The text: `if any enemy`, its where lines a step further in than what is done, `if target distance is > 90 m`, `drop target`
-- [ ] The JSON form there and back; an unknown word, a sort under `if any` and a missing kind refused by path
-- [ ] The check: a sort, a seventh where, a kind the purpose does not list, a property the kind lacks; each of the three refused for mining, with words
-- [ ] The runner: `if any` by the readings; `target distance` false with no target
-- [ ] Commit `feat: a program can ask for any of a thing, and let its target go`
+- [x] The path walks, reads and replaces a where line under an `if any`, in a `then` and in an `else if`
+- [x] The text: `if any enemy`, its where lines a step further in than what is done, `if target distance is > 90 m`, `drop target`
+- [x] The JSON form there and back; an unknown word, a sort under `if any` and a missing kind refused by path
+- [x] The check: a sort, a seventh where, a kind the purpose does not list, a property the kind lacks; each of the three refused for mining, with words
+- [x] The runner: `if any` by the readings; `target distance` false with no target
+- [x] Commit `feat: a program can ask for any of a thing, and let its target go`
 
 ### Task 2: The words in a fight
 
 **Interfaces (produces):** `aims` in `SwarmRules.Carried`, its values `SwarmRules.AimsValues` (`this`, `friend`, `nobody`); `TraceEntry.Dropped` (`DroppedTarget(TargetKindId Kind, int Number, string By)?`); `bool FieldRun.LandedScrap`.
 
-- [ ] `ADroneAims_AtThisAtAFriendOrAtNobody`, and to a drone the other way
-- [ ] `IfAny_IsTrueOfOneThatPassesEveryWhere`, of enemies and of scrap
-- [ ] `TargetDistance_IsFromTheFlier_AndFalseWithNoTarget`; `ATargetDropped_IsPickedAgainInTheSameCycle`; a drone drops one that got away and takes the nearer
-- [ ] `ABotThatDropsAndPicksTheSameDroneEveryTick_FliesOneFight`
-- [ ] `ADronesArmour_IsTheShareOfItsStrengthLeft`
-- [ ] The trace: a drop with a pick, a drop with nothing after it, and the trace's run equal to the run
-- [ ] `LandedScrap`: true with scrap docked, false for a crew that came home empty
-- [ ] The loader holds `aims` to a tag of the three values
-- [ ] Commit `feat: a fighter knows whom the drones aim at, and can let one go`
+- [x] `ADroneAims_AtThisAtAFriendOrAtNobody`, and to a drone the other way
+- [x] `IfAny_IsTrueOfOneThatPassesEveryWhere`, of enemies and of scrap
+- [x] `TargetDistance_IsFromTheFlier_AndFalseWithNoTarget`; `ATargetDropped_IsPickedAgainInTheSameCycle`; a drone drops one that got away and takes the nearer
+- [x] `ABotThatDropsAndPicksTheSameDroneEveryTick_FliesOneFight`
+- [x] `ADronesArmour_IsTheShareOfItsStrengthLeft`
+- [x] The trace: a drop with a pick, a drop with nothing after it, and the trace's run equal to the run
+- [x] `LandedScrap`: true with scrap docked, false for a crew that came home empty
+- [x] The loader holds `aims` to a tag of the three values
+- [x] Commit `feat: a fighter knows whom the drones aim at, and can let one go`
 
 ### Task 3: The finds
 
@@ -118,35 +118,50 @@ Tests, each red first (`FightWordTests.cs`, and the path, text, JSON and picker 
 - `sealed record Find(FindId Id, MissionId Trip)`; `List<Find> WorldState.Finds`; `IReadOnlyList<FindId> WorldState.MayUse(catalog)`
 - `WorldSnapshot.Finds` (what may be used, in `All`'s order), `MissionState.Finds` (what that trip brought); `RunNoteText.Found(...)`
 
-- [ ] What a program uses: each of the six, none for Basic Fighter; `find` read by the loader; the first program for a purpose may use none; a tactic or property to be found that no site's swarm uses is refused
-- [ ] The docking: a fight with scrap finds `circle` and keeps the trip; one without, one lost and one in Sandbox find nothing; a second finds nothing twice
-- [ ] Commands: add, change, clone, new-bot and a bot's own refused in the player's words, and nothing changed; allowed after the find
-- [ ] The snapshot lists no shipped program with a word not found
-- [ ] The save: version 22, there and back, by path for an unknown word, one twice, a trip that is not there or brought nothing home, any without story locks, and a program with a word not found
-- [ ] The checkpoints recorded again and verified; commit `feat: a vessel finds words and tactics in the drones it beats`
+- [x] What a program uses: each of the six, none for Basic Fighter; `find` read by the loader; the first program for a purpose may use none; a tactic or property to be found that no site's swarm uses is refused
+- [x] The docking: a fight with scrap finds `circle` and keeps the trip; one without, one lost and one in Sandbox find nothing; a second finds nothing twice
+- [x] Commands: add, change, clone, new-bot and a bot's own refused in the player's words, and nothing changed; allowed after the find
+- [x] The snapshot lists no shipped program with a word not found
+- [x] The save: version 22, there and back, by path for an unknown word, one twice, a trip that is not there or brought nothing home, any without story locks, and a program with a word not found
+- [x] The checkpoints recorded again and verified; commit `feat: a vessel finds words and tactics in the drones it beats`
 
 ### Task 4: The second swarm
 
 **Interfaces (produces):** `SiteScan(long GoodForTicks, StratumId? After)`; `ContentCatalog.SitesToFind`; `SiteLocation.Findable(state, catalog)`, `SiteLocation.Next(state, catalog)`; `WorldSnapshot.SitesToFind`.
 
-- [ ] The loader: `after` names another site with a scan whose swarm uses something to be found; one site to find waits for none
-- [ ] The scan: the first in the file, then the next, and round again; the freighter only after a find at the wreck; in Sandbox at once
-- [ ] A launch there before it can be found is refused as closed; the launch screen lists it only from then
-- [ ] The swarm: its drones give ground when hurt and drop a target past their limit, on the shipped site; beating it finds the other five
-- [ ] The two presets fly, and are listed once all they use is found
-- [ ] The scene, its timeline and `SceneArtTests`; `DemoPlaythrough` of the campaign
-- [ ] Commit `feat: a second swarm gives ground, at a site of its own`
+- [x] The loader: `after` names another site with a scan whose swarm uses something to be found; one site to find waits for none
+- [x] The scan: the first in the file, then the next, and round again; the freighter only after a find at the wreck; in Sandbox at once
+- [x] A launch there before it can be found is refused as closed; the launch screen lists it only from then
+- [x] The swarm: its drones give ground when hurt and drop a target past their limit, on the shipped site; beating it finds the other five
+- [x] The two presets fly, and are listed once all they use is found
+- [x] The scene, its timeline and `SceneArtTests`; `DemoPlaythrough` of the campaign
+- [x] Commit `feat: a second swarm gives ground, at a site of its own`
 
 ### Task 5: The screens' models and views
 
-- [ ] `ProgramBlocks`: the three blocks where the purpose lists tactics and the snapshot has the word; `aims` and a tactic offered only once found; what a program names is always kept; `IsNew`
-- [ ] `ProgramEditor`: where lines dropped, moved and removed under an `if any`, no sort, `SetKind` drops what the new kind cannot answer, undo
-- [ ] `ReplayReasons`: `DROPPED DRONE 2 BY LET GO`; the report's `FOUND` line in the feed, the replay's lanes and never in a simulation
-- [ ] The canvas draws an `if any`'s list; the palette says NEW
-- [ ] The real game: the campaign's first find, the editor with an `if any`, a fight at the Lost Freighter; screenshots looked at
-- [ ] Commit `feat: the Programs screen offers what was found`
+- [x] `ProgramBlocks`: the three blocks where the purpose lists tactics and the snapshot has the word; `aims` and a tactic offered only once found; what a program names is always kept; `IsNew`
+- [x] `ProgramEditor`: where lines dropped, moved and removed under an `if any`, no sort, `SetKind` drops what the new kind cannot answer, undo
+- [x] `ReplayReasons`: `DROPPED DRONE 2 BY LET GO`; the report's `FOUND` line in the feed, the replay's lanes and never in a simulation
+- [x] The canvas draws an `if any`'s list; the palette says NEW
+- [x] The real game: the campaign's first find, the editor with an `if any`, a fight at the Lost Freighter; screenshots looked at
+- [x] Commit `feat: the Programs screen offers what was found`
 
 ### Task 6: The documents and the review
 
-- [ ] Fight spec notes, `programming.md`, `game-design.md`, `mission-monitor.md`, `story.md` where a site is named, the nested notes, the spec's status, this plan's *As built*
-- [ ] The whole quick run; a fresh review of the branch; one pass of fixes, each with a test that failed first
+- [x] Fight spec notes, `programming.md`, `game-design.md`, `mission-monitor.md`, `story.md` where a site is named, the nested notes, the spec's status, this plan's *As built*
+- [x] The whole quick run; a fresh review of the branch; one pass of fixes, each with a test that failed first
+
+## As built
+
+Where the work went another way than the tasks above say:
+
+- **Tasks 1 and 2 are one commit.** A word the runner knows and no fight can answer would have been a commit whose program does nothing.
+- **A flier holds one target through a run.** `drop target` takes it for the lines below, and what is flown is settled at the run's end, so a drop and a pick of the
+  same enemy leave the leg as it was.
+- **One of the three words that no site's swarm uses is open from the start**, since nothing could ever open it. A tactic or a property marked `find` that none
+  uses is refused by the loader, as planned.
+- **A save's find is held to a delivered trip to a swarm, and not to the scrap that trip landed.** The scrap is worked out with today's content, so a retune would have refused a sound save.
+- **`IsNew` is `ProgramBlock.New`, a word and no flag**: `NEW` on a block, and on a block with a list the names the list gained, `NEW: CIRCLE`.
+- **A replay's rows say whom a drone aims at only where the target asks it.** Anywhere else the row would name a word the vessel may have yet to find.
+- **`SiteTimelines.ShipWreck` became `Fight`**, for any site with a swarm and a scene.
+- **The finds are in no event of the log.** The report, the palette's NEW and the presets that appear say it.

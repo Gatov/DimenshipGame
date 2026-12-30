@@ -104,7 +104,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   id, a label and the `maneuver` the kernel has for it, at most one a maneuver. A purpose lists its programs' in an optional `tactics`, and a program
   that sets one its purpose does not list is refused by path, so a miner's and a facility's have none.
 - **`"find": true` on a tactic, or on a property of a target kind, says that a vessel has to find it** (the same spec, Decision 20). `if any`, `target distance` and
-  `drop target` are found always and say so in the kernel (`ProgramFinds`). What a site teaches is what its swarm's program uses and is authored nowhere
+  `drop target` are the kernel's own to mark (`ProgramFinds`). What no site's swarm uses could never be found: marked in content it is refused, and one of the three words is then open. What a site teaches is what its swarm's program uses and is authored nowhere
   else. A preset that uses a find ships like any other and is listed once the vessel has it all.
 - **Frames, fittings and purposes are content** (bot equipment spec, `2026-12-25-bot-equipment-and-robotics-design.md`,
   Decisions 1 and 3; the loader's half is `JsonContentSource.Bots.cs`). A bot's item requires a `frame`, refused on anything else:
