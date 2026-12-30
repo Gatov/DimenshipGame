@@ -868,8 +868,11 @@ No test reaches these files and the rehearsal waits for the owner, so they were 
 
 ### Faults, which a pass may not mend
 
-Each was read in the code of the starting commit (`411f832`), and none was looked for in the running game.
+Each was in the starting commit (`411f832`). The first was seen in the running game afterwards, as the two games were compared; the others were read in the code, and none of them was looked for.
 
+- **An amount cannot be typed after a click in its box.** MAKE's and EJECT's box takes the keyboard as the button goes down and gives it back as it comes up, so what is typed next goes to the shell. Typed while the button is held, it is taken. `AmountBox` gives the focus up on any release of the left button that
+  reaches it, meant for its arrows, and says that a click in the text never comes there (`AmountBox.cs:23`); it does, since the box's text passes on what it does not use. Seen with presses sent by a script, not with a hand on the mouse. Fix: give it up only for a release over the arrows, outside `GetLineEdit()`'s rectangle. Not done: what a click
+  does would change.
 - **The full name of a cut one never shows in TIME and NEEDED.** `RoomControls.Lines` gives the label a tooltip (`RoomControls.cs:289`), and a `Label` ignores the mouse unless it is told to pass it on, as `OrderCards` and `RowList` tell theirs. Fix: `MouseFilter = Pass`. Not done: a tooltip shows where none did.
 - **CAP HITS is red at nought in the Energy Budget** (`EnergyBudgetPanel.cs:49`), where STARVED under it is faint so that a zero does not read as a live alarm, and where the inspector shows both faint (`InspectorModel.Power`). Fix: the same `Tint` as STARVED's. Not done: a colour changes.
 - **MAKE's item picker keeps the focus after a choice** (`MakeControls.cs:54`), so Space, which the player means for the pause, would open its list again. EJECT's takes no focus. The log's filters and its VERBOSE keep it too (`EventLogPanel.cs:116`, `129`), as buttons of the shell do on purpose, for the Tab key (`ShellRoot`, `FocusReleased`), and
