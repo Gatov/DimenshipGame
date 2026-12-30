@@ -4,7 +4,8 @@ Date: 2026-12-29, revised 2026-12-30
 Status: **Approved by the owner, 2026-12-30. Decisions 4 and 5 are built** (2026-12-30,
 `docs/superpowers/plans/2026-12-30-fight-replay-and-bill.md`, issue #146), **and so are Decisions 2 and 15 to 19, the
 tactics** (2026-12-30, `docs/superpowers/plans/2026-12-30-fighter-tactics.md`, issue #161), **and so is Decision 6, the simulation of a fight** (2026-12-30,
-`docs/superpowers/plans/2026-12-30-fight-simulation.md`, issue #147). **Nothing else of it is.** It was started
+`docs/superpowers/plans/2026-12-30-fight-simulation.md`, issue #147), **and so are Decisions 8, 9, 12, 13, 20 and 22, the questions, letting a target go, the finds and the second swarm** (2026-12-30,
+`docs/superpowers/plans/2026-12-30-fighter-finds.md`, issue #148). **Decisions 1, 3 and 11 are not.** It was started
 after a brainstorm on 2026-12-28 and 2026-12-29 and the review of it, `docs/reviews/2026-12-29-combat-programs-review.md`.
 On 2026-12-30 the owner answered its seven questions and changed its language part: a fighter's program sets a
 **tactic**, tactics and words are **found**, and the work is built with the tuning last. *The owner's rulings* lists
@@ -510,6 +511,8 @@ turns from a bot that got far enough away to the nearest one. A bot whose progra
 away and takes another, which is what lets the drone come back to be picked as the most damaged.
 *Where it was before:* the review set `drop target` aside, since picking again measured worse against drones that are
 all alike and all stay. A swarm whose drones break distance is what brings it back (Decision 12).
+*As built:* a flier holds one target through a whole run, so a pick below the line in the same run replaces what was dropped, and a run that
+drops and picks the same thing again goes on with the same fight.
 *The fault it invites:* a limit shorter than the weapon's reach drops a target the bot could still hit, and a pick that
 takes the same drone again changes nothing. The replay names the rule that dropped a target, as it names the rule that
 picked it.
@@ -540,6 +543,9 @@ picked it.
 - **The report says what was found**, as a line of its own, and the Programs view marks what is new.
 - **Where it applies.** In a scenario with story locks. In Sandbox everything is found from the start, as every site is
   open there. ***My call.***
+
+*As built:* the second swarm's site waits for the first one's finds, by `scan.after` in the content. A trip that taught nothing
+new says nothing of it in its report. A block in the Programs view reads `NEW` until a program of the player's says the word.
 
 *Why found and not given:* a new tactic is then a reward of a fight won, and the enemy that used it has already shown
 what it is for.
@@ -585,7 +591,7 @@ HOME
 The text above is a sketch. It is written in the player's language with the player's words and tactics, as `guard` is,
 and its exact rules are the builder's, held to the tests below. **`this is hurt` is no word of the language**: a drone
 has one strength and no armour, so `armour is < N %` reads 0 on it, and what the line asks in its place is the
-builder's to settle. Without it a drone would run from the first shot.
+builder's to settle. *Settled, 2026-12-30:* on a drone `armour` reads the share of its strength that is left, and the line is `armour is < 50 %`. Without it a drone would run from the first shot.
 
 *The owner's ruling 6:* it ships at a second site, which has this one swarm, "just a bit stronger" than the Ship
 Wreck's. How much stronger is a placeholder until the tuning pass.
@@ -641,10 +647,9 @@ was ruled on one by one.
 Each step is a ticket with a plan of its own. The owner chose this order on 2026-12-30.
 
 1. **Tactics.** *Built, 2026-12-30 (issue #161).* `tactics =`, the four tactics, and who a drone sees (Decisions 2, 15, 16, 17, 18 and 19). Held by
-   tests of what each does, and by none of who wins. All four tactics are open in every scenario until step 3 builds
-   the finds. A new ticket, which takes Decision 2 from #145.
+   tests of what each does, and by none of who wins. A new ticket, which takes Decision 2 from #145.
 2. **The simulation of a fight.** *Built, 2026-12-30 (issue #147).* Decision 6.
-3. **The questions, letting a target go, the finds and the second swarm.** Decisions 8, 9, 12, 13, 20 and 22. Ticket
+3. **The questions, letting a target go, the finds and the second swarm.** *Built, 2026-12-30 (issue #148).* Decisions 8, 9, 12, 13, 20 and 22. Ticket
    #148, rewritten.
 4. **The tuning pass, and its tests.** Decisions 1 and 3, when the owner starts it. Ticket #145.
 5. **A number on a tactic.** Decision 11, as a find. Ticket #149, rewritten.

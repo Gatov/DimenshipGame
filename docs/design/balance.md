@@ -171,6 +171,9 @@ Every figure is a placeholder (content 0.7.0, `docs/superpowers/specs/2026-12-28
 - **A scan is 600 ticks of work, ten minutes, and the Ship Wreck's location is good for 14,400, four hours aboard** (content 0.9.0,
   `docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md`, Decision 5). Both are placeholders. What is settled is the reason for the second: a first
   location stays good long enough to build two armed bots without haste. Each site sets its own.
+- **The Lost Freighter is a bit stronger than the Ship Wreck, and by how much is a placeholder** (content 0.10.0,
+  `docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decision 12): 3 to 4 drones of 240 strength, 200 kg of Scrap each. So are the
+  distances in its drones' program and in the presets. The tuning pass (#145) sets them, by that document's Decision 1.
 
 ## Upgrades (planned, not built)
 

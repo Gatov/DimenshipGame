@@ -39,8 +39,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   flag, or nothing could record it; a site of a purpose that waits names the same flag; and a basic set of a purpose that is open holds no
   part that waits. A tool may name none, since it waits with its purpose, and a program has none to name. **Everything of a fight waits for
   `ship_wreck`**, which the campaign's DIRECTIVE 11 records, two lessons after the demo's end, so nothing of it shows in the demo (`LockedFightTests`).
-- **One site may have to be found** (`2026-12-29-computer-scans-for-sites-design.md`, Decision 5): `"scan": { "goodForTicks" }` on it, and a second
-  such site is refused. A computer's `scan` is `workTicks` and an optional `unlock`, a story flag that need be no site's (`StoryLock.IsWaitedFor`;
+- **A site may have to be found** (`2026-12-29-computer-scans-for-sites-design.md`, Decision 5): `"scan": { "goodForTicks" }` on it. An optional
+  `after` names a site above it that has a scan too and whose drones teach something; this one is found only then. A computer's `scan` is `workTicks` and an optional `unlock`, a story flag that need be no site's (`StoryLock.IsWaitedFor`;
   shipped, `recon`, which the campaign's DIRECTIVE 10 records). `goodForTicks` counts from the find, and only stops new launches (`SiteLocation`).
 - **A scenario may open with bare slots** (unfinished vessel spec, Decision 6),
   in any scenario and beside `basedOn`. `unfinished`
@@ -103,6 +103,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - **Tactics are content too** (`catalog/tactics.json`; fighter programs spec, `2026-12-29-fighter-programs-worth-writing-design.md`, Decision 19): an
   id, a label and the `maneuver` the kernel has for it, at most one a maneuver. A purpose lists its programs' in an optional `tactics`, and a program
   that sets one its purpose does not list is refused by path, so a miner's and a facility's have none.
+- **`"find": true` on a tactic, or on a property of a target kind, says that a vessel has to find it** (the same spec, Decision 20). `if any`, `target distance` and
+  `drop target` are found always and say so in the kernel (`ProgramFinds`). What a site teaches is what its swarm's program uses and is authored nowhere
+  else. A preset that uses a find ships like any other and is listed once the vessel has it all.
 - **Frames, fittings and purposes are content** (bot equipment spec, `2026-12-25-bot-equipment-and-robotics-design.md`,
   Decisions 1 and 3; the loader's half is `JsonContentSource.Bots.cs`). A bot's item requires a `frame`, refused on anything else:
   its letter, volume, mass, power, cost, work, energy and `sockets`, each a `name` and a `kind`, at most one tool and one thruster.
@@ -150,7 +153,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   every list the player reads is built from `Programs`, so none has to leave one out. Each is `for`
   one kind of facility (`factory`, `matter_reactor` or `mission_dock`) or the purpose of a bot's tool, by its id
   (`mining`), and **the first for a kind is what that kind starts on** (for a purpose, what a new bot of it starts on until
-  the player sets another). A bot's actions are `target`, `tactics` (a tactic's id) and `return` (`craft`), and its conditions `no_target`,
+  the player sets another). A bot's actions are `target`, `tactics` (a tactic's id), `drop` (`target`) and `return` (`craft`), and its conditions `any` (a `kind`, and `stages` that
+  are where lines alone), `target_distance` (`compare` and `amount`, milli-metres), `no_target`,
   `carries_cargo`, `at_craft`, `cannot_fire`, `cargo_fill` (`compare` and `percent`, of what the bot can carry) and `armour` (the same two, of
   what it left with), and no other. A pad's
   are `stock`, `storage_fill` (both Resource Storage, as for every facility) and `carries_cargo`, which asks its own hold. A program is `rules`, which may be empty for any kind; a rule is a

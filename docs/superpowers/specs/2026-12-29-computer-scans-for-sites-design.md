@@ -111,6 +111,10 @@ change that adds the second one (#148).
 
 #### 5. A site says whether it must be found, and for how long a find is good
 
+> *Note, 2026-12-30 (`2026-12-29-fighter-programs-worth-writing-design.md`, Decision 12, built):* there are two such sites now. The second, the Lost
+> Freighter, names the first in `scan.after`, and can be found once the vessel has learned what the first one's drones teach. Scans find the sites
+> that can be found in turn, in the order the content has them, and still draw no random number.
+
 A site in `strata.json` may have `"scan": { "goodForTicks": N }`. One that has it can be launched to only with a good location. One
 that has none is always there, as the Shallow Rift and the Native Strata are. *Per site: the owner's.*
 

@@ -41,6 +41,10 @@ and tested in `src/Dimenship.ShellModel/Programs/` (`ProgramScreen`, `ProgramEdi
   `CanMove` say so, so a stage dragged into a rule's own body shows no landing. A stage's controls ask the kind of the
   target above it (`ProgramBlocks.Within`, passed to `Slots` and `With`), and picking another kind on a `TARGET` goes
   through `ProgramEditor.SetKind`, which drops the stages the new kind cannot answer in the same edit.
+- **An `IF any`'s where lines stand a step further in than what it does** (`2026-12-29-fighter-programs-worth-writing-design.md`, Decision 9), and are drawn by the same
+  `EmitBody`. Its kind is picked through `SetKind` too.
+- **The palette is drawn again when a find or a program changes what is `NEW`** (`ProgramsFocus.SameWords`), and the canvas is left alone, so a trip that lands takes no
+  box from under the hand.
 - **Where a drop lands on an `IF`:** a question dropped in the middle takes the place of the one there, near the top it
   goes before the `IF`, and near the bottom first under it. A step goes before it (top half) or first under it. `ELSE IF`
   and `ELSE` take a step first under them. A block shows REMOVE, and an `IF` its `+ ELSE IF` and `+ ELSE`, while

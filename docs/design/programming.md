@@ -30,6 +30,14 @@
 > off to the end of the trip. Tactics are content and a purpose lists its own, so a later one can be found. Further on, the player might write
 > tactics of their own, in Python for example. That is a direction and is not designed.
 
+> *Note, 2026-12-30 (`docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decisions 8, 9, 12, 13, 20 and 22, built):* a
+> fighter's program can ask three more things and do one. `where aims = this` (or `friend`, or `nobody`) is a stage: whom a drone has for its target.
+> `if any enemy`, with `where` lines of its own and no `sort by`, is true when at least one passes every line. `if target distance is > 90 m` is how
+> far the target it holds is, and false with none. `drop target` lets the target go, so a pick below it picks again. **These words, and the tactics
+> `circle` and `break distance`, are found** in a campaign: a crew that comes home with scrap of a drone it downed brings every word and tactic that
+> swarm's program used. Until then they are not offered, a preset that uses one is not listed, and a program that says one is refused. In Sandbox all
+> of them are open. Two presets use them, Take Turns and Focus Fire.
+
 > *Note, 2026-12-27 (`docs/superpowers/specs/2026-12-27-batch-size-from-energy-design.md`):* a program's sizes are pieces and
 > kilograms, the unit its questions already used, or a number of full runs. Resource Storage is to have a program of its own that makes tasks
 > out of need, which is not designed. §7.2's compute cost is built: see the note there.

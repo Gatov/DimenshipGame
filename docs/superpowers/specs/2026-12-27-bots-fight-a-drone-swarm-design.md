@@ -216,6 +216,9 @@ and orders would have to learn to ignore it. A drone's frame becomes a real one 
 > *Note, 2026-12-30 (`docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decisions 2 and 19, built):* the ring is no longer all a
 > drone sees. It also sees a bot outside it whose target is a drone of its swarm, in reach of a gun that can fire. And the shipped
 > program has a third rule, `tactics = circle`, since a flier no rule tells how to fly flies head on.
+>
+> *Second note, 2026-12-30 (the same document, Decisions 8, 9, 12 and 22, built):* a second swarm, at the Lost Freighter, runs a second program,
+> `skirmisher`, which lets a far target go and gives ground when hurt. To a drone `armour` is now the share of its strength that is left.
 
 Every drone of a swarm runs the same shipped program, written for the purpose `combat`, through `RuleRunner`. To a
 drone, `enemy` is one of our bots and `return to craft` means guarding the ship: it circles it, thrusters at full, as far
@@ -257,7 +260,8 @@ theme holds: the swarm can talk round another AI and cannot talk round a list of
 #### 11. A fighter circles its target at its weapon's best range
 
 > *Note, 2026-12-30 (`docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decisions 15 to 17, built):* circling is now one tactic of
-> four, and a program sets it. A fighter whose program sets none flies head on. How a circle is flown is still what this says.
+> four, and a program sets it. A fighter whose program sets none flies head on. How a circle is flown is still what this says. In a scenario with story locks
+> it is not there from the start: the vessel finds it in the Ship Wreck's drones (Decision 20, built).
 
 A bot or drone whose target is an enemy steers every tick. It holds the distance of its weapon's best range and moves
 across the line to its target, so it goes round it. The target, if it fights back, does the same.
@@ -316,6 +320,9 @@ reached in time.
 > *Note, 2026-12-30 (`docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decisions 15 and 18, built):* there is an action now,
 > `tactics =`, and `tactics = retreat` is the retreat: the bot stays aboard, its program off. `return to craft` unloads a bot and lets
 > it go out again. The shipped Basic Fighter goes home by a retreat.
+>
+> *Second note, 2026-12-30 (the same document, Decisions 8, 9 and 22, built):* `enemy` has a tag, `aims`; there are two more questions, `if any` and
+> `target distance`; and one more action, `drop target`.
 
 - **`enemy`**, a kind: the other side's fliers that are not down. Its properties are `strength`, what it can still
   take, with the engine's `distance` and `locks`.

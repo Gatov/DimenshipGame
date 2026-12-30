@@ -245,12 +245,13 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   optional is not read through `SaveFields`: absent is its value.
 - **Sets are written sorted** and ordered collections as arrays, so two saves of one world are
   byte-identical and a diff between saves means something.
-- **Saves are version 21 (`WorldSave.CurrentVersion`). Every older one is refused, and nothing upgrades one** (the
-  owner, 2026-12-16): `This save is version {n}. This build plays by new production rules and reads version 21 only.` A
+- **Saves are version 22 (`WorldSave.CurrentVersion`). Every older one is refused, and nothing upgrades one** (the
+  owner, 2026-12-16): `This save is version {n}. This build plays by new production rules and reads version 22 only.` A
   newer one is refused too, in words of its own, rather than half-read. There is no upgrader and no seam for one, since
   no released build wrote a player save and the demo's checkpoints are re-recorded by `tools/Dimenship.DemoCheckpoints`.
   What versions 5 to 19 each changed is in `docs/reviews/2026-12-28-kernel-notes-save-format-history.md`, a record of
-  its day; version 20 is the micro-cores spec's, Decision 10, and version 21 the scan's (`2026-12-29-computer-scans-for-sites-design.md`, Decision 12).
+  its day; version 20 is the micro-cores spec's, Decision 10, version 21 the scan's (`2026-12-29-computer-scans-for-sites-design.md`, Decision 12), and version 22 the
+  finds' (`2026-12-29-fighter-programs-worth-writing-design.md`, Decision 20).
 - **A save is refused, by path, for whatever play could not have left** (`WorldSave.Restore.cs`, `WorldSave.Checks.cs`; each
   check's comment has its cases). Every fault is listed and none is mended, clamped or dropped, because a world loaded with a
   guess in it is one nobody can trust. A new field needs its check there. The ones most easily broken from elsewhere:
@@ -393,6 +394,13 @@ the `Trips/FieldTrip` files fly the trip.
   or a refit that names a closed fitting is refused (`EngineOrderWorld.FaultOf`), and so is every command about a closed
   purpose's programs (`RequireOpen`). The snapshot's `Programs` and `NewBotPrograms` leave them out, so a screen that lists
   either has nothing to remember. The save holds them all.
+- **Some of a fighter's words and tactics are found** (`Programs/ProgramFinds.cs`; `2026-12-29-fighter-programs-worth-writing-design.md`, Decision 20).
+  What a program needs is worked out from it by `ProgramFinds.UsedBy` and written nowhere, and what the vessel has is `WorldState.Finds`, each with the
+  trip that brought it. The docking adds them, from a trip that is not lost and landed scrap, and logs nothing. **Only a scenario with story locks has
+  any**: in every other all are open and none is recorded. `WorldSnapshot.Finds` is what may be used, so no screen asks for the locks too. A program that
+  uses one not found is left out of the snapshot and refused by every command, and a save holding one written by the player is refused by path.
+- **Scans find the sites that can be found in turn, in file order** (`SiteLocation.Next`), and a site with `scan.after` can be found, or launched at,
+  once the vessel has every find of the site it names (`SiteLocation.IsFindable`).
 
 **The trip to a rock field**
 
@@ -447,6 +455,11 @@ the `Trips/FieldTrip` files fly the trip.
 - **A tactic is read off this tick's run and kept nowhere** (`2026-12-29-fighter-programs-worth-writing-design.md`, "the fighter programs spec",
   Decisions 15 to 18): the last one reached is flown, none is `Maneuver.HeadOn`, and only an enemy is flown at by one. What was flown is
   `BotLeg.Flown`, so a change of it is a new leg of the same fight. It decides nothing of a shot.
+- **`drop target` is of the run it stands in** (Decision 22): the flier has no target from that line on, and one it picks below, the same one included, is
+  what it goes on with, so a program that drops and picks the same enemy every tick is one fight and one leg. What was let go is the trace's
+  (`TraceEntry.Dropped`).
+- **`if any` weighs exactly what a target line of its kind could take** (Decision 9), by the one `TargetPicker`. `aims` reads the targets as the tick
+  began, and on a drone `armour` is the share of its strength that is left.
 - **A bot that docks from a retreat is off** (`Bot.IsOff`): it unloads and is asked nothing more. One off can carry nothing (`CanCarry`), or a craft
   would wait to its work limit for scrap nobody will fetch. `return to craft` puts nobody off, and a retreat in the same run wins over it.
 - **A drone sees a bot in its ring, and one that could shoot at the swarm from outside it** (`FieldTrip.Sees`; Decision 2): its target a drone,

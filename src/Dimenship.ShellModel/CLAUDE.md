@@ -107,7 +107,7 @@ shows `BarPermille` (the way to the site, `OutPermille`), and `TripClock.Countdo
 newest trip under way at a site with a scene, and `MissionPace.DemoSpeed` (×5) the speed the demo's
 trips are timed for. A `MissionTimeline` is the bots' `TimelineEvent`s over the work
 span in permille, and `StagePose.At` where the craft and the bots stand at a moment.
-`SiteTimelines.For` is every site with a scene: the Rift's mining trip, the ship wreck's fight (`FightStage`, below), and `DayBehind`, the corridor's
+`SiteTimelines.For` is every site with a scene: the Rift's mining trip, every fight (`SiteTimelines.Fight`, a site's by `FightSites`; `FightStage`, below), and `DayBehind`, the corridor's
 (`2026-12-17-evidence-drone-design.md`). **A trip that must not be seen carries a `CovertTrip`** (`MissionTimeline.Covert`,
 null for every other): when the bot is disguised, when it records, what the recording's clock reads, when the ripple stands
 open, where the eye looks and who walks through. `CovertTrip.At` answers the moment as a `CovertPose` on `StagePose.Covert`,
@@ -260,7 +260,9 @@ distance low first`), `tactics = [tactic]` where its purpose lists any (`Tactics
 units, a tag by = and != over its values; a where switched to a tag becomes `= first value`, to a number `>= 0`, which lets everything through). The
 editor puts a stage only in a target's stages and nothing else there, keeps every where above every sort and at most
 six (`CanInsert`, `CanMove`), and `SetKind` changes a target's kind in one edit, dropping the stages the new kind cannot
-answer. The campaign's lesson step is `PublisherDemo.PrefersFreeRocks`: a first sort on locks low first, or a where on
+answer. **An `if any`'s where lines are edited as a target's are** (`2026-12-29-fighter-programs-worth-writing-design.md`, Decision 9): the same paths, moves and `SetKind`, and no
+sort. **What a vessel has yet to find is on no block and in no list** (Decision 20; by `WorldSnapshot.Finds`), and `ProgramBlock.New` marks what no program of the player's says
+yet, worked out from the programs and remembered nowhere. The campaign's lesson step is `PublisherDemo.PrefersFreeRocks`: a first sort on locks low first, or a where on
 locks that keeps only free rocks; the demo's is `LeavesSmallRocks`, a where on load that refuses less than a bot carries.
 A pad's blocks begin with `if this carries cargo`, its own hold's answer (`Fact.CarriesCargo`), since `storage has` reads Resource
 Storage and not the pad. Each block carrying the step it drops, and the controls on a step (`Slots`, changed by `With`, both
@@ -342,6 +344,8 @@ their tick. `ReplayWords` holds every word of it.
 - **A replay's lanes are `MissionMonitorModel.LanesOf`, a simulation's `SimulatedTrip.Lanes`.** A replay's name their bots as
   `ReportOf` does, so the texts of the lanes' report are that report line for line. A simulation's are the only report it has,
   and its comparison leads there as a line about no moment.
+- **What a fight taught stands before its bill** (`MissionMonitorModel.EndOf`; the spec below, Decision 20), off `MissionState.Finds`, in the feed's report and the lanes' alike. A
+  simulation has none.
 - **A fight's report ends with its bill** (`FightBill`; `2026-12-29-fighter-programs-worth-writing-design.md`, Decision 5): what landed, who is lost, and what
   mending what broke takes, as lines about no moment. The price is `JobRecipe`'s, as REPAIR's order is, and is of what this trip broke: a fitting that was
   broken as the bot left is on the bill of the trip that broke it. Only a trip that met a swarm has one, and only while it flies today as it flew.
@@ -354,7 +358,8 @@ does, as one sentence, `{NAME} · {DOING} · {CAUSE}`, and at VERBOSE the rows o
 - **A fighting flier's sentence says its last shot at the target it has now** (`2026-12-29-fighter-programs-worth-writing-design.md`, Decision 4), with what range
   and turning took of it, between the doing and the cause. It is *for* so much and never *did* it, since the target may have fallen first in that tick.
 - **It names the tactic flown and what set it** (Decisions 15 to 18): `CIRCLE BY DODGE`, or `HEAD ON, NO RULE SETS ONE`. The rule is the trace's
-  (`TraceEntry.FlownBy`), and never read off the program. A drone's names the tactic alone. A retreat's cause is the action that set it.
+  (`TraceEntry.FlownBy`), and never read off the program. A target let go is said after the pick that followed, for as long as that pick stands
+  (`ReasonWords.LetGo`, off the pick's `Dropped`; Decision 22), and a row has a tag of its drone only where the target asks it. A drone's names the tactic alone. A retreat's cause is the action that set it.
 - **A drone's sentence says what it does and never why** (drone swarm spec, Decision 16), and lists no rows: the swarm's program is a find of a later step.
   What a number is of, a rock, a drone or scrap, is `TargetNoun`'s to say, since a rock and a drone may both be 2.
 - **`Of` answers null unless the run flown while tracing is the run handed in**, and for a trip with no lanes, so a
