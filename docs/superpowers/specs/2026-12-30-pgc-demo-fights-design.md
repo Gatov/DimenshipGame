@@ -72,7 +72,9 @@ built: the evidence bot, where each fitting is chosen for a reason.
 - The bots are the `campaign` scenario's and not the default vessel's, so Sandbox does not change. The loader refuses `bots` beside `basedOn`
   today and has to allow it. A player's Campaign is the same scenario, so it opens with both bots too.
 - **The fighter is seen before fights open.** It stands in the roster from the first minute, while its weapon and its purpose wait for the story. It must not
-  be flown, copied or refitted before they open, and no screen may break on it or offer other weapons. If the owner is asked: "that one is for later".
+  be flown, copied or refitted before they open, and no screen may break on it or offer other weapons. The kernel refuses the launch and the copy
+  already. It checks a refit's new build only, so today the fighter could be made a miner, and that needs a rule of its own. If the owner is asked:
+  "that one is for later".
 
 ### 2. The beats
 
@@ -101,7 +103,8 @@ There are still thirteen checkpoints: one directive goes and one comes.
 2. Launch Pad 1, LAUNCH: the miner to the Shallow Rift. One bot. The pad unloads it by the program taught in beat 3, which is the payoff of that lesson.
 3. Robotics, NEW BOT, COPY OF the fighter, ASSEMBLE, CONFIRM ASSEMBLE.
 
-The beat ends when the wreck is found, the second fighter is in the hangar, and the miner is home. F8 skips what is left. The flags that open
+The beat ends when the wreck is found, the second fighter is in the hangar, and the miner is home. **The presenter presses F8 for the last of it**: the
+scan alone is a minute at ×5, which is the beat's whole target before a word is read. The flags that open
 the scan and everything of a fight are recorded as this beat's briefing closes, because the copy needs the weapon open. How two flags become
 one press (a second flag on a beat, or one flag for both) is the builder's.
 
@@ -131,6 +134,9 @@ as the miners' steps are ticked by what a program does and not by its text.
 
 **The broken parts are said aloud.** The fix has a price, and the simulation shows it before it is paid. The talk can start there.
 
+**"See why" is ticked by the replay of a fight.** Today a lane picked on the replay of any crew of two ticks it, and stays ticked, so this lesson and the
+miners' (Decision 8) would tick each other's.
+
 Fight 2's report says the crew found `circle`, the drones' own way of flying. It is the last thing before Mara's reply and answers "what comes next?" by itself.
 
 ### 6. The Campaign starts on a seed of its own
@@ -143,8 +149,14 @@ least two drones fall; the same swarm is won by the taught program; fight 2 is w
 a retune of the fights that breaks it is mended by another seed. The test's failure says so. 91 is the first candidate.
 
 **A trip more or less changes the fights**, because each launch to a field or a swarm draws the next number. The demo flies exactly two mining trips
-before fight 1. A presenter who launches another presses F5, and the sheet says so. Should fight 1 be won all the same, no step may become
-impossible and the beats still end.
+before fight 1. A presenter who launches another presses F5, and the sheet says so.
+
+**A player of the Campaign may well win fight 1, and the lesson still holds**: the line costs them eight fights of twenty whichever swarm they met. So
+
+- the lesson's briefing has a second wording for a first fight that was won (Decision 7), chosen as it rises;
+- its last step takes a crew home with scrap from any site with a swarm, since a won fight teaches `circle` and the next scan may then find the Lost
+  Freighter. Its scan step asks for a place to fight and does not name the wreck. The line is wrong at the freighter too: without it a pair wins
+  76 % there, with it 32 %.
 
 ### 7. The words
 
@@ -159,6 +171,11 @@ Written first in `docs/design/story.md`, section 2, and copied from there. Draft
 > **Take the ship wreck:** *A small ship that never had a crew, and its own drones guard it. There is metal in them. Send both fighters.*
 >
 > **Find out why they ran:** *One drone was left, and they came home with nothing. I was not there. But every bot keeps a log, and it says which of my rules it followed.*
+>
+> The same, after a fight that was won: *They won. But one of my rules sends a bot home as soon as its armour is low, and the next swarm may be bigger. Before I trust them
+> with it, I want to see what that rule costs.*
+
+The first is written for the demo's fight. After any other fight that was not won it must not count the drones: *They came home with nothing.*
 
 The presenter's line on the replay: "They were not beaten. I told them to run."
 
@@ -166,8 +183,14 @@ The case stays in front: Mara's wait frames the fights, her reply ends them, and
 
 ### 8. The Campaign after the demo
 
-It goes on with the miners' two lessons, *leave small rocks* and then *share the field*, which now come after Mara's reply. The first also asks for a second miner,
-which beat 8 used to have built. The scan's and the first fight's directives have moved into the demo and are not asked twice.
+It goes on with the miners, who lose nothing: the three directives stand after Mara's reply in the order they had.
+
+1. **A second miner, and both to the Rift.** This is what today's *While Mara checks* asks for, under a title and a briefing that no longer speak of her. The next lesson
+   needs the slow trip of two that it makes.
+2. **Leave small rocks**, as it is, less its last step, *Mara's reply arrives*.
+3. **Share the field**, as it is.
+
+The scan's and the first fight's directives have moved into the demo and are not asked twice.
 
 ### 9. Mara's clock is tuned again
 
@@ -185,6 +208,17 @@ Before anything changes, the demo of today's `master` is exported, checked and r
 The repository holds one demo. *Rejected:* two beat lists side by side, which would mean two sets of checkpoints and two autopilots to keep.
 
 **On 11 January the owner decides** which one is shown. The new one needs a clean rehearsal by the autopilot and one by the owner's own hands within ten minutes.
+
+### 12. What is cut if it runs over
+
+The targets add up to ten minutes and leave nothing spare, and nobody has played them. So the cuts are chosen now, in this order:
+
+1. The simulation is read and not watched: two lines, then on.
+2. The replay's lane is pressed and the diamonds are not.
+3. **Fight 2 is left out**, with its scan: the lesson ends on *20 of 20* and her reply follows. It saves the most, about 45 seconds, and loses the win on screen. For
+   this the last two presses of the lesson are built so that one constant makes them *Suggested*.
+
+The first two need nothing built. The third is the owner's to take after playing it by hand.
 
 ## The order of the work
 
@@ -205,5 +239,5 @@ The repository holds one demo. *Rejected:* two beat lists side by side, which wo
 
 ## Left to the builder
 
-How a beat records two flags, the seed's name in the scenario, how a locked fighter is worded in the roster, the hints under the steps, which directive art is
-reused, and how the lesson's beat reads a fight 1 that was won.
+How a beat records two flags, the seed's name in the scenario, how a locked fighter is worded in the roster, the hints under the steps, and which directive art is
+reused.
