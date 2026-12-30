@@ -592,7 +592,7 @@ public static partial class WorldSave
         {
             errors.Add("vessel.computer.scanDone", $"is {computer.ScanDone}, below nothing.");
         }
-        else if (computer.ScanDone is not null && catalog.SiteToFind is null)
+        else if (computer.ScanDone is not null && !catalog.SitesToFind.Any())
         {
             errors.Add("vessel.computer.scanDone", $"is {computer.ScanDone}, and the catalog loaded has no site to scan for.");
         }
@@ -609,6 +609,10 @@ public static partial class WorldSave
         else if (site.Scan is null)
         {
             errors.Add("vessel.computer.found.site", $"'{found.Site}' is no site a scan finds.");
+        }
+        else if (!SiteLocation.IsFindable(site, state, catalog))
+        {
+            errors.Add("vessel.computer.found.site", $"'{found.Site}' is found only once something was learned from the drones of '{site.Scan.After}'.");
         }
 
         if (found.FoundAtTick < 0)

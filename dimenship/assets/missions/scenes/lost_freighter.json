@@ -1,0 +1,13 @@
+{
+  "notes": "Placement for the lost freighter's artwork (lost_freighter.svg), a long dark hauler adrift with half of its containers gone, seen side-on in a wide, thin strip. Coordinates are SVG user units in the artwork's own 1600x300 viewBox. It is drawn on the ship wreck's plan (ship_wreck.json): 1 unit to a metre, counted from dock, ship being dock and the site's distance (strata.json, 260 m) to starboard, which FightStageTests checks, and the ring, the drones, the bots, the shots and the scrap drawn by the stage. viewHeight, landing, dock and dock_2 are the ship wreck's and say the same.",
+  "scene": "lost_freighter",
+  "artwork": "lost_freighter.svg",
+  "canvas": { "width": 1600, "height": 300 },
+  "viewHeight": 300,
+  "places": {
+    "landing": { "x": 150, "y": 150 },
+    "dock": { "x": 230, "y": 150 },
+    "dock_2": { "x": 230, "y": 174 },
+    "ship": { "x": 490, "y": 150 }
+  }
+}

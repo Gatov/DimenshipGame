@@ -526,6 +526,12 @@ public sealed record WorldSnapshot(
     public LocationReading? Location { get; init; }
 
     /// <summary>
+    /// The sites a scan can find as the vessel is (<see cref="SiteLocation.Findable"/>), in file order. A site that has to be found and is not here is one no screen
+    /// names: the kernel refuses a launch there as it does one the story keeps back.
+    /// </summary>
+    public IReadOnlyList<StratumId> SitesToFind { get; init; } = Array.Empty<StratumId>();
+
+    /// <summary>
     /// Every order the book keeps, in placing order: the unfinished ones and the latest finished
     /// (room programs spec, Decisions 1 and 2). A property beside the positional list, defaulting to
     /// none, as <see cref="PreparationMaterial"/> is.

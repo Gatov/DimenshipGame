@@ -21,7 +21,7 @@ public sealed partial class SimulationEngine
             throw new ArgumentException("This vessel has no computer.");
         }
 
-        if (Catalog.SiteToFind is null)
+        if (SiteLocation.Next(State, Catalog) is null)
         {
             throw new ArgumentException("There is no site to scan for.");
         }
@@ -44,7 +44,7 @@ public sealed partial class SimulationEngine
     /// A tick of the scan's work, on the reading the tick took as it began. That is the reading the computer's draw was paid by, so a scan
     /// never works on a tick it was not charged for, nor is charged for one it stood still in.
     /// <para>
-    /// It always ends in a find, and draws no random number. The find replaces the location held, whatever became of that one. More work
+    /// It always ends in a find, of the site next in turn as it ends (<see cref="SiteLocation.Next"/>), and draws no random number. The find replaces the location held, whatever became of that one. More work
     /// done than a scan takes ends it too: the length is content, and a retune must not leave a scan that can never end.
     /// </para>
     /// <para>
@@ -68,7 +68,7 @@ public sealed partial class SimulationEngine
             }
             else
             {
-                var site = Catalog.SiteToFind!.Id;
+                var site = SiteLocation.Next(State, Catalog)!.Id;
                 computer.Found = new FoundSite(site, now);
                 computer.ScanDone = null;
                 Emit(EventCategory.Planning, EventCode.SiteFound, site.Value, SimEvent.NoData);

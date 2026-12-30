@@ -154,6 +154,12 @@ public sealed partial class SimulationEngine
             throw new ArgumentException(StoryLock.Refusal(stratum.Label));
         }
 
+        // One a scan cannot find yet is no place anybody has heard of, and telling the player to scan for it would send them to scan for ever.
+        if (!SiteLocation.IsFindable(stratum, State, Catalog))
+        {
+            throw new ArgumentException(StoryLock.Refusal(stratum.Label));
+        }
+
         // Before the pad too: without coordinates no pad can go, and a craft already on its way there is
         // told in the same words to the pad it left and to the other.
         if (SiteLocation.Refusal(stratum, SiteLocation.Of(State, Catalog)) is { } refusal)
@@ -451,9 +457,10 @@ public sealed partial class SimulationEngine
     /// </summary>
     private void FindIn(Mission mission)
     {
-        if (State.StoryLocks && Catalog.Stratum(mission.Target)?.Field?.Swarm is { } swarm && Catalog.SwarmProgram(swarm.Program) is { } flown)
+        if (State.StoryLocks)
         {
-            State.Finds.AddRange(ProgramFinds.Lacking(flown.Rules, State.MayUse(Catalog), Catalog).Select(id => new Find(id, mission.Id)));
+            State.Finds.AddRange(
+                ProgramFinds.TaughtBy(Catalog.Stratum(mission.Target), Catalog).Except(State.MayUse(Catalog)).Select(id => new Find(id, mission.Id)).ToList());
         }
     }
 }

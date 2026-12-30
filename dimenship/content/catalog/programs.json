@@ -1,5 +1,5 @@
 {
-  "notes": "The programs a facility or a bot runs to decide what to do (docs/superpowers/specs/2026-12-18-facility-programs-design.md; since docs/superpowers/specs/2026-12-21-named-rules-design.md, named rules). Each is for one kind of facility, or for the bots of a purpose named by its id in purposes.json, whatever their frame, and the first for a kind or a purpose is what it starts on. A program is a list of rules, each a name the player writes (1 to 24 characters, unique in its program in any case) and a body of steps. Every cycle the rules are run top to bottom like statements: an action takes effect where it is reached, the conditions below read what it did, and a later action that sets the same thing overwrites the earlier one; exit ends the run, and nothing after an exit may be written. A step is exactly one verb: if (with then, and optionally else), job (product, naming an item, or ordered_work; size is exactly or up_to_need, with one number, either fullRuns or, for a product alone, amount in milli-units; or all, for queued work alone), load (job_needs, or item, naming one), unload (this), target, tactics, return (craft) or exit (here). A factory or reactor sets its job and load, a launch pad unloads, a bot sets its course, and a fighter its tactics (tactics.json, one its purpose lists; docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md, Decision 15): the last a run reaches is flown, and head on with none. The conditions are no_job, ordered_work (which the player reads as queued work), job_needs_material, job_lacks_material (what is set aside for the job is less than the first run of it) and job_is_ordered_work; need and stock (an item, compare and amount, in milli-units); stock_for (an item and full runs of the job, or all of the job when it is smaller); and storage_fill (compare and percent); a bot's are no_target, carries_cargo, at_craft, cannot_fire (its weapon is broken or short of power), cargo_fill (compare and percent, of what the bot can carry) and armour (compare and percent, of all the armour fitted, 0 with none), and no other. A target (docs/superpowers/specs/2026-12-21-target-picker-design.md) names a kind of thing from targets.json, one the program's purpose lists, and its stages, read top to bottom: where a property compares with an amount, in milli-units for kg and m, or a tag is = or != a value, every where above every sort; then sort by a number property, order low or high first; the lower number breaks a tie, and at most 6 stages. A target the bot holds is kept, and one that disappears (mined) is dropped before the cycle runs. The loader refuses any other word, and any a program of that kind has no meaning for, by path; a rule written with the old \"rule\" kind is refused. The text the player reads is printed from this tree, so what is shown is what runs. A program the player writes is saved in the same form. The factory and reactor programs take what is queued first, and a factory's makes nothing else: a task it cannot start stops it until the player queues what it lacks or writes a program that makes it (docs/superpowers/specs/2026-12-25-tasks-book-their-material-design.md, Decision 4). nearest_rock is the first program for mining, so it is what a new bot with a mining tool starts on until the player sets another; its Go home rule exits after its return, or Find would pick a rock for a laden bot and overwrite it. basic_fighter is the first for combat and deliberately plain (docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md, Decision 13). 'swarmPrograms' are written in the same form and run by the drones of a site (its 'swarm' names one, strata.json): no list a player sees holds them.",
+  "notes": "The programs a facility or a bot runs to decide what to do (docs/superpowers/specs/2026-12-18-facility-programs-design.md; since docs/superpowers/specs/2026-12-21-named-rules-design.md, named rules). Each is for one kind of facility, or for the bots of a purpose named by its id in purposes.json, whatever their frame, and the first for a kind or a purpose is what it starts on. A program is a list of rules, each a name the player writes (1 to 24 characters, unique in its program in any case) and a body of steps. Every cycle the rules are run top to bottom like statements: an action takes effect where it is reached, the conditions below read what it did, and a later action that sets the same thing overwrites the earlier one; exit ends the run, and nothing after an exit may be written. A step is exactly one verb: if (with then, and optionally else), job (product, naming an item, or ordered_work; size is exactly or up_to_need, with one number, either fullRuns or, for a product alone, amount in milli-units; or all, for queued work alone), load (job_needs, or item, naming one), unload (this), target, drop (target), tactics, return (craft) or exit (here). A factory or reactor sets its job and load, a launch pad unloads, a bot sets its course, and a fighter its tactics (tactics.json, one its purpose lists; docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md, Decision 15): the last a run reaches is flown, and head on with none. The conditions are no_job, ordered_work (which the player reads as queued work), job_needs_material, job_lacks_material (what is set aside for the job is less than the first run of it) and job_is_ordered_work; need and stock (an item, compare and amount, in milli-units); stock_for (an item and full runs of the job, or all of the job when it is smaller); and storage_fill (compare and percent); a bot's are no_target, carries_cargo, at_craft, cannot_fire (its weapon is broken or short of power), cargo_fill (compare and percent, of what the bot can carry) armour (compare and percent, of all the armour fitted, 0 with none; to a drone, of its strength), any (a kind and its stages, where lines alone: whether there is one that passes them) and target_distance (compare and amount, false with no target), and no other. any, target_distance and the action drop (target), which lets the target go so that a pick below it picks again, are for a purpose with tactics (docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md, Decisions 9 and 22). A target (docs/superpowers/specs/2026-12-21-target-picker-design.md) names a kind of thing from targets.json, one the program's purpose lists, and its stages, read top to bottom: where a property compares with an amount, in milli-units for kg and m, or a tag is = or != a value, every where above every sort; then sort by a number property, order low or high first; the lower number breaks a tie, and at most 6 stages. A target the bot holds is kept, and one that disappears (mined) is dropped before the cycle runs. The loader refuses any other word, and any a program of that kind has no meaning for, by path; a rule written with the old \"rule\" kind is refused. The text the player reads is printed from this tree, so what is shown is what runs. A program the player writes is saved in the same form. The factory and reactor programs take what is queued first, and a factory's makes nothing else: a task it cannot start stops it until the player queues what it lacks or writes a program that makes it (docs/superpowers/specs/2026-12-25-tasks-book-their-material-design.md, Decision 4). nearest_rock is the first program for mining, so it is what a new bot with a mining tool starts on until the player sets another; its Go home rule exits after its return, or Find would pick a rock for a laden bot and overwrite it. basic_fighter is the first for combat and deliberately plain (docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md, Decision 13). take_turns is for a pair that swaps places, the one shot at going back while the other fights on, and focus_fire for a crew that shoots one drone together and leaves one that slipped away. Each says things that have to be found (tactics.json), and is listed once all it says is. 'swarmPrograms' are written in the same form and run by the drones of a site (its 'swarm' names one, strata.json): no list a player sees holds them.",
   "programs": [
     { "id": "basic", "label": "Basic", "for": "factory", "rules": [
       { "name": "Choose a job", "body": [
@@ -45,13 +45,55 @@
         { "if": "no_target", "then": [ { "target": "enemy", "stages": [ { "sort": "distance", "order": "low" } ] } ] } ] },
       { "name": "Gather", "body": [
         { "if": "no_target", "then": [ { "target": "scrap", "stages": [ { "sort": "distance", "order": "low" } ] } ] },
-        { "if": "cargo_fill", "compare": ">=", "percent": 100, "then": [ { "return": "craft" } ] } ] } ] }
+        { "if": "cargo_fill", "compare": ">=", "percent": 100, "then": [ { "return": "craft" } ] } ] } ] },
+    { "id": "take_turns", "label": "Take Turns", "for": "combat", "rules": [
+      { "name": "Fight", "body": [
+        { "if": "no_target", "then": [ { "target": "enemy", "stages": [ { "sort": "locks", "order": "high" }, { "sort": "distance", "order": "low" } ] } ] },
+        { "tactics": "circle" } ] },
+      { "name": "Gather", "body": [
+        { "if": "no_target", "then": [ { "target": "scrap", "stages": [ { "sort": "distance", "order": "low" } ] } ] },
+        { "if": "cargo_fill", "compare": ">=", "percent": 100, "then": [ { "return": "craft" } ] } ] },
+      { "name": "Swap out", "body": [
+        { "if": "armour", "compare": "<", "percent": 50, "then": [
+          { "if": "any", "kind": "enemy", "stages": [ { "where": "aims", "compare": "=", "tag": "this" }, { "where": "distance", "compare": "<", "amount": 80000 } ], "then": [
+            { "tactics": "break_distance" } ] } ] } ] },
+      { "name": "Go home", "body": [
+        { "if": "armour", "compare": "<", "percent": 20, "then": [ { "tactics": "retreat" } ] },
+        { "if": "cannot_fire", "then": [ { "tactics": "retreat" } ] } ] } ] },
+    { "id": "focus_fire", "label": "Focus Fire", "for": "combat", "rules": [
+      { "name": "Let go", "body": [
+        { "if": "target_distance", "compare": ">", "amount": 120000, "then": [
+          { "if": "any", "kind": "enemy", "stages": [ { "where": "distance", "compare": "<", "amount": 120000 } ], "then": [
+            { "drop": "target" } ] } ] } ] },
+      { "name": "Fight", "body": [
+        { "if": "no_target", "then": [ { "target": "enemy", "stages": [ { "sort": "locks", "order": "high" }, { "sort": "strength", "order": "low" }, { "sort": "distance", "order": "low" } ] } ] },
+        { "tactics": "circle" } ] },
+      { "name": "Gather", "body": [
+        { "if": "no_target", "then": [ { "target": "scrap", "stages": [ { "sort": "distance", "order": "low" } ] } ] },
+        { "if": "cargo_fill", "compare": ">=", "percent": 100, "then": [ { "return": "craft" } ] } ] },
+      { "name": "Go home", "body": [
+        { "if": "armour", "compare": "<", "percent": 30, "then": [ { "tactics": "retreat" } ] },
+        { "if": "cannot_fire", "then": [ { "tactics": "retreat" } ] } ] } ] }
   ],
   "swarmPrograms": [
     { "id": "guard", "label": "Guard", "for": "combat", "rules": [
       { "name": "Guard", "body": [
         { "if": "no_target", "then": [ { "target": "enemy", "stages": [ { "sort": "strength", "order": "low" }, { "sort": "distance", "order": "low" } ] } ] } ] },
       { "name": "Fly", "body": [ { "tactics": "circle" } ] },
+      { "name": "Home", "body": [
+        { "if": "no_target", "then": [ { "return": "craft" } ] } ] } ] },
+    { "id": "skirmisher", "label": "Skirmisher", "for": "combat", "rules": [
+      { "name": "Let go", "body": [
+        { "if": "target_distance", "compare": ">", "amount": 90000, "then": [ { "drop": "target" } ] } ] },
+      { "name": "Hunt", "body": [
+        { "if": "no_target", "then": [ { "target": "enemy", "stages": [ { "where": "aims", "compare": "=", "tag": "this" }, { "sort": "distance", "order": "low" } ] } ] } ] },
+      { "name": "Guard", "body": [
+        { "if": "no_target", "then": [ { "target": "enemy", "stages": [ { "sort": "distance", "order": "low" } ] } ] } ] },
+      { "name": "Fly", "body": [ { "tactics": "circle" } ] },
+      { "name": "Give ground", "body": [
+        { "if": "armour", "compare": "<", "percent": 50, "then": [
+          { "if": "any", "kind": "enemy", "stages": [ { "where": "aims", "compare": "=", "tag": "this" }, { "where": "distance", "compare": "<", "amount": 60000 } ], "then": [
+            { "tactics": "break_distance" } ] } ] } ] },
       { "name": "Home", "body": [
         { "if": "no_target", "then": [ { "return": "craft" } ] } ] } ] }
   ]

@@ -880,11 +880,16 @@ public class LaunchComposerTests
 
     private static readonly StratumId ShipWreck = new("ship_wreck");
 
-    /// <summary>A scan played from its press to its find, which is how a player comes by a location.</summary>
+    /// <summary>Scans played from press to find until one is the Ship Wreck's, which is how a player comes by its location: scans find the sites in turn.</summary>
     private static void Scan(Vessel vessel)
     {
-        Assert.That(vessel.Engine.Execute(new StartScan()), Is.InstanceOf<CommandAccepted>());
-        vessel.Engine.Advance(600);
+        for (var scan = 0; scan == 0 || (scan < 2 && vessel.Engine.Snapshot.Location?.Site != ShipWreck); scan++)
+        {
+            Assert.That(vessel.Engine.Execute(new StartScan()), Is.InstanceOf<CommandAccepted>());
+            vessel.Engine.Advance(600);
+        }
+
+        Assert.That(vessel.Engine.Snapshot.Location?.Site, Is.EqualTo(ShipWreck), "fixture");
         Assert.That(vessel.Engine.Snapshot.Location?.Standing, Is.EqualTo(LocationStanding.Good), "fixture: the scan stood still");
     }
 
@@ -978,7 +983,7 @@ public class LaunchComposerTests
             Strata = shipped.Strata.Select(s => s.Id == Rift ? s with { Scan = new SiteScan(100) } : s).ToList(),
         };
 
-        var composer = new LaunchComposer(catalog, VesselWith(Surveyor).Engine.Snapshot, DockA);
+        var composer = new LaunchComposer(catalog, VesselWith(Surveyor).Engine.Snapshot with { SitesToFind = new[] { Rift } }, DockA);
 
         Assert.That(composer.KindLock(MissionKind.Mining)?.Tag, Is.EqualTo("NO COORDINATES"), "fixture");
         Assert.That((composer.Kind, composer.Site.Id), Is.EqualTo((MissionKind.Investigation, DayBehind)));
@@ -1259,9 +1264,23 @@ public class LaunchComposerTests
         var composer = Composer(DockA, vessel);
 
         Assert.That(composer.Kinds.Select(composer.KindLock), Is.All.Null);
-        Assert.That(Vessel.Catalog.Strata.Select(s => composer.SiteLock(s.Id)), Is.All.Null);
+        Assert.That(Vessel.Catalog.Strata.Where(s => composer.SiteLock(s.Id) is not null).Select(s => s.Id.Value), Is.EqualTo(new[] { "lost_freighter" }), "the next scan's");
         Assert.That(composer.ChooseKind(MissionKind.Investigation), Is.True);
         Assert.That(composer.Site.Id, Is.EqualTo(DayBehind));
+    }
+
+    /// <summary>A place nobody has heard of: a row that said it has to be found would send a player to scan for what no scan finds yet.</summary>
+    [Test]
+    public void ASiteNoScanCanFindYet_IsNotListed_AndIsOnceItCan()
+    {
+        var vessel = VesselOf(Runs.Set(Fighting, Hauler));
+        Scan(vessel);
+        var composer = Composer(DockA, vessel);
+        composer.ChooseKind(MissionKind.Combat);
+        Assert.That(composer.Sites.Select(s => s.Id.Value), Is.EqualTo(new[] { "ship_wreck", "lost_freighter" }), "in Sandbox both may be found");
+
+        composer.Refresh(vessel.Engine.Snapshot with { SitesToFind = new[] { ShipWreck } });
+        Assert.That(composer.Sites.Select(s => s.Id), Is.EqualTo(new[] { ShipWreck }));
     }
 
     // A program per bay (mining bot programs spec, Decision 7).

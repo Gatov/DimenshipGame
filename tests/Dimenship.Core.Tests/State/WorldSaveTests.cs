@@ -1747,14 +1747,14 @@ public class WorldSaveTests
         var state = Shipped.ReadyState();
         state.Clock.Tick = 900;
         state.Vessel.Computer!.ScanDone = 43;
-        state.Vessel.Computer.Found = new FoundSite(catalog.SiteToFind!.Id, 900);
+        state.Vessel.Computer.Found = new FoundSite(catalog.SitesToFind.First().Id, 900);
         var written = WorldSave.Write(catalog, state);
 
         var loaded = Load(written, catalog);
 
         Assert.That(
             (loaded.Vessel.Computer!.ScanDone, loaded.Vessel.Computer.Found),
-            Is.EqualTo(((long?)43, new FoundSite(catalog.SiteToFind.Id, 900))));
+            Is.EqualTo(((long?)43, new FoundSite(catalog.SitesToFind.First().Id, 900))));
         Assert.That(WorldSave.Write(catalog, loaded), Is.EqualTo(written));
     }
 
@@ -2120,7 +2120,7 @@ public class WorldSaveTests
         });
 
         state.Vessel.Computer!.ScanDone = 5;
-        state.Vessel.Computer.Found = new FoundSite(Shipped.Catalog.SiteToFind!.Id, state.Clock.Tick);
+        state.Vessel.Computer.Found = new FoundSite(Shipped.Catalog.SitesToFind.First().Id, state.Clock.Tick);
 
         return WorldSave.Write(Shipped.Catalog, state);
     }

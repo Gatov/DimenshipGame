@@ -35,11 +35,11 @@ public class SiteScanTests
     [Test]
     public void TheShippedShipWreck_MustBeFound_AndIsGoodForFourHours()
     {
-        var wreck = Shipped.Catalog.SiteToFind!;
+        var wreck = Shipped.Catalog.SitesToFind.First();
 
         Assert.That(wreck.Id, Is.EqualTo(new StratumId("ship_wreck")));
         Assert.That(wreck.Scan, Is.EqualTo(new SiteScan(14_400)));
-        Assert.That(Shipped.Catalog.Strata.Where(s => s.Id != wreck.Id).Select(s => s.Scan), Is.EqualTo(new SiteScan?[] { null, null }));
+        Assert.That(Shipped.Catalog.SitesToFind.Skip(1).Select(s => s.Scan!.After), Is.All.EqualTo(wreck.Id), "nothing else is found before its drones are beaten");
     }
 
     [Test]
@@ -54,14 +54,13 @@ public class SiteScanTests
             .Load();
 
         Assert.That(result.Errors, Is.Empty, Report(result));
-        Assert.That(result.Catalog!.SiteToFind!.Id, Is.EqualTo(new StratumId("far")));
-        Assert.That(result.Catalog.SiteToFind.Scan, Is.EqualTo(new SiteScan(90)));
+        Assert.That(result.Catalog!.SitesToFind.Select(s => (s.Id.Value, s.Scan)), Is.EqualTo(new[] { ("far", new SiteScan(90)) }));
         Assert.That(result.Catalog.Computers[0].Scan, Is.EqualTo(new ComputerScan(70)));
     }
 
     [Test]
     public void ACatalogWithNoSiteToFind_SaysSo() =>
-        Assert.That(ContentTree.Valid().Load().Catalog!.SiteToFind, Is.Null);
+        Assert.That(ContentTree.Valid().Load().Catalog!.SitesToFind, Is.Empty);
 
     [Test]
     public void AComputerWithNoScan_IsRefused()
@@ -93,14 +92,31 @@ public class SiteScanTests
         AssertOneError(result, ContentTree.Computers, "computers[0].scan.unlock", "does not match");
     }
 
-    [Test]
-    public void ASecondSiteToFind_IsRefused()
+    private static string ScanAfter(string site) => $", \"scan\": {{ \"goodForTicks\": 90, \"after\": \"{site}\" }}";
+
+    /// <summary>A site to find above it, so that no two wait for each other and the first scan finds something.</summary>
+    [TestCase("gone")]
+    [TestCase("near", TestName = "ASiteFoundAfterOneAlwaysThere_IsRefused")]
+    [TestCase("far", TestName = "ASiteFoundAfterItself_IsRefused")]
+    [TestCase("later", TestName = "ASiteFoundAfterOneBelowIt_IsRefused")]
+    public void WhatASiteWaitsFor_IsASiteToFindAboveIt(string after)
     {
-        const string Scan = ", \"scan\": { \"goodForTicks\": 90 }";
+        var result = ContentTree.Valid()
+            .Write(ContentTree.Strata, Sites(Site("near", string.Empty), Site("far", ScanAfter(after)), Site("later", ", \"scan\": { \"goodForTicks\": 90 }")))
+            .Load();
 
-        var result = ContentTree.Valid().Write(ContentTree.Strata, Sites(Site("near", Scan), Site("far", Scan))).Load();
+        AssertOneError(result, ContentTree.Strata, "strata[1].scan.after", "is no site above this one that a scan finds");
+    }
 
-        AssertOneError(result, ContentTree.Strata, "strata[1].scan", "only one site can be the one a scan finds, and 'near' is.");
+    /// <summary>Nothing would ever be learned there, so the one behind it would be out of reach for good.</summary>
+    [Test]
+    public void ASiteFoundAfterOneThatTeachesNothing_IsRefused()
+    {
+        var result = ContentTree.Valid()
+            .Write(ContentTree.Strata, Sites(Site("near", ", \"scan\": { \"goodForTicks\": 90 }"), Site("far", ScanAfter("near"))))
+            .Load();
+
+        AssertOneError(result, ContentTree.Strata, "strata[1].scan.after", "no drones that use anything to be found");
     }
 
     [Test]
@@ -150,7 +166,7 @@ public class SiteScanTests
             .Catalog();
 
         Assert.That(catalog.Computers[0].Scan, Is.EqualTo(new ComputerScan(40, Flag)));
-        Assert.That(catalog.SiteToFind!.Scan, Is.EqualTo(new SiteScan(90)));
+        Assert.That(catalog.SitesToFind.Single().Scan, Is.EqualTo(new SiteScan(90)));
         Assert.That(StoryLock.IsWaitedFor(Flag, catalog), Is.True);
         Assert.That(StoryLock.IsWaitedFor("nothing", catalog), Is.False);
     }

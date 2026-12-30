@@ -1,5 +1,5 @@
 {
-  "notes": "How a bot may fly a fight (docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md, Decisions 15 to 19). A program says tactics = <tactic>, by its 'label', and the last one a run reaches is flown until the next run; with none reached the bot flies head on. 'maneuver' is the kernel's way of flying it, one of head_on, circle, break_distance and retreat, and no two tactics have the same one. A tactic has no number: how near and how long is the program's to say, in the question above it. A purpose lists the tactics its programs may set in its 'tactics' (purposes.json), as it lists its targets.",
+  "notes": "How a bot may fly a fight (docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md, Decisions 15 to 19). A program says tactics = <tactic>, by its 'label', and the last one a run reaches is flown until the next run; with none reached the bot flies head on. 'maneuver' is the kernel's way of flying it, one of head_on, circle, break_distance and retreat, and no two tactics have the same one. A tactic has no number: how near and how long is the program's to say, in the question above it. A purpose lists the tactics its programs may set in its 'tactics' (purposes.json), as it lists its targets. 'find' is optional: in a scenario with storyLocks no program of the player's may set the tactic until a crew has beaten drones whose program does and brought their scrap home (Decision 20). Some site's swarm has to use it, and the first program for a purpose may not.",
   "tactics": [
     {
       "id": "head_on",
@@ -18,6 +18,7 @@
       "id": "break_distance",
       "label": "break distance",
       "maneuver": "break_distance",
+      "find": true,
       "notes": "Flies straight away from the target and keeps it, for as long as the program says so."
     },
     {

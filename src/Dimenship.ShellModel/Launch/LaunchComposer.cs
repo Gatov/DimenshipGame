@@ -692,6 +692,7 @@ public sealed class LaunchComposer : ILaunchSetup
 
     /// <summary>A kind's sites, less those for a purpose the story keeps back, whose bots nobody could build or had heard of.</summary>
     private IEnumerable<StratumDefinition> SitesOf(MissionKind kind) => _catalog.Strata.Where(s => s.Kind == kind
+        && (s.Scan is null || _snapshot.SitesToFind.Contains(s.Id))
         && (s.Purpose is not { } purpose || _catalog.Purpose(purpose) is not { } work || StoryLock.ClosedBy(work, _snapshot.StoryLocks, _snapshot.StoryFlags) is null));
 
     /// <summary>The first site of <paramref name="kind"/> that nothing holds back, else its first, and null for a kind with none.</summary>

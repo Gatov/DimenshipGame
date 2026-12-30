@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Programs;
 using Dimenship.Core.State;
 
 namespace Dimenship.Core.Simulation;
@@ -58,6 +59,29 @@ public static class SiteLocation
             : state.Clock.Tick >= expires ? LocationStanding.Obsolete
             : LocationStanding.Good;
         return new LocationReading(found.Site, found.FoundAtTick, expires, standing);
+    }
+
+    /// <summary>
+    /// The sites a scan can find as the vessel is, in file order: all of them where the scenario has no story locks, and else each that waits for no other, or whose
+    /// other's drones the vessel has learned something from (fighter programs spec, Decisions 12 and 20). Nothing found is ever lost, so none leaves the list again.
+    /// </summary>
+    public static IEnumerable<StratumDefinition> Findable(WorldState state, ContentCatalog catalog) =>
+        catalog.SitesToFind.Where(site => IsFindable(site, state, catalog));
+
+    /// <summary>Whether a scan can find it as the vessel is, or it is always there.</summary>
+    internal static bool IsFindable(StratumDefinition site, WorldState state, ContentCatalog catalog) =>
+        site.Scan?.After is not { } after || !state.StoryLocks
+        || ProgramFinds.TaughtBy(catalog.Stratum(after), catalog).Any(id => state.Finds.Any(f => f.Id == id));
+
+    /// <summary>
+    /// The site a scan that ends now finds, or null where there is none: the next in file order after the one last found, and round again, so that every site stays
+    /// within reach whatever became of the last. In turn and not by chance, or a player could scan three times for the one they are ready for.
+    /// </summary>
+    public static StratumDefinition? Next(WorldState state, ContentCatalog catalog)
+    {
+        var sites = Findable(state, catalog).ToList();
+        var last = sites.FindIndex(s => s.Id == state.Vessel.Computer?.Found?.Site);
+        return sites.Count == 0 ? null : sites[(last + 1) % sites.Count];
     }
 
     /// <summary>

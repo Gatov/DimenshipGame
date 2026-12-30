@@ -53,6 +53,18 @@ public sealed class FightStageTests
         Assert.That(stage.Ring, Is.EqualTo(Fights.Site.Field!.Swarm!.Ring));
     }
 
+    /// <summary>The second site's drawing is its own and the plan is the first's, so a retuned distance has to move its ship too.</summary>
+    [Test]
+    public void TheLostFreighter_IsDrawnAsAFight_WithItsShipWhereTheSiteHasIt()
+    {
+        var site = Vessel.Catalog.Stratum(new StratumId("lost_freighter"))!;
+        var stage = SiteTimelines.For(site.Id, FieldRun.Of(site, Runs.Dock, Fights.Crew(Fights.Fighter), Vessel.Catalog, 1), hidden: false)!.Fight!;
+        var ship = SceneArtTests.Scene("lost_freighter").Places["ship"];
+
+        Assert.That(stage.Ship, Is.EqualTo(new StagePoint(ship.X * 1000L, ship.Y * 1000L)));
+        Assert.That(stage.Ring, Is.EqualTo(site.Field!.Swarm!.Ring));
+    }
+
     [Test]
     public void AShot_IsSeenInItsTick_AndInNoOther()
     {

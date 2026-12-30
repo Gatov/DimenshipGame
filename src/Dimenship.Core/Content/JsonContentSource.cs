@@ -267,7 +267,7 @@ public sealed partial class JsonContentSource
             Computers = computerList,
             Patterns = patternList,
         };
-        CheckFinds(catalog, tactics, targets, programs, read);
+        CheckFinds(catalog, tactics, targets, programs, strata, read);
         return catalog;
     }
 
@@ -954,7 +954,7 @@ public sealed partial class JsonContentSource
     {
         var result = new List<StratumDefinition>();
         var seen = new HashSet<string>();
-        string? toFind = null;
+        var toFind = new HashSet<string>();
 
         foreach (var (dto, at) in read.Each(file.Strata, "strata"))
         {
@@ -972,12 +972,17 @@ public sealed partial class JsonContentSource
             if (dto.Scan is { } found)
             {
                 goodFor = read.Positive(found.GoodForTicks, $"{at}.scan.goodForTicks");
-                if (toFind is not null)
+
+                // Above it, so the first waits for none and no two wait for each other: a scan always has something to find.
+                if (found.After is { } after && !toFind.Contains(after))
                 {
-                    read.Refuse($"{at}.scan", $"only one site can be the one a scan finds, and '{toFind}' is.");
+                    read.Refuse($"{at}.scan.after", $"'{after}' is no site above this one that a scan finds.");
                 }
 
-                toFind ??= dto.Id;
+                if (dto.Id is { } named)
+                {
+                    toFind.Add(named);
+                }
             }
 
             var purpose = SitePurpose(dto.Purpose, purposes, $"{at}.purpose", read);
@@ -1064,7 +1069,7 @@ public sealed partial class JsonContentSource
                 new StratumId(id), label, kind.Value, purpose?.Id, yields, transit.Value,
                 work, energy.Value, hazard.Value, botLimit.Value, dto.Unlock, field,
                 dto.Disguise is { } worn ? new PatternId(worn) : null,
-                goodFor is { } lasts ? new SiteScan(lasts) : null));
+                goodFor is { } lasts ? new SiteScan(lasts, dto.Scan?.After is { } waits ? new StratumId(waits) : null) : null));
         }
 
         return result;

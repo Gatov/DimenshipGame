@@ -324,6 +324,9 @@ public sealed record StratumDto
 public sealed record SiteScanDto
 {
     public long? GoodForTicks { get; init; }
+
+    /// <summary>Optional: the site above it in the file whose drones have to be learned from before a scan finds this one.</summary>
+    public string? After { get; init; }
 }
 
 public sealed record StrataFile

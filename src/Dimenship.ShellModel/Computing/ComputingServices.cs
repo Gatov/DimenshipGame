@@ -154,7 +154,7 @@ public static class ComputingServices
         ArgumentNullException.ThrowIfNull(computer);
         ArgumentNullException.ThrowIfNull(catalog);
         var service = All[1] with { Needs = NeedsOf(computer.ResearchNeeds) };
-        if (catalog.SiteToFind is null
+        if (!catalog.SitesToFind.Any()
             || catalog.Computer(computer.Model) is not { } model
             || StoryLock.ClosedBy(model.Scan, snapshot.StoryLocks, snapshot.StoryFlags) is not null)
         {

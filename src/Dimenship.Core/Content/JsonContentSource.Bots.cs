@@ -466,11 +466,11 @@ public sealed partial class JsonContentSource
 
     /// <summary>
     /// What has to be found (fighter programs spec, Decision 20): each tactic and property marked so is in the program of some site's swarm, or nothing could ever open
-    /// it; and the first program for a purpose says none of it, or a new bot would start on a program its vessel may not write. Asked of the whole catalog, and only
+    /// it; a site that is found only after another's drones were learned from names one whose drones teach something; and the first program for a purpose says none of it, or a new bot would start on a program its vessel may not write. Asked of the whole catalog, and only
     /// where the rest of it is sound: a swarm left out for a fault of its own would have every find of its program told of too.
     /// </summary>
     private static void CheckFinds(
-        ContentCatalog catalog, TacticsFile tactics, TargetKindsFile targets, ProgramsFile programs, IReadOnlyDictionary<string, ContentFields> read)
+        ContentCatalog catalog, TacticsFile tactics, TargetKindsFile targets, ProgramsFile programs, StrataFile strata, IReadOnlyDictionary<string, ContentFields> read)
     {
         if (read.Values.Any(r => r.Faults > 0))
         {
@@ -490,6 +490,15 @@ public sealed partial class JsonContentSource
                 var at = Place("targetKinds", targets.TargetKinds, k => k.Id == kind!.Value.Value);
                 var declared = targets.TargetKinds!.First(k => k.Id == kind!.Value.Value).Properties;
                 read["targets.json"].Refuse($"{at}.{Place("properties", declared, p => p.Id == property)}.find", Nowhere);
+            }
+        }
+
+        foreach (var site in catalog.SitesToFind)
+        {
+            if (site.Scan!.After is { } after && ProgramFinds.TaughtBy(catalog.Stratum(after), catalog).Count == 0)
+            {
+                read["strata.json"].Refuse(
+                    $"{Place("strata", strata.Strata, s => s.Id == site.Id.Value)}.scan.after", $"'{after}' has no drones that use anything to be found, so it would wait for good.");
             }
         }
 

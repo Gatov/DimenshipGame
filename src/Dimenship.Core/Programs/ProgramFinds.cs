@@ -69,6 +69,10 @@ public static class ProgramFinds
     public static IReadOnlyList<FindId> Lacking(IReadOnlyList<ProgramRule> rules, IReadOnlyCollection<FindId> found, ContentCatalog catalog) =>
         UsedBy(rules, catalog).Where(id => !found.Contains(id)).ToList();
 
+    /// <summary>What is to be found in the drones of <paramref name="site"/>: what their program uses. Empty for a site with no swarm, and for none.</summary>
+    public static IReadOnlyList<FindId> TaughtBy(StratumDefinition? site, ContentCatalog catalog) =>
+        site?.Field?.Swarm is { } swarm && catalog.SwarmProgram(swarm.Program) is { } program ? UsedBy(program.Rules, catalog) : Array.Empty<FindId>();
+
     /// <summary>What the player reads for one, as the program prints it: <c>circle</c>, <c>aims</c>, <c>if any</c>.</summary>
     public static string Label(FindId id, ContentCatalog catalog)
     {

@@ -201,6 +201,7 @@ internal sealed class SnapshotBuilder
             PreparationMaterial = _state.Vessel.Preparation?.Material,
             Computer = computer,
             Location = SiteLocation.Of(_state, _catalog),
+            SitesToFind = SiteLocation.Findable(_state, _catalog).Select(s => s.Id).ToList(),
             Orders = Orders(deliveries),
             Finds = mayUse,
             Programs = _state.AllPrograms(_catalog).Where(p => IsOpen(p.For) && ProgramFinds.Lacking(p.Rules, mayUse, _catalog).Count == 0).ToList(),

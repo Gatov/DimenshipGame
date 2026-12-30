@@ -20,6 +20,7 @@ public class SceneArtTests
     [TestCase("shallow_rift")]
     [TestCase("native_day_behind")]
     [TestCase("ship_wreck")]
+    [TestCase("lost_freighter")]
     public void EveryShippedScene_Loads_WithNoWarnings(string scene)
     {
         var result = SceneArtSerializer.Load(SidecarOf(scene));
@@ -35,11 +36,13 @@ public class SceneArtTests
         Assert.That(Scene("shallow_rift").Canvas, Is.EqualTo((1600, 300)));
         Assert.That(Scene("native_day_behind").Canvas, Is.EqualTo((1600, 300)));
         Assert.That(Scene("ship_wreck").Canvas, Is.EqualTo((1600, 300)));
+        Assert.That(Scene("lost_freighter").Canvas, Is.EqualTo((1600, 300)));
     }
 
     [TestCase("shallow_rift")]
     [TestCase("native_day_behind")]
     [TestCase("ship_wreck")]
+    [TestCase("lost_freighter")]
     public void EveryShippedScene_HasASidecarCanvasEqualToItsSvgViewBox(string scene)
     {
         // LaserArt fits the SVG's viewBox into the stage, while the actors are placed through the
@@ -178,11 +181,12 @@ public class SceneArtTests
     /// The craft leaves both bots starboard, as at the Rift, and the ring the drones watch is not reached by a bot that only stands at its dock.
     /// Where the ship stands is <c>FightStageTests</c>' to hold to the site's distance.
     /// </summary>
-    [Test]
-    public void TheShipWrecksDocks_AreClearOfTheCraft_AndOfTheRing()
+    [TestCase("ship_wreck")]
+    [TestCase("lost_freighter")]
+    public void AFightsDocks_AreClearOfTheCraft_AndOfTheRing(string site)
     {
-        var places = Scene("ship_wreck").Places;
-        var swarm = Fights.Site.Field!.Swarm!;
+        var places = Scene(site).Places;
+        var swarm = Vessel.Catalog.Stratum(new StratumId(site))!.Field!.Swarm!;
 
         Assert.That(places.Keys, Is.EquivalentTo(new[] { "landing", "dock", "dock_2", "ship" }));
         Assert.That((places["dock"], places["dock_2"]), Is.EqualTo((Scene("shallow_rift").Places["dock"], Scene("shallow_rift").Places["dock_2"])));
@@ -193,16 +197,18 @@ public class SceneArtTests
     /// The launch screen's two windows of a scene nobody is on (its thumbnail, and the flight plan's hexagon, which asks for the dock at a field):
     /// the wreck stands well to the left of the middle of its drawing, and a window about the middle, or about the dock, is one of nothing.
     /// </summary>
-    [TestCase(64, 52)]
-    [TestCase(240, 208)]
-    public void AWindowOfTheShipWreckAtRest_IsAboutTheShip(int width, int height)
+    [TestCase("ship_wreck", 64, 52)]
+    [TestCase("ship_wreck", 240, 208)]
+    [TestCase("lost_freighter", 64, 52)]
+    [TestCase("lost_freighter", 240, 208)]
+    public void AWindowOfAFightAtRest_IsAboutTheShip(string site, int width, int height)
     {
-        var scene = Scene("ship_wreck");
+        var scene = Scene(site);
         var ship = PointOfInterest.Frame(scene.Canvas, scene.Places["ship"], (width, height));
 
         Assert.That(scene.WindowAtRest((width, height)), Is.EqualTo(ship));
         Assert.That(scene.WindowAtRest((width, height), scene.Places["dock"]), Is.EqualTo(ship));
-        Assert.That(ship.X + (ship.Width / 2), Is.EqualTo(480).Within(1), "clamped by neither end of the drawing");
+        Assert.That(ship.X + (ship.Width / 2), Is.EqualTo(scene.Places["ship"].X).Within(1), "clamped by neither end of the drawing");
     }
 
     /// <summary>A scene with no ship is seen where its viewer asks, and about its middle where the viewer asks for nothing.</summary>

@@ -441,10 +441,10 @@ internal sealed class WorldBuilder
     /// <see cref="Stratum(StratumId, MissionKind, PurposeId?, IReadOnlyList{ItemAmount}, long, long, int, string?)"/>, so that every
     /// kind of site may be found and neither of its two forms takes another parameter.
     /// </summary>
-    public WorldBuilder Found(StratumId site, long goodForTicks)
+    public WorldBuilder Found(StratumId site, long goodForTicks, StratumId? after = null)
     {
         var at = _strata.FindIndex(s => s.Id == site);
-        _strata[at] = _strata[at] with { Scan = new SiteScan(goodForTicks) };
+        _strata[at] = _strata[at] with { Scan = new SiteScan(goodForTicks, after) };
         return this;
     }
 
