@@ -267,7 +267,7 @@ public class FacilityProgramTests
     }
 
     private static IReadOnlyList<ProgramFault> Faults(FacilityType type, params ProgramRule[] rules) =>
-        ProgramCheck.Faults(type, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Shipped.Catalog.TargetKinds, Shipped.Catalog.Purposes);
+        ProgramCheck.Faults(type, rules, Shipped.Catalog);
 
     [Test]
     public void TheDesignsPrograms_AndOneWithNoRules_HaveNoFault() => Assert.Multiple(() =>

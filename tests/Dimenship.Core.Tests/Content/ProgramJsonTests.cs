@@ -1,5 +1,3 @@
-using System.Text.Json;
-using Dimenship.Core.Content.Json;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -15,8 +13,6 @@ namespace Dimenship.Core.Tests.Content;
 /// </summary>
 public class ProgramJsonTests
 {
-    private static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-
     /// <summary>One rule holding every condition and every action the language has, whether or not they could run.</summary>
     private static readonly ProgramRule Everything = new("Everything", new RuleStep[]
     {
@@ -36,12 +32,12 @@ public class ProgramJsonTests
                      SpecPrograms.UnloadBelow80.Rules, SpecPrograms.MakesItsParts, new[] { Everything },
                  })
         {
-            var text = JsonSerializer.Serialize(ProgramJson.Write(rules), Options);
+            var text = SavedRules.Write(rules);
 
-            var read = Read(text, out var refused);
+            var read = SavedRules.Read(text, out var refused);
 
             Assert.That(refused, Is.Empty);
-            Assert.That(JsonSerializer.Serialize(ProgramJson.Write(read!), Options), Is.EqualTo(text));
+            Assert.That(SavedRules.Write(read!), Is.EqualTo(text));
             Assert.That(Text(read!), Is.EqualTo(Text(rules)));
         }
     });
@@ -49,7 +45,7 @@ public class ProgramJsonTests
     [Test]
     public void ItIsWritten_WithoutTheFieldsAStepDoesNotUse() =>
         Assert.That(
-            JsonSerializer.Serialize(ProgramJson.Write(new[] { SpecPrograms.Job(new SetJob(DefaultVessel.Component, SpecPrograms.UpToNeed(5))) }), Options),
+            SavedRules.Write(new[] { SpecPrograms.Job(new SetJob(DefaultVessel.Component, SpecPrograms.UpToNeed(5))) }),
             Is.EqualTo("""[{"name":"Choose a job","body":[{"job":"product","item":"component","size":"up_to_need","fullRuns":5}]}]"""));
 
     [TestCase("""{ "job": "product", "load": "job_needs" }""", "rules[0].body[0]")]
@@ -72,7 +68,7 @@ public class ProgramJsonTests
     [TestCase("""{ "unload": "that" }""", "rules[0].body[0].unload")]
     public void WhatCannotBeRead_IsRefusedAtItsPlace(string step, string path)
     {
-        var read = Read($$"""[ { "name": "Choose a job", "body": [ {{step}} ] } ]""", out var refused);
+        var read = SavedRules.Read($$"""[ { "name": "Choose a job", "body": [ {{step}} ] } ]""", out var refused);
 
         Assert.That(read, Is.Null);
         Assert.That(refused, Is.EqualTo(new[] { path }));
@@ -83,16 +79,8 @@ public class ProgramJsonTests
     [TestCase("null", "rules")]
     public void ARuleThatCannotBeRead_IsRefusedAtItsPlace(string rules, string path)
     {
-        Assert.That(Read(rules, out var refused), Is.Null);
+        Assert.That(SavedRules.Read(rules, out var refused), Is.Null);
         Assert.That(refused, Is.EqualTo(new[] { path }));
-    }
-
-    private static IReadOnlyList<ProgramRule>? Read(string json, out List<string> refused)
-    {
-        var paths = new List<string>();
-        var rules = ProgramJson.Read(JsonSerializer.Deserialize<IReadOnlyList<RuleDto>>(json, Options), (path, _) => paths.Add(path));
-        refused = paths;
-        return rules;
     }
 
     private static IEnumerable<string> Text(IReadOnlyList<ProgramRule> rules) =>

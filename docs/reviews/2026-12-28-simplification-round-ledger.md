@@ -85,13 +85,9 @@ changed. No game writes such a save: it takes an edit by hand or a damaged file.
   check's three cases differ in their words too.
 - *Settled with component 18:* conditions of one shape have no shape in common. Each is one line of `ProgramBlocks.Walk` now, and records for the two shapes would save none of them.
 - *Done with component 18:* the words of the nine facts were written again as the blocks' labels. A block with no controls takes its words from `ProgramBlocks.Plain`, which asks `RuleText`.
-- **21 `[JsonIgnore]` on `RuleStepDto` say what the save's context says for every DTO** (`ProgramJson.cs:34` to `95`;
-  `DefaultIgnoreCondition` in `State/Save/WorldSave.cs`), and the content's context only reads. Fix: drop them, at least 21 lines fewer. Not
-  done: three test files write programs with options of their own (`ProgramJsonTests.cs:17`, `NamedRuleTests.cs:17`,
-  `BotProgramTests.cs:109` and `134`) and would have to change with no signature asking for it.
-- **Four of the kernel's tests still pass the catalog's lists to `ProgramCheck.Faults`**: `BotProgramTests.cs:28`,
-  `FacilityProgramTests.cs:270`, `NamedRuleTests.cs:60` and `RandomBotPrograms.cs:74`. Fix: pass the catalog. (`TargetStepTests.cs:36` has kinds
-  of its own and needs the long form.) Not done: they compile as they are, and the tests' helpers are step L2.
+- *Done with step L2:* 21 `[JsonIgnore]` on `RuleStepDto` said what the save's context says for every DTO. The three test files that wrote programs with options of their own write them through
+  `SavedRules`, by the save's options.
+- *Done with step L2:* four of the kernel's tests passed the catalog's lists to `ProgramCheck.Faults`. They pass the catalog. `TargetStepTests` has kinds of its own and keeps the long form.
 
 ## 3. The tools
 
@@ -125,9 +121,7 @@ changed. No game writes such a save: it takes an edit by hand or a damaged file.
 - **"The events since I last looked" is worked out three times**: `Replay.cs:493`, `ShellModel/Missions/MissionMonitorModel.cs:522` and
   `dimenship/scripts/ui/SimulationDriver.cs:285`. Fix: one question on `WorldSnapshot`. A weak one, since each does something else when it
   has missed some. Looked at with component 14 and again with 16, and left: no line would be fewer.
-- **Four of the Replay test classes load the content for themselves**, with the same `Content` and `Catalog` and most of the same `Script` and `Run`
-  (`ControllerTests.cs:17`, `ExperimentTests.cs:20`, `ReplayTests.cs:17`, `UnfinishedPlayTests.cs:17`). Fix: one helper. Not done: no signature asks
-  for it, and the tests' helpers are step L2.
+- *Done with step L2:* four of the Replay test classes loaded the content for themselves, and `TripReportTests` was a fifth. They share `Harness`, which takes it from the kernel suite's `Shipped`.
 
 ### Inside them, and left
 
@@ -900,5 +894,4 @@ Each was in the starting commit (`411f832`). All but the tooltip of a cut name w
 ## The moves X1 to X3
 
 - *Done with component 26:* `dimenship/scripts/ui/panels/OverviewFocus.cs.uid`, which belonged to no script, is gone.
-- **A few tests import a namespace that they do not use.** They did before the moves, which took out only what the moves left over. Fix: with step L2, whose files they are. The two of the kernel, `SimulationEngine.Expeditions.cs`
-  and `.Space.cs`, went with component 12.
+- *Done with step L2:* some tests imported a namespace that they did not use. The two of the kernel, `SimulationEngine.Expeditions.cs` and `.Space.cs`, went with component 12.

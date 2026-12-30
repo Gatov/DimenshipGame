@@ -1,9 +1,9 @@
-using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using NUnit.Framework;
+using static Dimenship.Replay.Tests.Harness;
 
 namespace Dimenship.Replay.Tests;
 
@@ -14,28 +14,6 @@ namespace Dimenship.Replay.Tests;
 /// </summary>
 public class ControllerTests
 {
-    private static readonly ContentLoadResult Content =
-        new JsonContentSource(new DirectoryContentFileSystem(Path.Combine(AppContext.BaseDirectory, "content")))
-            .Load();
-
-    private static ContentCatalog Catalog =>
-        Content.Catalog
-        ?? throw new InvalidOperationException(
-            "the shipped content does not load:\n" + string.Join("\n", Content.Errors));
-
-    private static ReplayScript Script(string json)
-    {
-        var result = ReplayScript.Parse(json, Catalog, Content.Scenarios);
-        Assert.That(result.Errors, Is.Empty, "the fixture script does not parse");
-        return result.Script!;
-    }
-
-    private static ReplayScript Shipped(string file) =>
-        Script(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scripts", file)));
-
-    private static ReplayResult Run(ReplayScript script, IController? controller = null) =>
-        Replay.Run(Catalog, script, controller);
-
     private static ReplayScript OneDemand(string item, long quantity, long endTick, string? destination = null) =>
         Script($$"""
             {
@@ -186,7 +164,7 @@ public class ControllerTests
     [Test]
     public void QueueOrder_IsTheRunWithNoController_ByteForByte()
     {
-        var script = Shipped("smoke.json");
+        var script = ShippedScript("smoke.json");
 
         Assert.That(
             ReplayReport.Format(Run(script, new QueueOrder())), Is.EqualTo(ReplayReport.Format(Run(script))));
@@ -195,7 +173,7 @@ public class ControllerTests
     [TestCaseSource(typeof(Policies), nameof(Policies.Names))]
     public void EveryPolicy_RunTwice_GivesByteIdenticalReports(string policy)
     {
-        var script = Shipped("e1-b-urgent.json");
+        var script = ShippedScript("e1-b-urgent.json");
 
         var first = ReplayReport.Format(Run(script, Policies.Create(policy)));
         var second = ReplayReport.Format(Run(script, Policies.Create(policy)));
@@ -253,7 +231,7 @@ public class ControllerTests
         // their material spec, Decision 2), so there is nothing to count on twice and both finish.
         // The improved controller went with priority levels and the old plans (room programs plan,
         // Task 9); its two comparisons measured contention a bulkhead's one factory run took away.
-        var result = Run(Shipped(file), Policies.Create(policy));
+        var result = Run(ShippedScript(file), Policies.Create(policy));
 
         Assert.That(result.Demands.Where(d => d.ReadyAtTick is null).Select(d => d.Demand.Id), Is.Empty);
     }
