@@ -163,5 +163,6 @@ Where the work went another way than the tasks above say:
 - **A save's find is held to a delivered trip to a swarm, and not to the scrap that trip landed.** The scrap is worked out with today's content, so a retune would have refused a sound save.
 - **`IsNew` is `ProgramBlock.New`, a word and no flag**: `NEW` on a block, and on a block with a list the names the list gained, `NEW: CIRCLE`.
 - **A replay's rows say whom a drone aims at only where the target asks it.** Anywhere else the row would name a word the vessel may have yet to find.
-- **`SiteTimelines.ShipWreck` became `Fight`**, for any site with a swarm and a scene.
+- **`SiteTimelines.ShipWreck` became `Fight`**, for any site with a swarm and a scene. The freighter's drawing is three windows high: the check in the real game showed a
+  fight off its first one, one window high, for 6 to 15 % of its ticks.
 - **The finds are in no event of the log.** The report, the palette's NEW and the presets that appear say it.

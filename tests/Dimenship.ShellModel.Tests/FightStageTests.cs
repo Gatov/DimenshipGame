@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Trips;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
@@ -63,6 +64,33 @@ public sealed class FightStageTests
 
         Assert.That(stage.Ship, Is.EqualTo(new StagePoint(ship.X * 1000L, ship.Y * 1000L)));
         Assert.That(stage.Ring, Is.EqualTo(site.Field!.Swarm!.Ring));
+    }
+
+    /// <summary>
+    /// A viewer may only look where there is a drawing. Drones that give ground lead a bot past the strip that holds a fight whose drones stay, and the lane then says
+    /// FIGHTING over a picture with nobody in it.
+    /// </summary>
+    [Test]
+    public void WhoeverFightsAtTheFreighter_IsOnItsDrawing_OnEveryShippedProgram()
+    {
+        var site = Vessel.Catalog.Stratum(new StratumId("lost_freighter"))!;
+        var canvas = SceneArtTests.Scene("lost_freighter").Canvas;
+        foreach (var program in Vessel.Catalog.Programs.Where(p => p.For == ProgramFor.OfPurpose(Fights.Fighting)))
+        {
+            for (ulong seed = 1; seed <= 12; seed++)
+            {
+                var run = FieldRun.Of(site, Runs.Dock, Fights.Crew(program, program), Vessel.Catalog, seed);
+                var stage = SiteTimelines.For(site.Id, run, hidden: false)!.Fight!;
+                for (var tick = 0; tick < run.WorkTicks; tick++)
+                {
+                    foreach (var at in stage.At(tick * 1000L).Bots.Where(b => b.Doing == FlierDoing.Fighting).Select(b => b.At))
+                    {
+                        Assert.That(
+                            at.X >= 0 && at.X <= canvas.Width * 1000L && at.Y >= 0 && at.Y <= canvas.Height * 1000L, Is.True, $"{program.Label}, seed {seed}, tick {tick}: {at}");
+                    }
+                }
+            }
+        }
     }
 
     [Test]

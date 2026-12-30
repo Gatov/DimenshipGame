@@ -31,12 +31,12 @@ public class SceneArtTests
     }
 
     [Test]
-    public void EveryShippedScene_IsOnTheSharedCanvas()
+    public void EveryShippedScene_IsOnTheSharedCanvas_AndTheFreightersThreeWindowsHigh()
     {
         Assert.That(Scene("shallow_rift").Canvas, Is.EqualTo((1600, 300)));
         Assert.That(Scene("native_day_behind").Canvas, Is.EqualTo((1600, 300)));
         Assert.That(Scene("ship_wreck").Canvas, Is.EqualTo((1600, 300)));
-        Assert.That(Scene("lost_freighter").Canvas, Is.EqualTo((1600, 300)));
+        Assert.That((Scene("lost_freighter").Canvas, Scene("lost_freighter").ViewHeight), Is.EqualTo(((1600, 900), 300)));
     }
 
     [TestCase("shallow_rift")]
@@ -189,7 +189,9 @@ public class SceneArtTests
         var swarm = Vessel.Catalog.Stratum(new StratumId(site))!.Field!.Swarm!;
 
         Assert.That(places.Keys, Is.EquivalentTo(new[] { "landing", "dock", "dock_2", "ship" }));
-        Assert.That((places["dock"], places["dock_2"]), Is.EqualTo((Scene("shallow_rift").Places["dock"], Scene("shallow_rift").Places["dock_2"])));
+        var (rift, down) = (Scene("shallow_rift"), (Scene(site).Canvas.Height - Scene("shallow_rift").Canvas.Height) / 2);
+        Assert.That(places["dock"], Is.EqualTo((rift.Places["dock"].X, rift.Places["dock"].Y + down)));
+        Assert.That(places["dock_2"], Is.EqualTo((rift.Places["dock_2"].X, rift.Places["dock_2"].Y + down)));
         Assert.That(places["ship"].X - places["dock"].X, Is.GreaterThan(swarm.Ring / 1000));
     }
 
@@ -204,7 +206,7 @@ public class SceneArtTests
     public void AWindowOfAFightAtRest_IsAboutTheShip(string site, int width, int height)
     {
         var scene = Scene(site);
-        var ship = PointOfInterest.Frame(scene.Canvas, scene.Places["ship"], (width, height));
+        var ship = PointOfInterest.Frame(scene.Canvas, scene.Places["ship"], (width, height), viewHeight: 300);
 
         Assert.That(scene.WindowAtRest((width, height)), Is.EqualTo(ship));
         Assert.That(scene.WindowAtRest((width, height), scene.Places["dock"]), Is.EqualTo(ship));

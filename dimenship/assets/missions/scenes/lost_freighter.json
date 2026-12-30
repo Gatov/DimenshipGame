@@ -1,13 +1,13 @@
 {
-  "notes": "Placement for the lost freighter's artwork (lost_freighter.svg), a long dark hauler adrift with half of its containers gone, seen side-on in a wide, thin strip. Coordinates are SVG user units in the artwork's own 1600x300 viewBox. It is drawn on the ship wreck's plan (ship_wreck.json): 1 unit to a metre, counted from dock, ship being dock and the site's distance (strata.json, 260 m) to starboard, which FightStageTests checks, and the ring, the drones, the bots, the shots and the scrap drawn by the stage. viewHeight, landing, dock and dock_2 are the ship wreck's and say the same.",
+  "notes": "Placement for the lost freighter's artwork (lost_freighter.svg), a long dark hauler adrift with half of its containers gone, seen side-on in a wide, thin strip. Coordinates are SVG user units in the artwork's own 1600x900 viewBox. It is drawn on the ship wreck's plan (ship_wreck.json): 1 unit to a metre, counted from dock, ship being dock and the site's distance (strata.json, 260 m) to starboard, which FightStageTests checks, and the ring, the drones, the bots, the shots and the scrap drawn by the stage. landing, dock and dock_2 are the ship wreck's, 300 lower. The canvas is three windows high (viewHeight), a window above and one below the fight, because this site's drones give ground and a bot follows them out of a strip that holds the ship wreck's whole fight; the window goes with the bot it is on.",
   "scene": "lost_freighter",
   "artwork": "lost_freighter.svg",
-  "canvas": { "width": 1600, "height": 300 },
+  "canvas": { "width": 1600, "height": 900 },
   "viewHeight": 300,
   "places": {
-    "landing": { "x": 150, "y": 150 },
-    "dock": { "x": 230, "y": 150 },
-    "dock_2": { "x": 230, "y": 174 },
-    "ship": { "x": 490, "y": 150 }
+    "landing": { "x": 150, "y": 450 },
+    "dock": { "x": 230, "y": 450 },
+    "dock_2": { "x": 230, "y": 474 },
+    "ship": { "x": 490, "y": 450 }
   }
 }

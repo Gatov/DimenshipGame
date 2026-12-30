@@ -107,7 +107,7 @@ shows `BarPermille` (the way to the site, `OutPermille`), and `TripClock.Countdo
 newest trip under way at a site with a scene, and `MissionPace.DemoSpeed` (×5) the speed the demo's
 trips are timed for. A `MissionTimeline` is the bots' `TimelineEvent`s over the work
 span in permille, and `StagePose.At` where the craft and the bots stand at a moment.
-`SiteTimelines.For` is every site with a scene: the Rift's mining trip, every fight (`SiteTimelines.Fight`, a site's by `FightSites`; `FightStage`, below), and `DayBehind`, the corridor's
+`SiteTimelines.For` is every site with a scene: the Rift's mining trip, every fight (`FightDocks` has its sites, each with where its scene has the dock; `FightStage`, below), and `DayBehind`, the corridor's
 (`2026-12-17-evidence-drone-design.md`). **A trip that must not be seen carries a `CovertTrip`** (`MissionTimeline.Covert`,
 null for every other): when the bot is disguised, when it records, what the recording's clock reads, when the ripple stands
 open, where the eye looks and who walks through. `CovertTrip.At` answers the moment as a `CovertPose` on `StagePose.Covert`,
@@ -390,6 +390,8 @@ every flier's place, turn, aim and cargo, the shots, the breaks and falls, and t
 - **A flier is turned by its thrust and its gun by its enemy** (`FlierNose`, `FlierPose.Aim`), on a retreat too. A push under a tenth of the full is rounding in a flight at top speed, and turns
   nobody.
 - **It is a function of its moment**, so a pause holds it and a scrub draws it right both ways. `LaneOn` and `LookAt` count lanes as `ReplayLanes.All` does.
+- **The Lost Freighter's drawing is three windows high**, because its drones give ground and lead a bot off a strip of one, and a viewer looks only where there is a
+  drawing (`WhoeverFightsAtTheFreighter_IsOnItsDrawing_OnEveryShippedProgram`). A longer chase asks for a taller one.
 - **A flight away from the fight leaves the picture, and a viewer does not go with it**: with nothing picked it is on a bot still in the picture, and
   looks at the ship where the one it is on has gone.
 
