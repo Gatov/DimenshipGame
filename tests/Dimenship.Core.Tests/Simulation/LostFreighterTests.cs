@@ -131,6 +131,24 @@ public class LostFreighterTests
         Assert.That(trips.Any(r => r.Drones.Any(legs => legs.Where(l => l.Kind == LegKind.Engage).Select(l => l.Rock).Distinct().Count() > 1)), Is.True, "no drone turned to the other");
     }
 
+    /// <summary>A pair's locks are on the drone they fight, which made the one just dropped the first to be picked again (Decision 22).</summary>
+    [Test]
+    public void APairOnFocusFire_LeavesTheDroneItLetGo_ForAnother()
+    {
+        var dropped = 0;
+        for (ulong seed = 1; seed <= 30; seed++)
+        {
+            var crew = new[] { "focus_fire", "focus_fire" }.Select(p => new CrewMember(Shipped.BasicSet("combat", DefaultVessel.Hauler), Program(p))).ToList();
+            foreach (var entry in FieldTrace.Of(Site, Pad, crew, Shipped.Catalog, seed).Bots.SelectMany(b => b).Where(e => e.Dropped is not null))
+            {
+                Assert.That((entry.Cause, entry.Rock == entry.Dropped!.Number), Is.EqualTo((TraceCause.Picked, false)), $"seed {seed}, tick {entry.At}: {entry}");
+                dropped++;
+            }
+        }
+
+        Assert.That(dropped, Is.Positive, "fixture: it let nothing go");
+    }
+
     /// <summary>
     /// A preset that kept its bot aboard, or out for good, would teach nothing. Nearly every trip and not each: two that take turns with drones that give ground too may
     /// go on until the craft recalls them, which is what the site's limit is for.

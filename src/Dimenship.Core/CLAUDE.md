@@ -400,7 +400,7 @@ the `Trips/FieldTrip` files fly the trip.
   any**: in every other all are open and none is recorded. `WorldSnapshot.Finds` is what may be used, so no screen asks for the locks too. A program that
   uses one not found is left out of the snapshot and refused by every command, and a save holding one written by the player is refused by path.
 - **Scans find the sites that can be found in turn, in file order** (`SiteLocation.Next`), and a site with `scan.after` can be found, or launched at,
-  once the vessel has every find of the site it names (`SiteLocation.IsFindable`).
+  once the vessel has learned anything from the drones of the site it names (`SiteLocation.IsFindable`).
 
 **The trip to a rock field**
 
@@ -458,8 +458,8 @@ the `Trips/FieldTrip` files fly the trip.
 - **`drop target` is of the run it stands in** (Decision 22): the flier has no target from that line on, and one it picks below, the same one included, is
   what it goes on with, so a program that drops and picks the same enemy every tick is one fight and one leg. What was let go is the trace's
   (`TraceEntry.Dropped`).
-- **`if any` weighs exactly what a target line of its kind could take** (Decision 9), by the one `TargetPicker`. `aims` reads the targets as the tick
-  began, and on a drone `armour` is the share of its strength that is left.
+- **`if any` weighs exactly what a target line of its kind could take** (Decision 9), by the one `TargetPicker`. `aims` reads the targets as they stand
+  when it is asked: a bot is told the drones' of the tick before, and a drone, who decides after the bots, this tick's of theirs. On a drone `armour` is the share of its strength that is left.
 - **A bot that docks from a retreat is off** (`Bot.IsOff`): it unloads and is asked nothing more. One off can carry nothing (`CanCarry`), or a craft
   would wait to its work limit for scrap nobody will fetch. `return to craft` puts nobody off, and a retreat in the same run wins over it.
 - **A drone sees a bot in its ring, and one that could shoot at the swarm from outside it** (`FieldTrip.Sees`; Decision 2): its target a drone,

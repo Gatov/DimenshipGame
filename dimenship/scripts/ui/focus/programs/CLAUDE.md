@@ -43,8 +43,8 @@ and tested in `src/Dimenship.ShellModel/Programs/` (`ProgramScreen`, `ProgramEdi
   through `ProgramEditor.SetKind`, which drops the stages the new kind cannot answer in the same edit.
 - **An `IF any`'s where lines stand a step further in than what it does** (`2026-12-29-fighter-programs-worth-writing-design.md`, Decision 9), and are drawn by the same
   `EmitBody`. Its kind is picked through `SetKind` too.
-- **The palette is drawn again when a find or a program changes what is `NEW`** (`ProgramsFocus.SameWords`), and the canvas is left alone, so a trip that lands takes no
-  box from under the hand.
+- **The palette is drawn again when a find or a program changes what is `NEW`** (`ProgramsFocus.SameWords`), and the canvas with it, since its lists offer the
+  new words too. A number being typed as that trip lands is lost with its box, as one is when a recipe opens.
 - **Where a drop lands on an `IF`:** a question dropped in the middle takes the place of the one there, near the top it
   goes before the `IF`, and near the bottom first under it. A step goes before it (top half) or first under it. `ELSE IF`
   and `ELSE` take a step first under them. A block shows REMOVE, and an `IF` its `+ ELSE IF` and `+ ELSE`, while

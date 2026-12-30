@@ -1311,7 +1311,7 @@ public static partial class WorldSave
             {
                 errors.Add($"{at}.trip", $"there is no trip {find.Trip}.");
             }
-            else if (trip.Phase != MissionPhase.Delivered || catalog.Stratum(trip.Target) is { Field.Swarm: null })
+            else if (trip.Phase != MissionPhase.Delivered || catalog.Stratum(trip.Target) is { } site && site.Field?.Swarm is null)
             {
                 errors.Add($"{at}.trip", $"trip {find.Trip} brought no scrap of a drone home.");
             }

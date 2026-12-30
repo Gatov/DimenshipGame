@@ -223,6 +223,23 @@ public class FindTests
         Assert.That(errors, Has.Count.EqualTo(1).And.Some.Matches<SaveError>(e => e.Path == path), string.Join("\n", errors));
     }
 
+    /// <summary>A trip home from a place with no field met nobody it could have learned from.</summary>
+    [Test]
+    public void AFind_FromATripToASiteWithNoField_IsRefusedByPath()
+    {
+        var quiet = new StratumId("quiet");
+        var builder = Builder().Stratum(
+            quiet, MissionKind.Scavenging, SwarmVessel.Combat.Purpose, new[] { new ItemAmount(FieldVessel.MatterMix, 1_000) }, FieldVessel.Transit, workTicks: 5, botLimit: 1);
+        var engine = Fought(builder);
+        var there = Launches.Send(engine, FieldVessel.Pad, quiet);
+        engine.Advance(500);
+        Assert.That(engine.State.Missions.Missions.Single(m => m.Id == there).Phase, Is.EqualTo(MissionPhase.Delivered), "fixture");
+
+        var errors = Broken(builder, engine, state => state["finds"]!.AsArray()[0]!["trip"] = there.Value);
+
+        Assert.That(errors.Select(e => e.Path), Is.EqualTo(new[] { "finds[0].trip" }));
+    }
+
     [Test]
     public void AFind_InAWorldWithoutStoryLocks_IsRefused()
     {
