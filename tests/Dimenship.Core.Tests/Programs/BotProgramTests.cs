@@ -25,7 +25,7 @@ public sealed class BotProgramTests
     private static SetTarget Nearest => new(Rock, new TargetStage[] { new SortBy("distance", SortOrder.Low) });
 
     private static IReadOnlyList<ProgramFault> Faults(ProgramFor type, IReadOnlyList<ProgramRule> rules) =>
-        ProgramCheck.Faults(type, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Shipped.Catalog.TargetKinds, Shipped.Catalog.Purposes);
+        ProgramCheck.Faults(type, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Shipped.Catalog.TargetKinds, Shipped.Catalog.Purposes, Shipped.Catalog.Tactics);
 
     [Test]
     public void NearestRock_Ships_ForTheExtractionBot_AndPrintsAsTheSpecShowsIt()

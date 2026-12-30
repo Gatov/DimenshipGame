@@ -221,13 +221,43 @@ public sealed partial class JsonContentSource
                 read.Refuse($"{at}.maneuver", $"'{dto.Maneuver}' is another tactic's already.");
             }
 
+            var range = Range(dto.Range, known < 0 ? null : Maneuvers[known].Value, $"{at}.range", read);
             if (read.Faults == before)
             {
-                result.Add(new TacticDefinition(new TacticId(id!), label!, Maneuvers[known].Value, dto.Find == true));
+                result.Add(new TacticDefinition(new TacticId(id!), label!, Maneuvers[known].Value, dto.Find == true, range));
             }
         }
 
         return result;
+    }
+
+    /// <summary>What a program may say of a tactic's range, or null where content lets it say nothing.</summary>
+    private static RangeLimits? Range(RangeLimitsDto? dto, Maneuver? maneuver, string at, ContentFields read)
+    {
+        if (dto is null || maneuver is null)
+        {
+            return null;
+        }
+
+        if (!TacticDefinition.HoldsARange(maneuver.Value))
+        {
+            read.Refuse(at, "is for a tactic that holds a distance from its target.");
+            return null;
+        }
+
+        if (dto.Least is not (>= 1 and <= RangeLimits.Highest) || dto.Most is not { } most)
+        {
+            read.Refuse(dto.Least is >= 1 and <= RangeLimits.Highest ? $"{at}.most" : $"{at}.least", $"has to be 1 to {RangeLimits.Highest}, in percent of the best range.");
+            return null;
+        }
+
+        if (most < dto.Least || most > RangeLimits.Highest)
+        {
+            read.Refuse($"{at}.most", $"has to be {dto.Least} to {RangeLimits.Highest}, not {most}.");
+            return null;
+        }
+
+        return new RangeLimits((int)dto.Least, (int)most);
     }
 
     private static ToolPart? Tool(

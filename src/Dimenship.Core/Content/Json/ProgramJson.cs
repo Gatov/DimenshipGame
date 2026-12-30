@@ -186,7 +186,7 @@ public static class ProgramJson
         UnloadThis => new RuleStepDto { Unload = This },
         SetTarget target => new RuleStepDto { Target = target.Kind.Value, Stages = target.Stages.Select(Write).ToList() },
         DropTarget => new RuleStepDto { Drop = TargetWord },
-        SetTactics tactics => new RuleStepDto { Tactics = tactics.Tactic.Value },
+        SetTactics tactics => new RuleStepDto { Tactics = tactics.Tactic.Value, Percent = tactics.RangePercent },
         WhereNumber where => new RuleStepDto { Where = where.Property, Compare = Name(Compares, where.Compare), Amount = where.Amount },
         WhereTag tag => new RuleStepDto { Where = tag.Property, Compare = Name(Compares, tag.Compare), Tag = tag.Value },
         SortBy sort => new RuleStepDto { Sort = sort.Property, Order = Name(Orders, sort.Order) },
@@ -438,13 +438,17 @@ public static class ProgramJson
             return (dto.Stages ?? Array.Empty<RuleStepDto>()).Select((stage, i) => Stage(stage, ProgramPath.At(list, i))).OfType<TargetStage>().ToList();
         }
 
-        /// <summary><c>tactics</c> names a tactic; which there are, and whose programs may set it, is <see cref="ProgramCheck"/>'s to say.</summary>
+        /// <summary>
+        /// <c>tactics</c> names a tactic, and may give the <c>percent</c> of the weapon's best range to fly it at; which there are, whose programs may set
+        /// it and which take a percent is <see cref="ProgramCheck"/>'s to say.
+        /// </summary>
         private RuleStep? Tactics(RuleStepDto dto, string at)
         {
-            Only(dto, at, "tactics");
+            Only(dto, at, "tactics", "percent");
             if (!string.IsNullOrEmpty(dto.Tactics))
             {
-                return new SetTactics(new TacticId(dto.Tactics));
+                return dto.Percent is null ? new SetTactics(new TacticId(dto.Tactics))
+                    : Whole(dto.Percent, $"{at}.percent") is { } percent ? new SetTactics(new TacticId(dto.Tactics), percent) : null;
             }
 
             Refuse($"{at}.tactics", "is required: the tactic to fly.");

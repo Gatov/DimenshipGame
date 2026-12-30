@@ -242,7 +242,7 @@ public sealed partial class JsonContentSource
         CheckBots(itemList, schematicList, facilityList, stratumList, read);
 
         var (programList, swarmList) = LinkPrograms(
-            programs, itemList, schematicList, facilityList, kindList, purposeList, read["programs.json"]);
+            programs, itemList, schematicList, facilityList, kindList, purposeList, tacticList, read["programs.json"]);
         CheckUnlocks(stratumList, strata, purposeList, purposes, fittingList, fittings, read);
         CheckFields(strata, stratumList, fittings, fittingList, programs, swarmList, read);
 
@@ -408,7 +408,7 @@ public sealed partial class JsonContentSource
     private static (IReadOnlyList<FacilityProgram> Programs, IReadOnlyList<FacilityProgram> Swarm) LinkPrograms(
         ProgramsFile file, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> schematics,
         IReadOnlyList<FacilityArchetype> facilities, IReadOnlyList<TargetKind> kinds, IReadOnlyList<PurposeDefinition> purposes,
-        ContentFields read)
+        IReadOnlyList<TacticDefinition> tactics, ContentFields read)
     {
         var seen = new HashSet<string>();
         if (file.Programs is not { Count: > 0 })
@@ -428,7 +428,7 @@ public sealed partial class JsonContentSource
                 var rules = ProgramJson.Read(dto.Rules, (where, message) => read.Refuse($"{at}.{where}", message));
                 if (ProgramKindOf(dto.For, purposes, $"{at}.for", read) is { } kind && rules is not null)
                 {
-                    foreach (var fault in ProgramCheck.Faults(kind, rules, items, schematics, kinds, purposes))
+                    foreach (var fault in ProgramCheck.Faults(kind, rules, items, schematics, kinds, purposes, tactics))
                     {
                         read.Refuse($"{at}.{fault.Path}", fault.Message);
                     }

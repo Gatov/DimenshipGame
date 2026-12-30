@@ -97,7 +97,7 @@ public class LostFreighterTests
 
         Assert.That((Site.Label, Site.Purpose, Site.Field!.HasRocks), Is.EqualTo(("Lost Freighter", (PurposeId?)Fighting, false)));
         Assert.That(Taught(Wreck), Is.EqualTo(new[] { "circle" }));
-        Assert.That(Taught(Freighter), Is.EqualTo(new[] { "circle", "break distance", "aims", "if any", "target distance", "drop target" }));
+        Assert.That(Taught(Freighter), Is.EqualTo(new[] { "circle", "break distance", "aims", "if any", "target distance", "drop target", "at % of best range" }));
         Assert.That(ProgramFinds.All(catalog), Is.EqualTo(ProgramFinds.TaughtBy(Site, catalog)));
     }
 
@@ -112,6 +112,31 @@ public class LostFreighterTests
         Assert.That(
             Trips(Shipped.Catalog.Stratum(Wreck)!, Program("basic_fighter")).SelectMany(r => r.Drones).SelectMany(l => l).Select(l => l.Flown),
             Has.None.EqualTo(Maneuver.BreakDistance), "the first site's stand their ground");
+    }
+
+    /// <summary>
+    /// The number the player is to find is seen before it is found: a drone under half its strength circles further off than one that is whole. Said for the
+    /// whole ones too, it would undo what the two sites were tuned to (balance.md).
+    /// </summary>
+    [Test]
+    public void ItsHurtDrones_CircleFurtherOff_ThanItsWholeOnes()
+    {
+        var hurt = 0;
+        foreach (var run in Trips(Site, Program("basic_fighter"), Program("basic_fighter")))
+        {
+            for (var drone = 0; drone < run.Drones.Count; drone++)
+            {
+                foreach (var leg in run.Drones[drone].Where(l => l.Flown == Maneuver.Circle))
+                {
+                    var taken = run.Shots.Where(s => !s.ByDrone && s.Target == drone + 1 && s.At < leg.Start).Sum(s => s.Damage);
+                    var strength = Site.Field!.Swarm!.Drone.Strength;
+                    Assert.That(leg.RangePercent, (strength - taken) * 100 / strength < 50 ? Is.EqualTo(110) : Is.Null, $"{leg}, {taken} of {strength} taken");
+                    hurt += leg.RangePercent is null ? 0 : 1;
+                }
+            }
+        }
+
+        Assert.That(hurt, Is.Positive, "fixture: none was hurt and flew on");
     }
 
     /// <summary>
@@ -154,7 +179,7 @@ public class LostFreighterTests
     /// go on until the craft recalls them, which is what the site's limit is for.
     /// </summary>
     [Test]
-    public void EveryPreset_Fights_AndComesToAnEnd([Values("take_turns", "focus_fire")] string preset, [Values("ship_wreck", "lost_freighter")] string site)
+    public void EveryPreset_Fights_AndComesToAnEnd([Values("take_turns", "focus_fire", "stand_off")] string preset, [Values("ship_wreck", "lost_freighter")] string site)
     {
         var trips = Trips(Shipped.Catalog.Stratum(new StratumId(site))!, Program(preset), Program(preset));
 
@@ -172,8 +197,8 @@ public class LostFreighterTests
         Assert.That(Listed(campaign), Is.EqualTo(new[] { "basic_fighter" }));
         campaign.State.Finds.AddRange(ProgramFinds.All(Shipped.Catalog).Skip(1).Select(id => new Find(id, new MissionId(2))));
         campaign.Advance(1);
-        Assert.That(Listed(campaign), Is.EqualTo(new[] { "basic_fighter", "take_turns", "focus_fire" }));
-        Assert.That(Listed(Vessel("default_vessel")), Is.EqualTo(new[] { "basic_fighter", "take_turns", "focus_fire" }));
+        Assert.That(Listed(campaign), Is.EqualTo(new[] { "basic_fighter", "take_turns", "focus_fire", "stand_off" }));
+        Assert.That(Listed(Vessel("default_vessel")), Is.EqualTo(new[] { "basic_fighter", "take_turns", "focus_fire", "stand_off" }));
     }
 
     /// <summary>What a player who does not program learns from: each tactic and each word is in some program that ships (Decision 13).</summary>

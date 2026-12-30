@@ -44,7 +44,7 @@ internal sealed partial class FieldTrip
 
         if (drone.Target is { } target)
         {
-            Engage(drone, tick, target, cycle.Flown);
+            Engage(drone, tick, target, cycle);
         }
         else if (cycle.GoHome || retreats)
         {
@@ -79,13 +79,13 @@ internal sealed partial class FieldTrip
     private int? EnemyOf(Unit unit) => unit.Target is { } target && IsEnemy(target.Kind) ? target.Number : null;
 
     /// <summary>
-    /// Goes on with the leg it has while the target and the tactic are the same, so that a fight is one leg a tactic and not one a tick.
+    /// Goes on with the leg it has while the target, the tactic and its number are the same, so that a fight is one leg a tactic and not one a tick.
     /// </summary>
-    private static void Engage(Unit unit, long tick, Target enemy, Maneuver flown)
+    private static void Engage(Unit unit, long tick, Target enemy, Cycle cycle)
     {
-        if (!unit.IsAt(LegKind.Engage, enemy.Number, flown))
+        if (!unit.IsAt(LegKind.Engage, enemy.Number, cycle.Flown, cycle.RangePercent))
         {
-            unit.Begin(LegKind.Engage, tick, enemy.Number, unit.Motion.At, flown: flown);
+            unit.Begin(LegKind.Engage, tick, enemy.Number, unit.Motion.At, flown: cycle.Flown, rangePercent: cycle.RangePercent);
         }
     }
 

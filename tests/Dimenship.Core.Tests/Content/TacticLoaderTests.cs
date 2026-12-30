@@ -44,6 +44,32 @@ public class TacticLoaderTests
         Assert.That(Shipped.Catalog.Purpose(new PurposeId("mining"))!.Tactics, Is.Empty);
     }
 
+    /// <summary>The two that hold a distance take a number, and the upper limit is one of the fights' numbers (balance.md).</summary>
+    [Test]
+    public void TheShippedCatalog_LetsTheTacticsThatHoldARange_BeToldHowFar() =>
+        Assert.That(Shipped.Catalog.Tactics.Select(t => t.Range), Is.EqualTo(new[] { new RangeLimits(50, 120), new RangeLimits(50, 120), null, null }));
+
+    [Test]
+    public void ATactic_MaySayBetweenWhatSharesOfTheBestRange_ItIsFlown()
+    {
+        var result = Tree(tactics: Ranged("\"head_on\"", "{ \"least\": 80, \"most\": 110 }")).Load();
+
+        Assert.That(Messages(result), Is.Empty);
+        Assert.That(result.Catalog!.Tactics.Select(t => t.Range), Is.EqualTo(new[] { new RangeLimits(80, 110), null, null, null }));
+    }
+
+    [TestCase("\"break_distance\"", "{ \"least\": 80, \"most\": 110 }", "tactics[2].range", TestName = "ARange_OnATacticThatHoldsNone_IsRefused")]
+    [TestCase("\"retreat\"", "{ \"least\": 80, \"most\": 110 }", "tactics[3].range", TestName = "ARange_OnARetreat_IsRefused")]
+    [TestCase("\"circle\"", "{ \"least\": 0, \"most\": 110 }", "tactics[1].range.least", TestName = "ARange_OfNothing_IsRefused")]
+    [TestCase("\"circle\"", "{ \"least\": 110, \"most\": 80 }", "tactics[1].range.most", TestName = "ARange_UpsideDown_IsRefused")]
+    [TestCase("\"circle\"", "{ \"least\": 80, \"most\": 1001 }", "tactics[1].range.most", TestName = "ARange_PastTenTimesTheBest_IsRefused")]
+    [TestCase("\"circle\"", "{ \"most\": 110 }", "tactics[1].range.least", TestName = "ARange_WithNoLeast_IsRefused")]
+    [TestCase("\"circle\"", "{ \"least\": 80 }", "tactics[1].range.most", TestName = "ARange_WithNoMost_IsRefused")]
+    public void ATacticsRange_IsTwoSharesInOrder_OfATacticThatHoldsOne(string maneuver, string range, string path) =>
+        AssertError(Tree(tactics: Ranged(maneuver, range)).Load(), ContentTree.Tactics, path);
+
+    private static string Ranged(string maneuver, string range) => Four.Replace(maneuver, $"{maneuver}, \"range\": {range}", StringComparison.Ordinal);
+
     [Test]
     public void ATree_WithTactics_LinksThemInFileOrder_AndThePurposesInItsOwn()
     {

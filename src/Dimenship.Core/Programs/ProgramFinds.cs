@@ -16,7 +16,7 @@ public readonly record struct FindId(string Value)
 /// word or a tactic in the program of drones it beat, so the one question here, what a program uses, is asked of the drones' program for what a trip brings and
 /// of the player's for what may be written. Asked twice in two places, a word would one day be found that no program could then be written with.
 /// <para>
-/// Content says of a tactic and of a kind's property that it is <c>find</c>; the three words are the language's own, so they are named here. <b>What no swarm of a site
+/// Content says of a tactic and of a kind's property that it is <c>find</c>; the four words are the language's own, so they are named here. <b>What no swarm of a site
 /// uses is not to be found</b> and may be used from the start: closed, nothing in the campaign could ever open it. The loader refuses content that marks such a thing.
 /// </para>
 /// </summary>
@@ -31,9 +31,12 @@ public static class ProgramFinds
     /// <summary>The action <c>drop target</c>.</summary>
     public static readonly FindId DropTarget = new("word:drop_target");
 
+    /// <summary>The number on a tactic that holds a range, <c>at 110 % of best range</c>. Apart from the tactic, which is said without it.</summary>
+    public static readonly FindId TacticRange = new("word:tactic_range");
+
     private static readonly (FindId Id, string Label)[] Words =
     {
-        (IfAny, "if any"), (TargetDistance, "target distance"), (DropTarget, "drop target"),
+        (IfAny, "if any"), (TargetDistance, "target distance"), (DropTarget, "drop target"), (TacticRange, $"at {RuleText.OfBestRange}"),
     };
 
     public static FindId Of(TacticId tactic) => new($"tactic:{tactic.Value}");
@@ -112,6 +115,11 @@ public static class ProgramFinds
             {
                 case SetTactics tactics:
                     said.Add(Of(tactics.Tactic));
+                    if (tactics.RangePercent is not null)
+                    {
+                        said.Add(TacticRange);
+                    }
+
                     break;
                 case Programs.DropTarget:
                     said.Add(DropTarget);

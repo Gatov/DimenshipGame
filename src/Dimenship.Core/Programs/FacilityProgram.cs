@@ -123,8 +123,13 @@ public sealed record SetTarget(TargetKindId Kind, IReadOnlyList<TargetStage> Sta
 /// target and never instead of it, and it changes nothing about shooting. The last one a run reaches is flown until the next run, and with
 /// none reached the bot flies <see cref="Maneuver.HeadOn"/>: a tactic kept from an earlier tick would be a reason nobody can read off the
 /// program.
+/// <para>
+/// <paramref name="RangePercent"/> is the distance a tactic that holds one is flown at, in percent of the weapon's best range (Decision 11), or null
+/// for the best range itself. A share and no length, so that one program serves a gun of 25 m and one of 60. Said by the program and by nothing
+/// else: a bot told to stay further off than its gun reaches stays there and hits nothing.
+/// </para>
 /// </summary>
-public sealed record SetTactics(TacticId Tactic) : RuleStep;
+public sealed record SetTactics(TacticId Tactic, int? RangePercent = null) : RuleStep;
 
 /// <summary>
 /// <c>drop target</c>: from this line on the flier has no target, so a pick below it in the same cycle picks again (fighter programs spec,

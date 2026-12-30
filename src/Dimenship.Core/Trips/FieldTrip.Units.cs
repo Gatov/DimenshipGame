@@ -40,8 +40,14 @@ internal sealed partial class FieldTrip
         /// <summary>What it fires, or null for a bot whose tool is none.</summary>
         public abstract WeaponPart? Weapon { get; }
 
-        /// <summary>The range it circles a target at, or flies head on to.</summary>
-        public long Range => Weapon?.BestRange ?? 0;
+        /// <summary>
+        /// The range it circles a target at, or flies head on to: its weapon's best, or the share of it its program says. Rounded down, and held to
+        /// what <see cref="Steering"/> can fly, or a share of the shortest or the longest range content allows would stop the launch.
+        /// </summary>
+        public long Range => Math.Clamp((Weapon?.BestRange ?? 0) * (RangePercent ?? 100) / 100, 1, FieldRules.LongestDistance);
+
+        /// <summary>The share of its weapon's best range it holds in the fight it is in, or null where its program says none.</summary>
+        public int? RangePercent => _open?.RangePercent;
 
         /// <summary>The first tick its weapon may fire again.</summary>
         public long ReloadedAt { get; set; }
@@ -81,7 +87,8 @@ internal sealed partial class FieldTrip
         public bool IsFree => Doing is null or LegKind.Docked or LegKind.Hover or LegKind.Engage or LegKind.Patrol or LegKind.Retreat;
 
         /// <summary>Whether it has this in hand already: an engagement of this enemy flown this way, or a retreat with this enemy, 0 for none.</summary>
-        public bool IsAt(LegKind kind, int enemy, Maneuver? flown) => _open is { } leg && leg.Kind == kind && leg.Rock == enemy && leg.Flown == flown;
+        public bool IsAt(LegKind kind, int enemy, Maneuver? flown, int? rangePercent = null) =>
+            _open is { } leg && leg.Kind == kind && leg.Rock == enemy && leg.Flown == flown && leg.RangePercent == rangePercent;
 
         public long Cargo { get; set; }
 
@@ -112,10 +119,10 @@ internal sealed partial class FieldTrip
         /// Takes something in hand. A cut, a fight and a steered flight are given no ticks, since what ends them is not known
         /// as they begin.
         /// </summary>
-        public void Begin(LegKind kind, long tick, int rock, FieldPoint to, long ticks = 0, bool isScrap = false, Maneuver? flown = null)
+        public void Begin(LegKind kind, long tick, int rock, FieldPoint to, long ticks = 0, bool isScrap = false, Maneuver? flown = null, int? rangePercent = null)
         {
             End(tick);
-            _open = new BotLeg(kind, tick, tick + ticks, rock, Motion.At, to, Cargo, Cargo, isScrap, flown);
+            _open = new BotLeg(kind, tick, tick + ticks, rock, Motion.At, to, Cargo, Cargo, isScrap, flown, rangePercent);
             if (kind is LegKind.Engage or LegKind.Patrol or LegKind.Down or LegKind.Retreat)
             {
                 At = BotLeg.OpenSpace;
@@ -311,6 +318,9 @@ internal sealed partial class FieldTrip
         /// <summary>How the unit flies at an enemy until its next cycle: by the last tactic set, or head on.</summary>
         public Maneuver Flown { get; private set; } = Maneuver.HeadOn;
 
+        /// <summary>The share of the best range it is flown at, or null where the tactic was set with none.</summary>
+        public int? RangePercent { get; private set; }
+
         /// <summary>The action that set it, or null while none has.</summary>
         public string? FlownBy { get; private set; }
 
@@ -374,6 +384,7 @@ internal sealed partial class FieldTrip
                     break;
                 case SetTactics tactics:
                     Flown = trip.ManeuverOf(tactics.Tactic);
+                    RangePercent = tactics.RangePercent;
                     FlownBy = _reaching;
                     break;
                 default:

@@ -271,7 +271,7 @@ public class FacilityProgramTests
     }
 
     private static IReadOnlyList<ProgramFault> Faults(FacilityType type, params ProgramRule[] rules) =>
-        ProgramCheck.Faults(type, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Shipped.Catalog.TargetKinds, Shipped.Catalog.Purposes);
+        ProgramCheck.Faults(type, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Shipped.Catalog.TargetKinds, Shipped.Catalog.Purposes, Shipped.Catalog.Tactics);
 
     [Test]
     public void TheDesignsPrograms_AndOneWithNoRules_HaveNoFault() => Assert.Multiple(() =>
@@ -398,7 +398,7 @@ public class FacilityProgramTests
             SwarmVessel.GuardProgram(SwarmVessel.GuardRules),
         };
         // The presets a fight teaches and the second swarm's are held to what they do in a fight (LostFreighterTests, FightNumbersTests).
-        var taught = new[] { "take_turns", "focus_fire", "skirmisher" };
+        var taught = new[] { "take_turns", "focus_fire", "stand_off", "skirmisher" };
         var shipped = Shipped.Catalog.Programs.Concat(Shipped.Catalog.SwarmPrograms).Where(p => !taught.Contains(p.Id.Value)).ToList();
 
         Assert.That(shipped.Select(p => (p.Id, p.Label, p.For)), Is.EqualTo(design.Select(p => (p.Id, p.Label, p.For))));

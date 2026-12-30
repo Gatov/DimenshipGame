@@ -92,6 +92,9 @@ public static class RuleText
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "No action, so no verb."),
     };
 
+    /// <summary>What the number of a tactic is of, after it: <c>tactics = circle at 110 % of best range</c>.</summary>
+    public const string OfBestRange = "% of best range";
+
     /// <summary>A comparison as it is written between its two sides.</summary>
     public static string Symbol(Comparison compare) => compare switch
     {
@@ -150,7 +153,8 @@ public static class RuleText
         SetTarget target => Words(target),
         TargetStage stage => Words(stage, null),
         DropTarget => "drop target",
-        SetTactics tactics => $"tactics = {catalog.Tactic(tactics.Tactic)?.Label ?? tactics.Tactic.Value}",
+        SetTactics tactics =>
+            $"tactics = {catalog.Tactic(tactics.Tactic)?.Label ?? tactics.Tactic.Value}{(tactics.RangePercent is { } percent ? $" at {Number(percent)} {OfBestRange}" : "")}",
         ReturnToCraft => "return to craft",
         ExitProgram => "exit",
         Branch branch => $"if {Words(branch.If, catalog)}",

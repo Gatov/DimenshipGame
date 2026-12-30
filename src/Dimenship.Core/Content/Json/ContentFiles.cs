@@ -647,7 +647,18 @@ public sealed record TacticDto
     /// <summary>Optional: whether a vessel has to find it first (fighter programs spec, Decision 20). Absent, everybody may set it.</summary>
     public bool? Find { get; init; }
 
+    /// <summary>Optional, for a maneuver that holds a distance: what shares of the best range a program may ask (Decision 11). Absent, it may ask none.</summary>
+    public RangeLimitsDto? Range { get; init; }
+
     public string? Notes { get; init; }
+}
+
+/// <summary>The least and the most of a tactic's range, in percent of its weapon's best.</summary>
+public sealed record RangeLimitsDto
+{
+    public long? Least { get; init; }
+
+    public long? Most { get; init; }
 }
 
 /// <summary><c>catalog/targets.json</c>: the kinds of thing a bot can target (target picker spec, Decision 2).</summary>

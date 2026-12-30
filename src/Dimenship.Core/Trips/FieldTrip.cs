@@ -252,7 +252,7 @@ internal sealed partial class FieldTrip
             if (!isScrap && !IsRock(target.Kind))
             {
                 bot.EverLeft = true;
-                Engage(bot, tick, target, cycle.Flown);
+                Engage(bot, tick, target, cycle);
             }
             else if (rock != (isScrap ? bot.AtHeap : bot.At))
             {

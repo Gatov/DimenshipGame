@@ -210,7 +210,8 @@ internal sealed class WorldBuilder
     /// <summary>The kernel's four ways of flying a fight, by the ids the shipped catalog has for them. Every built catalog has them.</summary>
     public static readonly TacticDefinition[] Tactics =
     {
-        new(new TacticId("head_on"), "head on", Maneuver.HeadOn), new(new TacticId("circle"), "circle", Maneuver.Circle),
+        new(new TacticId("head_on"), "head on", Maneuver.HeadOn, Range: new RangeLimits(50, 120)),
+        new(new TacticId("circle"), "circle", Maneuver.Circle, Range: new RangeLimits(50, 120)),
         new(new TacticId("break_distance"), "break distance", Maneuver.BreakDistance), new(new TacticId("retreat"), "retreat", Maneuver.Retreat),
     };
 

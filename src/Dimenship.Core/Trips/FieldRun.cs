@@ -73,11 +73,12 @@ public enum LegKind
 /// <see cref="Flown"/> is how an <see cref="LegKind.Engage"/> was flown, and null on any other: a fight with one enemy is a leg for each
 /// tactic it was fought by, in turn. The <see cref="Rock"/> of a <see cref="LegKind.Retreat"/> is the enemy the bot still had as its target, whom it
 /// shoots at on the way, or 0 with none; where it ends, at its dock or where the retreat was called off, is <see cref="To"/>.
+/// <see cref="RangePercent"/> is the share of its weapon's best range it was flown at, where its program said one.
 /// </para>
 /// </summary>
 public sealed record BotLeg(
     LegKind Kind, long Start, long End, int Rock, FieldPoint From, FieldPoint To, long CargoBefore, long CargoAfter, bool IsScrap = false,
-    Maneuver? Flown = null)
+    Maneuver? Flown = null, int? RangePercent = null)
 {
     /// <summary>The <see cref="Rock"/> of a flier that stands at none. Below any rock's number, and not 0, which is home.</summary>
     public const int OpenSpace = -1;

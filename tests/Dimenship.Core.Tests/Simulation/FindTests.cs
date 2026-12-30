@@ -67,6 +67,22 @@ public class FindTests
         Assert.That(ProgramFinds.All(Builder(Fights.Idle).Catalog()), Is.Empty);
     }
 
+    /// <summary>The number is a word of its own: the tactic may be said before it, and a swarm that only circles teaches no number.</summary>
+    [Test]
+    public void ANumberOnATactic_HasToBeFound_ApartFromTheTactic()
+    {
+        var numbered = new SetTactics(new TacticId("circle"), 110);
+        var catalog = Builder(new[] { SwarmVessel.Rule("Teach", numbered) }).Catalog();
+
+        Assert.That(ProgramFinds.All(catalog), Is.EqualTo(new[] { Circle, ProgramFinds.TacticRange }));
+        Assert.That(ProgramFinds.UsedBy(new[] { SwarmVessel.Rule("A", SwarmVessel.Circling) }, catalog), Is.EqualTo(new[] { Circle }));
+        Assert.That(ProgramFinds.Lacking(new[] { SwarmVessel.Rule("A", numbered) }, new[] { Circle }, catalog), Is.EqualTo(new[] { ProgramFinds.TacticRange }));
+        Assert.That(
+            ProgramFinds.Refusal(ProgramFinds.TacticRange, catalog),
+            Is.EqualTo("'at % of best range' has not been found yet. Beat drones that use it and bring their scrap home."));
+        Assert.That(ProgramFinds.All(Builder().Catalog()), Does.Not.Contain(ProgramFinds.TacticRange));
+    }
+
     [Test]
     public void AProgram_UsesWhatItSaysAnywhere_InTheCatalogsOrder_EachOnce()
     {

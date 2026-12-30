@@ -77,20 +77,20 @@ public static class ProgramCheck
     public static IReadOnlyList<ProgramFault> Faults(ProgramFor type, IReadOnlyList<ProgramRule> rules, ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        return Faults(type, rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds, catalog.Purposes);
+        return Faults(type, rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds, catalog.Purposes, catalog.Tactics);
     }
 
     /// <summary>
     /// The same over the lists the loader has before there is a catalog. <paramref name="kinds"/> are the kinds of target,
     /// which a target and its stages are checked against, and <paramref name="purposes"/> say which of the kinds a program for
-    /// one may name.
+    /// one may name. <paramref name="tactics"/> say what range each may be told to hold.
     /// </summary>
     internal static IReadOnlyList<ProgramFault> Faults(
         ProgramFor type, IReadOnlyList<ProgramRule> rules, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes,
-        IReadOnlyList<TargetKind> kinds, IReadOnlyList<PurposeDefinition> purposes)
+        IReadOnlyList<TargetKind> kinds, IReadOnlyList<PurposeDefinition> purposes, IReadOnlyList<TacticDefinition> tactics)
     {
         ArgumentNullException.ThrowIfNull(rules);
-        var check = new Check(type, items, recipes, kinds, purposes);
+        var check = new Check(type, items, recipes, kinds, purposes, tactics);
         for (var i = 0; i < rules.Count; i++)
         {
             check.Rule(rules[i], i, rules.Take(i).Select(r => r.Name));
@@ -225,6 +225,7 @@ public static class ProgramCheck
         private readonly HashSet<ItemId> _inputs;
         private readonly IReadOnlyList<TargetKind> _kinds;
         private readonly PurposeDefinition? _purpose;
+        private readonly IReadOnlyList<TacticDefinition> _tactics;
         private readonly List<ProgramFault> _faults = new();
         private int _steps;
 
@@ -235,14 +236,16 @@ public static class ProgramCheck
 
         public Check(
             ProgramFor type, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes, IReadOnlyList<TargetKind> kinds,
-            IReadOnlyList<PurposeDefinition> purposes)
+            IReadOnlyList<PurposeDefinition> purposes, IReadOnlyList<TacticDefinition> tactics)
         {
             ArgumentNullException.ThrowIfNull(items);
             ArgumentNullException.ThrowIfNull(recipes);
             ArgumentNullException.ThrowIfNull(kinds);
             ArgumentNullException.ThrowIfNull(purposes);
+            ArgumentNullException.ThrowIfNull(tactics);
             _type = type;
             _kinds = kinds;
+            _tactics = tactics;
             _purpose = purposes.FirstOrDefault(p => p.Id == type.Purpose);
             _items = items.Select(i => i.Id).ToHashSet();
             _products = type.Facility is { } facility ? Products(facility, items, recipes).ToHashSet() : new HashSet<ItemId>();
@@ -367,19 +370,27 @@ public static class ProgramCheck
                     Refuse(at, null, $"There is no {RuleText.Verb(step)} line for a bot for {purpose.Label.ToLowerInvariant()}.");
                     break;
                 case SetTactics tactics:
-                    Tactics(tactics.Tactic, at);
+                    Tactics(tactics, at);
                     break;
             }
         }
 
         /// <summary>
         /// Which tactics there are is the purpose's to say (fighter programs spec, Decision 19): work that is no fight lists none, and a
-        /// tactic in its program would be a line nothing ever reads.
+        /// tactic in its program would be a line nothing ever reads. How far off one may be flown is the tactic's own (Decision 11).
         /// </summary>
-        private void Tactics(TacticId tactic, string at)
+        private void Tactics(SetTactics step, string at)
         {
+            var tactic = step.Tactic;
             if (_purpose is not { } purpose || purpose.Tactics.Contains(tactic))
             {
+                if (step.RangePercent is { } percent && _tactics.FirstOrDefault(t => t.Id == tactic) is { } flown && flown.Range?.Allow(percent) != true)
+                {
+                    Refuse(at, "percent", flown.Range is { } range
+                        ? $"'{flown.Label}' is flown at {range.Least} to {range.Most} % of best range, not {percent}."
+                        : $"'{flown.Label}' holds no range.");
+                }
+
                 return;
             }
 

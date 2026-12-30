@@ -87,7 +87,7 @@ internal static class RandomBotPrograms
                 .Select(n => new ProgramRule($"Rule {n}", Steps(random, depth: 0)))
                 .ToList();
             var drawn = turned(rules);
-            if (ProgramCheck.Faults(bots, drawn, catalog.Items, catalog.Schematics.All, catalog.TargetKinds, catalog.Purposes).Count == 0)
+            if (ProgramCheck.Faults(bots, drawn, catalog.Items, catalog.Schematics.All, catalog.TargetKinds, catalog.Purposes, catalog.Tactics).Count == 0)
             {
                 return new FacilityProgram(new ProgramId($"drawn_{seed}"), $"Drawn {seed}", bots, drawn);
             }

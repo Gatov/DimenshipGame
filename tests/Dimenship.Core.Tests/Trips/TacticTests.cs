@@ -56,6 +56,71 @@ public class TacticTests
         Assert.That(FightsOf(Target.Fly((Fights.Bare, Flying(Circling, Closing)))).Single().Flown, Is.EqualTo(Maneuver.HeadOn));
     }
 
+    /// <summary>Of its own gun's range and no other: 60 m here, whatever the drone's is best at.</summary>
+    [TestCase("head_on", 50)]
+    [TestCase("head_on", 120)]
+    [TestCase("circle", 50)]
+    [TestCase("circle", 120)]
+    public void ANumberOnATactic_IsTheShareOfItsBestRangeItHolds(string tactic, int percent)
+    {
+        var run = Target.Fly((Fights.Bare, Flying(new SetTactics(new TacticId(tactic), percent))));
+
+        Assert.That(FightsOf(run).Single().RangePercent, Is.EqualTo(percent));
+        var range = BestRange * percent / 100;
+        Assert.That(
+            run.BotPath(0).Skip(120).Take(70).Select(f => f.At.DistanceTo(Swarm.Ship)), Is.All.InRange(range * 97 / 100, range * 103 / 100));
+    }
+
+    [Test]
+    public void ATacticAtAHundredPercent_IsFlownAsOneWithNoNumber()
+    {
+        foreach (var tactic in new[] { "head_on", "circle" })
+        {
+            var said = Target.Fly((Fights.Bare, Flying(new SetTactics(new TacticId(tactic), 100))));
+            var plain = Target.Fly((Fights.Bare, Flying(new SetTactics(new TacticId(tactic)))));
+
+            Assert.That(said.BotPath(0), Is.EqualTo(plain.BotPath(0)), tactic);
+            Assert.That(FightsOf(plain).Single().RangePercent, Is.Null);
+        }
+    }
+
+    [Test]
+    public void AChangeOfTheNumberAlone_IsAnotherLegOfTheSameFight()
+    {
+        var fight = Target with { Guard = null, DroneGun = Fights.Gun(50, 40_000, 100_000) };
+        var run = fight.Fly((Fights.Plated, Flying(Circling, Under(80, new SetTactics(new TacticId("circle"), 80)))));
+
+        Assert.That(FightsOf(run).Take(2).Select(l => (l.Rock, l.Flown, l.RangePercent)), Is.EqualTo(new (int, Maneuver?, int?)[]
+        {
+            (1, Maneuver.Circle, null), (1, Maneuver.Circle, 80),
+        }));
+        Assert.That(FightsOf(run)[1].Start, Is.EqualTo(FightsOf(run)[0].End));
+    }
+
+    /// <summary>The program said so: brought in to where the gun reaches, it would fly by a rule that stands in no line of it.</summary>
+    [Test]
+    public void ABotToldToStayPastItsGunsReach_StaysThere_AndHitsNothing()
+    {
+        var run = (Target with { BotGun = Fights.Gun(100, 60_000, 66_000) }).Fly((Fights.Bare, Flying(new SetTactics(new TacticId("head_on"), 120))));
+
+        Assert.That(run.Shots, Is.Empty);
+        Assert.That(run.BotPath(0).Skip(120).Take(70).Select(f => f.At.DistanceTo(Swarm.Ship)), Is.All.InRange(70_000, 74_000));
+    }
+
+    /// <summary>Content may give a gun either, and a range no flier can hold would stop the launch that works the trip out.</summary>
+    [Test]
+    public void AShareOfTheShortestRange_AndOfTheLongest_CanBeFlown()
+    {
+        foreach (var (gun, percent) in new[] { (Fights.Gun(100, 1, 2), 50), (Fights.Gun(100, FieldRules.LongestDistance - 1, FieldRules.LongestDistance), 120) })
+        {
+            foreach (var tactic in new[] { "head_on", "circle" })
+            {
+                var fight = Target with { BotGun = gun, WorkLimit = 60 };
+                Assert.That(FightsOf(fight.Fly((Fights.Bare, Flying(new SetTactics(new TacticId(tactic), percent))))), Is.Not.Empty, $"{tactic}, {gun.BestRange}");
+            }
+        }
+    }
+
     /// <summary>Kept from the tick before, the circle would go on when no rule says it any more.</summary>
     [Test]
     public void ATacticNobodySaysAnyMore_IsFlownNoMore_AndEachIsALegOfOneFight()

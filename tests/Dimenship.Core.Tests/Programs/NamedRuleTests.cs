@@ -61,7 +61,7 @@ public class NamedRuleTests
     private static ProgramRule Rule(string name, params RuleStep[] body) => new(name, body);
 
     private static IReadOnlyList<ProgramFault> Faults(ProgramFor type, params ProgramRule[] rules) =>
-        ProgramCheck.Faults(type, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Shipped.Catalog.TargetKinds, Shipped.Catalog.Purposes);
+        ProgramCheck.Faults(type, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Shipped.Catalog.TargetKinds, Shipped.Catalog.Purposes, Shipped.Catalog.Tactics);
 
     [Test]
     public void Run_DoesEveryActionReached_InOrder()

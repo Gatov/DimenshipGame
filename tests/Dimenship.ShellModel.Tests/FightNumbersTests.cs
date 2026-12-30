@@ -151,6 +151,42 @@ public class FightNumbersTests
     }
 
     /// <summary>
+    /// The number a program may put on a tactic (Decision 11), added alone, for either gun and whatever it says. It is what holds the most a tactic
+    /// allows in <c>tactics.json</c>: a Rail Gun told to stay a quarter past its best range is out of every drone's reach, and nothing else would be left
+    /// to write.
+    /// </summary>
+    [Test]
+    public void NoNumberAlone_IsBestAtBothSites()
+    {
+        foreach (var tactic in Catalog.Tactics.Where(t => t.Range is not null))
+        {
+            for (var percent = tactic.Range!.Least; percent <= tactic.Range.Most; percent += 10)
+            {
+                foreach (var gun in new[] { PulseGun, RailGun })
+                {
+                    var program = Flying(tactic.Id.Value, percent);
+                    Assert.That(
+                        SitesWithASwarm.Any(site => Presets.Max(p => Metal(Fly(site, p, gun))) > Metal(Fly(site, program, gun)) + 10), Is.True,
+                        $"{gun}: {tactic.Label} at {percent} %");
+                }
+            }
+        }
+    }
+
+    /// <summary>What the number is for: the one gun is worth holding off with, and the other is flown out of its own fight.</summary>
+    [Test]
+    public void StandOff_IsAheadOfBasicFighterWithARailGun_AndBehindItWithAPulseGun_AtEverySite()
+    {
+        var standOff = Presets.Single(p => p.Id == new ProgramId("stand_off"));
+
+        foreach (var site in SitesWithASwarm)
+        {
+            Assert.That(Metal(Fly(site, standOff, RailGun)), Is.GreaterThan(Metal(Fly(site, Basic, RailGun)) + 10), $"Rail Gun at {site.Label}");
+            Assert.That(Metal(Fly(site, standOff, PulseGun)), Is.LessThan(Metal(Fly(site, Basic, PulseGun)) - 40), $"Pulse Gun at {site.Label}");
+        }
+    }
+
+    /// <summary>
     /// A crew is two, and the second bot has to be worth building. A lone bot whose gun reaches further than the drones' wins every fight on a program that
     /// backs off before they reach it, so this is what holds the distance Take Turns breaks away at.
     /// </summary>
@@ -166,9 +202,9 @@ public class FightNumbersTests
         Assert.That(Presets.Max(p => Won(Fly(Freighter, p, RailGun, bots: 1))), Is.LessThan(20));
     }
 
-    private static FacilityProgram Flying(string tactic) => Basic with
+    private static FacilityProgram Flying(string tactic, int? percent = null) => Basic with
     {
-        Rules = Basic.Rules.Select(r => r.Name == "Fight" ? r with { Body = r.Body.Append(new SetTactics(new TacticId(tactic))).ToArray() } : r).ToArray(),
+        Rules = Basic.Rules.Select(r => r.Name == "Fight" ? r with { Body = r.Body.Append(new SetTactics(new TacticId(tactic), percent)).ToArray() } : r).ToArray(),
     };
 
     /// <summary>
