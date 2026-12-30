@@ -275,7 +275,7 @@ public sealed partial class SettingsOverlay : Control
         var mode = Dropdown(
             modes.Select(Describe),
             Array.IndexOf(modes, graphics.Mode),
-            index => Commit(graphics with { Mode = modes[index] }));
+            index => CommitGraphics(g => g with { Mode = modes[index] }));
         mode.Disabled = !owned;
         AddRow("WINDOW MODE", mode, owned ? null : "THE PLATFORM OWNS THE WINDOW");
 
@@ -286,7 +286,7 @@ public sealed partial class SettingsOverlay : Control
         var resolution = Dropdown(
             offered.Select(size => size.ToString()),
             offered.IndexOf(graphics.Resolution),
-            index => Commit(graphics with { Resolution = offered[index] }));
+            index => CommitGraphics(g => g with { Resolution = offered[index] }));
         resolution.Disabled = !owned || !windowed;
         AddRow("RESOLUTION", resolution, windowed ? null : "THE DISPLAY OWNS THE SIZE IN FULLSCREEN");
 
@@ -304,19 +304,19 @@ public sealed partial class SettingsOverlay : Control
                     Graphics = Settings.Current.Graphics with { UiScalePermille = permille },
                 }));
 
-        AddRow("NEBULA BACKDROP", Toggle(graphics.Backdrop, on => Commit(graphics with { Backdrop = on })));
+        AddRow("NEBULA BACKDROP", Toggle(graphics.Backdrop, on => CommitGraphics(g => g with { Backdrop = on })));
 
         // Shown off while the backdrop is off, without forgetting the choice underneath: turning
         // the backdrop back on restores the frost the player actually chose.
         var frost = Toggle(
             graphics.Backdrop && graphics.FrostedPanels,
-            on => Commit(graphics with { FrostedPanels = on }));
+            on => CommitGraphics(g => g with { FrostedPanels = on }));
         frost.Disabled = !graphics.Backdrop;
         AddRow("FROSTED PANELS", frost, graphics.Backdrop ? null : "NOTHING TO BLUR WITHOUT THE BACKDROP");
 
         // Decorative motion only: a projection panel fades in instead of rising. The belts keep
         // moving, because their motion is the reading of which lines carry.
-        AddRow("REDUCE MOTION", Toggle(graphics.ReduceMotion, on => Commit(graphics with { ReduceMotion = on })));
+        AddRow("REDUCE MOTION", Toggle(graphics.ReduceMotion, on => CommitGraphics(g => g with { ReduceMotion = on })));
     }
 
     private void BuildSound()
@@ -327,12 +327,12 @@ public sealed partial class SettingsOverlay : Control
             "MASTER VOLUME",
             Volume(sound.MasterVolumePermille, true, (s, v) => s with { MasterVolumePermille = v }));
 
-        AddRow("MUSIC", Toggle(sound.MusicEnabled, on => Commit(sound with { MusicEnabled = on })));
+        AddRow("MUSIC", Toggle(sound.MusicEnabled, on => CommitSound(s => s with { MusicEnabled = on })));
         AddRow(
             "MUSIC VOLUME",
             Volume(sound.MusicVolumePermille, sound.MusicEnabled, (s, v) => s with { MusicVolumePermille = v }));
 
-        AddRow("SOUND EFFECTS", Toggle(sound.EffectsEnabled, on => Commit(sound with { EffectsEnabled = on })));
+        AddRow("SOUND EFFECTS", Toggle(sound.EffectsEnabled, on => CommitSound(s => s with { EffectsEnabled = on })));
         AddRow(
             "EFFECTS VOLUME",
             Volume(sound.EffectsVolumePermille, sound.EffectsEnabled, (s, v) => s with { EffectsVolumePermille = v }));
@@ -348,11 +348,16 @@ public sealed partial class SettingsOverlay : Control
         _body.AddChild(note);
     }
 
-    private void Commit(GraphicsSettings graphics) =>
-        Commit(Settings.Current with { Graphics = graphics });
+    /// <summary>
+    /// Changes one graphics setting of those in force. The change is made to <see cref="Settings.Current"/> as the control is pressed and
+    /// never to what the tab was built with: a slider changes a setting without building the tab again, and would be put back.
+    /// </summary>
+    private void CommitGraphics(Func<GraphicsSettings, GraphicsSettings> revise) =>
+        Commit(Settings.Current with { Graphics = revise(Settings.Current.Graphics) });
 
-    private void Commit(SoundSettings sound) =>
-        Commit(Settings.Current with { Sound = sound });
+    /// <summary>As <see cref="CommitGraphics"/>, for a sound setting.</summary>
+    private void CommitSound(Func<SoundSettings, SoundSettings> revise) =>
+        Commit(Settings.Current with { Sound = revise(Settings.Current.Sound) });
 
     private void Commit(SettingsState state)
     {
