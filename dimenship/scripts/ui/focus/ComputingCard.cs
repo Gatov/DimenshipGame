@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Computing;
@@ -68,12 +69,7 @@ public sealed partial class ComputingCard : NodeCard
 
         // A service that can do nothing now is there to be seen and not to be read as working: faint, as an absent
         // value is everywhere else, and in ordinary text while it can be pressed or is at work.
-        _services = new IconRow[_report.Services.Count];
-        for (var i = 0; i < _services.Length; i++)
-        {
-            var service = _report.Services[i];
-            _services[i] = Row(column, service.Icon.Domain, Colour(service));
-        }
+        _services = _report.Services.Select(service => Row(column, service.Icon.Domain, Colour(service))).ToArray();
     }
 
     /// <summary>

@@ -28,7 +28,7 @@ public sealed partial class SimulationEngine
 
         if (StoryLock.ClosedBy(computer.Scan, State.StoryLocks, State.StoryFlags) is not null)
         {
-            throw new ArgumentException("Scanning for sites is closed until the story reaches it.");
+            throw new ArgumentException(StoryLock.Refusal("Scanning for sites"));
         }
 
         if (State.Vessel.Computer!.ScanDone is not null)

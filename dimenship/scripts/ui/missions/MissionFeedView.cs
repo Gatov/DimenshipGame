@@ -118,7 +118,7 @@ public sealed partial class MissionFeedView : Control
     private readonly GridContainer _reportLines;
 
     /// <summary>The line that counts the ones left out, second in the grid and hidden while the report fits whole.</summary>
-    private Label? _reportMore;
+    private Label _reportMore = null!;
     private IReadOnlyList<ReportLine> _reportShown = Array.Empty<ReportLine>();
 
     /// <summary>
@@ -853,11 +853,6 @@ public sealed partial class MissionFeedView : Control
     /// <summary>Hides <paramref name="count"/> of the report's lines after the first and counts them in their place, or shows them all for 0.</summary>
     private void LeaveOut(int count)
     {
-        if (_reportMore is null)
-        {
-            return;
-        }
-
         _reportMore.Text = count > 0 ? ReplayWords.MoreLines(count) : string.Empty;
         _reportMore.Visible = count > 0;
         var at = 0;

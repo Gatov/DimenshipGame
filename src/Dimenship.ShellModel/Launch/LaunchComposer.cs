@@ -616,7 +616,7 @@ public sealed class LaunchComposer : ILaunchSetup
 
     /// <summary>Those of a field's <paramref name="crew"/> that can work there, in bay order.</summary>
     private IReadOnlyList<CrewMember> Workers(IReadOnlyList<CrewMember> crew) =>
-        crew.Where(m => SiteWork.LackAt(Site, BotReading.Of(_catalog, m.Build)) == BotLack.None).ToList();
+        crew.Where(m => BotReading.Of(_catalog, m.Build).Lack(Site) == BotLack.None).ToList();
 
     /// <summary>
     /// The crew in the bays as the kernel will fly it, in bay order: each bot aboard, fitted as it is, on the program it

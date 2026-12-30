@@ -1,7 +1,7 @@
 # A Round of Simplification: Implementation Plan
 
-Status: In progress, 2026-12-30. The preparation, the 26 components and the moves X1 to X5 are done, and so are the ledger (L1) and the tests' own
-helpers (L2). What came in behind the passes is next (L3, *After the components*).
+Status: In progress, 2026-12-30. The preparation, the 26 components and the moves X1 to X5 are done, and so are the ledger (L1), the tests' own
+helpers (L2) and what came in behind the passes (L3). The map again is next, and last (L4, *After the components*).
 The long tests are parked until mid-January 2027 (*The net's commands*).
 Review: `docs/reviews/2026-12-28-architecture-review.md` (findings B1 to B8).
 
@@ -225,8 +225,14 @@ are `master`'s byte for byte. The exported game loads every checkpoint. Of its t
       A guard was held to what it caught before. 96 sessions of random play say the same as they did, action for action and save for save, and of 23
       worlds broken on purpose, 21 by a fault in the kernel and two by a hold too small for its stock, it catches the 20 it caught, in the same words, and the three it was blind to. The recorded seeds of the `Medium` and
       `Slow` tests have not been played with it, since those are parked.
-- [ ] **L3: what came in behind the passes.** A component is read once, and `master` goes on. The micro-cores added about 310 lines to components 1, 2, 5
+- [x] **L3: what came in behind the passes.** A component is read once, and `master` goes on. The micro-cores added about 310 lines to components 1, 2, 5
       and 6 after their pass, `BusyChartView.cs` whole among them. Read what every later merge added to a component that was done, by the same brief, in one go.
+      Done on 2026-12-30: 1,824 lines in 85 files, and four new files, from five features: the micro-cores, the scan and the first fight, the camouflage,
+      a fight's replay, and the friendlier screens. 29 lines of code in and 76 out, and eight entries in the ledger's section 28, no fault among them. Little was
+      found because the features had used what the passes had put in one place. Both kernels say the same of 33,822 altered content files and 60,590 altered
+      saves, and play alike tick for tick over 30 sessions of random play and 4,000 trips. The models answer the same over some 230 worlds, asked of the scan,
+      a fight's bill and a program's record too. The demo's 26 checkpoint files are the same, and so are 29 scripts of the running game, picture for
+      picture. The `Medium` and `Slow` tests and `tools/replay-diff.sh` are parked and were not run.
 - [ ] **L4: the map again.** Measure what the review measured, and write what changed at the end of this plan. The program that
       measured it was a throwaway outside the repository, so it is written again.
 
@@ -244,12 +250,12 @@ file is followed to its new place.
 4 src/Dimenship.Shell/{Graph*,Svg*,StrokeTrace,BayLayout,FlowBands,SelectionHalo,ArtSidecar,FrameArtSerializer,SceneArtSerializer,RigSerializer,MountedArt}.cs
 5 dimenship/scripts/ui/focus/*.cs dimenship/scripts/ui/widgets/{IconSlot,BusyChartView}.cs
 6 dimenship/scripts/*.cs dimenship/scripts/ui/{AudioBuses,LayoutController,LayoutStore,MusicPlayer,PanelBase,PanelRegistry,Rail,Settings,SettingsApplier,SettingsOverlay,SettingsStore,ShellActions,ShellContext,ShellRoot,SimulationDriver,StatusBar,UserFile,Zone}.cs
-7 src/Dimenship.Core/Content/JsonContentSource*.cs src/Dimenship.Core/Content/Json/{ContentFiles,ContentJsonContext}.cs src/Dimenship.Core/Content/{ContentLoad,DirectoryContentFileSystem}.cs
-8 src/Dimenship.Core/Content/{Archetypes,BotBuild,BotDesignation,BotParts,BotReading,ComputerDefinition,ContentCatalog,ContentIds,ItemAcceptance,ItemQuantity,NodePlacement,Scenario,StoryLock,TargetKinds,WeaponPart}.cs
+7 src/Dimenship.Core/Content/JsonContentSource*.cs src/Dimenship.Core/Content/Json/{ContentFiles,ContentJsonContext}.cs src/Dimenship.Core/Content/{ContentFields,ContentLoad,DirectoryContentFileSystem}.cs
+8 src/Dimenship.Core/Content/{Archetypes,BotBuild,BotDesignation,BotParts,BotReading,ComputerDefinition,ContentCatalog,ContentIds,ItemAcceptance,ItemQuantity,NodePlacement,Scenario,SiteScan,StoryLock,TargetKinds,WeaponPart}.cs
 9 src/Dimenship.Core/Trips/*.cs src/Dimenship.Core/Content/{FieldRules,SwarmRules,SeededSequence}.cs
 10 src/Dimenship.Core/Orders/*.cs src/Dimenship.Core/Simulation/{Bookings,Needs,RoomCall,RoomFit,RoomHelp,HelpReading,RoomWaits,RoomWaitTable,WaitingLoop,EngineOrderWorld}.cs
 11 src/Dimenship.Core/Simulation/{SimulationEngine,SimulationEngine.Commands,SimulationEngine.Orders,SimulationEngine.Rooms,SimulationEngine.Programs,SimulationEngine.Bots,Commands}.cs
-12 src/Dimenship.Core/Simulation/{SimulationEngine.Production,SimulationEngine.Transport,SimulationEngine.Hauls,SimulationEngine.Power,SimulationEngine.Space,SimulationEngine.Expeditions,SimulationEngine.Cores,CoreUse,StorageMath,Resolver,IntMath}.cs
+12 src/Dimenship.Core/Simulation/{SimulationEngine.Production,SimulationEngine.Transport,SimulationEngine.Hauls,SimulationEngine.Power,SimulationEngine.Space,SimulationEngine.Expeditions,SimulationEngine.Cores,SimulationEngine.Scan,CoreUse,SiteLocation,StorageMath,Resolver,IntMath}.cs
 13 src/Dimenship.Core/State/*.cs src/Dimenship.Core/Production/*.cs src/Dimenship.Core/Simulation/{Ids,Quantities,Units,SimEvent}.cs
 14 src/Dimenship.Core/Presentation/*.cs src/Dimenship.Core/Simulation/{WorldSnapshot,SnapshotBuilder}.cs
 15 src/Dimenship.Shell/{BackdropMotion,CleanerGait,CovertActors,CuttingDust,DomeShape,DoorErrand,FieldBackdrop,FieldReveal,FrameClock,Glass*,Hover*,Layout*,MissionGlyphs,ModalStack,Nebula*,Panel*,ParkedState,Plate*,PointOfInterest,ReplayLaneLayout,Rock*,ScreenSizes,Settings*,ShellMath,Stage*,ThrusterPuffs,ZoneKind}.cs
@@ -258,7 +264,7 @@ file is followed to its new place.
 18 src/Dimenship.ShellModel/*.cs src/Dimenship.ShellModel/{Programs,Inspector,Computing,Story}/*.cs
 19 src/Dimenship.ShellModel/Demo/*.cs src/Dimenship.ShellModel/Demo/Rehearsal/*.cs dimenship/scripts/rehearsal/*.cs
 20 dimenship/scripts/ui/{ShellTheme,ShellPalette,Labels,Conditions,ConfirmRow,BoxSection,FrostPane,ProgramButton,ProjectionGlow,ShellBackdrop,SpaceBackdrop}.cs
-21 dimenship/scripts/ui/focus/{programs,robotics}/*.cs dimenship/scripts/ui/widgets/{Ladder,LadderIndent}.cs
+21 dimenship/scripts/ui/focus/{programs,robotics}/*.cs dimenship/scripts/ui/widgets/{EmptyPrompt,Ladder,LadderIndent}.cs
 22 dimenship/scripts/ui/launch/*.cs dimenship/scripts/ui/widgets/{FittingBox,PickerRow,LeaderLayer,LineArtThumb,ArtEntry}.cs
 23 dimenship/scripts/ui/missions/{MissionScene*,CovertStage,FieldBackdropLayer,GhostCraft,MissionArtLibrary,RigView}.cs dimenship/scripts/ui/widgets/SvgRaster.cs
 24 dimenship/scripts/ui/missions/{MissionCard,MissionFeedView,MissionMonitorPanel,MissionReplayView,RecordMark,ReplayLanesView}.cs

@@ -427,7 +427,7 @@ the `Trips/FieldTrip` files fly the trip.
   replay would one day name a rule that did not act. A trace's `Run` equals `FieldRun.Of`'s, by test, and it is on no run,
   snapshot or save.
 - **What a site is for is `StratumDefinition.Brings` and never `Yields`**: a site of a swarm and no rocks names an item and yields 0
-  of it. What a bot lacks is asked of the field: a screen asks `SiteWork.LackAt`, or `BotReading.LackAtItsWork` with no site
+  of it. What a bot lacks is asked of the field: a screen asks `BotReading.Lack(site)`, or `BotReading.LackAtItsWork` with no site
   chosen, and never `Lack(atField: true)`, which would keep at home a bot the kernel sends out.
 - `StratumDefinition.EnergyCost` and `HazardPermille` are **unread on purpose**: a hazard would be a roll during the trip, which a
   mission settled at its launch forbids, and the energy model has no stored energy to spend.
