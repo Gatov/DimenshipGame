@@ -14,6 +14,7 @@ public class ProgramEditorTests
 {
     private static readonly ItemId Component = new("component");
     private static readonly RuleCondition NoJob = new FactHolds(Fact.HasNoJob);
+    private static readonly RuleCondition Laden = new FactHolds(Fact.CarriesCargo);
 
     private const string Body = "rules[0].body";
     private const string Load = "rules[1].body";
@@ -26,6 +27,10 @@ public class ProgramEditorTests
     private static string[] Text(FacilityProgram program) => RuleText.Lines(program, Vessel.Catalog).Select(l => l.Text).ToArray();
 
     private static Branch If(RuleCondition condition, params RuleStep[] then) => new(condition, then, null);
+
+    /// <summary>A pad's program of one rule.</summary>
+    private static ProgramEditor Pad(params RuleStep[] steps) => ProgramEditor.For(
+        new FacilityProgram(new("user:1"), "T", FacilityType.MissionDock, new[] { new ProgramRule("Unload", steps) }));
 
     /// <summary>Basic, one block at a time, from a new factory program.</summary>
     private static ProgramEditor BasicByHand()
@@ -317,6 +322,28 @@ public class ProgramEditorTests
         Assert.That(editor.CanInsert(Load, 0, new ExitProgram()), Is.False, "an exit above a step");
         Assert.That(editor.CanMove($"{Body}[0]", Load, 2), Is.False, "moved below the exit");
         Assert.That(editor.CanMove($"{Body}[0]", Load, 1), Is.True, "above it");
+    }
+
+    [Test]
+    public void AStepAboveAnIf_IsMovedIntoIt_WithNothingBelowThatIf()
+    {
+        // The pad's lesson with UNLOAD put down first: taking it out of the rule moves the if up to where it stood.
+        var editor = Pad(new UnloadThis(), If(Laden));
+
+        Assert.That(editor.CanMove($"{Body}[0]", $"{Body}[1].then", 0), Is.True);
+        Assert.That(editor.Move($"{Body}[0]", $"{Body}[1].then", 0), Is.True);
+
+        Assert.That(Text(editor), Is.EqualTo(Text(Pad(If(Laden, new UnloadThis())))));
+    }
+
+    [Test]
+    public void AStepAboveAnIf_IsJudgedByThatIf_AndNotByTheOneBelowIt()
+    {
+        var editor = Pad(new UnloadThis(), If(Laden, new ExitProgram()), If(Laden));
+
+        Assert.That(editor.CanMove($"{Body}[0]", $"{Body}[1].then", 1), Is.False, "under its exit, though the if below has none");
+        Assert.That(editor.CanMove($"{Body}[0]", $"{Body}[1].then", 0), Is.True, "above its exit");
+        Assert.That(editor.CanMove($"{Body}[0]", $"{Body}[2].then", 0), Is.True, "into the last one");
     }
 
     [Test]

@@ -108,10 +108,19 @@ public sealed class ProgramEditor
     /// Whether <see cref="Move"/> would move it: not a step into itself, nor a stage out
     /// of a target's stages or anything else into them, nor a where below a sort.
     /// </summary>
-    public bool CanMove(string stepPath, string bodyPath, int index) =>
-        ProgramPath.Step(Rules, stepPath) is { } step && HasPlace(bodyPath, index)
-        && !ProgramPath.IsUnder(bodyPath, stepPath) && StandsIn(bodyPath, step)
-        && Lands(step, ProgramPath.Steps(Moved(stepPath, bodyPath, index), bodyPath)!);
+    public bool CanMove(string stepPath, string bodyPath, int index)
+    {
+        if (ProgramPath.Step(Rules, stepPath) is not { } step || !HasPlace(bodyPath, index)
+            || ProgramPath.IsUnder(bodyPath, stepPath) || !StandsIn(bodyPath, step))
+        {
+            return false;
+        }
+
+        // The list is asked for while the stand-in still holds the step's old place: taking that out moves what stands below it
+        // up by one, and the path would then name another if's list, or none.
+        var (placed, hole) = Placed(stepPath, bodyPath, index);
+        return Lands(step, ProgramPath.Steps(placed, bodyPath)!.Where(s => !ReferenceEquals(s, hole)).ToList());
+    }
 
     /// <summary>Whether the <c>if</c> at a place can be given this question (<see cref="SetCondition"/>).</summary>
     public bool CanAsk(string branchPath, RuleCondition condition)
@@ -148,16 +157,22 @@ public sealed class ProgramEditor
         return true;
     }
 
-    /// <summary>The rules with a step moved, which <see cref="Move"/> makes and <see cref="CanMove"/> looks at first.</summary>
-    private IReadOnlyList<ProgramRule> Moved(string stepPath, string bodyPath, int index)
+    /// <summary>
+    /// The rules with a step in its new place and a stand-in in its old one, which keeps every path true: taking the step out first
+    /// would move the list it is going into. A stage's stand-in is a stage, since a target's stages hold nothing else.
+    /// </summary>
+    private (IReadOnlyList<ProgramRule> Rules, RuleStep Hole) Placed(string stepPath, string bodyPath, int index)
     {
-        // A stand-in keeps every path true until the step is in its new place, and is then found by being itself:
-        // taking the step out first would move the list it is going into. A stage's stand-in is a stage, since a
-        // target's stages hold nothing else.
         var step = ProgramPath.Step(Rules, stepPath)!;
         RuleStep hole = step is TargetStage ? new SortBy(string.Empty, SortOrder.Low) : new UnloadThis();
         var held = ProgramPath.WithStep(Rules, stepPath, hole);
-        var moved = ProgramPath.WithBody(held, bodyPath, Inserted(ProgramPath.Steps(held, bodyPath)!, index, step));
+        return (ProgramPath.WithBody(held, bodyPath, Inserted(ProgramPath.Steps(held, bodyPath)!, index, step)), hole);
+    }
+
+    /// <summary>The rules with a step moved. The stand-in is found by being itself, since the step's arrival may have moved it.</summary>
+    private IReadOnlyList<ProgramRule> Moved(string stepPath, string bodyPath, int index)
+    {
+        var (moved, hole) = Placed(stepPath, bodyPath, index);
         var left = ProgramPath.All(moved).First(s => ReferenceEquals(s.Step, hole)).Path;
         var alone = ProgramPath.Steps(moved, ProgramPath.Split(left)!.Value.List)!.Count == 1;
         return alone && IsElseIf(Rules, stepPath) ? WithElse(moved, Owner(left), null) : Without(moved, left);
