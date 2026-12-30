@@ -206,7 +206,7 @@ public class RandomPlayTests
 
     /// <summary>
     /// A hold and a cancel of a refit, tried wherever its order can stand (Decision 9). Each answer was judged as it came by
-    /// what the player had watched happen (<c>RandomPlayer.MustBeRefused</c>), so a wrong one is a fault of its session; what
+    /// what the player had watched happen (<c>WatchedVessel.MustBeRefused</c>), so a wrong one is a fault of its session; what
     /// is asked here is that there was one of each. On the vessel made for it: only there is a bot sure to come home on
     /// another's unit.
     /// </summary>
@@ -456,12 +456,12 @@ public class RandomPlayChecksTests
         OrderEngine.Order(engine, DefaultVessel.BasicMetals, 50_000, DefaultVessel.SeparateBasic, DefaultVessel.ReactorA);
         engine.Advance(1);
         var reactor = OrderEngine.Room(engine, DefaultVessel.ReactorA);
-        Assert.That((reactor.Batch is not null, RandomPlayer.CheckRooms(engine)), Is.EqualTo((true, (string?)null)),
+        Assert.That((reactor.Batch is not null, RoomWitness.CheckRooms(engine)), Is.EqualTo((true, (string?)null)),
             "fixture: the reactor has called its kit and reads a true cause");
 
         reactor.Wait = RoomWait.NoOrders;
 
-        Assert.That(RandomPlayer.CheckRooms(engine), Does.Contain("reactor_a reads NoOrders"));
+        Assert.That(RoomWitness.CheckRooms(engine), Does.Contain("reactor_a reads NoOrders"));
     }
 
     /// <summary>The same for a reactor, whose cause is worked out from every order and not from a job of its own.</summary>
@@ -470,11 +470,11 @@ public class RandomPlayChecksTests
     {
         var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.MatterMix, 1_000_000));
         OrderEngine.Order(engine, DefaultVessel.Component, 16_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
-        Assert.That(RandomPlayer.CheckRooms(engine), Does.Not.Contain("NothingNeeded"), "fixture: the kernel does not say so");
+        Assert.That(RoomWitness.CheckRooms(engine), Does.Not.Contain("NothingNeeded"), "fixture: the kernel does not say so");
 
         OrderEngine.Room(engine, DefaultVessel.ReactorA).Wait = RoomWait.NothingNeeded;
 
-        Assert.That(RandomPlayer.CheckRooms(engine), Does.Contain("reactor_a reads NothingNeeded").And.Contain("80000 of basic_metals"));
+        Assert.That(RoomWitness.CheckRooms(engine), Does.Contain("reactor_a reads NothingNeeded").And.Contain("80000 of basic_metals"));
     }
 
     /// <summary>And one that says it lacks its sources while storage has one of them.</summary>
@@ -483,11 +483,11 @@ public class RandomPlayChecksTests
     {
         var engine = OrderEngine.WithHold();
         OrderEngine.Order(engine, DefaultVessel.Component, 16_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
-        Assert.That(RandomPlayer.CheckRooms(engine), Is.Null, "fixture: neither Matter Mix nor void dust, and it says so");
+        Assert.That(RoomWitness.CheckRooms(engine), Is.Null, "fixture: neither Matter Mix nor void dust, and it says so");
 
         engine.State.Vessel.Storages.Single(s => s.Id == DefaultVessel.ResourceStorage).Stock.Add(new StoredItem(DefaultVessel.Hydrogen, 100_000));
 
-        Assert.That(RandomPlayer.CheckRooms(engine), Does.Contain("reactor_a reads MissingMaterial").And.Contain("hydrogen free"));
+        Assert.That(RoomWitness.CheckRooms(engine), Does.Contain("reactor_a reads MissingMaterial").And.Contain("hydrogen free"));
     }
 
     /// <summary>The batch check can fail: a batch for a need made larger by hand than the need takes, and then than its line allows.</summary>
@@ -499,13 +499,13 @@ public class RandomPlayChecksTests
         engine.Advance(1);
         var reactor = OrderEngine.Room(engine, DefaultVessel.ReactorA);
         Assert.That(reactor.Batch, Is.Not.Null, "fixture: the reactor answers the factory's need");
-        Assert.That(RandomPlayer.CheckBatches(engine), Is.Null, "fixture: with the batch the kernel called");
+        Assert.That(RoomWitness.CheckBatches(engine), Is.Null, "fixture: with the batch the kernel called");
 
         reactor.Batch!.Lots += 1;
-        Assert.That(RandomPlayer.CheckBatches(engine), Does.Contain("reactor_a called").And.Contain("for a need of"));
+        Assert.That(RoomWitness.CheckBatches(engine), Does.Contain("reactor_a called").And.Contain("for a need of"));
 
         reactor.Batch.Lots = 501;
-        Assert.That(RandomPlayer.CheckBatches(engine), Does.Contain("which no line of its program asks for"));
+        Assert.That(RoomWitness.CheckBatches(engine), Does.Contain("which no line of its program asks for"));
     }
 
     /// <summary>
@@ -519,7 +519,7 @@ public class RandomPlayChecksTests
     {
         var engine = LastPartsOfThree();
 
-        Assert.That(RandomPlayer.CheckBatchesOfATick(engine), Is.Null);
+        Assert.That(RoomWitness.CheckBatchesOfATick(engine), Is.Null);
 
         var kits = new[] { DefaultVessel.FactoryA, DefaultVessel.FactoryB, DefaultVessel.FactoryC }
             .Select(f => OrderEngine.Room(engine, f).Batch?.Lots);
@@ -533,7 +533,7 @@ public class RandomPlayChecksTests
     {
         var engine = LastPartsOfThree();
 
-        Assert.That(RandomPlayer.CheckBatchesOfATick(engine, () => OrderEngine.Room(engine, DefaultVessel.FactoryB).Batch!.Lots += 1),
+        Assert.That(RoomWitness.CheckBatchesOfATick(engine, () => OrderEngine.Room(engine, DefaultVessel.FactoryB).Batch!.Lots += 1),
             Is.EqualTo("factory_b called 5 lots of component for a need of 4000"));
     }
 
@@ -577,7 +577,7 @@ public class RandomPlayChecksTests
         Assert.That(OrderEngine.WaitLine(engine, DefaultVessel.FactoryA), Does.EndWith("ARE WAITING ON EACH OTHER"), "fixture");
         Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Wait, Is.EqualTo(RoomWait.NoOrders), "fixture: idle");
 
-        Assert.That(RandomPlayer.FinishOrders(engine), Is.Null);
+        Assert.That(FinishingPlayer.FinishOrders(engine), Is.Null);
     }
 
     /// <summary>And the task a batch was loaded for left standing beside it, which would make its goods twice.</summary>
@@ -589,7 +589,7 @@ public class RandomPlayChecksTests
         engine.Advance(1);
         OrderEngine.Room(engine, DefaultVessel.ReactorA).Standing.Add(new ProgramTask(DefaultVessel.SeparateBasic, 1));
 
-        Assert.That(RandomPlayer.CheckBatches(engine), Does.Contain("reactor_a has a batch and the task it was loaded for still standing"));
+        Assert.That(RoomWitness.CheckBatches(engine), Does.Contain("reactor_a has a batch and the task it was loaded for still standing"));
     }
 
     /// <summary>
@@ -628,7 +628,7 @@ public class RandomPlayChecksTests
         factory.Missing = new ItemAmount(DefaultVessel.MatterMix, 1);
         factory.SomebodyIsMakingIt = false;
 
-        Assert.That(RandomPlayer.WatchArrivals(engine, 40), Does.Contain("factory_a said at tick").And.Contain("nobody was making matter_mix"));
+        Assert.That(RoomWitness.WatchArrivals(engine, 40), Does.Contain("factory_a said at tick").And.Contain("nobody was making matter_mix"));
     }
 
     /// <summary>
@@ -641,7 +641,7 @@ public class RandomPlayChecksTests
         var engine = ACallCutShort_AndAnotherRoomWaitingForItsCargo();
         var loaded = OrderEngine.Hauls(engine, HaulPurpose.Call).Single().LoadedQuantity;
 
-        Assert.That(RandomPlayer.WatchArrivals(engine, 40), Is.Null);
+        Assert.That(RoomWitness.WatchArrivals(engine, 40), Is.Null);
         Assert.That(OrderEngine.InHold(engine, DefaultVessel.MatterMix), Is.EqualTo(loaded), "fixture: what the cut call had loaded is back in storage");
         Assert.That(OrderEngine.Room(engine, DefaultVessel.ReactorB).Wait, Is.EqualTo(RoomWait.MissingMaterial), "fixture: short of a kit, Beta still waits");
     }
@@ -716,7 +716,7 @@ public class RandomPlayChecksTests
         factory.Missing = new ItemAmount(DefaultVessel.MatterMix, 1);
         factory.SomebodyIsMakingIt = false;
 
-        Assert.That(RandomPlayer.WatchArrivals(engine, 60), Does.Contain("factory_a said at tick").And.Contain("nobody was making matter_mix"));
+        Assert.That(RoomWitness.WatchArrivals(engine, 60), Does.Contain("factory_a said at tick").And.Contain("nobody was making matter_mix"));
     }
 
     /// <summary>And it finds nothing false in the kernel's own words over the same world: Reactor Beta says the Matter Mix is on its way.</summary>
@@ -727,7 +727,7 @@ public class RandomPlayChecksTests
         var toLoad = OrderEngine.Hauls(engine, HaulPurpose.Call).Sum(h => (h.Transfer.Quantity ?? 0) - h.LoadedQuantity);
         var inHold = OrderEngine.InHold(engine, DefaultVessel.MatterMix);
 
-        Assert.That(RandomPlayer.WatchArrivals(engine, 60), Is.Null);
+        Assert.That(RoomWitness.WatchArrivals(engine, 60), Is.Null);
         Assert.That(OrderEngine.InHold(engine, DefaultVessel.MatterMix), Is.GreaterThan(inHold - toLoad), "fixture: the old cargo reached storage");
     }
 }
