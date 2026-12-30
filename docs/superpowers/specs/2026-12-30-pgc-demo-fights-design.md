@@ -1,7 +1,7 @@
 # The PGC Demo Loses a Fight, and Fixes the Reason: Design
 
 Date: 2026-12-30
-Status: Draft, for the owner's approval
+Status: Approved by the owner, 2026-12-30, the shorter scan of Decision 4 included. Not built.
 For: PGC London, 18 and 19 January 2027. Rehearsed cleanly by **11 January**, or today's demo is shown instead (Decision 11).
 
 ## Goal
@@ -111,7 +111,7 @@ one press (a second flag on a beat, or one flag for both) is the builder's.
 ### 4. A scan takes 300 ticks instead of 600
 
 One minute at ×5. Both scans then hide behind work the presenter is already doing: the first behind the mining trip, the second behind the
-lesson. The number is a placeholder of the scan spec. **It changes the scan everywhere, Sandbox included, and is the owner's to refuse**: at 600 the demo works
+lesson. The number is a placeholder of the scan spec. **It changes the scan everywhere, Sandbox included; the owner approved it on 2026-12-30**: at 600 the demo works
 too, with an F8 before each fight. Nothing else in the content changes. **The ratio of rock to metal, a trip's yield and the opening stock stay as they are**, since the metal
 is enough without them and the whole game is balanced on the first two.
 
