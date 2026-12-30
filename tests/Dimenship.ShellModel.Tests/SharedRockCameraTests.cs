@@ -1,6 +1,5 @@
 using Dimenship.Core.State;
 using Dimenship.Shell;
-using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
 
@@ -34,7 +33,7 @@ public class SharedRockCameraTests
         for (ulong seed = 1; seed <= 200; seed++)
         {
             var run = Runs.Of(2, seed: seed);
-            var timeline = DemoTimelines.Rift(run);
+            var timeline = SiteTimelines.Rift(run);
             var places = timeline.PlacesOver(scene.Places);
 
             for (long tick = 0; tick < run.WorkTicks; tick++)

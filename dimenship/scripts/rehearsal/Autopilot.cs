@@ -131,23 +131,13 @@ public partial class Autopilot : Node
         // The process's own command line: the engine consumes its switches, so neither
         // OS.GetCmdlineArgs nor the user args still hold this one by the time a node reads them.
         var args = System.Environment.GetCommandLineArgs();
-        for (var i = 0; i < args.Length - 1; i++)
+        if (Array.IndexOf(args, "--resolution") is var at and >= 0 && at + 1 < args.Length
+            && args[at + 1].Split('x') is [var across, var down]
+            && int.TryParse(across, NumberStyles.None, CultureInfo.InvariantCulture, out var width)
+            && int.TryParse(down, NumberStyles.None, CultureInfo.InvariantCulture, out var height)
+            && width > 0 && height > 0)
         {
-            if (args[i] != "--resolution")
-            {
-                continue;
-            }
-
-            var parts = args[i + 1].Split('x');
-            if (parts.Length == 2
-                && int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var width)
-                && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var height)
-                && width > 0 && height > 0)
-            {
-                DisplayServer.WindowSetSize(new Vector2I(width, height));
-            }
-
-            return;
+            DisplayServer.WindowSetSize(new Vector2I(width, height));
         }
     }
 
@@ -196,10 +186,10 @@ public partial class Autopilot : Node
                 return Assemble(
                     ClickWhen("press SURVEYOR", () => Choice(CardWords.Frame, "SURVEYOR")),
                     ClickWhen("press the TOOL box", () => SocketOnStage("TOOL")),
-                    ClickWhen("click the High-Res Evidence Camera", () => Hands.All<Control>("PanelContainer").OfType<PickerRow>().FirstOrDefault(row => Says(row, "High-Res Evidence Camera"))),
+                    ClickWhen("click the High-Res Evidence Camera", () => PanelSaying<PickerRow>("High-Res Evidence Camera")),
                     Press("press FIT HIGH-RES EVIDENCE CAMERA", "FIT HIGH-RES"),
                     ClickWhen("press the DEFENSE box", () => SocketOnStage("DEFENSE")),
-                    ClickWhen("click the Camouflage", () => Hands.All<Control>("PanelContainer").OfType<PickerRow>().FirstOrDefault(row => Says(row, "Camouflage"))),
+                    ClickWhen("click the Camouflage", () => PanelSaying<PickerRow>("Camouflage")),
                     Press("press FIT CAMOUFLAGE", "FIT CAMOUFLAGE"));
 
             case "rift":
@@ -253,13 +243,13 @@ public partial class Autopilot : Node
                     new("press the lane before the mark", PressBeforeTheMark),
                     new("read why the bot flew there", ReadAndGoOn),
                     Press("open Programs", "Programs"),
-                    ClickWhen("click Mining rocks under BOTS", () => Hands.All<Control>("PanelContainer").OfType<ListRow>().FirstOrDefault(row => Says(row, "Mining rocks"))),
+                    ClickWhen("click Mining rocks under BOTS", () => PanelSaying<ListRow>("Mining rocks")),
                     new("drag WHERE above SORT BY", DragWhereAboveSortBy),
                     new("set WHERE to load", () => PickInBlock("WHERE", "load")),
                     new("type 1600 kg", () => TypeInBlock("WHERE", "1600")),
                     Press("press APPLY", "APPLY"),
                     Press("press SIMULATE", SimulationWords.Simulate),
-                    new("see the simulation's setup settle", WaitForSimulationSetup),
+                    new("see the simulation's setup settle", () => WaitToSettle(SimulationSetupScreen)),
                     new("read the setup's two times", ReadAndGoOn),
                     new("press RUN SIMULATION", RunSimulation),
                     new("watch the simulation", ReadAndGoOn),
@@ -396,8 +386,6 @@ public partial class Autopilot : Node
 
     private LaunchHoloscreen? SimulationSetupScreen() => Holoscreen("SimulationSetup");
 
-    private Task<string?> WaitForSimulationSetup() => WaitToSettle(SimulationSetupScreen);
-
     /// <summary>
     /// RUN SIMULATION, the setup closing on it, and the lesson's step for it ticking, which is how a simulation that
     /// tried the lesson shows: a setup that closed over copies on the old program would otherwise pass as the try.
@@ -484,13 +472,19 @@ public partial class Autopilot : Node
         control.IsVisibleInTree()
         && control.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => string.Equals(label.Text, words, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>The first visible row, block or entry of one kind that says <paramref name="words"/>. By its kind, since the same words can stand on another's.</summary>
+    private T? PanelSaying<T>(string words) where T : Control =>
+        Hands.All<Control>("PanelContainer").OfType<T>().FirstOrDefault(panel => Says(panel, words));
+
     /// <summary>A palette's block. Among the palette's entries alone, since <c>this</c> is also what the block says once it is in the rule.</summary>
-    private PaletteEntry? InPalette(string words) =>
-        Hands.All<Control>("PanelContainer").OfType<PaletteEntry>().FirstOrDefault(entry => Says(entry, words));
+    private PaletteEntry? InPalette(string words) => PanelSaying<PaletteEntry>(words);
 
     /// <summary>A block standing in the program, by the word on its cap.</summary>
-    private BlockView? InProgram(string cap) =>
-        Hands.All<Control>("PanelContainer").OfType<BlockView>().FirstOrDefault(block => Says(block, cap));
+    private BlockView? InProgram(string cap) => PanelSaying<BlockView>(cap);
+
+    /// <summary>The first control of the engine class <paramref name="engineClass"/> on a block standing in the program.</summary>
+    private T? OnBlock<T>(string cap, string engineClass) where T : Control =>
+        InProgram(cap)?.FindChildren("*", engineClass, true, false).OfType<T>().FirstOrDefault();
 
     /// <summary>
     /// Drags the palette's block of these words into the program's one empty list. An <c>if</c> fills the rule and opens a
@@ -563,7 +557,7 @@ public partial class Autopilot : Node
     /// <summary>Picks <paramref name="option"/> in the first list of a block.</summary>
     private async Task<string?> PickInBlock(string cap, string option)
     {
-        if (await Hands.Until(() => InProgram(cap)?.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>().FirstOrDefault(), PresenterHands.UiWaitMs) is not { } list)
+        if (await Hands.Until(() => OnBlock<OptionButton>(cap, "OptionButton"), PresenterHands.UiWaitMs) is not { } list)
         {
             return $"no list on the {cap} block";
         }
@@ -573,14 +567,14 @@ public partial class Autopilot : Node
             return stopped;
         }
 
-        return InProgram(cap)?.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>().FirstOrDefault() is { } now
+        return OnBlock<OptionButton>(cap, "OptionButton") is { } now
             && now.GetItemText(now.Selected) == option ? null : $"the {cap} block does not say \"{option}\"";
     }
 
     /// <summary>Types a number over the one in a block, and Enter, which is what gives it.</summary>
     private async Task<string?> TypeInBlock(string cap, string number)
     {
-        if (await Hands.Until(() => InProgram(cap)?.FindChildren("*", "SpinBox", true, false).OfType<SpinBox>().FirstOrDefault(), PresenterHands.UiWaitMs) is not { } box)
+        if (await Hands.Until(() => OnBlock<SpinBox>(cap, "SpinBox"), PresenterHands.UiWaitMs) is not { } box)
         {
             return $"no number on the {cap} block";
         }
@@ -588,7 +582,7 @@ public partial class Autopilot : Node
         await Hands.Click(box.GetLineEdit());
         await Hands.TypeOver(number);
         await KeyAndPause(Key.Enter);
-        return InProgram(cap)?.FindChildren("*", "SpinBox", true, false).OfType<SpinBox>().FirstOrDefault() is { } now
+        return OnBlock<SpinBox>(cap, "SpinBox") is { } now
             && now.Value.ToString("0", CultureInfo.InvariantCulture) == number ? null : $"the {cap} block does not say {number}";
     }
 
@@ -709,33 +703,15 @@ public partial class Autopilot : Node
     /// and the only one the autopilot reads off the checklist, because the second bot's work and the launch's
     /// press share one beat.
     /// </summary>
-    private Task<string?> WaitForObjective(string beatId, string startsWith) => OnTheGame<string?>(async () =>
+    private Task<string?> WaitForObjective(string beatId, string startsWith)
     {
         var index = ObjectiveOf(beatId, startsWith);
-        if (index < 0)
-        {
-            return $"no objective \"{startsWith}\" in {beatId}";
-        }
-
-        var startMs = _clockMs;
-        while (!Ticked(beatId, index))
-        {
-            if (FindOverlay()?.Glance is { } moved && moved.BeatId != beatId)
-            {
-                return null;
-            }
-
-            if (_clockMs - startMs > WaitTimeoutMs)
-            {
-                return $"\"{startsWith}\" did not tick in {NothingFor}";
-            }
-
-            await ResumeIfPaused();
-            await Hands.NextFrame();
-        }
-
-        return null;
-    });
+        return index < 0
+            ? Task.FromResult<string?>($"no objective \"{startsWith}\" in {beatId}")
+            : WaitOnTheGame(
+                () => Ticked(beatId, index) || (FindOverlay()?.Glance is { } moved && moved.BeatId != beatId),
+                $"\"{startsWith}\" did not tick");
+    }
 
     /// <summary>
     /// A launch the way a presenter makes one: the pad's LAUNCH in the inspector opens the launch
@@ -749,23 +725,24 @@ public partial class Autopilot : Node
     [
         .. SelectPad(),
         Press("press LAUNCH", "LAUNCH"),
-        new("see the launch screen settle", WaitForLaunchScreen),
+        new("see the launch screen settle", () => WaitToSettle(LaunchScreen)),
         Press($"choose {kind}", kind),
         Press($"choose {site}", site),
         .. beforeConfirm,
         new("press CONFIRM LAUNCH", ConfirmLaunch),
     ];
 
-    /// <summary>The craft home and its cargo sent to the hold by hand, as the first Rift trip ends. The pad's program does the second's.</summary>
+    /// <summary>
+    /// The craft home, which is when the pad offers UNLOAD TO HOLD, and its cargo sent to the hold by hand, as the first
+    /// Rift trip ends. The pad's program does the second's.
+    /// </summary>
     private List<PresenterMove> LandAndUnload() =>
     [
-        new("wait for the craft to land (UNLOAD TO HOLD)", WaitForLanding),
+        new("wait for the craft to land (UNLOAD TO HOLD)", () => WaitForPadButton("UNLOAD TO HOLD")),
         Press("press UNLOAD TO HOLD", "UNLOAD TO HOLD"),
     ];
 
     private LaunchHoloscreen? LaunchScreen() => Holoscreen("LaunchHoloscreen");
-
-    private Task<string?> WaitForLaunchScreen() => WaitToSettle(LaunchScreen);
 
     /// <summary>
     /// CONFIRM LAUNCH, and the screen closing on it, which is how an accepted launch shows. A launch
@@ -791,9 +768,6 @@ public partial class Autopilot : Node
         return null;
     }
 
-    /// <summary>The rift's craft is home when the pad offers UNLOAD TO HOLD; a wait on the game, so a still screen in it is seen.</summary>
-    private Task<string?> WaitForLanding() => WaitForPadButton("UNLOAD TO HOLD");
-
     /// <summary>
     /// The crew's craft is home when the pad offers LAUNCH again. It must be seen to go first: straight after CONFIRM
     /// LAUNCH the old button can still be up for a frame, and a wait that took it for the landing would press F8 over
@@ -804,22 +778,7 @@ public partial class Autopilot : Node
             ? await WaitForPadButton("LAUNCH")
             : "the pad still offers LAUNCH after the craft was sent";
 
-    private Task<string?> WaitForPadButton(string text) => OnTheGame(async () =>
-    {
-        var startMs = _clockMs;
-        while (Hands.Button(text) is null)
-        {
-            if (_clockMs - startMs > WaitTimeoutMs)
-            {
-                return $"no {text} in {NothingFor}";
-            }
-
-            await ResumeIfPaused();
-            await Hands.NextFrame();
-        }
-
-        return (string?)null;
-    });
+    private Task<string?> WaitForPadButton(string text) => WaitOnTheGame(() => Hands.Button(text) is not null, $"no {text}");
 
     /// <summary>Waits for a button to be on screen and enabled, then clicks it, then lets a presenter's beat pass.</summary>
     private PresenterMove Press(string step, string prefix) => ClickWhen(step, () => Hands.Button(prefix));
@@ -869,16 +828,37 @@ public partial class Autopilot : Node
         }
     }
 
+    /// <summary>
+    /// A move's wait on the game: asked again each frame until <paramref name="done"/>, or until the timeout, whose reason
+    /// is <paramref name="missing"/> and how long that was.
+    /// </summary>
+    private Task<string?> WaitOnTheGame(Func<bool> done, string missing) => OnTheGame<string?>(async () =>
+    {
+        var startMs = _clockMs;
+        while (!done())
+        {
+            if (_clockMs - startMs > WaitTimeoutMs)
+            {
+                return $"{missing} in {NothingFor}";
+            }
+
+            await ResumeIfPaused();
+            await Hands.NextFrame();
+        }
+
+        return null;
+    });
+
     private PresenterMove PressKey(string step, Key key) => new(step, async () =>
     {
         await KeyAndPause(key);
         return null;
     });
 
-    /// <summary>F8, the presenter's fast-forward, which runs a wait to its end and stops where the director ticks an objective.</summary>
     /// <summary>
-    /// F8, or at a pace that watches its waits, ×5 on the status bar: the wait is then seen through by the beat's
-    /// wait for the game, and <see cref="HoldDemoSpeed"/> keeps the clock at ×5 while it runs.
+    /// F8, which runs a wait to its end and stops where the director ticks an objective, or at a pace that watches its waits,
+    /// ×5 on the status bar: the wait is then seen through by the beat's wait for the game, and <see cref="HoldDemoSpeed"/>
+    /// keeps the clock at ×5 while it runs.
     /// </summary>
     private PresenterMove FastForward() =>
         _pace.WatchesWaits ? new("run the wait at ×5", RunAtDemoSpeed) : PressKey("fast-forward (F8)", Key.F8);
@@ -1020,7 +1000,7 @@ public partial class Autopilot : Node
 
         await Hands.Pause(readMs);
         await Hands.Key(Key.Enter);
-        return await WaitForChange(glance, $"wait for {glance.BeatId} to move on");
+        return await WaitForChange(glance);
     }
 
     /// <summary>Runs a beat's moves once, then waits for the game to move on.</summary>
@@ -1046,7 +1026,7 @@ public partial class Autopilot : Node
             }
         }
 
-        return await WaitForChange(glance, $"wait for {glance.BeatId} to move on");
+        return await WaitForChange(glance);
     }
 
     /// <summary>
@@ -1056,7 +1036,7 @@ public partial class Autopilot : Node
     /// a screen that does not move as a still run only while a move has been made and the game owes
     /// an answer, never during the autopilot's own reading or its hands finding a control.
     /// </summary>
-    private async Task<bool> WaitForChange(DemoGlance from, string step)
+    private async Task<bool> WaitForChange(DemoGlance from)
     {
         // One frame first: input parsed this frame is flushed at the next, so the unchanged glance
         // is not mistaken for the game having ignored the press.
@@ -1083,7 +1063,7 @@ public partial class Autopilot : Node
 
                 if (_clockMs - startMs > WaitTimeoutMs)
                 {
-                    _log.Stop(step, $"nothing changed in {NothingFor}");
+                    _log.Stop($"wait for {from.BeatId} to move on", $"nothing changed in {NothingFor}");
                     return false;
                 }
 
@@ -1110,7 +1090,7 @@ public partial class Autopilot : Node
                 () => Hands.Button("Campaign") is { MouseFilter: Control.MouseFilterEnum.Stop } settled ? settled : null,
                 PresenterHands.UiWaitMs) is not { } button)
         {
-            _log.Stop("press Campaign", "not on screen");
+            _log.Stop("press Campaign", NotOnScreen);
             return false;
         }
 

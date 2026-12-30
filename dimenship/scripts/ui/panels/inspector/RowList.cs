@@ -55,12 +55,12 @@ public sealed partial class RowList : VBoxContainer
         private Label _name = null!;
         private Label _value = null!;
         private ProgressBar _bar = null!;
-        private RowColour? _lastColour;
-        private bool? _lastHeading;
+        private (RowColour Colour, bool Heading)? _drawn;
         private bool? _lastProse;
 
         public override void _Ready()
         {
+            MouseFilter = MouseFilterEnum.Pass;
             AddThemeConstantOverride("separation", 0);
 
             var row = new HBoxContainer();
@@ -73,25 +73,19 @@ public sealed partial class RowList : VBoxContainer
             _icon = new IconSlot(IconSlot.RowSize, ShellPalette.TextDim);
             row.AddChild(_icon);
 
-            _name = new Label
-            {
-                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-                MouseFilter = MouseFilterEnum.Pass,
-            };
-            _name.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+            _name = ShellTheme.Text(string.Empty, ShellTheme.Micro);
+            _name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            _name.MouseFilter = MouseFilterEnum.Pass;
             row.AddChild(_name);
 
             // The value takes the rest of the row, right-aligned, and wraps there rather than asking
             // for more: the panel is a fixed width (ShellRoot.InspectorWidth), and a reading that
             // widened it moved the whole graph beside it. A label ignores the mouse, so the press on
             // a queue row still lands on the row.
-            _value = new Label
-            {
-                AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            };
-            _value.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+            _value = ShellTheme.Reading(ShellPalette.FontMicro);
+            _value.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _value.HorizontalAlignment = HorizontalAlignment.Right;
+            _value.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             row.AddChild(_value);
 
             _bar = new ProgressBar
@@ -108,7 +102,6 @@ public sealed partial class RowList : VBoxContainer
 
         public void Update(InspectorRow line)
         {
-            MouseFilter = MouseFilterEnum.Pass;
             if (_name.Text != line.Name)
             {
                 _name.Text = line.Name;
@@ -125,14 +118,7 @@ public sealed partial class RowList : VBoxContainer
                 _value.ThemeTypeVariation = line.IsProse ? ShellTheme.Prose : ShellTheme.Value;
             }
 
-            if (line.Icon is { } reference)
-            {
-                _icon.SetIcon(reference.Domain, reference.Name);
-            }
-            else
-            {
-                _icon.Clear();
-            }
+            _icon.SetIcon(line.Icon);
 
             _bar.Visible = line.Fill.HasValue;
             if (line.Fill is { } fill)
@@ -142,11 +128,10 @@ public sealed partial class RowList : VBoxContainer
 
             // Text dedupes internally; the theme overrides do not, so they are skipped whenever
             // nothing about the row's colour or kind has actually changed.
-            if (_lastColour != line.Colour || _lastHeading != line.IsHeading)
+            if (_drawn != (line.Colour, line.IsHeading))
             {
-                _lastColour = line.Colour;
+                _drawn = (line.Colour, line.IsHeading);
                 var colour = Conditions.Colour(line.Colour);
-                _lastHeading = line.IsHeading;
                 _name.AddThemeColorOverride(
                     "font_color", line.IsHeading ? ShellPalette.TextFaint : ShellPalette.TextDim);
                 _value.AddThemeColorOverride("font_color", colour);

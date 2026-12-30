@@ -85,7 +85,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
     /// </summary>
     public void Open(MissionId id)
     {
-        if (_last?.Missions.FirstOrDefault(m => m.Id == id) is { } mission)
+        if (_last?.Mission(id) is { } mission)
         {
             Model.Open(mission, _context.Catalog, _last);
             Redraw();
@@ -105,7 +105,6 @@ public sealed partial class MissionMonitorPanel : PanelBase
     public override void _Ready()
     {
         _row = new HBoxContainer();
-        _row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         _row.Resized += Arrange;
         AddChild(_row);
 
@@ -235,15 +234,8 @@ public sealed partial class MissionMonitorPanel : PanelBase
         {
             _log.Visible = false;
             _feed.Visible = true;
-            var news = LatestNaming(snapshot, pad);
-            var report = MissionMonitorModel.ReportOf(mission, snapshot, _context.Catalog);
-
-            // How it did against the trip before stands first. A replay has no such line, since the pad's later trips are not
-            // what it was flown against.
-            if (_context.Catalog.Stratum(mission.Site) is { } site && MissionMonitorModel.Compared(mission, site, snapshot.Missions) is { } comparison)
-            {
-                report = report.Prepend(comparison).ToList();
-            }
+            var news = MissionMonitorModel.LatestNaming(snapshot, pad);
+            var report = MissionMonitorModel.LiveReportOf(mission, snapshot, _context.Catalog);
 
             // A live feed's lines lead nowhere: there is no moment of a trip on screen to go to.
             _feed.Show(PadWord(pad), mission, ReportLine.Plain(report), news,
@@ -323,15 +315,9 @@ public sealed partial class MissionMonitorPanel : PanelBase
         }
 
         var gap = ShellPalette.SpaceMd;
-        var side = Math.Min((int)_row.Size.Y, MissionCard.MaxSide);
         var budget = (int)(_row.Size.X * GalleryPermille / 1000f);
-
-        if ((count * side) + (count * gap) > budget)
-        {
-            side = Math.Min(side, Math.Max(MissionCard.MinSide, (budget / count) - gap));
-        }
-
-        side = Math.Max(side, 0);
+        var widest = Math.Clamp((budget / count) - gap, MissionCard.MinSide, MissionCard.MaxSide);
+        var side = Math.Clamp((int)_row.Size.Y, 0, widest);
         _gallery.CustomMinimumSize = new Vector2((count * side) + ((count - 1) * gap), 0);
 
         for (var i = 0; i < count; i++)
@@ -376,19 +362,5 @@ public sealed partial class MissionMonitorPanel : PanelBase
         }
 
         return pad.Value.ToUpperInvariant();
-    }
-
-    /// <summary>The latest event with this pad as its subject that its ticker says (<see cref="EventNews.IsPadNews"/>): a launch, a cancel, a landing, the pad being built.</summary>
-    private static SimEvent? LatestNaming(WorldSnapshot snapshot, ExecutorId pad)
-    {
-        for (var i = snapshot.RecentEvents.Count - 1; i >= 0; i--)
-        {
-            if (snapshot.RecentEvents[i].Subject == pad.Value && EventNews.IsPadNews(snapshot.RecentEvents[i]))
-            {
-                return snapshot.RecentEvents[i];
-            }
-        }
-
-        return null;
     }
 }

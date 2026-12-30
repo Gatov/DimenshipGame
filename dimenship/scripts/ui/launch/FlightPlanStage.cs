@@ -19,8 +19,8 @@ public sealed record BayFace(string? Name, string? Subline, string? Art, bool Op
 /// The centre of the launch holoscreen, the flight plan of direction C (launch holoscreen spec,
 /// Decisions 3 and 6; mockups <c>C-flight-plan.png</c> and <c>C4-flight-plan-4bays.png</c>): the
 /// craft, its bays as boxes on leader lines as a frame's sockets are in Robotics, a dotted route out
-/// and back, and the site in a hex window inside a ring of one segment for the work, split into a lane per bot
-/// aboard: a run's bots keep no common rounds, so the ring no longer cuts the work into them.
+/// and back, and the site in a hex window inside a ring for the work, whole and split into a lane per bot
+/// aboard: a run's bots keep no common rounds, so nothing cuts the ring.
 /// <para>
 /// The bays are placed by <see cref="BayLayout"/> over the craft's sidecar (<see cref="CraftBayArt"/>):
 /// bays 1 and 2 where the sidecar puts them, 3 and 4 in a second column starboard of them, above and
@@ -61,16 +61,13 @@ public sealed partial class FlightPlanStage : Control
     /// <summary>How far a leg's time stands off the route, in pixels, so the dots never run through it.</summary>
     private const float RouteLabelGap = 6f;
 
-    /// <summary>Room outside the ring for a round's label, in pixels.</summary>
-    private const float RingLabelRoom = 22f;
+    /// <summary>The room kept between the ring and the stage's edge, in pixels.</summary>
+    private const float RingMargin = 22f;
 
     /// <summary>How far outside the hex window the ring runs, in pixels.</summary>
     private const float RingGap = 10f;
 
-    /// <summary>The gap between two rounds on the ring, in radians: a ring of four reads as four.</summary>
-    private const float RoundGap = 0.18f;
-
-    /// <summary>How far apart two lanes of one round run on the ring, in pixels: two bots read as two lines.</summary>
+    /// <summary>How far apart two lanes of the ring run, in pixels: two bots read as two lines.</summary>
     private const float LanePitch = 5f;
 
     /// <summary>The craft's largest share of the stage's height, so a tall window does not grow it past its bays.</summary>
@@ -99,7 +96,6 @@ public sealed partial class FlightPlanStage : Control
 
     private readonly List<FittingBox> _boxes = new();
     private readonly List<BayFace?> _faces = new();
-    private readonly List<Label> _roundLabels = new();
 
     private TextureRect _craft = null!;
     private HexWindow _hex = null!;
@@ -113,10 +109,10 @@ public sealed partial class FlightPlanStage : Control
     private Label _out = null!;
     private Label _back = null!;
 
-    private FrameArtEntry _entry = null!;
+    private ArtEntry<FrameArt> _entry = null!;
     private StratumDefinition? _site;
     private TripEstimate _estimate;
-    private IReadOnlyList<int> _lanes = new[] { 1 };
+    private int _lanes = 1;
     private int _selected = -1;
     private StageFit _fit;
     private float _craftCentreX;
@@ -178,26 +174,22 @@ public sealed partial class FlightPlanStage : Control
             AddChild(box);
         }
 
-        _notice = new Label { MouseFilter = MouseFilterEnum.Ignore };
+        _notice = Caption(ShellTheme.Micro);
         _notice.AddThemeColorOverride("font_color", ShellPalette.StateWarn);
-        _notice.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-        AddChild(_notice);
 
         Resized += Layout;
     }
 
     /// <summary>
     /// Draws one refresh of the composer: the bays, the site and its trip. <paramref name="lanes"/> is
-    /// how many bots fly in each segment of the ring, one entry per segment, which it draws as lanes. A rock field's
-    /// bots fly the whole work at once, so it is one entry, the crew; the ring keeps its segments from when a field was
-    /// flown in even rounds of sorties. A bay whose face is unchanged is not refreshed and a site already bound
+    /// how many lanes the ring has, one per bot that works, and at least one. A bay whose face is unchanged is not refreshed and a site already bound
     /// is not bound again, so a snapshot that moved nothing on the screen redraws nothing.
     /// </summary>
     public void Show(
         IReadOnlyList<BayFace> bays,
         StratumDefinition site,
         TripEstimate estimate,
-        IReadOnlyList<int> lanes,
+        int lanes,
         string craftCaption,
         int selected,
         string? siteName = null)
@@ -233,9 +225,9 @@ public sealed partial class FlightPlanStage : Control
             relayout = true;
         }
 
-        if (!lanes.SequenceEqual(_lanes))
+        if (lanes != _lanes)
         {
-            _lanes = lanes.ToList();
+            _lanes = lanes;
             relayout = true;
         }
 
@@ -316,9 +308,9 @@ public sealed partial class FlightPlanStage : Control
             : PlaceCraft(art, w, h, ringPreferred);
 
         var radius = Mathf.Max(
-            Mathf.Min(ringPreferred, ((w - RingLabelRoom - (cradle.X + RouteMin)) / 2) - RingGap),
+            Mathf.Min(ringPreferred, ((w - RingMargin - (cradle.X + RouteMin)) / 2) - RingGap),
             ShellPalette.Space2Xl);
-        var centre = new Vector2(w - RingLabelRoom - radius - RingGap, h / 2);
+        var centre = new Vector2(w - RingMargin - radius - RingGap, h / 2);
         PlaceSite(centre, radius);
         PlaceRoute(cradle, centre, radius + RingGap);
 
@@ -353,7 +345,7 @@ public sealed partial class FlightPlanStage : Control
         // The boxes clear each other from this scale up; the stage's height and width set the most.
         var clear = (BoxHeight + ShellPalette.SpaceMd) / (float)spread;
         var tallest = Mathf.Min((h - BoxHeight - ShellPalette.SpaceMd) / spread, CraftShare * h / art.Canvas.H);
-        var widest = (w - (BoxWidth / 2f) - RouteMin - (2 * (ringPreferred + RingGap)) - RingLabelRoom) / (art.Canvas.W - left);
+        var widest = (w - (BoxWidth / 2f) - RouteMin - (2 * (ringPreferred + RingGap)) - RingMargin) / (art.Canvas.W - left);
         var scale = Mathf.Min(widest, tallest);
         if (scale < clear)
         {
@@ -396,7 +388,7 @@ public sealed partial class FlightPlanStage : Control
     {
         var captionHeight = _craftCaption.GetCombinedMinimumSize().Y;
         var room = h - BoxHeight - captionHeight - (3 * ShellPalette.SpaceMd);
-        var widest = (w - RouteMin - (2 * (ringPreferred + RingGap)) - RingLabelRoom) / art.Canvas.W;
+        var widest = (w - RouteMin - (2 * (ringPreferred + RingGap)) - RingMargin) / art.Canvas.W;
         var scale = Mathf.Max(0.1f, Mathf.Min(Mathf.Min(widest, room / art.Canvas.H), CraftShare * h / art.Canvas.H));
         var permille = Mathf.Max(1, (int)(scale * 1000));
         var size = FitCraft(art, permille, 0, room + ShellPalette.SpaceMd);
@@ -423,7 +415,7 @@ public sealed partial class FlightPlanStage : Control
         _craft.Visible = true;
         _craft.Position = new Vector2(_fit.OffsetX, _fit.OffsetY);
         _craft.Size = size;
-        _craft.Texture = _entry.Svg is { } svg ? SvgRaster.Rasterise("glyph:craft", svg, permille) : null;
+        _craft.Texture = MissionArtLibrary.GlyphTexture("craft", permille);
         _craftCentreX = _fit.OffsetX + (size.X / 2);
         _craftCaption.Visible = true;
         return size;
@@ -478,38 +470,10 @@ public sealed partial class FlightPlanStage : Control
         _scene.Position = Vector2.Zero;
         _scene.SetShape(_hex.Size, _scene.WindowAtRest(_hex.Size, _site?.Field is null ? null : _scene.Focus));
 
-        var rounds = _lanes.Count;
         _lines.Ring(centre, radius, hexRadius, _lanes);
 
         Centre(_siteName, centre - new Vector2(0, radius + ShellPalette.SpaceXs), below: false);
         Centre(_work, centre + new Vector2(0, radius + ShellPalette.SpaceXs), below: true);
-        PlaceRoundLabels(centre, radius, rounds);
-    }
-
-    /// <summary>R1, R2, … beside each round's segment, clockwise from the top; none for a single round, which is the whole ring.</summary>
-    private void PlaceRoundLabels(Vector2 centre, float radius, int rounds)
-    {
-        var shown = rounds > 1 ? rounds : 0;
-        while (_roundLabels.Count < shown)
-        {
-            _roundLabels.Add(Reading());
-        }
-
-        for (var i = 0; i < _roundLabels.Count; i++)
-        {
-            var label = _roundLabels[i];
-            label.Visible = i < shown;
-            if (!label.Visible)
-            {
-                continue;
-            }
-
-            label.Text = $"R{i + 1}";
-            var angle = FlightLines.RoundStart(i, rounds) + (FlightLines.RoundSpan(rounds) / 2);
-            var at = centre + (Vector2.FromAngle(angle) * (radius + (RingLabelRoom / 2) + ShellPalette.SpaceXs));
-            label.Size = label.GetCombinedMinimumSize();
-            label.Position = at - (label.Size / 2);
-        }
     }
 
     private void PlaceRoute(Vector2 cradle, Vector2 centre, float radius)
@@ -552,20 +516,13 @@ public sealed partial class FlightPlanStage : Control
         control.Size = new Vector2(rect.W, rect.H);
     }
 
-    private Label Caption(string variation)
-    {
-        var label = ShellTheme.Text("", variation);
-        label.MouseFilter = MouseFilterEnum.Ignore;
-        AddChild(label);
-        return label;
-    }
+    private Label Caption(string variation) => Added(ShellTheme.Text("", variation));
 
-    /// <summary>A small reading on the stage: a leg's time, a round's number.</summary>
-    private Label Reading()
+    /// <summary>A small reading on the stage: a leg's time, or the work's.</summary>
+    private Label Reading() => Added(ShellTheme.Reading(ShellPalette.FontMicro, ShellPalette.Projection));
+
+    private Label Added(Label label)
     {
-        var label = ShellTheme.Text("", ShellTheme.Value);
-        label.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-        label.AddThemeColorOverride("font_color", ShellPalette.Projection);
         label.MouseFilter = MouseFilterEnum.Ignore;
         AddChild(label);
         return label;
@@ -619,7 +576,7 @@ public sealed partial class FlightPlanStage : Control
     }
 
     /// <summary>
-    /// The lines between the controls: the hex's outline, the ring of rounds and the dotted route
+    /// The lines between the controls: the hex's outline, the ring and the dotted route
     /// with its arrowheads. A drawing layer and nothing else; it takes no input.
     /// </summary>
     private sealed partial class FlightLines : Control
@@ -627,20 +584,14 @@ public sealed partial class FlightPlanStage : Control
         private Vector2 _centre;
         private float _radius;
         private float _hexRadius;
-        private IReadOnlyList<int> _lanes = Array.Empty<int>();
-        private Bezier? _out;
-        private Bezier? _back;
+        private int _lanes;
+        private Bezier _out;
+        private Bezier _back;
 
         public FlightLines() => MouseFilter = MouseFilterEnum.Ignore;
 
-        /// <summary>Where round <paramref name="i"/> of <paramref name="rounds"/> starts, clockwise from the top.</summary>
-        public static float RoundStart(int i, int rounds) =>
-            -Mathf.Pi / 2 + (RoundGap / 2) + (i * Mathf.Tau / rounds);
-
-        public static float RoundSpan(int rounds) => (Mathf.Tau / rounds) - RoundGap;
-
-        /// <summary>The hex and the ring: one segment per entry of <paramref name="lanes"/>, split into that many lanes.</summary>
-        public void Ring(Vector2 centre, float radius, float hexRadius, IReadOnlyList<int> lanes)
+        /// <summary>The hex and the ring, split into <paramref name="lanes"/>.</summary>
+        public void Ring(Vector2 centre, float radius, float hexRadius, int lanes)
         {
             (_centre, _radius, _hexRadius, _lanes) = (centre, radius, hexRadius, lanes);
             QueueRedraw();
@@ -654,53 +605,43 @@ public sealed partial class FlightPlanStage : Control
 
         public override void _Draw()
         {
-            if (_radius > 0)
+            // Nothing has been laid out yet.
+            if (_radius <= 0)
             {
-                var hex = HexWindow.Corners(_centre, _hexRadius);
-                var outline = hex.Append(hex[0]).ToArray();
-                DrawPolyline(outline, ShellPalette.GlassGlow, 5f, antialiased: true);
-                DrawPolyline(outline, ShellPalette.Projection, 1.5f, antialiased: true);
-
-                var rounds = _lanes.Count;
-                for (var i = 0; i < rounds; i++)
-                {
-                    var (from, span) = rounds > 1 ? (RoundStart(i, rounds), RoundSpan(rounds)) : (0f, Mathf.Tau);
-                    Segment(from, span, Math.Max(1, _lanes[i]));
-                }
-            }
-
-            if (_out is { } outward)
-            {
-                Dots(outward);
-            }
-
-            if (_back is { } homeward)
-            {
-                Dots(homeward);
-            }
-        }
-
-        /// <summary>
-        /// One round's segment: a single thick arc for one bot, or as many thin concentric arcs as bots
-        /// fly in the round, centred on the ring, so a crew reads as lanes and a short last round as
-        /// fewer of them (the 4-bay mockup's ring).
-        /// </summary>
-        private void Segment(float from, float span, int lanes)
-        {
-            if (lanes == 1)
-            {
-                DrawArc(_centre, _radius, from, from + span, 48, ShellPalette.GlassGlow, 8f, antialiased: true);
-                DrawArc(_centre, _radius, from, from + span, 48, ShellPalette.Projection, 3f, antialiased: true);
                 return;
             }
 
-            DrawArc(_centre, _radius, from, from + span, 48, ShellPalette.GlassGlow, (lanes * LanePitch) + 4f, antialiased: true);
-            for (var lane = 0; lane < lanes; lane++)
+            var hex = HexWindow.Corners(_centre, _hexRadius);
+            var outline = hex.Append(hex[0]).ToArray();
+            DrawPolyline(outline, ShellPalette.GlassGlow, 5f, antialiased: true);
+            DrawPolyline(outline, ShellPalette.Projection, 1.5f, antialiased: true);
+            Lanes();
+            Dots(_out);
+            Dots(_back);
+        }
+
+        /// <summary>
+        /// The ring: a single thick circle for one bot, or as many thin concentric ones as bots work, centred on the
+        /// ring, so a crew reads as lanes (the 4-bay mockup's ring).
+        /// </summary>
+        private void Lanes()
+        {
+            if (_lanes == 1)
             {
-                var r = _radius + ((lane - ((lanes - 1) / 2f)) * LanePitch);
-                DrawArc(_centre, r, from, from + span, 48, ShellPalette.Projection, 1.5f, antialiased: true);
+                Circle(_radius, ShellPalette.GlassGlow, 8f);
+                Circle(_radius, ShellPalette.Projection, 3f);
+                return;
+            }
+
+            Circle(_radius, ShellPalette.GlassGlow, (_lanes * LanePitch) + 4f);
+            for (var lane = 0; lane < _lanes; lane++)
+            {
+                Circle(_radius + ((lane - ((_lanes - 1) / 2f)) * LanePitch), ShellPalette.Projection, 1.5f);
             }
         }
+
+        private void Circle(float radius, Color colour, float width) =>
+            DrawArc(_centre, radius, 0f, Mathf.Tau, 48, colour, width, antialiased: true);
 
         /// <summary>The route as dots at an even pitch along the curve, and an arrowhead where it arrives.</summary>
         private void Dots(Bezier curve)

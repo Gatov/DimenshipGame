@@ -15,7 +15,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   through `ShellActions.Execute` and closes on an accepted launch; a refusal stays on the screen in the
   kernel's words. `ShellRoot.OpenLaunch` is `ShellActions.LaunchRequested`, from the pad's LAUNCH and from
   a double-click on a built pad's card, and opens it only for a built pad with no craft under way. The
-  screen is a `Control` over the shell, never a `Window` (the frost samples `SCREEN_UV`), on the demo's
+  screen is a `GlassScreen` (`dimenship/scripts/ui/glass/CLAUDE.md`), as the campaign intro is, on the demo's
   projector glass at `GlassPace.Later` (reduce motion opens it whole), framed over the centre view and
   the console so the inspector stays visible. **It holds the accelerators and does not pause the
   vessel**, because the spec asks only that it hold the keys; Space does nothing while it is up, because a focused button

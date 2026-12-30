@@ -246,12 +246,7 @@ public sealed partial class FittingBox : PanelContainer
             return;
         }
 
-        var (near, far) = (OutlineInset, Size - new Vector2(OutlineInset, OutlineInset));
-        ShellTheme.DrawDashedPolyline(
-            this,
-            new[] { near * Vector2.One, new Vector2(far.X, near), far, new Vector2(near, far.Y), near * Vector2.One },
-            _glass ? ShellPalette.ProjectionLine : ShellPalette.SlotOutline,
-            1f);
+        ShellTheme.DrawDashedBox(this, Size, OutlineInset, _glass ? ShellPalette.ProjectionLine : ShellPalette.SlotOutline, 1f);
     }
 
     private void ApplyChrome()
@@ -336,16 +331,7 @@ public sealed partial class FittingBox : PanelContainer
             const float mid = ImageSize / 2f;
             const float arm = ShellPalette.SpaceMd;
 
-            ShellTheme.DrawDashedPolyline(
-                this,
-                new[]
-                {
-                    new Vector2(inset, inset), new Vector2(far, inset), new Vector2(far, far),
-                    new Vector2(inset, far), new Vector2(inset, inset),
-                },
-                Colour,
-                1f);
-
+            ShellTheme.DrawDashedBox(this, new Vector2(ImageSize, ImageSize), inset, Colour, 1f);
             if (Closed)
             {
                 DrawLine(new Vector2(inset, inset), new Vector2(far, far), Colour, 1f, true);

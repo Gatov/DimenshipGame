@@ -71,20 +71,17 @@ public sealed partial class OrderCards : VBoxContainer
     {
         _context = context;
         _rest = rest;
-        AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
 
         _refusal = ShellTheme.RefusalLine();
         AddChild(_refusal);
 
         if (none is not null)
         {
-            _none = ShellTheme.Text(none, ShellTheme.Note);
-            _none.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _none = ShellTheme.Wrapped(none, ShellTheme.Note);
             AddChild(_none);
         }
 
         _list = new VBoxContainer();
-        _list.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         AddChild(_list);
     }
 
@@ -135,8 +132,8 @@ public sealed partial class OrderCards : VBoxContainer
         }
 
         // With no order left, the last refusal is about none of them, and the empty list's sentence stands alone.
-        var made = _tasks.Where(t => t.Order is null).ToList();
-        var any = _rows.Count > 0 || made.Count > 0;
+        var made = _tasks.Count(t => t.Order is null);
+        var any = _rows.Count > 0 || made > 0;
         _list.Visible = any;
         _refusal.Visible &= _rows.Count > 0;
         if (_none is not null)
@@ -185,7 +182,7 @@ public sealed partial class OrderCards : VBoxContainer
             Fill(card, row, snapshot);
         }
 
-        while (_byProgram.Count > made.Count)
+        while (_byProgram.Count > made)
         {
             var last = _byProgram[^1];
             _byProgram.RemoveAt(_byProgram.Count - 1);
@@ -193,7 +190,7 @@ public sealed partial class OrderCards : VBoxContainer
             last.Root.QueueFree();
         }
 
-        while (_byProgram.Count < made.Count)
+        while (_byProgram.Count < made)
         {
             var task = NewTask();
             _byProgram.Add(task);
@@ -228,15 +225,12 @@ public sealed partial class OrderCards : VBoxContainer
     {
         var root = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         root.AddThemeConstantOverride("margin_left", ShellPalette.SpaceLg);
-        var lines = new VBoxContainer();
-        lines.AddThemeConstantOverride("separation", 0);
+        var lines = RoomControls.Listing();
         root.AddChild(lines);
 
-        var what = ShellTheme.Text(string.Empty, ShellTheme.Micro);
-        what.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        var what = ShellTheme.Wrapped(string.Empty, ShellTheme.Micro);
         lines.AddChild(what);
-        var standing = ShellTheme.Text(string.Empty, ShellTheme.Caption);
-        standing.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        var standing = ShellTheme.Wrapped(string.Empty, ShellTheme.Caption);
         lines.AddChild(standing);
         return new ProgramTaskRow(root, what, standing);
     }
@@ -261,14 +255,9 @@ public sealed partial class OrderCards : VBoxContainer
         head.AddChild(place);
 
         // It passes the mouse on: it has to have it for its tooltip, and the head has to have the press.
-        var name = new Label
-        {
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-            ClipText = true,
-            ThemeTypeVariation = ShellTheme.Strong,
-            MouseFilter = MouseFilterEnum.Pass,
-        };
+        var name = ShellTheme.Clipped(string.Empty, ShellTheme.Strong);
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        name.MouseFilter = MouseFilterEnum.Pass;
         head.AddChild(name);
 
         var progress = new Label { ThemeTypeVariation = ShellTheme.Value };
@@ -280,8 +269,7 @@ public sealed partial class OrderCards : VBoxContainer
         var chevron = new IconSlot(IconSlot.RowSize, ShellPalette.TextDim) { Visible = _rest != OrderCardRest.AlwaysOpen };
         head.AddChild(chevron);
 
-        var about = ShellTheme.Text(string.Empty, ShellTheme.Caption);
-        about.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        var about = ShellTheme.Wrapped(string.Empty, ShellTheme.Caption);
         body.AddChild(about);
 
         var jobs = RoomControls.Listing();
@@ -370,12 +358,10 @@ public sealed partial class OrderCards : VBoxContainer
         card.About.Visible = card.About.Text.Length > 0;
         ShellTheme.Tint(card.About, status ? Conditions.Colour(row.Tone) : ShellPalette.TextDim);
 
-        FillJobs(card.Jobs, open
-            ? row.Jobs.Select(j => (j, (string?)j.RoomLabel)).ToList()
-            : _rest == OrderCardRest.Jobs
-                ? row.Jobs.Where(j => j.Room == _facility && j.Unfinished).Select(j => (j, (string?)null)).ToList()
-                : Array.Empty<(OrderJobRow, string?)>(),
-            refit is null ? null : BotOrder.RefitWord);
+        IReadOnlyList<OrderJobRow> jobs = open ? row.Jobs
+            : _rest == OrderCardRest.Jobs ? row.Jobs.Where(j => j.Room == _facility && j.Unfinished).ToList()
+            : [];
+        FillJobs(card.Jobs, jobs, rooms: open, refit is null ? null : BotOrder.RefitWord);
 
         var armed = _cancelGate.ArmedFor(out var subject) && subject.Order == row.Id;
         card.Moves.Visible = open && !armed;
@@ -406,23 +392,21 @@ public sealed partial class OrderCards : VBoxContainer
     /// The line wraps, since a facility's name cut short hides whether it is Alpha or Beta. The labels are
     /// reused while the count holds.
     /// </summary>
+    /// <param name="rooms">Whether each says its facility. A closed card's jobs are all of the one whose queue it stands in.</param>
     /// <param name="word">What each job is called in place of its recipe, for a refit, which has none.</param>
-    private static void FillJobs(VBoxContainer body, IReadOnlyList<(OrderJobRow Job, string? Room)> jobs, string? word)
+    private static void FillJobs(VBoxContainer body, IReadOnlyList<OrderJobRow> jobs, bool rooms, string? word)
     {
         body.Visible = jobs.Count > 0;
         ShellTheme.Rows(body, jobs.Count, static () =>
         {
             var line = new HBoxContainer();
             line.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-            line.AddChild(new Label
-            {
-                SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                ThemeTypeVariation = ShellTheme.Caption,
-                MouseFilter = MouseFilterEnum.Pass,
-            });
-            var made = new Label { ThemeTypeVariation = ShellTheme.Value, SizeFlagsVertical = SizeFlags.ShrinkBegin };
-            made.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+            var what = ShellTheme.Wrapped(string.Empty, ShellTheme.Caption);
+            what.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            what.MouseFilter = MouseFilterEnum.Pass;
+            line.AddChild(what);
+            var made = ShellTheme.Reading(ShellPalette.FontMicro);
+            made.SizeFlagsVertical = SizeFlags.ShrinkBegin;
             line.AddChild(made);
             var now = ShellTheme.Text("← NOW", ShellTheme.Caption);
             now.SizeFlagsVertical = SizeFlags.ShrinkBegin;
@@ -433,11 +417,11 @@ public sealed partial class OrderCards : VBoxContainer
 
         for (var i = 0; i < jobs.Count; i++)
         {
-            var (job, room) = jobs[i];
+            var job = jobs[i];
             var line = body.GetChild(i);
             var what = line.GetChild<Label>(0);
             var name = word ?? Labels.Job(job.Schematic);
-            what.Text = room is null ? name : $"{name} · {room.ToUpperInvariant()}";
+            what.Text = rooms ? $"{name} · {job.RoomLabel.ToUpperInvariant()}" : name;
             what.TooltipText = word ?? Labels.Recipe(job.Schematic);
             line.GetChild<Label>(1).Text = Labels.OutOf(job.Product, job.Made, job.Asked);
             line.GetChild<Label>(2).Visible = job.Now;
@@ -476,9 +460,7 @@ public sealed partial class OrderCards : VBoxContainer
     private void Issue(Command command)
     {
         _cancelGate.Disarm();
-        var refused = _context.Actions.Execute(command) as CommandRefused;
-        _refusal.Visible = refused is not null;
-        _refusal.Text = refused is null ? string.Empty : Labels.Refusal(refused);
+        ShellTheme.Say(_refusal, _context.Actions.Execute(command) is CommandRefused refused ? Labels.Refusal(refused) : null);
         Redraw();
     }
 

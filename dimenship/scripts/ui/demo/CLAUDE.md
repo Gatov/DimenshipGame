@@ -49,7 +49,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   renderings of one trip would drift and the meeting would show a view the game does not have.
   What stays the demo's is the staging, through four of `DemoPorts`' delegates, which keep the overlay
   from knowing how the shell is laid out. On the snapshot delivery that
-  first picks a new mission id (`TripOnScreen.Pick` over `DemoTimelines.Sites`, while tracking) the
+  first picks a new mission id (`TripOnScreen.Pick` over `SiteTimelines.Sites`, while tracking) the
   overlay calls **`FeatureTrip`** with the trip's pad, which features that pad's feed on the mounted
   Missions panel as selecting the pad does (`MissionMonitorPanel.Feature`), so the demo never relies
   on the monitor's own rule for a launch; **`RaiseConsole(true)`**, which sets the console split so
@@ -74,7 +74,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   so the shell delivers the tick the driver has just advanced to before any view reads `TickPhase`;
   in tree order the shell delivered first, and on every frame a tick landed the trip and the belt
   cargo were drawn most of a tick back. The overlay never holds the accelerators during a trip. The
-  corridor's trip is authored whole and always the same (`DemoTimelines.DayBehind`). **The scene is traced on as a trip opens** (Plan 6), over `SceneTraceMs` (300 ms, halved with every trace on 2026-12-22)
+  corridor's trip is authored whole and always the same (`SiteTimelines.DayBehind`). **The scene is traced on as a trip opens** (Plan 6), over `SceneTraceMs` (300 ms, halved with every trace on 2026-12-22)
   of the frame's own delta and not of ticks, so a paused trip still shows its scene drawn in; the
   craft and its bots stay hidden until it is whole. A scene that will not load costs the art and
   not the trip: the feed names the problem over its readings, which go on following ticks. The
@@ -114,7 +114,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   hitch cannot spend the intro's first drawing unseen, and re-reads the panel's rect every frame
   so a resize mid-rise lands the glass where the panel is. A swap starts the new view's reveal from
   zero and draws it in the same frame, so a panel is never on screen at full strength before it
-  rises. The shell behind dims and frosts: the scrim carries a `FrostPane` under its dim colour,
+  rises. The shell behind dims and frosts: the scrim (`GlassScreen.Scrim`) carries a `FrostPane` under its dim colour,
   both faded by its modulate, with the frost at `ShellPalette.ScrimFrostModulate` (half strength,
   because the frost is the blurred backdrop and at full strength it would replace the base graph a
   directive is read beside). `frosted_glass.gdshader` writes `COLOR.a` and not 1.0, which is the

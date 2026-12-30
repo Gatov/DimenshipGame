@@ -70,7 +70,8 @@ lose the meeting to a hand-broken file. It is deliberately not `SvgStrokes`' que
 outside the traceable subset is well-formed and still shows. **The elapsed time the reveal rules are
 handed is a sum of `FrameClock.StepMs`, a frame's delta in whole milliseconds capped at 100, and the
 overlay's reveal, `MissionScene`'s scene trace and `LaserArt`'s crossfade all use it and nothing
-else; `Time.GetTicksMsec` appears nowhere in `scripts/ui`.** They once kept three clocks, one
+else; none of them asks `Time.GetTicksMsec`** (`ComputingSection` does, for how long ago a simulation
+was closed, which a paused game must not stop). They once kept three clocks, one
 capped, one not and one reading the wall, so a hitch could spend the uncapped trace unseen, and a
 `--fixed-fps` or `--write-movie` run, which renders slower than real time on a fixed step, saw a
 fade finish in a frame or two of the video because the wall had moved on while the frames had not.

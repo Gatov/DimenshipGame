@@ -123,10 +123,8 @@ public sealed partial class SocketSidePanel : PanelBase
             var index = i;
             var choice = choices[i];
             var row = new PickerRow(
-                new PickerChoice(
-                    choice.Label, choice.Refusal, Art(choice), Enabled: true, Note: null,
-                    Chip: choice.Mark, Current: choice.InBox),
-                sublineOnHover: false, glass: false, wrap: true)
+                new PickerChoice(choice.Label, choice.Refusal, Art(choice), Chip: choice.Mark, Current: choice.InBox),
+                glass: false, wrap: true)
             {
                 SelectFirst = true,
                 LitByOwner = true,

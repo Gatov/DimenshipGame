@@ -24,7 +24,6 @@ public sealed partial class ObjectiveTracker : PanelContainer
     private readonly Label _title;
     private readonly ObjectiveChecklist _checklist;
     private readonly Button _goTo;
-    private Beat? _bound;
 
     public ObjectiveTracker()
     {
@@ -42,20 +41,17 @@ public sealed partial class ObjectiveTracker : PanelContainer
         // DemoOverlay.PlaceTracker), so it covers neither the centre view nor the inspector's rows.
 
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        column.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         AddChild(column);
 
-        _title = ShellTheme.Text("", ShellTheme.Strong);
-        _title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _title = ShellTheme.Wrapped("", ShellTheme.Strong);
         column.AddChild(_title);
 
         _checklist = new ObjectiveChecklist(hints: true);
         column.AddChild(_checklist);
 
         // It lets go of the focus as it is pressed, or Space, which pauses the game, would press it again.
-        _goTo = new Button { Visible = false };
-        ShellTheme.ApplySecondary(_goTo);
-        Ladder.OnPress(_goTo, () => ScreenRequested?.Invoke());
+        _goTo = Ladder.Button("", () => ScreenRequested?.Invoke(), ShellTheme.ApplySecondary);
+        _goTo.Visible = false;
         column.AddChild(_goTo);
     }
 
@@ -67,20 +63,19 @@ public sealed partial class ObjectiveTracker : PanelContainer
     {
         _title.Text = beat.Title;
         _checklist.Bind(beat);
-        _bound = beat;
     }
 
     /// <summary>Marks the checklist from the director's latch, and points the button at the step now open. All that moves while tracking.</summary>
-    public void Refresh(IReadOnlyList<bool> ticks)
+    public void Refresh(Beat beat, IReadOnlyList<bool> ticks)
     {
-        _checklist.Refresh(ticks);
-        ShowGoTo(_goTo, _bound?.ScreenFor(ticks));
+        _checklist.Refresh(beat, ticks);
+        ShowGoTo(_goTo, beat.ScreenFor(ticks));
     }
 
     /// <summary>The button's words for <paramref name="screen"/>, or no button. Shared with the briefing, so the two never name one step's screen differently.</summary>
     internal static void ShowGoTo(Button button, StepScreen? screen)
     {
-        DemoOverlay.SetShown(button, screen is not null);
+        button.Visible = screen is not null;
         if (screen is not null && Labels.GoTo(screen) is var words && button.Text != words)
         {
             button.Text = words;

@@ -12,8 +12,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   press in `ShellLaunch` across `ChangeSceneToFile`, as `DemoSession` does; the driver starts a new game of
   `ShellLaunch.Playing`, and `ShellLaunch.TakeIntro()` answers true once
   per new game, so nothing records that the intro was seen. Campaign records the `campaign` scenario,
-  which has no intro. The intro is the demo's glass and the demo's plate, not a copy of either: the
-  scrim with its frost, a `GlassSlab`, `ProjectorGlass` under an empty `Projector` box, and a `PlateFrame` timed by
+  which has no intro. The intro is the demo's glass and the demo's plate, not a copy of either: a
+  `GlassScreen` (the glass's notes) with a `PlateFrame` on it, timed by
   `GlassPlateMotion`, with `GlassPace.First` on a new game and `Later` from the Vessel menu's
   *Introduction* (present only while the running scenario has one). It pauses the vessel and
   suspends the accelerators, and closing resumes neither the clock nor anything else; the settings

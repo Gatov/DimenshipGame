@@ -75,48 +75,32 @@ public static class EventNews
         }
 
         var own = about is { } pad && pad.Value == e.Subject;
-        switch (e.Code)
+        return e.Code switch
         {
-            case EventCode.ExpeditionLaunched:
-                return own ? $"Launched to {Site(e, snapshot, catalog)}" : $"{Executor(e.Subject, snapshot)} launched to {Site(e, snapshot, catalog)}";
-            case EventCode.ExpeditionReturned:
-                return own ? $"Home from {Site(e, snapshot, catalog)}" : $"{Executor(e.Subject, snapshot)}'s craft is home from {Site(e, snapshot, catalog)}";
-            case EventCode.ExpeditionLost:
-                return own ? $"Crew lost at {Site(e, snapshot, catalog)}" : $"{Executor(e.Subject, snapshot)}'s crew was lost at {Site(e, snapshot, catalog)}";
-            case EventCode.ExpeditionCancelled:
-                return own ? $"Trip to {Site(e, snapshot, catalog)} cancelled" : $"{Executor(e.Subject, snapshot)}'s trip to {Site(e, snapshot, catalog)} was cancelled";
-            case EventCode.FacilityBuilt:
-                return own ? "Built" : $"{Executor(e.Subject, snapshot)} is built";
-            case EventCode.SpaceReady:
-                return own ? "Space ready" : $"{Executor(e.Subject, snapshot)}'s space is ready";
-            case EventCode.OrderCompleted:
-                return Done(e, snapshot, catalog);
-            case EventCode.StoryFlagRecorded:
-                return e.Subject == LawyerRequest.Flag ? "The lawyer asked for evidence" : "The story moved on";
-            case EventCode.BotEnrolled:
-                return $"{Bot(e, snapshot)} JOINED THE HANGAR";
-            case EventCode.SiteFound:
-                return $"{ComputingReport.Title} found {SiteOf(new StratumId(e.Subject), catalog)}";
-            case EventCode.LocationObsolete:
-                return $"The coordinates of {SiteOf(new StratumId(e.Subject), catalog)} are obsolete";
-            case EventCode.AllTasksBlocked:
-                var line = snapshot.Transport(new ExecutorId(e.Subject))?.Label ?? e.Subject;
-                return $"{line} is blocked: its cargo cannot be put down";
-            default:
-                return null;
-        }
+            EventCode.ExpeditionLaunched => own ? $"Launched to {Site()}" : $"{Who()} launched to {Site()}",
+            EventCode.ExpeditionReturned => own ? $"Home from {Site()}" : $"{Who()}'s craft is home from {Site()}",
+            EventCode.ExpeditionLost => own ? $"Crew lost at {Site()}" : $"{Who()}'s crew was lost at {Site()}",
+            EventCode.ExpeditionCancelled => own ? $"Trip to {Site()} cancelled" : $"{Who()}'s trip to {Site()} was cancelled",
+            EventCode.FacilityBuilt => own ? "Built" : $"{Who()} is built",
+            EventCode.SpaceReady => own ? "Space ready" : $"{Who()}'s space is ready",
+            EventCode.OrderCompleted => Done(e, snapshot, catalog),
+            EventCode.StoryFlagRecorded => e.Subject == LawyerRequest.Flag ? "The lawyer asked for evidence" : "The story moved on",
+            EventCode.BotEnrolled => $"{Bot(e, snapshot)} JOINED THE HANGAR",
+            EventCode.SiteFound => $"{ComputingReport.Title} found {SiteOf(new StratumId(e.Subject), catalog)}",
+            EventCode.LocationObsolete => $"The coordinates of {SiteOf(new StratumId(e.Subject), catalog)} are obsolete",
+            EventCode.AllTasksBlocked => $"{snapshot.Transport(new ExecutorId(e.Subject))?.Label ?? e.Subject} is blocked: its cargo cannot be put down",
+            _ => null,
+        };
+
+        string Who() => snapshot.LabelOf(new ExecutorId(e.Subject));
+
+        // The site of the mission an expedition event names, with its article: "the Shallow Rift".
+        string Site() => MissionOf(e, snapshot) is { } mission ? SiteOf(mission.Site, catalog) : NoSite;
     }
 
     /// <summary>The bot an enrolment names, by name: the event carries its id, and a bot lost since is named by the trip it was lost on.</summary>
     private static string Bot(SimEvent e, WorldSnapshot snapshot) =>
         (long.TryParse(e.Subject, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? BotNames.Of(snapshot, new BotId(id)) : null) ?? "A bot";
-
-    private static string Executor(string id, WorldSnapshot snapshot) =>
-        snapshot.LabelOf(new ExecutorId(id));
-
-    /// <summary>The site of the mission an expedition event names, with its article: "the Shallow Rift".</summary>
-    private static string Site(SimEvent e, WorldSnapshot snapshot, ContentCatalog catalog) =>
-        MissionOf(e, snapshot) is { } mission ? SiteOf(mission, catalog) : NoSite;
 
     /// <summary>
     /// The mission an expedition event names, or null for an event that names none. Looked for from the
@@ -138,10 +122,8 @@ public static class EventNews
         return null;
     }
 
-    /// <summary>A mission's site with its article, shared with <see cref="TripLog"/> so the log names a site one way.</summary>
-    internal static string SiteOf(MissionState mission, ContentCatalog catalog) => SiteOf(mission.Site, catalog);
-
-    private static string SiteOf(StratumId site, ContentCatalog catalog) =>
+    /// <summary>A site with its article, shared with <see cref="TripLog"/> so the log names a site one way.</summary>
+    internal static string SiteOf(StratumId site, ContentCatalog catalog) =>
         catalog.Stratum(site)?.Label is { } label ? $"the {label}" : NoSite;
 
     private const string NoSite = "a site";

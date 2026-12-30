@@ -83,8 +83,7 @@ public sealed partial class EjectControls : VBoxContainer
     /// <summary>The item list is every item the hold has any of, in catalog order, rebuilt only when that set changes.</summary>
     public void Refresh(StorageState hold)
     {
-        var present = hold.Items.Where(i => i.Amount > 0).ToList();
-        var ids = present.Select(i => i.Id).ToList();
+        var ids = hold.Items.Where(i => i.Amount > 0).Select(i => i.Id).ToList();
         if (!ids.SequenceEqual(_items))
         {
             var chosen = Chosen;
@@ -149,9 +148,7 @@ public sealed partial class EjectControls : VBoxContainer
             return;
         }
 
-        var refused = _context.Actions.Execute(new EjectStock(item, Quantity)) as CommandRefused;
-        _feedback.Text = refused is null ? string.Empty : Labels.Refusal(refused);
-        _feedback.Visible = refused is not null;
+        ShellTheme.Say(_feedback, _context.Actions.Execute(new EjectStock(item, Quantity)) is CommandRefused refused ? Labels.Refusal(refused) : null);
         Relabel();
     }
 

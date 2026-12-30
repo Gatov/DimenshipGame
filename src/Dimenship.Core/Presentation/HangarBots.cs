@@ -42,7 +42,7 @@ public static class HangarBots
 
         bool KeepsAPlace(BotState bot) =>
             bot.Hangar == hangar || bot.Factory is not null
-            || (bot.Mission is { } trip && snapshot.Missions.FirstOrDefault(m => m.Id == trip) is { } mission
+            || (bot.Mission is { } trip && snapshot.Mission(trip) is { } mission
                 && snapshot.Executor(mission.Dock)?.Hangar == hangar);
     }
 

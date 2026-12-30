@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using Dimenship.Shell;
 using Godot;
 
@@ -25,17 +24,16 @@ public static class CraftBayArt
     private const string Folder = "res://assets/missions/glyphs";
     private const string SidecarFile = "craft.json";
 
-    private static FrameArtEntry? _entry;
+    private static ArtEntry<FrameArt>? _entry;
 
-    /// <summary>The sidecar and the drawing's source, or the warnings saying why not.</summary>
-    public static FrameArtEntry Load() => _entry ??= Read();
+    /// <summary>The sidecar, or the warnings saying why not. The drawing is the craft's glyph, which <see cref="MissionArtLibrary"/> reads.</summary>
+    public static ArtEntry<FrameArt> Load() => _entry ??= Read();
 
-    private static FrameArtEntry Read()
+    private static ArtEntry<FrameArt> Read()
     {
         var path = $"{Folder}/{SidecarFile}";
         var warnings = new List<string>();
         FrameArt? art = null;
-        string? svg = null;
 
         if (!FileAccess.FileExists(path))
         {
@@ -45,39 +43,18 @@ public static class CraftBayArt
         {
             var result = FrameArtSerializer.Load(FileAccess.GetFileAsString(path));
             warnings.AddRange(result.Warnings);
-
-            if (result.Art is { } parsed)
+            art = result.Art;
+            if (art is not null && art.Frame != "craft")
             {
-                if (parsed.Frame != "craft")
-                {
-                    warnings.Add($"placement is for frame '{parsed.Frame}', not 'craft'");
-                }
+                warnings.Add($"placement is for frame '{art.Frame}', not 'craft'");
+            }
 
-                var artwork = $"{Folder}/{parsed.Artwork}";
-                if (FileAccess.FileExists(artwork))
-                {
-                    svg = FileAccess.GetFileAsString(artwork);
-                }
-                else
-                {
-                    warnings.Add($"artwork '{parsed.Artwork}' is missing");
-                }
-
-                art = parsed;
+            if (art is not null && !FileAccess.FileExists($"{Folder}/{art.Artwork}"))
+            {
+                warnings.Add($"artwork '{art.Artwork}' is missing");
             }
         }
 
-        if (warnings.Count == 0)
-        {
-            return new FrameArtEntry(art, svg, warnings);
-        }
-
-        var named = warnings.Select(warning => $"{SidecarFile}: {warning}").ToList();
-        foreach (var warning in named)
-        {
-            GD.PushWarning($"Craft art: {warning}");
-        }
-
-        return new FrameArtEntry(null, null, named);
+        return ArtEntry<FrameArt>.Of(art, warnings, "Craft art", SidecarFile);
     }
 }

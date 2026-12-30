@@ -3,7 +3,6 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Simulation;
-using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
 
@@ -134,7 +133,7 @@ public class MissionReplayTests
             var moment = TripClock.Of(mission, SiteOf(mission), tick, 0)!;
             var sub = TripClock.PhaseSubPermille(mission, SiteOf(mission), tick, 0);
             var run = mission.Run!;
-            var rift = DemoTimelines.Rift(run);
+            var rift = SiteTimelines.Rift(run);
             var at = rift.WorkAt(moment, sub);
             if (moment.Phase == MissionPhase.Working)
                 Assert.That(at, Is.EqualTo(TripClock.PhaseMilliTicks(mission, SiteOf(mission), tick, 0)));

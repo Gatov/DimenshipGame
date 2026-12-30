@@ -5,7 +5,6 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Simulation;
 using Dimenship.Core.Trips;
-using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
@@ -86,7 +85,7 @@ public class IdleTripTests
         for (var t = 0; t <= Home; t++, engine.Advance(1))
         {
             var mission = engine.Snapshot.Missions.Single();
-            var timeline = DemoTimelines.For(mission.Site, mission.Run, hidden: false)!;
+            var timeline = SiteTimelines.For(mission.Site, mission.Run, hidden: false)!;
 
             foreach (var sub in new[] { 0, 1, 500, 999 })
             {
@@ -151,7 +150,7 @@ public class IdleTripTests
             var mission = replay.Mission;
             var moment = TripClock.Of(mission, Runs.Rift, replay.Tick, replay.SubTickPermille)!;
             var past = TripClock.PhaseSubPermille(mission, Runs.Rift, replay.Tick, replay.SubTickPermille);
-            var pose = StagePose.At(moment, DemoTimelines.For(mission.Site, mission.Run, hidden: false)!, CraftShift.Of(moment), past);
+            var pose = StagePose.At(moment, SiteTimelines.For(mission.Site, mission.Run, hidden: false)!, CraftShift.Of(moment), past);
 
             Assert.That(moment.Phase, Is.EqualTo(
                 at < 10_000 ? MissionPhase.Preparing : at < WayOut * 1000 ? MissionPhase.Outbound : at < Home * 1000 ? MissionPhase.Inbound : MissionPhase.Delivered), $"at {at}");
@@ -233,7 +232,7 @@ public class IdleTripTests
     {
         var idle = new CrewMember(program == NoThruster ? Runs.MinerBuild.With("thruster", null) : Runs.MinerBuild, Program(program));
         var run = FieldRun.Of(Runs.Rift, Runs.Dock, new[] { idle, new CrewMember(Runs.MinerBuild, Runs.NearestRock) }, Vessel.Catalog, Runs.AnySeed);
-        var timeline = DemoTimelines.Rift(run);
+        var timeline = SiteTimelines.Rift(run);
 
         for (var tick = 0L; tick < run.WorkTicks; tick++)
         {

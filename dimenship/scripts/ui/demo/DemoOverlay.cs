@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
@@ -78,8 +76,6 @@ public sealed partial class DemoOverlay : Control
 
     /// <summary>This overlay's hold on the shell's keys while a panel or a plate is up, null while tracking.</summary>
     private IDisposable? _keys;
-
-    private bool _finished;
 
     /// <summary>Whether the tracker was last placed with the Programs screen up, which is where its corner moves.</summary>
     private bool _placedOverPrograms;
@@ -192,27 +188,8 @@ public sealed partial class DemoOverlay : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
 
-        // Stop: while a briefing is up the shell behind it is dimmed and not for clicking, and a
-        // click that fell through would select a node the player is not looking at.
-        _scrim = new ColorRect { Color = ShellPalette.BgScrim, MouseFilter = MouseFilterEnum.Stop, Visible = false };
-        _scrim.SetAnchorsPreset(LayoutPreset.FullRect);
-        AddChild(_scrim);
-
-        // The shell behind a briefing dims and frosts (D3): a frost behind the scrim's dim colour,
-        // so the scrim's modulate fades both in together as the glass rises. Square, because it
-        // covers the window, and at partial strength, because the frost is the blurred backdrop and
-        // at full strength it would hide the base graph a directive is read beside.
-        if (ShellBackdrop.CreateFrostMaterial() is { } frost)
-        {
-            _scrim.AddChild(new FrostPane(_scrim)
-            {
-                Name = "FrostPane",
-                Material = frost,
-                Radius = 0,
-                ShowBehindParent = true,
-                Modulate = ShellPalette.ScrimFrostModulate,
-            });
-        }
+        _scrim = GlassScreen.Scrim(this);
+        _scrim.Visible = false;
 
         // Beneath the panel: the slab is the glass rising onto the place the panel then appears in.
         _slab = new GlassSlab();
@@ -256,7 +233,7 @@ public sealed partial class DemoOverlay : Control
     /// </summary>
     public void Deliver(WorldSnapshot snapshot)
     {
-        if (_finished)
+        if (_director.Stage == DirectorStage.Finished)
         {
             return;
         }
@@ -300,40 +277,28 @@ public sealed partial class DemoOverlay : Control
     /// </summary>
     public override void _Input(InputEvent @event)
     {
-        if (_revealing && Skips(@event))
-        {
-            GetViewport().SetInputAsHandled();
-            FinishReveal();
-
-            if (IsPlainSpace(@event))
-            {
-                _actions.PauseToggled();
-            }
-
-            return;
-        }
-
-        if (!HoldsInput || !IsPlainSpace(@event))
+        var skips = _revealing && GlassScreen.Skips(@event);
+        var pauses = HoldsInput && IsPlainSpace(@event);
+        if (!skips && !pauses)
         {
             return;
         }
 
         GetViewport().SetInputAsHandled();
-        _actions.PauseToggled();
+        if (skips)
+        {
+            FinishReveal();
+        }
+
+        if (pauses)
+        {
+            _actions.PauseToggled();
+        }
     }
 
     private static bool IsPlainSpace(InputEvent @event) =>
         @event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Space } key
         && !key.CtrlPressed && !key.AltPressed && !key.ShiftPressed && !key.MetaPressed;
-
-    /// <summary>Whether <paramref name="event"/> finishes a reveal: a key press other than a presenter key, or a mouse button press.</summary>
-    private static bool Skips(InputEvent @event) => @event switch
-    {
-        InputEventKey { Pressed: true, Echo: false } key when ShellActions.IsPresenterKey(key.Keycode) => false,
-        InputEventKey { Pressed: true, Echo: false } => true,
-        InputEventMouseButton { Pressed: true } => true,
-        _ => false,
-    };
 
     /// <summary>
     /// Gives the keyboard back if the overlay leaves the tree with a panel still up, such as when
@@ -363,7 +328,7 @@ public sealed partial class DemoOverlay : Control
     /// <summary>Drives a reveal while one plays, by frame time (<see cref="FrameClock"/>).</summary>
     public override void _Process(double delta)
     {
-        if (_finished)
+        if (_director.Stage == DirectorStage.Finished)
         {
             return;
         }
@@ -400,7 +365,7 @@ public sealed partial class DemoOverlay : Control
     {
         _revealMs = 0;
         _revealing = view is View.Briefing or View.Plate;
-        SetShown(_slab, false);
+        _slab.Visible = false;
 
         if (view == View.Briefing)
         {
@@ -415,11 +380,7 @@ public sealed partial class DemoOverlay : Control
         }
     }
 
-    /// <summary>
-    /// Draws the reveal at <see cref="_revealMs"/>. The panel's rect is read every frame, not once
-    /// at the start, because the panel is laid out the frame after it is bound and the window can
-    /// be resized mid-rise; the glass lands where the panel is, not where it was.
-    /// </summary>
+    /// <summary>Draws the reveal at <see cref="_revealMs"/>.</summary>
     private void DriveReveal()
     {
         switch (_view)
@@ -430,19 +391,13 @@ public sealed partial class DemoOverlay : Control
 
                 var dim = _scrimHeld ? 1f : moment.RisePermille / 1000f;
                 _scrim.Modulate = new Color(Colors.White, dim);
-
-                var target = _panel.GetGlobalRect();
-                target.Position -= GlobalPosition;
-                _slab.Place(target, 0, moment.RisePermille);
+                _slab.RiseOnto(_panel, moment.RisePermille);
 
                 _revealing = moment.Stage != GlassStage.Settled;
                 break;
             case View.Plate:
                 _plate.Advance(_revealMs);
                 _revealing = !_plate.Done;
-                break;
-            default:
-                _revealing = false;
                 break;
         }
     }
@@ -469,23 +424,14 @@ public sealed partial class DemoOverlay : Control
     }
 
     /// <summary>
-    /// Sizes the briefing for the centre view and centres it there, with its emitter's reach left
-    /// free beneath it, so the glass stands over the base graph the directive is about rather than
-    /// along the window's foot. Placed by position, as the tracker is, and back to its minimum first
-    /// for the tracker's reason: a wrapped label asks for a tall box before it knows its width, and
-    /// a control placed by position is only ever grown by layout.
+    /// Sizes the briefing for the centre view and centres it there, so the glass stands over the base
+    /// graph the directive is about rather than along the window's foot.
     /// </summary>
     private void PlaceBriefing()
     {
         var frame = _frame.GetGlobalRect();
         _panel.Fit(frame.Size);
-        _panel.ResetSize();
-
-        var free = frame.Size.Y - _panel.Size.Y - ProjectorGlass.EmitterReach;
-        var corner = new Vector2(
-            frame.Position.X + ((frame.Size.X - _panel.Size.X) / 2),
-            frame.Position.Y + Mathf.Max(ShellPalette.Space2Xl, free / 2));
-        _panel.Position = corner - GlobalPosition;
+        GlassScreen.Centre(_panel, frame);
     }
 
     /// <summary>
@@ -532,20 +478,6 @@ public sealed partial class DemoOverlay : Control
         }
 
         _tracker.Position = corner - GlobalPosition;
-    }
-
-    /// <summary>
-    /// Shows <paramref name="node"/> or hides it, and leaves it alone when it already is. Setting
-    /// <c>Visible</c> to what it already is emits nothing today, but every view here is shown from
-    /// a path that runs per snapshot, and the rule this keeps is that nothing on screen is touched
-    /// by a snapshot that changed nothing about it.
-    /// </summary>
-    internal static void SetShown(CanvasItem node, bool visible)
-    {
-        if (node.Visible != visible)
-        {
-            node.Visible = visible;
-        }
     }
 
     private void OnHint()
@@ -604,11 +536,6 @@ public sealed partial class DemoOverlay : Control
 
     private void Present()
     {
-        if (_finished)
-        {
-            return;
-        }
-
         if (_director.Stage == DirectorStage.Finished)
         {
             Finish();
@@ -642,13 +569,13 @@ public sealed partial class DemoOverlay : Control
     private void FollowTrip()
     {
         if (_raised && _bound is { } raised && _snapshot is { } now
-            && !now.Missions.Any(m => m.Id == raised && MissionPhases.IsUnderWay(m.Phase)))
+            && !(now.Mission(raised) is { } trip && MissionPhases.IsUnderWay(trip.Phase)))
         {
             LowerConsole();
         }
 
         var mission = _director.Stage == DirectorStage.Tracking && _snapshot is { } snapshot
-            ? TripOnScreen.Pick(snapshot, DemoTimelines.Sites)
+            ? TripOnScreen.Pick(snapshot, SiteTimelines.Sites)
             : null;
 
         if (mission is null || mission.Id == _bound)
@@ -698,10 +625,10 @@ public sealed partial class DemoOverlay : Control
                 break;
         }
 
-        SetShown(_scrim, view == View.Briefing);
-        SetShown(_panel, view == View.Briefing);
-        SetShown(_plate, view == View.Plate);
-        SetShown(_tracker, view == View.Tracker);
+        _scrim.Visible = view == View.Briefing;
+        _panel.Visible = view == View.Briefing;
+        _plate.Visible = view == View.Plate;
+        _tracker.Visible = view == View.Tracker;
         Suspend(view != View.Tracker);
 
         if (view == View.Briefing)
@@ -721,10 +648,10 @@ public sealed partial class DemoOverlay : Control
         switch (_view)
         {
             case View.Briefing:
-                _panel.Refresh(_director.Ticks, _director.HintShown, beat.Hint is not null, _snapshot?.Tick);
+                _panel.Refresh(beat, _director.Ticks, _director.HintShown, _snapshot?.Tick);
                 break;
             case View.Tracker:
-                _tracker.Refresh(_director.Ticks);
+                _tracker.Refresh(beat, _director.Ticks);
                 break;
         }
     }
@@ -735,10 +662,9 @@ public sealed partial class DemoOverlay : Control
     /// </summary>
     private void Finish()
     {
-        _finished = true;
         _revealing = false;
         Suspend(false);
-        SetShown(_slab, false);
+        _slab.Visible = false;
         LowerConsole();
         QueueFree();
     }

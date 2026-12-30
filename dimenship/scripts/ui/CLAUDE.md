@@ -12,7 +12,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `Labels` alone still reads `ShellContent.Catalog`, because the catalog is one per process and it words every surface.
   No view names the default vessel: three once did where they meant the scenario being played. What stands in a slot is
   the world's to say, `ExecutorState.Archetype`; where it is drawn is the scenario's. One entry of a snapshot is found
-  with `Executor(id)`, `Storage(id)`, `Transport(id)` or `Order(id)`, each null for an id it does not carry.
+  with `Executor(id)`, `Storage(id)`, `Transport(id)`, `Order(id)`, `Bot(id)` or `Mission(id)`, each null for an id it does not carry.
 - **A view that must remember something across a view change parks it** (`ShellContext.Parked`, a `ParkedState` keyed by
   type), because `Zone.Show` frees the view. A parked kind is an `IParked` beside the view that parks it and has to state
   its lifetime: the **world's**, which `ShellRoot.ClearParkedSession` drops (`ParkedState.DropWorld`) when another world is put in play, or the
@@ -83,11 +83,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   one of six named styles set the same way (R6): `Caption` (dim, micro), `Note` (faint, micro),
   `Micro` (primary, micro), `Tag` (title, micro), `Strong` (title, body) and `Heading` (title,
   heading), built in `ShellTheme.Build`. `ShellTheme.Text(text, style)` is the label factory, `Wrapped` the
-  same for a line that wraps, and `Say` puts words on a line that is hidden while it has none. A
+  same for a line that wraps, `Clipped` for one that is cut with an ellipsis, and `Say` puts words on a line that is hidden while it has none. A
   colour that changes with state stays an override set where the state is read, and an override
   wins over the style beneath it; a `font_size` of `FontBody` is the theme default and is never
   set by hand. A label can carry one variation, so a `Value` reading keeps its colour and size as
-  overrides. `RichTextLabel`, which is only
+  overrides, which `Reading(size, colour)` sets. `RichTextLabel`, which is only
   the event log, draws in the Mono. The paths live in `ShellPalette` and only `ShellTheme.Build`
   loads them. A face that fails to load is a warning and Godot's own font, never fatal. The fonts
   ship unmodified with `assets/fonts/OFL.txt`, and their `.import` sidecars come from the editor,

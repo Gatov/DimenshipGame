@@ -161,9 +161,7 @@ public sealed partial class Zone : VBoxContainer
         new PlaceholderPanel(
             id,
             "Unknown panel",
-            $"No panel is registered under '{id}'. The layout named it, but nothing builds it.",
-            _kind,
-            ShellPalette.StateFault);
+            $"No panel is registered under '{id}'. The layout named it, but nothing builds it.");
 
     private void Unmount()
     {

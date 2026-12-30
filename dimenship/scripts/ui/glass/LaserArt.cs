@@ -84,22 +84,9 @@ public sealed partial class LaserArt : Control
     {
         MouseFilter = MouseFilterEnum.Ignore;
 
-        // Behind this control's own drawing, so the vectors fading out lie over the finished
-        // raster rather than under it.
-        _raster = new TextureRect
-        {
-            MouseFilter = MouseFilterEnum.Ignore,
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.Scale,
-            ShowBehindParent = true,
-            Visible = false,
-        };
-        _glow = ProjectionGlow.Create();
-        ProjectionGlow.Apply(_raster, _glow);
-        AddChild(_raster);
-
-        _rest = Half(out _restGlow);
-        _layer = Half(out _layerGlow);
+        _raster = Picture(out _glow);
+        _rest = Picture(out _restGlow);
+        _layer = Picture(out _layerGlow);
 
         Resized += Layout;
     }
@@ -284,14 +271,14 @@ public sealed partial class LaserArt : Control
             _frame = _permille >= 1000 && _fadeMs is null ? null : StrokeTrace.At(drawing, _permille);
             var shifting = Shifting;
             _raster.Visible = _permille >= 1000 && _raster.Texture is not null && !shifting;
-            RasterAlpha(1f);
+            Tint(_raster, _glow, 1f);
             ApplyShift(shifting);
         }
         else
         {
             _frame = null;
             _raster.Visible = _permille > 0 && _raster.Texture is not null;
-            RasterAlpha(_permille / 1000f);
+            Tint(_raster, _glow, _permille / 1000f);
         }
 
         QueueRedraw();
@@ -375,24 +362,9 @@ public sealed partial class LaserArt : Control
         ProblemFound?.Invoke();
     }
 
-    /// <summary>
-    /// The raster's opacity. The projection shader writes its colour from its tint and discards
-    /// the modulate, so the fade goes through the tint's alpha; with no shader the fallback is the
-    /// projection colour as a modulate, and the fade goes there.
-    /// </summary>
-    private void RasterAlpha(float alpha)
-    {
-        var tint = new Color(ShellPalette.Projection, ShellPalette.Projection.A * alpha);
-
-        if (_glow is not null)
-        {
-            _glow.SetShaderParameter("tint", tint);
-        }
-        else
-        {
-            _raster.SelfModulate = tint;
-        }
-    }
+    /// <summary>A picture's opacity, which goes through its tint's alpha, because the projection shader discards a modulate.</summary>
+    private static void Tint(TextureRect picture, ShaderMaterial? glow, float alpha) =>
+        ProjectionGlow.Tint(picture, glow, new Color(ShellPalette.Projection, ShellPalette.Projection.A * alpha));
 
     /// <summary>Whether the shift layer is going or gone: the drawing is whole and both halves rasterised.</summary>
     private bool Shifting =>
@@ -413,13 +385,13 @@ public sealed partial class LaserArt : Control
             return;
         }
 
-        Tint(_restGlow, _rest, 1f);
+        Tint(_rest, _restGlow, 1f);
 
         var fold = PlateShiftRipple.LayerAt(_shift);
         var scale = _fit.ScalePermille / 1000f;
         _layer.PivotOffset = new Vector2(shift.Centre.X * scale, shift.Centre.Y * scale);
         _layer.Scale = new Vector2(fold.ScaleX, fold.ScaleY);
-        Tint(_layerGlow, _layer, fold.Alpha);
+        Tint(_layer, _layerGlow, fold.Alpha);
     }
 
     /// <summary>The ripple's rings at the current shift, over the halves, in the trace's colours.</summary>
@@ -457,10 +429,13 @@ public sealed partial class LaserArt : Control
         on.DrawArc(centre, radius, from, to, segments, new Color(light, light.A * alpha), width, antialiased: true);
     }
 
-    /// <summary>A half's texture rect, drawn behind this control as the whole raster is, with its own material.</summary>
-    private TextureRect Half(out ShaderMaterial? glow)
+    /// <summary>
+    /// A raster of the drawing or of one half of it, with its own material. It stands behind this control's own drawing, so
+    /// the vectors fading out and the ripple lie over it rather than under it.
+    /// </summary>
+    private TextureRect Picture(out ShaderMaterial? glow)
     {
-        var half = new TextureRect
+        var picture = new TextureRect
         {
             MouseFilter = MouseFilterEnum.Ignore,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
@@ -469,24 +444,9 @@ public sealed partial class LaserArt : Control
             Visible = false,
         };
         glow = ProjectionGlow.Create();
-        ProjectionGlow.Apply(half, glow);
-        AddChild(half);
-        return half;
-    }
-
-    /// <summary>A half's opacity, through its material's tint as <see cref="RasterAlpha"/> does the whole's.</summary>
-    private static void Tint(ShaderMaterial? glow, TextureRect half, float alpha)
-    {
-        var tint = new Color(ShellPalette.Projection, ShellPalette.Projection.A * alpha);
-
-        if (glow is not null)
-        {
-            glow.SetShaderParameter("tint", tint);
-        }
-        else
-        {
-            half.SelfModulate = tint;
-        }
+        ProjectionGlow.Apply(picture, glow);
+        AddChild(picture);
+        return picture;
     }
 
     /// <summary>How much of the vectors is left over the finished raster: 1 at the start of the crossfade, 0 at its end and after.</summary>

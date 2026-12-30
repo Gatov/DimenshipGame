@@ -1,7 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.State;
 using Dimenship.Shell;
-using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
 
@@ -13,8 +12,8 @@ namespace Dimenship.ShellModel.Tests;
 /// </summary>
 public class CorridorTripTests
 {
-    private static readonly MissionTimeline Trip = DemoTimelines.DayBehind;
-    private static readonly CovertTrip Covert = DemoTimelines.DayBehind.Covert!;
+    private static readonly MissionTimeline Trip = SiteTimelines.DayBehind;
+    private static readonly CovertTrip Covert = SiteTimelines.DayBehind.Covert!;
 
     private static readonly SceneArt Scene = SceneArtTests.Scene("native_day_behind");
 
@@ -122,9 +121,9 @@ public class CorridorTripTests
         vessel.LaunchToTheDayBehind();
         var flown = vessel.Engine.Snapshot.Missions.Single();
         var set = flown.Builds.Single();
-        MissionTimeline Of(params BotBuild[] builds) => DemoTimelines.For(flown with { Builds = builds }, Vessel.Catalog)!;
+        MissionTimeline Of(params BotBuild[] builds) => SiteTimelines.For(flown with { Builds = builds }, Vessel.Catalog)!;
 
-        Assert.That(DemoTimelines.For(flown, Vessel.Catalog), Is.SameAs(Trip));
+        Assert.That(SiteTimelines.For(flown, Vessel.Catalog), Is.SameAs(Trip));
         foreach (var open in new[] { Of(set.With("defense", null)), Of(set.WithBroken("defense")), Of(set.With("defense", new FittingId("armour_plate_mk1"))), Of() })
         {
             Assert.That(open.Bot, Is.EqualTo(Trip.Bot));

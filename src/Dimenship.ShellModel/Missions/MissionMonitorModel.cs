@@ -101,11 +101,7 @@ public sealed class MissionMonitorModel : IParked
 
     private readonly List<SimulatedTrip> _simulated = new();
 
-    public MissionMonitorModel(IReadOnlyList<ExecutorId> pads)
-    {
-        _pads = pads;
-        Featured = FeedKey.Events;
-    }
+    public MissionMonitorModel(IReadOnlyList<ExecutorId> pads) => _pads = pads;
 
     /// <summary>
     /// What a landed field trip says about itself (mining bot programs spec, Decision 6): the run's report, one line a
@@ -180,6 +176,32 @@ public sealed class MissionMonitorModel : IParked
     }
 
     /// <summary>
+    /// The report of a pad's live feed: <see cref="ReportOf"/>, and before it how the trip did against the one before, where <see cref="Compared"/>
+    /// has a line. A replay has no such line, since the pad's later trips are not what it was flown against.
+    /// </summary>
+    public static IReadOnlyList<string> LiveReportOf(MissionState mission, WorldSnapshot snapshot, ContentCatalog catalog)
+    {
+        var report = ReportOf(mission, snapshot, catalog);
+        return catalog.Stratum(mission.Site) is { } site && Compared(mission, site, snapshot.Missions) is { } comparison
+            ? report.Prepend(comparison).ToList()
+            : report;
+    }
+
+    /// <summary>The latest event with this pad as its subject that its ticker says (<see cref="EventNews.IsPadNews"/>): a launch, a cancel, a landing, the pad being built.</summary>
+    public static SimEvent? LatestNaming(WorldSnapshot snapshot, ExecutorId pad)
+    {
+        for (var i = snapshot.RecentEvents.Count - 1; i >= 0; i--)
+        {
+            if (snapshot.RecentEvents[i].Subject == pad.Value && EventNews.IsPadNews(snapshot.RecentEvents[i]))
+            {
+                return snapshot.RecentEvents[i];
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// The vessel's Launch Pads, built or not, in declaration order, which is the order their feeds keep for good and
     /// the one place a pad's number (<c>PAD 1</c>) comes from. An unbuilt pad and one with no space yet count, or
     /// Launch Pad 2 would change its number on the day it is built.
@@ -205,22 +227,11 @@ public sealed class MissionMonitorModel : IParked
     /// never this one's, so Launch Pad 2 keeps its number on the day its space is ready.
     /// </para>
     /// </summary>
-    public static IReadOnlyList<ExecutorId> ReadyPads(IReadOnlyList<ExecutorId> pads, WorldSnapshot snapshot)
-    {
-        var ready = new List<ExecutorId>(pads.Count);
-        foreach (var pad in pads)
-        {
-            if (snapshot.Executor(pad) is { Space.State: SpaceState.Ready })
-            {
-                ready.Add(pad);
-            }
-        }
-
-        return ready;
-    }
+    public static IReadOnlyList<ExecutorId> ReadyPads(IReadOnlyList<ExecutorId> pads, WorldSnapshot snapshot) =>
+        pads.Where(pad => snapshot.Executor(pad) is { Space.State: SpaceState.Ready }).ToList();
 
     /// <summary>The feed in the main space.</summary>
-    public FeedKey Featured { get; private set; }
+    public FeedKey Featured { get; private set; } = FeedKey.Events;
 
     /// <summary>
     /// Whether the player put <see cref="Featured"/> there (a click on a card, or a pad selected
@@ -235,8 +246,7 @@ public sealed class MissionMonitorModel : IParked
     /// result does not count. False while a replay has the main space, because the trip is then not on
     /// screen.
     /// </summary>
-    public bool FeaturedUnderWay => OnScreen?.Pad is { } pad
-        && _readings.TryGetValue(pad, out var reading) && reading.UnderWay is not null;
+    public bool FeaturedUnderWay => ReadingOf(OnScreen)?.UnderWay is not null;
 
     /// <summary>
     /// The trip being played again in the main space, over whatever is <see cref="Featured"/>, or null
@@ -398,7 +408,7 @@ public sealed class MissionMonitorModel : IParked
         Simulation = trip;
         _simulated.Add(trip);
         Lanes = trip.Lanes(snapshot);
-        Reasons = Lanes is { } lanes ? trip.Reasons(lanes, catalog) : null;
+        Reasons = trip.Reasons(Lanes, catalog);
     }
 
     /// <summary>
@@ -407,8 +417,8 @@ public sealed class MissionMonitorModel : IParked
     /// program. Asked of the field found and not of the fields on offer, or a fight, which nobody may simulate, would have no reasons.
     /// </summary>
     private static ReplayReasons? ReasonsOf(MissionState mission, ReplayLanes? lanes, WorldSnapshot snapshot, ContentCatalog catalog) =>
-        lanes is not null && mission.Run is { } run && PastFields.FoundBy(mission, snapshot, catalog) is { } field
-            ? ReplayReasons.Of(lanes, run, field.Site, field.Dock, SimulatedTrip.Members(SimulatedTrip.AsFlown(field)), catalog, field.Seed)
+        lanes is not null && PastFields.FoundBy(mission, snapshot, catalog) is { } field
+            ? ReplayReasons.Of(lanes, field.Flown, field.Site, field.Dock, SimulatedTrip.Members(SimulatedTrip.AsFlown(field)), catalog, field.Seed)
             : null;
 
     /// <summary>
@@ -485,14 +495,8 @@ public sealed class MissionMonitorModel : IParked
 
         // A pad with no space yet has no feed: its reading is dropped rather than kept from an
         // earlier look, so it is neither listed nor featurable until its space is ready.
-        var ready = ReadyPads(_pads, snapshot);
-        foreach (var pad in _pads.Where(pad => !ready.Contains(pad)))
-        {
-            _readings.Remove(pad);
-        }
-
-        var launched = new List<(FeedKey Key, MissionId Id)>();
-        foreach (var pad in ready)
+        _readings.Clear();
+        foreach (var pad in ReadyPads(_pads, snapshot))
         {
             var reading = PadMissions.For(snapshot, pad);
             _readings[pad] = reading;
@@ -505,47 +509,34 @@ public sealed class MissionMonitorModel : IParked
 
             if (reading.UnderWay is { } underWay && _knownUnderWay.Add(underWay.Id))
             {
-                launched.Add((new FeedKey(pad), underWay.Id));
+                // The first launch may take the main space; every launch that did not is a card asking for a look.
+                var key = new FeedKey(pad);
+                if (OnScreen == FeedKey.Events && !FeaturedChosen)
+                {
+                    Featured = key;
+                }
+                else if (OnScreen != key)
+                {
+                    _unwatched.Add(underWay.Id);
+                }
             }
         }
 
         TrackUnloading(snapshot);
 
-        // The first launch may take the main space; every launch that did not is a card asking for a look.
-        if (launched.Count > 0 && OnScreen == FeedKey.Events && !FeaturedChosen)
-        {
-            Featured = launched[0].Key;
-        }
-
-        foreach (var (key, id) in launched)
-        {
-            if (key != OnScreen)
-            {
-                _unwatched.Add(id);
-            }
-        }
-
         // A landed trip is news by the seen rule from here on, so it is dropped from this one.
         _unwatched.RemoveWhere(id => !_readings.Values.Any(r => r.UnderWay?.Id == id));
 
-        if (Featured.Pad is { } featuredPad)
+        if (Featured.Pad is { } featured && !HasFeed(featured))
         {
-            MarkTripSeen();
-
-            if (!_readings.TryGetValue(featuredPad, out var current) || !Exists(featuredPad, current))
-            {
-                Featured = FeedKey.Events;
-                FeaturedChosen = false;
-            }
+            Featured = FeedKey.Events;
+            FeaturedChosen = false;
         }
 
         // After the featured feed is settled, so a pad that gave the main space back this tick has its
         // events counted as seen: the log is what the player is looking at now.
         CountNews(snapshot, first);
-        if (first || OnScreen == FeedKey.Events)
-        {
-            _eventsSeen = _eventsTotal;
-        }
+        SeeOnScreen();
     }
 
     /// <summary>
@@ -592,8 +583,7 @@ public sealed class MissionMonitorModel : IParked
             return;
         }
 
-        var leftLanding = key.IsEvents && Featured.Pad is { } left
-            && _readings.TryGetValue(left, out var reading) && reading.UnderWay is null;
+        var leftLanding = key.IsEvents && ReadingOf(Featured) is { UnderWay: null };
 
         EndReplay();
         Featured = key;
@@ -601,10 +591,23 @@ public sealed class MissionMonitorModel : IParked
         SeeOnScreen();
     }
 
-    /// <summary>What the main space shows is seen: a pad's trip or landing, or the log's events.</summary>
+    /// <summary>
+    /// What the main space shows is seen: a pad's trip under way is no longer an unwatched launch, its finished mission is
+    /// no longer news, and the log's events are read.
+    /// </summary>
     private void SeeOnScreen()
     {
-        MarkTripSeen();
+        var reading = ReadingOf(OnScreen);
+        if (reading?.UnderWay is { } underWay)
+        {
+            _unwatched.Remove(underWay.Id);
+        }
+
+        if (reading?.LastFinished is { } finished)
+        {
+            _seen.Add(finished.Id);
+        }
+
         if (OnScreen == FeedKey.Events)
         {
             _eventsSeen = _eventsTotal;
@@ -618,27 +621,8 @@ public sealed class MissionMonitorModel : IParked
     /// </summary>
     public void Select(ExecutorId pad) => Choose(new FeedKey(pad));
 
-    /// <summary>
-    /// What the pad on screen shows is seen: its trip under way is no longer an unwatched launch, and
-    /// its finished mission is no longer news.
-    /// </summary>
-    private void MarkTripSeen()
-    {
-        if (OnScreen?.Pad is not { } pad || !_readings.TryGetValue(pad, out var reading))
-        {
-            return;
-        }
-
-        if (reading.UnderWay is { } underWay)
-        {
-            _unwatched.Remove(underWay.Id);
-        }
-
-        if (reading.LastFinished is { } finished)
-        {
-            _seen.Add(finished.Id);
-        }
-    }
+    /// <summary>The missions behind a pad's feed as of the last observation, and null for the events feed, no feed, and a pad not observed.</summary>
+    private PadMissions? ReadingOf(FeedKey? feed) => feed?.Pad is { } pad ? _readings.GetValueOrDefault(pad) : null;
 
     private bool HasFeed(ExecutorId pad) => _readings.TryGetValue(pad, out var reading) && Exists(pad, reading);
 
@@ -647,20 +631,9 @@ public sealed class MissionMonitorModel : IParked
     /// is featured with a finished mission to show: the landing stays on the main space until the
     /// player moves away from it.
     /// </summary>
-    private bool Exists(ExecutorId pad, PadMissions reading)
-    {
-        if (reading.UnderWay is not null)
-        {
-            return true;
-        }
-
-        if (reading.LastFinished is not { } finished)
-        {
-            return false;
-        }
-
-        return !_seen.Contains(finished.Id) || Featured == new FeedKey(pad);
-    }
+    private bool Exists(ExecutorId pad, PadMissions reading) =>
+        reading.UnderWay is not null
+        || (reading.LastFinished is { } finished && (!_seen.Contains(finished.Id) || Featured == new FeedKey(pad)));
 
     private FeedAttention AttentionOf(FeedKey key, PadMissions reading)
     {
@@ -697,11 +670,7 @@ public sealed class MissionMonitorModel : IParked
             if (reading.UnderWay is { Phase: MissionPhase.Unloading } mission)
             {
                 unloading.Add(mission.Id);
-                if (!_unloadingAt.TryGetValue(mission.Id, out var since))
-                {
-                    _unloadingAt[mission.Id] = snapshot.Tick;
-                }
-                else if (since != snapshot.Tick)
+                if (!_unloadingAt.TryAdd(mission.Id, snapshot.Tick) && _unloadingAt[mission.Id] != snapshot.Tick)
                 {
                     _waiting.Add(mission.Id);
                 }

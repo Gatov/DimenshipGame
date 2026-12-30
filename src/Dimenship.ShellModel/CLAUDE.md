@@ -58,8 +58,8 @@ bots keep now), since no snapshot says either. **A fact is remembered once true 
 lasts as every step must; a jump opens another world and forgets it, and no save or checkpoint holds one. A new thing only the shell
 knows is a member of `ShellFacts`, never another parameter. The camera is true of
 the draft, of a bot ordered and of a bot on the roster: the draft ticks the line as the camera goes in, and the other two are for a director that starts or is restored with ASSEMBLE already pressed. The camouflage is read the same three ways, but of a roster bot only once it is back from the factory, since a refit may be what ends the beat. **Every
-evidence trip is the one authored trip**, `DemoTimelines.DayBehind`: the bot hides as a ceiling light, records the cleaner and
-comes home, every time, in a demo, a campaign and Sandbox alike. It is drawn hidden only when a build the mission saved has whole camouflage (`DemoTimelines.For(mission, catalog)`; else `DayBehindInTheOpen`, which no launch reaches). No screen asks for a program for that bot, and there is no
+evidence trip is the one authored trip**, `SiteTimelines.DayBehind`: the bot hides as a ceiling light, records the cleaner and
+comes home, every time, in a demo, a campaign and Sandbox alike. It is drawn hidden only when a build the mission saved has whole camouflage (`SiteTimelines.For(mission, catalog)`; else `DayBehindInTheOpen`, which no launch reaches). No screen asks for a program for that bot, and there is no
 outcome to resolve; the mission programs, the corridor's walk and the patrol that once laid the trip out are gone. An objective latches, so a
 checklist never un-ticks work the player did, and **an objective must also last once it holds, as a
 rule for any new beat**: F8 stops on the tick one first holds, and a running clock may advance once
@@ -96,7 +96,7 @@ specs' eleven beat-time rows summing to 10:00, set from a rehearsal, under `Rehe
 screen over 3 s, and a briefing from its third appearance revealed in `GlassMotion.Total(GlassPace.Later,
 hasArt: true)` plus 200 ms), `PresenterPace.Calm` (the autopilot's pauses; `Video`, slower, for a recording, by `--rehearse-pace video`) and `RehearsalArguments` (the
 switch's parse). A report is Markdown in the invariant culture, and carries the exit code.
-Plan 5's mission animation rules live here as well, in `Missions/` and `Demo/`. `TripClock.Of` turns
+Plan 5's mission animation rules live here as well, in `Missions/`, which names nothing of `Demo/`. `TripClock.Of` turns
 a mission, its site and a tick (plus the driver's sub-tick share, in permille) into a `TripMoment`:
 how far through its phase, through the whole trip and through the way out, all permille, from the kernel's stored phase
 end and the site's authored lengths, and never from a clock of its own. **A field is unseen until the craft arrives**
@@ -107,7 +107,7 @@ shows `BarPermille` (the way to the site, `OutPermille`), and `TripClock.Countdo
 newest trip under way at a site with a scene, and `MissionPace.DemoSpeed` (×5) the speed the demo's
 trips are timed for. A `MissionTimeline` is the bots' `TimelineEvent`s over the work
 span in permille, and `StagePose.At` where the craft and the bots stand at a moment.
-`DemoTimelines.For` is every site with a scene: the Rift's mining trip, the ship wreck's fight (`FightStage`, below), and `DayBehind`, the corridor's
+`SiteTimelines.For` is every site with a scene: the Rift's mining trip, the ship wreck's fight (`FightStage`, below), and `DayBehind`, the corridor's
 (`2026-12-17-evidence-drone-design.md`). **A trip that must not be seen carries a `CovertTrip`** (`MissionTimeline.Covert`,
 null for every other): when the bot is disguised, when it records, what the recording's clock reads, when the ripple stands
 open, where the eye looks and who walks through. `CovertTrip.At` answers the moment as a `CovertPose` on `StagePose.Covert`,
@@ -118,7 +118,7 @@ the sidecar's**: move `perch` and `under` to one x and nothing else changes; `Co
 trip's promises (a light's size and height, clear of every light, disguised before she appears and until she has gone, one
 second a second while she is there, never through a shut ripple) against the shipped sidecar.
 The Rift's trip is the kernel's run (`MissionState.Run`, a `FieldRun`) and nothing authored per trip:
-`DemoTimelines.Rift(run)` lays **one lane per bot of the run** from its legs (`MissionTimeline.Lanes`: `Bot` first,
+`SiteTimelines.Rift(run)` lays **one lane per bot of the run** from its legs (`MissionTimeline.Lanes`: `Bot` first,
 then `FurtherLanes`, null for one bot so a one-bot timeline is the record it was). **Its events are in the work's own
 ticks** (`MissionTimeline.WorkTicks`; null means permille, as the corridor's are, and 0 is a work of no length), and `Into` reads the clock's
 permille and thousandths back into the very milli-tick they were made from, so a miner is drawn where the kernel has it:
@@ -128,7 +128,7 @@ same reading for what a rock has left, and `MissionProgress.MilliTick` the one r
 **The trip places its own rocks and stands** (`MissionTimeline.Placed`, over the sidecar's through `PlacesOver`; seeded rock
 field spec, Decision 10): rock `k` of the field is `rock_k` (`RockPlace`), a place a bot stands at is `stand_k_i`, and all are at 3
 units to 2 metres from `RiftDock`, which `TheRiftsDocks_AreWhereItsFieldIsCountedFrom` holds to the sidecar.
-A lane docks at its bot's bay (`FieldRun.Bays`): bay 1 at `dock`, bay `n` at `dock_n`. `DemoTimelines.For(site, run)` for
+A lane docks at its bot's bay (`FieldRun.Bays`): bay 1 at `dock`, bay `n` at `dock_n`. `SiteTimelines.For(site, run)` for
 the Rift with no run is the craft's flight alone, with no miner, lane or rock (`Unseen`), and never null, which reads
 `NO SCENE FOR`. A rock's size is no timeline's: the scene asks the run what is left of it (`FieldRun.Left`).
 `CraftShift` is the craft's presence at its station (absent, awaited,
@@ -337,9 +337,9 @@ their tick. `ReplayWords` holds every word of it.
 - **The lanes are not mining's alone** (the owner, 2026-12-27: a combat mode is to use them). A `LaneKind` names a
   `LaneTone` (`LaneLook.ToneOf`) and a word, a view draws tones and knows no kind, and its legend is `Kinds`, the kinds
   the lanes hold. A new mode appends kinds and rows; it opens no view.
-- **A replay's lanes are `MissionMonitorModel.LanesOf`, a simulation's `SimulatedTrip.Lanes`**, each naming its bots as
-  its report does (`ReportOf`, `Report`), so the texts of a lanes' report are that report line for line; a simulation's
-  comparison leads as a line about no moment.
+- **A replay's lanes are `MissionMonitorModel.LanesOf`, a simulation's `SimulatedTrip.Lanes`.** A replay's name their bots as
+  `ReportOf` does, so the texts of the lanes' report are that report line for line. A simulation's are the only report it has,
+  and its comparison leads there as a line about no moment.
 - **A fight's report ends with its bill** (`FightBill`; `2026-12-29-fighter-programs-worth-writing-design.md`, Decision 5): what landed, who is lost, and what
   mending what broke takes, as lines about no moment. The price is `JobRecipe`'s, as REPAIR's order is, and is of what this trip broke: a fitting that was
   broken as the bot left is on the bill of the trip that broke it. Only a trip that met a swarm has one, and only while it flies today as it flew.
@@ -358,8 +358,7 @@ does, as one sentence, `{NAME} · {DOING} · {CAUSE}`, and at VERBOSE the rows o
 - **Every word is in `ReasonWords`**, which takes no decision, and a rule's line is `RuleText`'s, never written again:
   a rock's reading is cut from the line `RuleText` prints for a where on that property.
 - **`Listed` is the rows with what each is** (`ReasonRow`: its words and a `RowTone`, the heading, the rock chosen,
-  one left behind it, one refused), so a view lights a row without reading its words; `Rows` and `Tones` are its two
-  halves. `Shown` is the cells a view draws of them as `ReplayLaneLayout.Verbose` stands them, the one that counts
+  one left behind it, one refused), so a view lights a row without reading its words. `Shown` is the cells a view draws of them as `ReplayLaneLayout.Verbose` stands them, the one that counts
   the rocks left out included.
 - **Outside the work there is no sentence and no row**: the tick the work ends on is outside it. A row's ticks count
   from the launch, as the replay's clock and its marks do.
@@ -394,7 +393,7 @@ Decisions 1 to 12) flies virtual copies of the player's bots over a field a past
 - **A simulation is worked out outside the world and changes nothing.** `SimulatedTrip.Fly` calls the kernel's public
   `FieldRun.Of` with a delivered trip's `FieldSeed` and a `CopyCrew` a bay (the bot, its build and a program). It sends no
   command. That one is open, which keeps the computer busy, is the shell's to tell the kernel (*the computer*, below). Its `Mission` (id -1, launched at tick 0, delivered) is in no snapshot: it is
-  made so `MissionReplay` and `TripClock` read it as they read a trip. `Report` opens with `Compared`, the trip as flown.
+  made so `MissionReplay` and `TripClock` read it as they read a trip. The report of its `Lanes` opens with `Compared`, the trip as flown.
 - **`PastFields.Of` lists the fields on offer**, the delivered trips to a rock field, newest first, each a `PastField`. A field with a swarm is
   offered nowhere (drone swarm spec, Decision 17); a replay's reasons ask for the field found and not for one on offer, or a fight would have none.
   `PastFields.Offers` is the one question behind the log's SIMULATE link, a replay's SIMULATE and the computer's hold

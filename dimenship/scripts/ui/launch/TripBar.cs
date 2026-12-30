@@ -51,10 +51,6 @@ public sealed partial class TripBar : Control
         _work = Caption();
         _back = Caption();
         _ghost = Caption();
-        AddChild(_lead);
-        AddChild(_work);
-        AddChild(_back);
-        AddChild(_ghost);
 
         Resized += Layout;
     }
@@ -81,20 +77,17 @@ public sealed partial class TripBar : Control
         _lead.Text = $"PREP {TripClock.Text(estimate.Prep)} · OUT {TripClock.Text(estimate.Out)}";
         _work.Text = TripWords.Work(estimate);
         _back.Text = $"BACK {TripClock.Text(estimate.Back)}";
-        _ghost.Text = estimate.Sampled ? $"1 BOT ABOUT {TripClock.Text(estimate.OneBotTotal)}" : $"1 BOT {TripClock.Text(estimate.OneBotTotal)}";
-        _ghost.Visible = estimate.Saving > 0;
-        if (beside is { } other)
-        {
-            _ghost.Text = other.Caption;
-            _ghost.Visible = other.Ticks > estimate.Total;
-        }
-
+        _ghost.Text = beside?.Caption ?? $"1 BOT {(estimate.Sampled ? "ABOUT " : "")}{TripClock.Text(Ghost)}";
+        _ghost.Visible = Ghost > estimate.Total;
         Layout();
         QueueRedraw();
     }
 
-    /// <summary>The ticks the bar's width stands for: the one-bot trip when the crew beats it, else the trip.</summary>
-    private long Span => System.Math.Max(_estimate.Total, _beside?.Ticks ?? _estimate.OneBotTotal);
+    /// <summary>The length of the trip this one is measured against: the one shown beside it, else the one-bot trip.</summary>
+    private long Ghost => _beside?.Ticks ?? _estimate.OneBotTotal;
+
+    /// <summary>The ticks the bar's width stands for: the ghost's trip when the crew beats it, else the trip.</summary>
+    private long Span => System.Math.Max(_estimate.Total, Ghost);
 
     /// <summary>Where the crew's trip ends on the bar, in pixels.</summary>
     private float TripEnd => Size.X * _estimate.Total / Span;
@@ -109,9 +102,7 @@ public sealed partial class TripBar : Control
         var x = 0f;
         Segment(ref x, _estimate.Prep, ShellPalette.ProjectionGuide);
         Segment(ref x, _estimate.Out, ShellPalette.ProjectionGuide);
-
         Segment(ref x, _estimate.Work, ShellPalette.Projection);
-
         Segment(ref x, _estimate.Back, ShellPalette.ProjectionGuide);
 
         if (_ghost.Visible)
@@ -174,12 +165,11 @@ public sealed partial class TripBar : Control
         }
     }
 
-    private static Label Caption()
+    private Label Caption()
     {
-        var label = ShellTheme.Text("", ShellTheme.Value);
-        label.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-        label.AddThemeColorOverride("font_color", ShellPalette.TextDim);
+        var label = ShellTheme.Reading(ShellPalette.FontMicro, ShellPalette.TextDim);
         label.MouseFilter = MouseFilterEnum.Ignore;
+        AddChild(label);
         return label;
     }
 }

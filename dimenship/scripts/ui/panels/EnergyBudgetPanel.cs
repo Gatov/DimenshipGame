@@ -9,18 +9,17 @@ namespace Dimenship.Ui;
 /// <summary>Where the vessel's power goes, and how often it runs out.</summary>
 public sealed partial class EnergyBudgetPanel : PanelBase
 {
-    private VBoxContainer _column = null!;
-    private Label _capacity = null!;
-    private Label _draw = null!;
     /// <summary>A pane-scale meter, tall enough to carry the small radius.</summary>
     private const int DrawBarHeight = 6;
 
+    private VBoxContainer _column = null!;
+    private Label _capacity = null!;
+    private Label _draw = null!;
     private ProgressBar _drawBar = null!;
     private VBoxContainer _consumers = null!;
     private Label _reserve = null!;
     private Label _capHits = null!;
     private Label _starved = null!;
-    private int _lastStarvedTicks = -1;
 
     public override PanelId Id => ShellRoot.EnergyBudgetId;
 
@@ -29,7 +28,6 @@ public sealed partial class EnergyBudgetPanel : PanelBase
     public override void _Ready()
     {
         _column = new VBoxContainer();
-        _column.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         AddChild(_column);
 
         _capacity = AddRow("CAPACITY", ShellPalette.TextPrimary, "capacity");
@@ -37,20 +35,11 @@ public sealed partial class EnergyBudgetPanel : PanelBase
         // vessel does, as the power card already reads it. Only a reserve run dry takes a state colour.
         _draw = AddRow("DRAW", ShellPalette.TextPrimary, "energy");
 
-        _drawBar = new ProgressBar
-        {
-            MinValue = 0,
-            MaxValue = 1,
-            ShowPercentage = false,
-            CustomMinimumSize = new Vector2(0, DrawBarHeight),
-        };
-        _drawBar.AddThemeStyleboxOverride(
-            "fill", ShellTheme.MeterFill(ShellPalette.Accent, DrawBarHeight));
-        _drawBar.AddThemeStyleboxOverride("background", ShellTheme.MeterTrough(DrawBarHeight));
+        _drawBar = Bar(DrawBarHeight);
+        _drawBar.AddThemeStyleboxOverride("fill", ShellTheme.MeterFill(ShellPalette.Accent, DrawBarHeight));
         _column.AddChild(_drawBar);
 
-        var heading = ShellTheme.Text("BY CONSUMER", ShellTheme.Note);
-        _column.AddChild(heading);
+        _column.AddChild(ShellTheme.Text("BY CONSUMER", ShellTheme.Note));
 
         _consumers = new VBoxContainer();
         _consumers.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
@@ -73,22 +62,19 @@ public sealed partial class EnergyBudgetPanel : PanelBase
         _draw.Text = $"{Units.Format(energy.Draw)} MW";
         _drawBar.Value = ShellMath.Fill(energy.Draw, energy.Capacity);
         _reserve.Text = $"{Units.Format(energy.Reserve)} MW";
-        _reserve.AddThemeColorOverride(
-            "font_color", energy.Reserve == 0 ? ShellPalette.StateFault : ShellPalette.TextPrimary);
+        ShellTheme.Tint(_reserve, energy.Reserve == 0 ? ShellPalette.StateFault : ShellPalette.TextPrimary);
         _capHits.Text = energy.CapHits.ToString();
 
-        // Guarded the way Task 6's rows are: Label.Text dedupes internally, the colour override
-        // does not. Faint while nothing has starved so a zero does not read as a live alarm.
-        if (_lastStarvedTicks != energy.StarvedTicks)
-        {
-            _lastStarvedTicks = energy.StarvedTicks;
-            _starved.Text = energy.StarvedTicks.ToString();
-            _starved.AddThemeColorOverride(
-                "font_color",
-                energy.StarvedTicks > 0 ? ShellPalette.StateFault : ShellPalette.TextFaint);
-        }
+        // Faint while nothing has starved, so a zero does not read as a live alarm.
+        _starved.Text = energy.StarvedTicks.ToString();
+        ShellTheme.Tint(_starved, energy.StarvedTicks > 0 ? ShellPalette.StateFault : ShellPalette.TextFaint);
 
-        SyncConsumers(Consumers(snapshot), energy.Capacity);
+        var consumers = Consumers(snapshot);
+        ShellTheme.Rows(_consumers, consumers.Count, static () => new ConsumerRow());
+        for (var i = 0; i < consumers.Count; i++)
+        {
+            _consumers.GetChild<ConsumerRow>(i).Update(consumers[i], energy.Capacity);
+        }
     }
 
     /// <summary>
@@ -133,26 +119,6 @@ public sealed partial class EnergyBudgetPanel : PanelBase
         return consumers;
     }
 
-    private void SyncConsumers(IReadOnlyList<Consumer> facilities, long capacity)
-    {
-        while (_consumers.GetChildCount() < facilities.Count)
-        {
-            _consumers.AddChild(new ConsumerRow());
-        }
-
-        while (_consumers.GetChildCount() > facilities.Count)
-        {
-            var extra = _consumers.GetChild(_consumers.GetChildCount() - 1);
-            _consumers.RemoveChild(extra);
-            extra.QueueFree();
-        }
-
-        for (var i = 0; i < facilities.Count; i++)
-        {
-            ((ConsumerRow)_consumers.GetChild(i)).Update(facilities[i], capacity);
-        }
-    }
-
     /// <summary>One power consumer, flattened from whichever kind of thing it is.</summary>
     private readonly record struct Consumer(
         string Name, long Draw, string IconDomain, string IconName);
@@ -163,27 +129,43 @@ public sealed partial class EnergyBudgetPanel : PanelBase
     /// </summary>
     private Label AddRow(string name, Color valueColor, string icon)
     {
+        var value = ShellTheme.Text(string.Empty, ShellTheme.Value);
+        value.AddThemeColorOverride("font_color", valueColor);
+        var (slot, label) = Line(_column, value);
+        slot.SetIcon("status", icon);
+        label.Text = name;
+        return value;
+    }
+
+    /// <summary>A line with <paramref name="value"/> at its far end, and the icon and the name before it for the caller to set.</summary>
+    private static (IconSlot Icon, Label Name) Line(VBoxContainer column, Label value)
+    {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-        _column.AddChild(row);
+        column.AddChild(row);
 
-        row.AddChild(new IconSlot("status", icon, IconSlot.RowSize, ShellPalette.TextDim));
-
-        var label = new Label
-        {
-            Text = name,
-            VerticalAlignment = VerticalAlignment.Center,
-            ThemeTypeVariation = ShellTheme.Caption,
-        };
-        row.AddChild(label);
-
+        var icon = new IconSlot(IconSlot.RowSize, ShellPalette.TextDim);
+        row.AddChild(icon);
+        var name = ShellTheme.Text(string.Empty, ShellTheme.Caption);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        row.AddChild(name);
         row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-
-        var value = new Label { ThemeTypeVariation = ShellTheme.Value };
-        value.AddThemeColorOverride("font_color", valueColor);
         row.AddChild(value);
+        return (icon, name);
+    }
 
-        return value;
+    /// <summary>A bar of a share, from 0 to 1, over its trough. Its fill is the caller's.</summary>
+    private static ProgressBar Bar(int height)
+    {
+        var bar = new ProgressBar
+        {
+            MinValue = 0,
+            MaxValue = 1,
+            ShowPercentage = false,
+            CustomMinimumSize = new Vector2(0, height),
+        };
+        bar.AddThemeStyleboxOverride("background", ShellTheme.MeterTrough(height));
+        return bar;
     }
 
     private sealed partial class ConsumerRow : VBoxContainer
@@ -209,36 +191,9 @@ public sealed partial class EnergyBudgetPanel : PanelBase
         {
             AddThemeConstantOverride("separation", 0);
 
-            var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-            AddChild(row);
-
-            // Rows are recycled as the consumer list changes shape, so the slot is created empty
-            // and told what it is showing on every update, like the name beside it.
-            _icon = new IconSlot(IconSlot.RowSize, ShellPalette.TextDim);
-            row.AddChild(_icon);
-
-            _name = new Label
-            {
-                VerticalAlignment = VerticalAlignment.Center,
-                ThemeTypeVariation = ShellTheme.Caption,
-            };
-            row.AddChild(_name);
-
-            row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-
-            _value = new Label { ThemeTypeVariation = ShellTheme.Value };
-            _value.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-            row.AddChild(_value);
-
-            _bar = new ProgressBar
-            {
-                MinValue = 0,
-                MaxValue = 1,
-                ShowPercentage = false,
-                CustomMinimumSize = new Vector2(0, BarHeight),
-            };
-            _bar.AddThemeStyleboxOverride("background", ShellTheme.MeterTrough(BarHeight));
+            _value = ShellTheme.Reading(ShellPalette.FontMicro);
+            (_icon, _name) = Line(this, _value);
+            _bar = Bar(BarHeight);
             AddChild(_bar);
         }
 

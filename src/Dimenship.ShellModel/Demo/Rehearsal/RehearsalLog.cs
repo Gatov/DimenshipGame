@@ -39,10 +39,10 @@ public sealed class RehearsalLog
     private bool _previousWaiting;
     private long _lastMs;
 
-    private string _spanBeat = "";
+    /// <summary>The beat whose span is open, null while none is.</summary>
+    private string? _spanBeat;
     private long _spanStart;
     private long _spanWaiting;
-    private bool _spanOpen;
 
     private long? _revealStart;
 
@@ -52,18 +52,8 @@ public sealed class RehearsalLog
     /// Every beat shown, in order. A beat still open when the log ended (a stop, or a run that never
     /// finished) is listed to the last frame seen, so an incomplete report shows how far it got.
     /// </summary>
-    public IReadOnlyList<BeatSpan> Beats
-    {
-        get
-        {
-            if (!_spanOpen)
-            {
-                return _closed;
-            }
-
-            return new List<BeatSpan>(_closed) { new(_spanBeat, _spanStart, _lastMs, _spanWaiting) };
-        }
-    }
+    public IReadOnlyList<BeatSpan> Beats =>
+        _spanBeat is null ? _closed : new List<BeatSpan>(_closed) { new(_spanBeat, _spanStart, _lastMs, _spanWaiting) };
 
     /// <summary>
     /// How long each briefing panel took to reveal, in the order shown. A plate is not a briefing and is not counted. A reveal
@@ -72,18 +62,7 @@ public sealed class RehearsalLog
     public IReadOnlyList<long> BriefingRevealMs => _reveals;
 
     /// <summary>Every still run, whatever its length; the report decides which are long enough to matter.</summary>
-    public IReadOnlyList<StillRun> Stills
-    {
-        get
-        {
-            if (_still is null)
-            {
-                return _stills;
-            }
-
-            return new List<StillRun>(_stills) { _still };
-        }
-    }
+    public IReadOnlyList<StillRun> Stills => _still is null ? _stills : new List<StillRun>(_stills) { _still };
 
     /// <summary>The director finished the demo.</summary>
     public bool Finished { get; private set; }
@@ -139,13 +118,12 @@ public sealed class RehearsalLog
             return;
         }
 
-        if (!_spanOpen || glance.BeatId != _spanBeat)
+        if (glance.BeatId != _spanBeat)
         {
             CloseSpan(frameMs);
             _spanBeat = glance.BeatId;
             _spanStart = frameMs;
             _spanWaiting = 0;
-            _spanOpen = true;
         }
 
         _previous = glance;
@@ -198,13 +176,13 @@ public sealed class RehearsalLog
 
     private void CloseSpan(long endMs)
     {
-        if (!_spanOpen)
+        if (_spanBeat is null)
         {
             return;
         }
 
         _closed.Add(new BeatSpan(_spanBeat, _spanStart, endMs, _spanWaiting));
-        _spanOpen = false;
+        _spanBeat = null;
     }
 
     private void CloseStill()

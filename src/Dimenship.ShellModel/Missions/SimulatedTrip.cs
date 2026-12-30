@@ -133,37 +133,20 @@ public sealed class SimulatedTrip
         ArgumentNullException.ThrowIfNull(field);
         var trip = field.Trip;
         var programs = trip.Crew ?? Array.Empty<FacilityProgram>();
-        return Enumerable.Range(0, trip.Bays.Count)
-            .Select(i => new CopyCrew(trip.Bays[i], trip.Bots[i], trip.Builds[i], programs[i]))
-            .ToList();
+        return trip.Bays.Select((bay, i) => new CopyCrew(bay, trip.Bots[i], trip.Builds[i], programs[i])).ToList();
     }
 
     /// <summary>
-    /// What the simulation says about itself once it has played: the comparison, then the run's own notes with every
-    /// bot named as a copy. The names are <paramref name="snapshot"/>'s, the vessel as it is now, as a replay's are; a
+    /// The simulation as a lane for each copy under its replay (<see cref="ReplayLanes"/>). What it says about itself is their
+    /// report: the comparison, a line about no moment, and then the run's own notes, so a mark's line number counts the comparison.
+    /// Every bot is named as a copy. The names are <paramref name="snapshot"/>'s, the vessel as it is now, as a replay's are; a
     /// bot the vessel no longer has is named by its bay, since the simulation it flew in is still on screen.
-    /// </summary>
-    public IReadOnlyList<string> Report(WorldSnapshot snapshot)
-    {
-        ArgumentNullException.ThrowIfNull(snapshot);
-        var names = Names(snapshot);
-        return Run.Report.Select(note => RunNoteText.Of(note, names)).Prepend(Compared).ToList();
-    }
-
-    /// <summary>
-    /// The simulation as a lane for each copy under its replay (<see cref="ReplayLanes"/>): the copies named as
-    /// <see cref="Report"/> names them, and the comparison leading its report as a line about no moment, so the texts
-    /// of its lanes' report are <see cref="Report"/> line for line and a mark's line number counts the comparison.
     /// </summary>
     public ReplayLanes Lanes(WorldSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        return ReplayLanes.Of(Mission, Field.Site, Names(snapshot), new[] { Compared })
+        var names = Crew.ToDictionary(c => c.Bay, c => SimulationWords.Copy(BotNames.Of(snapshot, c.Bot) ?? $"BAY {c.Bay}"));
+        return ReplayLanes.Of(Mission, Field.Site, names, new[] { Compared })
             ?? throw new InvalidOperationException("A simulation is a trip that is home and has a run.");
     }
-
-    /// <summary>Each bay's copy as the report and the lanes name it.</summary>
-    private IReadOnlyDictionary<int, string> Names(WorldSnapshot snapshot) => Crew.ToDictionary(
-        c => c.Bay,
-        c => SimulationWords.Copy(BotNames.Of(snapshot, c.Bot) ?? $"BAY {c.Bay}"));
 }

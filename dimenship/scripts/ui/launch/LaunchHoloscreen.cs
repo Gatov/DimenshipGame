@@ -51,9 +51,7 @@ namespace Dimenship.Ui;
 /// read, so each is read once per refresh and never per frame.
 /// </para>
 /// <para>
-/// Modal, as the campaign intro is: a <see cref="Control"/> over the shell, never a
-/// <see cref="Window"/> (the frost samples <c>SCREEN_UV</c>), with the accelerators held while it is
-/// up, by the caller, which this releases by raising <see cref="Closed"/>. It does not pause the
+/// Modal, as the campaign intro is (<see cref="GlassScreen"/>). It does not pause the
 /// vessel; the spec asks only that it hold the keys. It rises on a <see cref="GlassSlab"/> at
 /// <see cref="GlassPace.Later"/>, and any key or mouse press during the rise finishes it and is spent
 /// there, the presenter's keys excepted; with reduce motion on it opens whole. Space does nothing
@@ -82,7 +80,7 @@ namespace Dimenship.Ui;
 /// takes no press: a type is not a button while locked, and a site is a disabled one.
 /// </para>
 /// </summary>
-public sealed partial class LaunchHoloscreen : Control
+public sealed partial class LaunchHoloscreen : GlassScreen
 {
     /// <summary>The glass's widest, in pixels: past it the flight plan's parts drift apart.</summary>
     private const float MaxWidth = 1280f;
@@ -110,8 +108,6 @@ public sealed partial class LaunchHoloscreen : Control
     private const int SiteDetailRoom = 30;
 
     private readonly ShellContext _context;
-    private readonly Control _frame;
-    private readonly bool _whole;
     private readonly ILaunchSetup _setup;
 
     /// <summary>The setup when it is a simulation's, and null for a launch: what every mark of a simulation asks.</summary>
@@ -125,20 +121,13 @@ public sealed partial class LaunchHoloscreen : Control
     private VBoxContainer _fieldList = null!;
     private readonly List<(MissionId Trip, Button Button)> _fieldButtons = new();
     private HBoxContainer _gifts = null!;
-    private IReadOnlyList<(string Label, string? Refused)> _shownGifts = Array.Empty<(string, string?)>();
     private IReadOnlyList<ProgramGift> _offeredGifts = Array.Empty<ProgramGift>();
 
-    private ColorRect _scrim = null!;
-    private GlassSlab _slab = null!;
-    private PanelContainer _panel = null!;
     private VBoxContainer _column = null!;
-    private Control[][] _rows = null!;
 
-    private Label _kicker = null!;
     private Label _clock = null!;
     private Label _tripCaption = null!;
     private Label _headline = null!;
-    private VBoxContainer _kindList = null!;
     private Label _siteCaption = null!;
     private HBoxContainer _middle = null!;
     private VBoxContainer _siteList = null!;
@@ -159,7 +148,7 @@ public sealed partial class LaunchHoloscreen : Control
     private Button _cancel = null!;
     private Button _confirm = null!;
 
-    private readonly List<(MissionKind Kind, Button Button, DashedPanel Locked, Label Tag, Label Reason)> _kindButtons = new();
+    private readonly List<(MissionKind Kind, Button Button, DashedPanel Locked)> _kindButtons = new();
     private readonly List<(StratumId Site, Button Button, Label Detail)> _siteButtons = new();
     private MissionKind? _shownKind;
     private IReadOnlyList<(HangarBot Bot, string? Status)>? _shownStock;
@@ -176,10 +165,6 @@ public sealed partial class LaunchHoloscreen : Control
     /// <summary>Whether the open picker chooses the bay's program (BAY 2 · CHOOSE A PROGRAM) rather than its bot.</summary>
     private bool _pickingProgram;
 
-    private long _elapsedMs;
-    private bool _revealing = true;
-    private bool _closed;
-
     /// <param name="context">The shell's surface: the command door the launch goes through.</param>
     /// <param name="setup">
     /// What the screen draws, built over the vessel as the screen opens; each later snapshot arrives through
@@ -188,10 +173,9 @@ public sealed partial class LaunchHoloscreen : Control
     /// <param name="frame">The control to centre on and fit inside.</param>
     /// <param name="whole">Opens with the reveal already over: the player turned decorative motion down.</param>
     public LaunchHoloscreen(ShellContext context, ILaunchSetup setup, Control frame, bool whole)
+        : base(frame, whole, dashed: setup is SimulationComposer)
     {
         _context = context;
-        _frame = frame;
-        _whole = whole;
         _setup = setup;
         _simulation = setup as SimulationComposer;
 
@@ -208,16 +192,6 @@ public sealed partial class LaunchHoloscreen : Control
     /// <summary>Whether this is a simulation's setup and not a launch: the shell holds either in one place, and only one keeps the computer busy.</summary>
     public bool IsSimulation => _simulation is not null;
 
-    /// <summary>The screen has gone: CANCEL, Esc, a launch or the caller. The caller gives the keyboard back.</summary>
-    public event Action? Closed;
-
-    /// <summary>
-    /// The glass is still rising or its rows still flickering on, and a press now only finishes the
-    /// reveal. Read by the rehearsal's autopilot, which waits it out as a presenter waits for the
-    /// glass: a press it made sooner would be spent on the reveal and the mission type left unchosen.
-    /// </summary>
-    public bool Revealing => _revealing;
-
     /// <summary>
     /// The kernel's refusal of the last CONFIRM LAUNCH as the screen words it, or null while none
     /// stands. Read by the rehearsal's autopilot, so a launch it could not make is reported with the
@@ -225,63 +199,19 @@ public sealed partial class LaunchHoloscreen : Control
     /// </summary>
     public string? Refusal => _refusal is { Visible: true } shown ? shown.Text : null;
 
-    public override void _Ready()
+    protected override long Total => GlassMotion.Total(GlassPace.Later, hasArt: false);
+
+    protected override Control[][] Fill(VBoxContainer column)
     {
-        // Anchors and offsets both, as the intro does: SetAnchorsPreset alone keeps the new control's
-        // empty rect, and a scrim of no size dims nothing.
-        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        MouseFilter = MouseFilterEnum.Ignore;
-
-        // Stop: the vessel behind is not for clicking while the screen is up.
-        _scrim = new ColorRect { Color = ShellPalette.BgScrim, MouseFilter = MouseFilterEnum.Stop };
-        _scrim.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(_scrim);
-
-        if (ShellBackdrop.CreateFrostMaterial() is { } scrimFrost)
-        {
-            _scrim.AddChild(new FrostPane(_scrim)
-            {
-                Name = "FrostPane",
-                Material = scrimFrost,
-                Radius = 0,
-                ShowBehindParent = true,
-                Modulate = ShellPalette.ScrimFrostModulate,
-            });
-        }
-
-        _slab = new GlassSlab();
-        AddChild(_slab);
-
-        _panel = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
-        _panel.AddThemeStyleboxOverride("panel", ShellTheme.Projector());
-        _panel.Draw += () => ProjectorGlass.Draw(_panel, new Rect2(Vector2.Zero, _panel.Size), dashed: _simulation is not null);
-        AddChild(_panel);
-
-        _column = new VBoxContainer();
-        _column.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        _panel.AddChild(_column);
+        _column = column;
 
         var header = BuildHeader();
         var middle = BuildMiddle();
         var trip = BuildTrip();
         var commands = BuildCommands();
 
-        _rows = new[] { header, new Control[] { middle }, new Control[] { trip }, new Control[] { commands } };
-
-        _frame.ItemRectChanged += Place;
-        Place();
-
-        if (_whole)
-        {
-            _elapsedMs = Total;
-        }
-
-        Drive();
+        return new[] { header, new Control[] { middle }, new Control[] { trip }, new Control[] { commands } };
     }
-
-    public override void _ExitTree() => _frame.ItemRectChanged -= Place;
-
-    private static long Total => GlassMotion.Total(GlassPace.Later, hasArt: false);
 
     /// <summary>
     /// Refreshes the composer against <paramref name="snapshot"/> and draws what it says: the
@@ -294,19 +224,6 @@ public sealed partial class LaunchHoloscreen : Control
         Render();
     }
 
-    /// <summary>Closes the screen: CANCEL, Esc, an accepted launch, or a presenter jump leaving this world.</summary>
-    public void Close()
-    {
-        if (_closed)
-        {
-            return;
-        }
-
-        _closed = true;
-        Closed?.Invoke();
-        QueueFree();
-    }
-
     /// <summary>
     /// Finishes a reveal on any press, ahead of the GUI, except the presenter's keys, which pass to
     /// the shell untouched. Once whole, Space is swallowed (a focused button would take it as a press,
@@ -316,16 +233,14 @@ public sealed partial class LaunchHoloscreen : Control
     /// </summary>
     public override void _Input(InputEvent @event)
     {
-        if (_closed)
+        if (IsClosed)
         {
             return;
         }
 
-        if (_revealing && Skips(@event))
+        if (Revealing && Skips(@event))
         {
-            GetViewport().SetInputAsHandled();
-            _elapsedMs = Total;
-            Drive();
+            Finish();
             return;
         }
 
@@ -354,86 +269,30 @@ public sealed partial class LaunchHoloscreen : Control
         }
     }
 
-    private static bool Skips(InputEvent @event) => @event switch
-    {
-        InputEventKey { Pressed: true, Echo: false } key when ShellActions.IsPresenterKey(key.Keycode) => false,
-        InputEventKey { Pressed: true, Echo: false } => true,
-        InputEventMouseButton { Pressed: true } => true,
-        _ => false,
-    };
-
     /// <summary>
-    /// Per frame while it reveals, and placed every frame: the panel is laid out the frame after it is
-    /// built, and a window resized under the screen moves the centre column it stands on.
+    /// The rows flicker on once the glass has risen, and the focus comes as the reveal ends. Until then the panel is transparent and
+    /// its column is laid out all the same, for what the class says of hiding it.
     /// </summary>
-    public override void _Process(double delta)
+    protected override bool Reveal(long elapsedMs)
     {
-        if (_closed)
-        {
-            return;
-        }
+        var glass = GlassMotion.At(GlassPace.Later, hasArt: false, elapsedMs);
+        var settled = glass.Stage == GlassStage.Settled;
 
-        if (_revealing)
-        {
-            _elapsedMs += FrameClock.StepMs(delta);
-            Drive();
-        }
+        Raise(glass);
 
-        Place();
-    }
-
-    /// <summary>
-    /// Draws the reveal at <see cref="_elapsedMs"/>: the scrim dims as the glass rises, the slab stands
-    /// in for the panel until it settles, and then the rows flicker on top to bottom.
-    /// </summary>
-    private void Drive()
-    {
-        var moment = GlassMotion.At(GlassPace.Later, hasArt: false, _elapsedMs);
-        var rising = moment.Stage == GlassStage.Rising;
-
-        _scrim.Modulate = new Color(Colors.White, moment.RisePermille / 1000f);
-        _panel.Modulate = rising ? Colors.Transparent : Colors.White;
-
-        var target = _panel.GetGlobalRect();
-        target.Position -= GlobalPosition;
-        _slab.Place(target, 0, moment.RisePermille);
-
-        // Lit or fully transparent and nothing between: see the class's note on the projection shader.
-        for (var row = 0; row < _rows.Length; row++)
-        {
-            var on = GlassMotion.FlickerOn(moment.FlickerPermille, row, _rows.Length);
-            foreach (var control in _rows[row])
-            {
-                control.Modulate = on ? Colors.White : Colors.Transparent;
-            }
-        }
-
-        var was = _revealing;
-        _revealing = moment.Stage != GlassStage.Settled;
-        if (was && !_revealing)
+        if (settled)
         {
             FocusDefault();
         }
+
+        return settled;
     }
 
-    /// <summary>
-    /// Sizes the glass to the centre column, less its inset and the emitter's reach, at no wider than
-    /// <see cref="Aspect"/> and <see cref="MaxWidth"/>, and centres it with its emitter. Content that
-    /// needs more height than that grows the glass rather than clip.
-    /// </summary>
-    private void Place()
+    /// <summary>The glass as large as the room allows, at no wider than <see cref="Aspect"/> and <see cref="MaxWidth"/>.</summary>
+    protected override Vector2 Fit(Vector2 room)
     {
-        var frame = _frame.GetGlobalRect();
-        var room = frame.Size.Y - (2 * ShellPalette.Space2Xl) - ProjectorGlass.EmitterReach;
-        var width = Mathf.Min(frame.Size.X - (2 * ShellPalette.Space2Xl), MaxWidth);
-        var height = Mathf.Min(room, width / Aspect);
-
-        _panel.CustomMinimumSize = new Vector2(width, height);
-        _panel.ResetSize();
-
-        var free = frame.Size - _panel.Size - new Vector2(0, ProjectorGlass.EmitterReach);
-        var corner = frame.Position + new Vector2(free.X / 2, Mathf.Max(ShellPalette.Space2Xl, free.Y / 2));
-        _panel.Position = corner - GlobalPosition;
+        var width = Mathf.Min(room.X, MaxWidth);
+        return new Vector2(width, Mathf.Min(room.Y, width / Aspect));
     }
 
     private Control[] BuildHeader()
@@ -442,9 +301,9 @@ public sealed partial class LaunchHoloscreen : Control
         kickerRow.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         _column.AddChild(kickerRow);
 
-        _kicker = ShellTheme.Text(_setup.Title, ShellTheme.Strong);
-        _kicker.AddThemeColorOverride("font_color", ShellPalette.Projection);
-        kickerRow.AddChild(_kicker);
+        var kicker = ShellTheme.Text(_setup.Title, ShellTheme.Strong);
+        kicker.AddThemeColorOverride("font_color", ShellPalette.Projection);
+        kickerRow.AddChild(kicker);
         kickerRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
 
         // A reading in the fixed-width face, so the seconds cannot jitter the line, at the theme's
@@ -456,12 +315,7 @@ public sealed partial class LaunchHoloscreen : Control
         _headline = ShellTheme.Text("", ShellTheme.Headline);
         _column.AddChild(_headline);
 
-        var rule = new ColorRect
-        {
-            Color = ShellPalette.ProjectionGuide,
-            CustomMinimumSize = new Vector2(0, 1),
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
+        var rule = ShellTheme.Divider(ShellPalette.ProjectionGuide);
         _column.AddChild(rule);
 
         if (_simulation is null)
@@ -493,16 +347,13 @@ public sealed partial class LaunchHoloscreen : Control
         _middle = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         _middle.AddThemeConstantOverride("separation", ShellPalette.Space2Xl);
         _column.AddChild(_middle);
-        var middle = _middle;
 
         var rail = new VBoxContainer { CustomMinimumSize = new Vector2(RailWidth, 0) };
-        rail.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-        middle.AddChild(rail);
+        _middle.AddChild(rail);
 
         rail.AddChild(RailCaption("MISSION"));
-        _kindList = new VBoxContainer();
-        _kindList.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-        rail.AddChild(_kindList);
+        var kinds = new VBoxContainer();
+        rail.AddChild(kinds);
 
         // Each type has its button and its locked card, and a refresh shows whichever is true now.
         foreach (var kind in _setup.Kinds)
@@ -510,19 +361,17 @@ public sealed partial class LaunchHoloscreen : Control
             var name = kind.ToString().ToUpperInvariant();
             var button = RailButton(name);
             button.Pressed += () => ChooseKind(kind);
-            _kindList.AddChild(button);
+            kinds.AddChild(button);
 
-            var (locked, tag, reason) = LockedEntry(name);
-            locked.Visible = false;
-            _kindList.AddChild(locked);
-            _kindButtons.Add((kind, button, locked, tag, reason));
+            var locked = new DashedPanel(name);
+            kinds.AddChild(locked);
+            _kindButtons.Add((kind, button, locked));
         }
 
         rail.AddChild(Spacer());
         _siteCaption = RailCaption("SITE");
         rail.AddChild(_siteCaption);
         _siteList = new VBoxContainer();
-        _siteList.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         rail.AddChild(_siteList);
 
         if (_simulation is not null)
@@ -534,7 +383,6 @@ public sealed partial class LaunchHoloscreen : Control
             _fieldScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
             rail.AddChild(_fieldScroll);
             _fieldList = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            _fieldList.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
             _fieldScroll.AddChild(_fieldList);
         }
 
@@ -545,13 +393,12 @@ public sealed partial class LaunchHoloscreen : Control
         _stockScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         rail.AddChild(_stockScroll);
         _stockList = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _stockList.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         _stockScroll.AddChild(_stockList);
 
         _stage = new FlightPlanStage { BayChosen = OpenPicker, Bays = _setup.Bays.Count };
-        middle.AddChild(_stage);
+        _middle.AddChild(_stage);
 
-        return middle;
+        return _middle;
     }
 
     private Control BuildTrip()
@@ -577,14 +424,10 @@ public sealed partial class LaunchHoloscreen : Control
         reading.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         total.AddChild(reading);
 
-        _tripTotal = ShellTheme.Text("", ShellTheme.Value);
-        _tripTotal.AddThemeFontSizeOverride("font_size", ShellPalette.FontDisplay);
-        _tripTotal.AddThemeColorOverride("font_color", ShellPalette.TextTitle);
+        _tripTotal = ShellTheme.Reading(ShellPalette.FontDisplay, ShellPalette.TextTitle);
         reading.AddChild(_tripTotal);
 
-        _tripSaving = ShellTheme.Text("", ShellTheme.Value);
-        _tripSaving.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
-        _tripSaving.AddThemeColorOverride("font_color", ShellPalette.Projection);
+        _tripSaving = ShellTheme.Reading(ShellPalette.FontHeading, ShellPalette.Projection);
         _tripSaving.VerticalAlignment = VerticalAlignment.Bottom;
         _tripSaving.SizeFlagsVertical = SizeFlags.Fill;
         _tripSaving.Visible = false;
@@ -598,7 +441,6 @@ public sealed partial class LaunchHoloscreen : Control
         });
 
         var detail = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        detail.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         row.AddChild(detail);
 
         var line = new HBoxContainer();
@@ -609,9 +451,7 @@ public sealed partial class LaunchHoloscreen : Control
         _tripLine.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         line.AddChild(_tripLine);
 
-        _tripFast = ShellTheme.Text("", ShellTheme.Value);
-        _tripFast.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-        _tripFast.AddThemeColorOverride("font_color", ShellPalette.TextDim);
+        _tripFast = ShellTheme.Reading(ShellPalette.FontMicro, ShellPalette.TextDim);
         line.AddChild(_tripFast);
 
         _tripBar = new TripBar();
@@ -632,11 +472,10 @@ public sealed partial class LaunchHoloscreen : Control
         _note.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         row.AddChild(_note);
 
-        _refusal = ShellTheme.Text("", ShellTheme.Prose);
+        _refusal = ShellTheme.Wrapped("", ShellTheme.Prose);
         _refusal.AddThemeColorOverride("font_color", ShellPalette.StateFault);
         _refusal.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _refusal.VerticalAlignment = VerticalAlignment.Center;
-        _refusal.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _refusal.Visible = false;
         row.AddChild(_refusal);
 
@@ -664,7 +503,7 @@ public sealed partial class LaunchHoloscreen : Control
     /// </summary>
     private void Render()
     {
-        if (_closed || !IsNodeReady())
+        if (IsClosed || !IsNodeReady())
         {
             return;
         }
@@ -680,18 +519,14 @@ public sealed partial class LaunchHoloscreen : Control
             _clock.Text = Units.FormatSimTime(snapshot.Tick);
         }
 
-        var words = _setup.Words;
-        _headline.Text = words.Headline;
+        _headline.Text = _setup.Words.Headline;
 
-        foreach (var (kind, button, locked, tag, reason) in _kindButtons)
+        foreach (var (kind, button, locked) in _kindButtons)
         {
             var why = _setup.KindLock(kind);
             button.Visible = why is null;
-            locked.Visible = why is not null;
-            tag.Text = why?.Tag ?? "";
-            reason.Text = why?.Reason ?? "";
             Mark(button, kind == _setup.Kind);
-            locked.Chosen = kind == _setup.Kind;
+            locked.Show(why, kind == _setup.Kind);
         }
 
         // Another kind lists other sites; a simulation's one site is its field's, and another field may be elsewhere.
@@ -709,11 +544,7 @@ public sealed partial class LaunchHoloscreen : Control
         foreach (var (id, button, detail) in _siteButtons)
         {
             var why = _setup.SiteLock(id);
-            if (button.Disabled != why is not null)
-            {
-                button.Disabled = why is not null;
-                button.QueueRedraw();
-            }
+            button.Disabled = why is not null;
 
             // Apart from the lock itself: a site stays locked while its reason changes, as a craft on its way there comes home.
             var tooltip = why?.Reason ?? "";
@@ -750,44 +581,58 @@ public sealed partial class LaunchHoloscreen : Control
             _picker!.Refresh(Choices());
         }
 
-        // A field's trip has no length to give before the craft has seen the field, so it is given the range the crew
-        // makes over the sample fields; what is one number beside it (the saving, the ×5 reading, the bar) is of the
-        // middle one, and says TYPICALLY or ABOUT where it could be read as a promise.
-        var field = estimate.Sampled;
-        _tripCaption.Text = TripWords.Caption(estimate);
-        _tripTotal.Text = TripWords.Length(estimate);
-        _tripSaving.Visible = estimate.Saving > 0;
-        var saving = $"\u2212{TripClock.Text(Math.Max(0, estimate.Saving))}";
-        _tripSaving.Text = field ? $"ABOUT {saving}" : saving;
-        RenderNote(LaunchNote.Of(_setup));
         _tripFast.Text = TripWords.Fast(estimate, MissionPace.DemoSpeed);
-        _tripLine.Text = TripLine(site, estimate);
         if (_simulation is { } flown)
         {
-            // The field is known, so the trip is one length and the trip as flown stands beside it (Decision 8). With
-            // nobody aboard there is no trip, and no length is given for the craft's own flight there and back.
-            var trip = flown.Trip;
-            var asFlown = SimulationWords.AsFlown(flown.Field.FlownTicks);
-            _tripCaption.Text = SimulationWords.ThisField;
-            _tripTotal.Text = trip is null ? "–:––" : TripClock.Text(trip.Ticks);
-            _tripSaving.Visible = true;
-            _tripSaving.Text = asFlown;
-            _tripFast.Visible = trip is not null;
-
-            // The band says what the consequence line would, so the line is left to a refusal.
-            _note.Text = "";
-            _tripBar.Show(estimate, trip is null ? null : (flown.Field.FlownTicks, asFlown));
-            RenderGifts(flown);
+            RenderFlown(flown, estimate);
         }
         else
         {
-            _tripBar.Show(estimate);
+            RenderTrip(site, estimate);
         }
 
         var ready = _setup.Ready;
         _confirm.Disabled = !ready;
         _confirm.FocusMode = ready ? FocusModeEnum.All : FocusModeEnum.None;
         _confirm.Modulate = ready ? Colors.White : ShellPalette.UnbuiltModulate;
+    }
+
+    /// <summary>
+    /// A launch's trip, and what CONFIRM LAUNCH would do. A field's trip has no length to give before the craft has seen the field, so it is
+    /// given the range the crew makes over the sample fields; what is one number beside it (the saving, the ×5 reading, the bar) is of the
+    /// middle one, and says TYPICALLY or ABOUT where it could be read as a promise.
+    /// </summary>
+    private void RenderTrip(StratumDefinition site, TripEstimate estimate)
+    {
+        var saving = $"\u2212{TripClock.Text(Math.Max(0, estimate.Saving))}";
+        _tripCaption.Text = TripWords.Caption(estimate);
+        _tripTotal.Text = TripWords.Length(estimate);
+        _tripSaving.Visible = estimate.Saving > 0;
+        _tripSaving.Text = estimate.Sampled ? $"ABOUT {saving}" : saving;
+        _tripLine.Text = TripLine(site, estimate);
+        _tripBar.Show(estimate);
+        RenderNote(LaunchNote.Of(_setup));
+    }
+
+    /// <summary>
+    /// A simulation's trip, and what it leads to. The field is known, so the trip is one length and the trip as flown stands beside it
+    /// (Decision 8). With nobody aboard there is no trip, and no length is given for the craft's own flight there and back.
+    /// </summary>
+    private void RenderFlown(SimulationComposer simulation, TripEstimate estimate)
+    {
+        var trip = simulation.Trip;
+        var asFlown = SimulationWords.AsFlown(simulation.Field.FlownTicks);
+        _tripCaption.Text = SimulationWords.ThisField;
+        _tripTotal.Text = trip is null ? "–:––" : TripClock.Text(trip.Ticks);
+        _tripSaving.Visible = true;
+        _tripSaving.Text = asFlown;
+        _tripFast.Visible = trip is not null;
+        _tripLine.Text = simulation.Line ?? _setup.Words.NothingAboard;
+        _tripBar.Show(estimate, trip is null ? null : (simulation.Field.FlownTicks, asFlown));
+
+        // The band says what the consequence line would, so the line is left to a refusal.
+        _note.Text = "";
+        RenderGifts(simulation);
     }
 
     /// <summary>
@@ -828,11 +673,6 @@ public sealed partial class LaunchHoloscreen : Control
     /// <summary>"2 BOTS · TYPICALLY 2:12 AMONG THE ROCKS · HAUL 8,000 KG MATTER MIX", or a timed site's time on site.</summary>
     private string TripLine(StratumDefinition site, TripEstimate estimate)
     {
-        if (_simulation is { } simulation)
-        {
-            return simulation.Line ?? _setup.Words.NothingAboard;
-        }
-
         var bots = _bays.Count(bay => bay.Bot is not null);
         if (bots == 0 && _bays.Any(bay => bay.Open))
         {
@@ -862,12 +702,11 @@ public sealed partial class LaunchHoloscreen : Control
     }
 
     /// <summary>
-    /// How many bots fly, for the ring's lanes: one entry, the crew aboard at a rock field that can work there (one when
-    /// nobody can or the bays are empty, as the estimate counts it), whose bots fly the whole work at once on their programs; a timed site is one lane,
-    /// the whole ring. The ring once drew a field's even rounds; a run has none.
+    /// How many bots fly, for the ring's lanes: at a rock field the crew aboard that can work there (one when
+    /// nobody can or the bays are empty, as the estimate counts it), whose bots fly the whole work at once on their programs; a timed site is one lane.
     /// </summary>
-    private IReadOnlyList<int> Lanes(StratumDefinition site) =>
-        new[] { site.Field is null ? 1 : Math.Max(1, _stock.Count(bot => bot.Aboard && bot.Lack is null)) };
+    private int Lanes(StratumDefinition site) =>
+        site.Field is null ? 1 : Math.Max(1, _stock.Count(bot => bot.Aboard && bot.Lack is null));
 
     /// <summary>"CRAFT · PAD 1 · 2 BAYS", or "… · 1 OF 2 BAYS FILLED" once a bot is aboard, as the 4-bay mockup counts them.</summary>
     private string CraftCaption()
@@ -902,7 +741,7 @@ public sealed partial class LaunchHoloscreen : Control
         }
 
         var picture = BotPicture.Of(bot);
-        var program = ProgramName(bay);
+        var program = ProgramName(bay.Program);
         return new BayFace(
             bot.Name,
             bay.Note ?? (program is null ? picture?.Frame.ToUpperInvariant() : $"PROGRAM: {program}"),
@@ -914,18 +753,13 @@ public sealed partial class LaunchHoloscreen : Control
     /// <summary>The chip every bot of a simulation wears, and none of a launch.</summary>
     private string? Chip => _simulation is null ? null : SimulationWords.Virtual;
 
-    /// <summary>The program bay <paramref name="bay"/>'s bot flies, upper-cased, or null for one that flies none.</summary>
-    private string? ProgramName(LaunchBay bay) =>
-        bay.Program is { } id ? _setup.ProgramsFor(bay.Number).FirstOrDefault(p => p.Id == id)?.Name.ToUpperInvariant() : null;
+    /// <summary>A bot's program by name, upper-cased, or null for one that flies none.</summary>
+    private string? ProgramName(ProgramId? program) =>
+        program is { } id ? _snapshot?.Program(id)?.Label.ToUpperInvariant() : null;
 
     private void RebuildSites(IReadOnlyList<StratumDefinition> sites)
     {
-        foreach (var child in _siteList.GetChildren())
-        {
-            _siteList.RemoveChild(child);
-            child.QueueFree();
-        }
-
+        ShellTheme.Clear(_siteList);
         _siteButtons.Clear();
         _siteCaption.Text = sites.Count == 1 ? "SITE · 1 OF 1" : $"SITE · {sites.Count}";
 
@@ -967,7 +801,7 @@ public sealed partial class LaunchHoloscreen : Control
         {
             if (button.Disabled)
             {
-                DrawDashedBox(button, button.Size);
+                DrawClosed(button);
             }
         };
 
@@ -984,9 +818,7 @@ public sealed partial class LaunchHoloscreen : Control
             scene.SetShape(SiteThumb, scene.WindowAtRest(SiteThumb));
         };
 
-        var detail = ShellTheme.Text(SiteDetail(site), ShellTheme.Note);
-        detail.MouseFilter = MouseFilterEnum.Ignore;
-        detail.ClipText = true;
+        var detail = RowNote(SiteDetail(site));
         button.AddChild(detail);
         button.Resized += () =>
         {
@@ -1000,92 +832,75 @@ public sealed partial class LaunchHoloscreen : Control
     }
 
     /// <summary>
+    /// A closed glass box's dashed outline, over a stylebox that gave its border up
+    /// (<see cref="ShellTheme.GlassCard"/> not open), as a closed bay's is drawn.
+    /// </summary>
+    private static void DrawClosed(Control node) =>
+        ShellTheme.DrawDashedBox(node, node.Size, 1f, ShellPalette.ProjectionLine, 1f);
+
+    /// <summary>
     /// A locked mission type, as the mockup draws Investigation: dashed glass with
     /// nothing in it, a lock beside the type's name, the tag of its <see cref="LaunchLock"/> beneath, and
     /// the reason in a sentence under that, wrapped to the rail. A panel and not a disabled button,
     /// because a button lays out one line of text and the reason is a sentence; and a panel takes no
     /// press, which is what a locked type must do. It stops the mouse, so a click on it does not fall
-    /// through to the glass. The tag and the reason are set on each refresh, from the composer. <b>The chosen type can be a locked one</b>, whose
-    /// site closed while the screen was open, and its card then wears the mark of the choice (<see cref="DashedPanel.Chosen"/>).
-    /// </summary>
-    private static (DashedPanel Card, Label Tag, Label Reason) LockedEntry(string name)
-    {
-        // At the rail buttons' size, so the type's name does not shrink as it locks.
-        var title = new Label { Text = name, MouseFilter = MouseFilterEnum.Ignore };
-        var card = new DashedPanel(title) { MouseFilter = MouseFilterEnum.Stop };
-        card.AddThemeStyleboxOverride("panel", ShellTheme.GlassCard(selected: false, open: false));
-
-        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        column.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
-        card.AddChild(column);
-
-        var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        head.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-        column.AddChild(head);
-        head.AddChild(new IconSlot("control", "lock", IconSlot.RowSize - 4, ShellPalette.TextFaint));
-        head.AddChild(title);
-
-        var tag = ShellTheme.Text("", ShellTheme.Note);
-        column.AddChild(tag);
-
-        var reason = ShellTheme.Text("", ShellTheme.Prose);
-        reason.AddThemeColorOverride("font_color", ShellPalette.TextDim);
-        reason.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-        reason.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        reason.MouseFilter = MouseFilterEnum.Ignore;
-        column.AddChild(reason);
-
-        return (card, tag, reason);
-    }
-
-    /// <summary>
-    /// A closed glass box's dashed outline, over a stylebox that gave its border up
-    /// (<see cref="ShellTheme.GlassCard"/> not open), as a closed bay's is drawn.
-    /// </summary>
-    private static void DrawDashedBox(CanvasItem node, Vector2 size)
-    {
-        const float inset = 1f;
-        var far = size - new Vector2(inset, inset);
-        ShellTheme.DrawDashedPolyline(
-            node,
-            new[] { new Vector2(inset, inset), new Vector2(far.X, inset), far, new Vector2(inset, far.Y), new Vector2(inset, inset) },
-            ShellPalette.ProjectionLine,
-            1f);
-    }
-
-    /// <summary>
-    /// A panel that draws <see cref="DrawDashedBox"/> over its own box: a locked mission type. Chosen, it has the brackets and the bright name that
-    /// <see cref="Mark"/> gives a chosen button, or a type that locked under the player would look as if the screen had let go of it.
+    /// through to the glass. <b>The chosen type can be a locked one</b>, whose site closed while the screen was open: it then has the brackets
+    /// and the bright name that <see cref="Mark"/> gives a chosen button, or it would look as if the screen had let go of it.
     /// </summary>
     private sealed partial class DashedPanel : PanelContainer
     {
         private readonly Label _title;
+        private readonly Label _tag;
+        private readonly Label _reason;
         private bool _chosen;
 
-        public DashedPanel(Label title)
+        public DashedPanel(string name)
         {
-            _title = title;
+            Visible = false;
+            MouseFilter = MouseFilterEnum.Stop;
+            AddThemeStyleboxOverride("panel", ShellTheme.GlassCard(selected: false, open: false));
+
+            var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+            column.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
+            AddChild(column);
+
+            var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+            head.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+            column.AddChild(head);
+            head.AddChild(new IconSlot("control", "lock", IconSlot.RowSize - 4, ShellPalette.TextFaint));
+
+            // At the rail buttons' size, so the type's name does not shrink as it locks.
+            _title = new Label { Text = name, MouseFilter = MouseFilterEnum.Ignore };
             ShellTheme.Tint(_title, ShellPalette.TextDim);
+            head.AddChild(_title);
+
+            _tag = ShellTheme.Text("", ShellTheme.Note);
+            column.AddChild(_tag);
+
+            _reason = ShellTheme.Wrapped("", ShellTheme.Prose);
+            _reason.AddThemeColorOverride("font_color", ShellPalette.TextDim);
+            _reason.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+            _reason.MouseFilter = MouseFilterEnum.Ignore;
+            column.AddChild(_reason);
         }
 
-        public bool Chosen
+        /// <summary>Shows why the type is locked, or nothing while it is open and its button stands here.</summary>
+        public void Show(LaunchLock? why, bool chosen)
         {
-            set
+            Visible = why is not null;
+            _tag.Text = why?.Tag ?? "";
+            _reason.Text = why?.Reason ?? "";
+            if (_chosen != chosen)
             {
-                if (_chosen == value)
-                {
-                    return;
-                }
-
-                _chosen = value;
-                ShellTheme.Tint(_title, value ? ShellPalette.TextTitle : ShellPalette.TextDim);
+                _chosen = chosen;
+                ShellTheme.Tint(_title, chosen ? ShellPalette.TextTitle : ShellPalette.TextDim);
                 QueueRedraw();
             }
         }
 
         public override void _Draw()
         {
-            DrawDashedBox(this, Size);
+            DrawClosed(this);
             if (_chosen)
             {
                 ProjectorGlass.DrawBrackets(this, new Rect2(Vector2.Zero, Size));
@@ -1115,12 +930,7 @@ public sealed partial class LaunchHoloscreen : Control
 
     private void RebuildStock(IReadOnlyList<(HangarBot Bot, string? Status)> rail)
     {
-        foreach (var child in _stockList.GetChildren())
-        {
-            _stockList.RemoveChild(child);
-            child.QueueFree();
-        }
-
+        ShellTheme.Clear(_stockList);
         if (rail.Count == 0)
         {
             _stockList.AddChild(RowNote(_setup.Words.NoStock));
@@ -1137,7 +947,6 @@ public sealed partial class LaunchHoloscreen : Control
             _stockList.AddChild(card);
 
             var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-            row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
             card.AddChild(row);
 
             var picture = BotPicture.Of(bot);
@@ -1183,10 +992,11 @@ public sealed partial class LaunchHoloscreen : Control
     private static float ListHeight(VBoxContainer list, int whole)
     {
         var height = 0f;
+        var separation = list.GetThemeConstant("separation");
         for (var i = 0; i < list.GetChildCount(); i++)
         {
             var card = list.GetChild<Control>(i).GetCombinedMinimumSize().Y;
-            var gap = i == 0 ? 0 : ShellPalette.SpaceSm;
+            var gap = i == 0 ? 0 : separation;
             if (i == whole)
             {
                 return height + gap + (card / 2);
@@ -1208,12 +1018,7 @@ public sealed partial class LaunchHoloscreen : Control
         var fields = simulation.Fields;
         if (!fields.Select(f => f.Trip.Id).SequenceEqual(_fieldButtons.Select(b => b.Trip)))
         {
-            foreach (var child in _fieldList.GetChildren())
-            {
-                _fieldList.RemoveChild(child);
-                child.QueueFree();
-            }
-
+            ShellTheme.Clear(_fieldList);
             _fieldButtons.Clear();
             _fieldCaption.Text = SimulationWords.Fields(fields.Count);
             foreach (var field in fields)
@@ -1230,7 +1035,7 @@ public sealed partial class LaunchHoloscreen : Control
                     room.Position = new Vector2(ShellPalette.SpaceMd, button.Size.Y - ShellPalette.SpaceSm - height);
                     room.Size = new Vector2(Mathf.Max(0, button.Size.X - (2 * ShellPalette.SpaceMd)), height);
                 };
-                button.Pressed += () => ChooseField(trip);
+                button.Pressed += () => ChooseField(simulation, trip);
                 _fieldList.AddChild(button);
                 _fieldButtons.Add((trip, button));
             }
@@ -1244,13 +1049,8 @@ public sealed partial class LaunchHoloscreen : Control
         }
     }
 
-    private void ChooseField(MissionId trip)
+    private void ChooseField(SimulationComposer simulation, MissionId trip)
     {
-        if (_simulation is not { } simulation)
-        {
-            return;
-        }
-
         if (trip != simulation.Field.Trip.Id && simulation.ChooseField(trip))
         {
             ClearRefusal();
@@ -1277,20 +1077,15 @@ public sealed partial class LaunchHoloscreen : Control
     /// </summary>
     private void RenderGifts(SimulationComposer simulation)
     {
-        _offeredGifts = simulation.Gifts;
-        var shown = _offeredGifts.Select(g => (g.Label, g.Refused)).ToList();
-        if (shown.SequenceEqual(_shownGifts))
+        var gifts = simulation.Gifts;
+        var same = gifts.Select(g => (g.Label, g.Refused)).SequenceEqual(_offeredGifts.Select(g => (g.Label, g.Refused)));
+        _offeredGifts = gifts;
+        if (same)
         {
             return;
         }
 
-        _shownGifts = shown;
-        foreach (var child in _gifts.GetChildren())
-        {
-            _gifts.RemoveChild(child);
-            child.QueueFree();
-        }
-
+        ShellTheme.Clear(_gifts);
         for (var i = 0; i < _offeredGifts.Count; i++)
         {
             var index = i;
@@ -1326,7 +1121,7 @@ public sealed partial class LaunchHoloscreen : Control
         : bot.Lack;
 
     /// <summary>
-    /// A line of a hangar row, one fact per line and clipped, never wrapped: a wrapped label reports
+    /// A line of a rail's row, one fact per line and clipped, never wrapped: a wrapped label reports
     /// its height only after its width is known, and the row it sat in was laid out a line short, so
     /// the reason ran out under the card's border.
     /// </summary>
@@ -1345,7 +1140,7 @@ public sealed partial class LaunchHoloscreen : Control
     /// </summary>
     private IReadOnlyList<PickerChoice> Choices()
     {
-        var bay = _pickerBay < _bays.Count ? _bays[_pickerBay] : null;
+        var bay = _bays[_pickerBay];
         if (_pickingProgram)
         {
             return ProgramChoices(bay);
@@ -1355,7 +1150,7 @@ public sealed partial class LaunchHoloscreen : Control
         var choices = _offered.Select(bot =>
         {
             var picture = BotPicture.Of(bot);
-            var kept = bot.Program is { } id ? _snapshot?.Program(id)?.Label.ToUpperInvariant() : null;
+            var kept = ProgramName(bot.Program);
             return new PickerChoice(
                 $"{bot.Name} · {Labels.Item(bot.Kind)}",
                 bot.Lack ?? (kept is null ? picture?.Frame.ToUpperInvariant() : $"PROGRAM: {kept}"),
@@ -1363,27 +1158,21 @@ public sealed partial class LaunchHoloscreen : Control
                 Enabled: !bot.Refused,
                 Note: bot.Where,
                 Chip: Chip,
-                Current: bay?.Bot == bot.Id);
+                Current: bay.Bot == bot.Id);
         }).ToList();
         if (choices.Count == 0)
         {
             var words = _setup.Words;
-            choices.Add(new PickerChoice(words.NoBotFree, words.NoneToAdd, null, false, null, null, false));
+            choices.Add(new PickerChoice(words.NoBotFree, words.NoneToAdd, Enabled: false));
         }
 
         choices.Add(new PickerChoice(
-            "LEAVE EMPTY",
-            Subline: null,
-            Art: null,
-            Enabled: bay?.Bot is not null,
-            Note: bay?.Bot is null ? "ALREADY EMPTY" : null,
-            Chip: null,
-            Current: false));
+            "LEAVE EMPTY", Enabled: bay.Bot is not null, Note: bay.Bot is null ? "ALREADY EMPTY" : null));
 
         // A bot that flies a program offers to change it, after LEAVE EMPTY, so the bot rows keep their places.
-        if (bay is not null && ProgramName(bay) is { } program)
+        if (ProgramName(bay.Program) is { } program)
         {
-            choices.Add(new PickerChoice($"PROGRAM: {program}", "CHOOSE ANOTHER", null, true, null, null, false));
+            choices.Add(new PickerChoice($"PROGRAM: {program}", "CHOOSE ANOTHER"));
         }
 
         return choices;
@@ -1393,13 +1182,8 @@ public sealed partial class LaunchHoloscreen : Control
     /// The program picker's rows for <paramref name="bay"/>: those for what its bot is for, the shipped ones first, the one it
     /// flies marked (mining bot programs spec, Decision 7).
     /// </summary>
-    private IReadOnlyList<PickerChoice> ProgramChoices(LaunchBay? bay)
+    private IReadOnlyList<PickerChoice> ProgramChoices(LaunchBay bay)
     {
-        if (bay is null)
-        {
-            return Array.Empty<PickerChoice>();
-        }
-
         // A simulation's pick is the virtual bot's alone, so a row says which program the real bot keeps and which
         // one flies: a launch's pick is the bot's own, and its one mark says both.
         var real = _simulation is null ? null : _stock.FirstOrDefault(bot => bot.Id == bay.Bot);
@@ -1407,14 +1191,11 @@ public sealed partial class LaunchHoloscreen : Control
             .Select(p => new PickerChoice(
                 p.Name.ToUpperInvariant(),
                 p.BuiltIn ? "BUILT IN" : "WRITTEN ABOARD",
-                null,
-                true,
-                real is null ? null
+                Note: real is null ? null
                     : p.Id == real.Program ? SimulationWords.Keeps(real.Name)
                     : p.Id == bay.Program ? SimulationWords.VirtualBotFlies
                     : null,
-                null,
-                p.Id == bay.Program))
+                Current: p.Id == bay.Program))
             .ToList();
     }
 
@@ -1422,7 +1203,7 @@ public sealed partial class LaunchHoloscreen : Control
 
     /// <summary>
     /// Opens the picker beside a bay's box. A press anywhere outside an open picker closes it first
-    /// (<see cref="StagePopover"/>), so a press on another box opens that one in the same gesture.
+    /// (<see cref="FittingPicker"/>), so a press on another box opens that one in the same gesture.
     /// </summary>
     private void OpenPicker(int bay) => OpenPicker(bay, program: false);
 
@@ -1438,10 +1219,7 @@ public sealed partial class LaunchHoloscreen : Control
         var title = !program ? $"BAY {bay + 1} · CHOOSE A BOT"
             : _simulation is null ? $"BAY {bay + 1} · CHOOSE A PROGRAM"
             : SimulationWords.ProgramPickerTitle(bay + 1);
-        var picker = new FittingPicker(title, Choices(), glass: true)
-        {
-            Picked = index => Pick(index),
-        };
+        var picker = new FittingPicker(title, Choices()) { Picked = Pick };
         picker.Closed = () =>
         {
             if (ReferenceEquals(_picker, picker))

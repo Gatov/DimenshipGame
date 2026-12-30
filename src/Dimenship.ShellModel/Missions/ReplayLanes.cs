@@ -227,7 +227,7 @@ public sealed class ReplayLanes
 
         var work = mission.Work ?? SiteWork.Of(site, run);
         var workStart = TripClock.LengthOf(MissionPhase.Preparing, site, work) + TripClock.LengthOf(MissionPhase.Outbound, site, work);
-        var workTicks = TripClock.LengthOf(MissionPhase.Working, site, work);
+        var workTicks = work.WorkTicks;
         var first = leading?.Count ?? 0;
 
         var report = ReportLine.Plain(leading ?? Array.Empty<string>())
@@ -250,10 +250,9 @@ public sealed class ReplayLanes
         }
 
         var bots = run.Bots
-            .Select((legs, bot) => (Legs: legs, Bay: run.Bays[bot]))
-            .Select(bot => new BotLane(
-                bot.Bay, names[bot.Bay], SpansOf(bot.Legs, WaitsOf(run, bot.Bay, workTicks), ReplayWords.Drone, workStart, workTicks),
-                MarksOf(note => IsAbout(note, bot.Bay))))
+            .Zip(run.Bays, (legs, bay) => new BotLane(
+                bay, names[bay], SpansOf(legs, WaitsOf(run, bay, workTicks), ReplayWords.Drone, workStart, workTicks),
+                MarksOf(note => IsAbout(note, bay))))
             .ToList();
         var drones = run.Drones
             .Select((legs, drone) => new BotLane(
@@ -359,29 +358,21 @@ public sealed class ReplayLanes
         foreach (var leg in legs)
         {
             var end = Math.Min(leg.End, workTicks);
-            switch (leg.Kind)
+            LaneKind? doing = leg.Kind switch
             {
-                case LegKind.Fly:
-                    Add(LaneKind.Flying, leg.Start, end);
-                    continue;
-                case LegKind.Cut:
-                    Add(LaneKind.Cutting, leg.Start, end);
-                    continue;
-                case LegKind.Unload:
-                    Add(LaneKind.Unloading, leg.Start, end);
-                    continue;
-                case LegKind.Engage:
-                    Add(LaneKind.Fighting, leg.Start, end, whom: enemy(leg.Rock));
-                    continue;
-                case LegKind.Load:
-                    Add(LaneKind.Loading, leg.Start, end);
-                    continue;
-                case LegKind.Down:
-                    Add(LaneKind.Down, leg.Start, end);
-                    continue;
-                case LegKind.Patrol:
-                    Add(LaneKind.Patrolling, leg.Start, end);
-                    continue;
+                LegKind.Fly => LaneKind.Flying,
+                LegKind.Cut => LaneKind.Cutting,
+                LegKind.Unload => LaneKind.Unloading,
+                LegKind.Engage => LaneKind.Fighting,
+                LegKind.Load => LaneKind.Loading,
+                LegKind.Down => LaneKind.Down,
+                LegKind.Patrol => LaneKind.Patrolling,
+                _ => null,
+            };
+            if (doing is { } kind)
+            {
+                Add(kind, leg.Start, end, whom: kind == LaneKind.Fighting ? enemy(leg.Rock) : null);
+                continue;
             }
 
             var standing = leg.CargoBefore > 0 ? LaneKind.Holding : LaneKind.Idle;

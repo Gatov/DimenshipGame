@@ -121,7 +121,7 @@ public static class TripClock
     /// still changes only when something a view shows of it does.
     /// </summary>
     public static long? PhaseMilliTicks(MissionState mission, StratumDefinition site, long tick, int subTickPermille) =>
-        mission.Phase is MissionPhase.Preparing or MissionPhase.Outbound or MissionPhase.Working or MissionPhase.Inbound
+        TimedPhases.Contains(mission.Phase)
             ? Elapsed(mission, tick, subTickPermille, LengthOf(mission.Phase, site, mission.Work))
             : null;
 
@@ -132,7 +132,7 @@ public static class TripClock
     /// so a drone between two permilles is drawn between them, and not standing on the first until the second comes.
     /// </summary>
     public static int PhaseSubPermille(MissionState mission, StratumDefinition site, long tick, int subTickPermille) =>
-        mission.Phase is MissionPhase.Preparing or MissionPhase.Outbound or MissionPhase.Working or MissionPhase.Inbound
+        TimedPhases.Contains(mission.Phase)
             ? (int)(Through(mission, site, tick, subTickPermille) % 1000)
             : 0;
 

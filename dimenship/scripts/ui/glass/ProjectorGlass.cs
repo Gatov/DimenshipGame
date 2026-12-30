@@ -198,7 +198,7 @@ public static class ProjectorGlass
 
         if (n > 0)
         {
-            canvas.DrawMultiline(points[..n], ShellPalette.GlassLine);
+            canvas.DrawMultiline(points, ShellPalette.GlassLine);
         }
 
         canvas.DrawRect(rect, ShellPalette.ProjectionGuide, filled: false, width: 1f);

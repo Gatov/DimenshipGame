@@ -87,25 +87,15 @@ public static class FastForward
     /// </summary>
     public static bool WaitEnded(WorldSnapshot before, WorldSnapshot now)
     {
-        foreach (var mission in before.Missions)
-        {
-            if (!MissionPhases.IsUnderWay(mission.Phase))
-                continue;
-
-            var after = now.Missions.FirstOrDefault(m => m.Id == mission.Id);
-            if (after is not null && !MissionPhases.IsUnderWay(after.Phase))
-                return true;
-        }
+        if (before.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase)
+                && now.Mission(m.Id) is { } after && !MissionPhases.IsUnderWay(after.Phase)))
+            return true;
 
         if (now.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase)))
             return false;
 
-        foreach (var order in Running(before))
-        {
-            var after = now.Order(order.Id);
-            if (after is null || after.State != OrderState.Active)
-                return true;
-        }
+        if (Running(before).Any(o => now.Order(o.Id) is not { State: OrderState.Active }))
+            return true;
 
         // A task the registry has retired out of the snapshot's window is finished too. The earlier
         // snapshot is read first: this runs once a tick of a press, and an assembly wait has no

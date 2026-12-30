@@ -58,21 +58,21 @@ public sealed partial class EventLogPanel : PanelBase
     /// </summary>
     private sealed record Filter(string Label, EventCategory? Category, string Domain, string Icon, bool Trips = false);
 
+    /// <summary>All that the lines follow from: the events so far, the filter, the level, and whether SIMULATE is held.</summary>
+    private readonly record struct Asked(long Total, Filter Filter, bool Verbose, bool Held);
+
     private readonly List<Button> _filterButtons = new();
 
-    private ShellContext? _context;
+    // Set by the mount, which a zone and the Missions panel make before they deliver a snapshot.
+    private ShellContext _context = null!;
     private Button _verboseButton = null!;
 
     private Filter _filter = Filters[0];
-    private long _lastTotal = -1;
-    private Filter? _lastAppliedFilter;
-    private bool _lastAppliedVerbose;
-    private bool _lastAppliedHeld;
-
-    /// <summary>The level in force: the context's, and info for a log mounted with none.</summary>
-    private bool Verbose => _context?.Verbose == true;
     private WorldSnapshot? _lastSnapshot;
     private RichTextLabel _output = null!;
+
+    /// <summary>What the lines on screen were written for, or null before the first.</summary>
+    private Asked? _writtenFor;
 
     public override PanelId Id => ShellRoot.EventLogId;
 
@@ -105,7 +105,6 @@ public sealed partial class EventLogPanel : PanelBase
     public override void _Ready()
     {
         var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         AddChild(column);
 
         var filterRow = new HBoxContainer();
@@ -119,16 +118,7 @@ public sealed partial class EventLogPanel : PanelBase
             {
                 _filter = filter;
                 UpdateFilterButtons();
-
-                // OnSnapshot only fires on a new snapshot reference, and the driver stops
-                // producing those while paused — so a filter click while paused would otherwise
-                // leave the previous filter's contents on screen indefinitely. Rebuild straight
-                // from whatever we last saw instead of waiting for a snapshot that may not come
-                // for a while (see Zone.Show, which solves the same problem the same way).
-                if (_lastSnapshot is not null)
-                {
-                    Rebuild(_lastSnapshot);
-                }
+                RebuildNow();
             };
             _filterButtons.Add(button);
             filterRow.AddChild(button);
@@ -144,16 +134,8 @@ public sealed partial class EventLogPanel : PanelBase
         };
         _verboseButton.Toggled += pressed =>
         {
-            if (_context is not null)
-            {
-                _context.Parked.Get<LogLevel>().Verbose = pressed;
-            }
-
-            // Rebuilt at once for the reason a filter press is: a paused vessel sends no snapshot.
-            if (_lastSnapshot is not null)
-            {
-                Rebuild(_lastSnapshot);
-            }
+            _context.Parked.Get<LogLevel>().Verbose = pressed;
+            RebuildNow();
         };
         filterRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         filterRow.AddChild(_verboseButton);
@@ -187,25 +169,35 @@ public sealed partial class EventLogPanel : PanelBase
         // follows it.
         // Whether SIMULATE is held is no event's to tell: a run ends, an order is held and a simulation closes without one.
         // Left out, the link would read COMPUTER BUSY beside a panel that says READY for as long as nothing else happened.
-        if (snapshot.TotalEventsEmitted == _lastTotal && _filter == _lastAppliedFilter && Verbose == _lastAppliedVerbose
-            && SimulationHeld(snapshot) == _lastAppliedHeld)
+        var asked = AskedOf(snapshot);
+        if (asked == _writtenFor)
         {
             return;
         }
 
-        _verboseButton.SetPressedNoSignal(Verbose);
-
-        Rebuild(snapshot);
+        _verboseButton.SetPressedNoSignal(asked.Verbose);
+        Rebuild(snapshot, asked);
     }
 
-    private static bool SimulationHeld(WorldSnapshot snapshot) => SimulationGate.Hold(snapshot) is not null;
-
-    private void Rebuild(WorldSnapshot snapshot)
+    /// <summary>
+    /// Writes the log again on a press. A snapshot is delivered only when it is a new one, and a paused vessel sends none, so
+    /// what the press asked for would otherwise not show until the game runs on.
+    /// </summary>
+    private void RebuildNow()
     {
-        _lastAppliedHeld = SimulationHeld(snapshot);
-        _lastTotal = snapshot.TotalEventsEmitted;
-        _lastAppliedFilter = _filter;
-        var verbose = _lastAppliedVerbose = Verbose;
+        if (_lastSnapshot is { } snapshot)
+        {
+            Rebuild(snapshot, AskedOf(snapshot));
+        }
+    }
+
+    private Asked AskedOf(WorldSnapshot snapshot) =>
+        new(snapshot.TotalEventsEmitted, _filter, _context.Verbose, SimulationGate.Hold(snapshot) is not null);
+
+    private void Rebuild(WorldSnapshot snapshot, Asked asked)
+    {
+        _writtenFor = asked;
+        var verbose = asked.Verbose;
 
         if (_filter.Trips)
         {
@@ -227,12 +219,12 @@ public sealed partial class EventLogPanel : PanelBase
 
         if (dropped > 0)
         {
-            text.AppendLine($"[color=#{ShellPalette.TextFaint.ToHtml(false)}]─ {dropped} earlier events dropped ─[/color]");
+            text.AppendLine(Coloured(ShellPalette.TextFaint, $"─ {dropped} earlier events dropped ─"));
         }
 
         if (hiddenByCap > 0)
         {
-            text.AppendLine($"[color=#{ShellPalette.TextFaint.ToHtml(false)}]─ showing last {MaxRenderedEvents} of {matched.Count} matching events ─[/color]");
+            text.AppendLine(Coloured(ShellPalette.TextFaint, $"─ showing last {MaxRenderedEvents} of {matched.Count} matching events ─"));
         }
 
         foreach (var e in shown)
@@ -242,8 +234,7 @@ public sealed partial class EventLogPanel : PanelBase
 
         if (matched.Count == 0 && dropped == 0)
         {
-            text.AppendLine(
-                $"[color=#{ShellPalette.TextDim.ToHtml(false)}]{Empty(snapshot)}[/color]");
+            text.AppendLine(Coloured(ShellPalette.TextDim, Empty(snapshot)));
         }
 
         Write(text.ToString());
@@ -272,10 +263,10 @@ public sealed partial class EventLogPanel : PanelBase
     /// </summary>
     private string Trips(WorldSnapshot snapshot)
     {
-        var rows = TripLog.Of(snapshot, _context!.Catalog);
+        var rows = TripLog.Of(snapshot, _context.Catalog);
         if (rows.Count == 0)
         {
-            return $"[color=#{ShellPalette.TextDim.ToHtml(false)}]No trips yet. A Launch Pad sends one.[/color]";
+            return Coloured(ShellPalette.TextDim, "No trips yet. A Launch Pad sends one.");
         }
 
         var text = new System.Text.StringBuilder();
@@ -295,13 +286,13 @@ public sealed partial class EventLogPanel : PanelBase
     /// </summary>
     private static string SimulateOf(TripRow row) => row switch
     {
-        { SimulateBusy: true } => $"  [color=#{ShellPalette.TextFaint.ToHtml(false)}]{SimulationWords.Busy}[/color]",
+        { SimulateBusy: true } => $"  {Coloured(ShellPalette.TextFaint, SimulationWords.Busy)}",
         { Simulate: true } => Linked($"{SimulatePrefix}{Target(row.Id)}", SimulationWords.Simulate),
         _ => "",
     };
 
     private string LinkOf(SimEvent e, WorldSnapshot snapshot) =>
-        TripLog.LinkOf(e, snapshot, _context!.Catalog) is { } trip ? Link(trip.Id, trip.Link) : "";
+        TripLog.LinkOf(e, snapshot, _context.Catalog) is { } trip ? Link(trip.Id, trip.Link) : "";
 
     /// <summary>
     /// A line's link to its trip, or nothing. The accent colour as well as the underline, because the
@@ -312,7 +303,7 @@ public sealed partial class EventLogPanel : PanelBase
         : Linked(Target(id), link == TripLink.Watch ? "WATCH" : "REPLAY");
 
     private static string Linked(string target, string word) =>
-        $"  {Opens(target)}[color=#{ShellPalette.Accent.ToHtml(false)}]{word}[/color]{Closes}";
+        $"  {Opens(target)}{Coloured(ShellPalette.Accent, word)}{Closes}";
 
     /// <summary>A trip's own link's target, its bare number.</summary>
     private static string Target(MissionId id) => id.Value.ToString(CultureInfo.InvariantCulture);
@@ -416,11 +407,11 @@ public sealed partial class EventLogPanel : PanelBase
 
         if (simulate)
         {
-            _context?.Actions.SimulationRequested(new MissionId(id));
+            _context.Actions.SimulationRequested(new MissionId(id));
         }
         else
         {
-            _context?.Actions.MissionRequested(new MissionId(id));
+            _context.Actions.MissionRequested(new MissionId(id));
         }
     }
 
@@ -445,7 +436,7 @@ public sealed partial class EventLogPanel : PanelBase
         }
 
         var name = _filter.Label;
-        if (Verbose)
+        if (_context.Verbose)
         {
             return $"No {name} events among the last {snapshot.RecentEvents.Count}.";
         }
@@ -461,20 +452,17 @@ public sealed partial class EventLogPanel : PanelBase
     /// alike. Only called for news, which always has a sentence; the raw line is the fallback, never
     /// an empty row.
     /// </summary>
-    private string RenderNews(SimEvent e, WorldSnapshot snapshot)
-    {
-        if (EventNews.Sentence(e, snapshot, _context!.Catalog) is not { } sentence)
-        {
-            return Render(e);
-        }
+    private string RenderNews(SimEvent e, WorldSnapshot snapshot) =>
+        EventNews.Sentence(e, snapshot, _context.Catalog) is { } sentence ? Line(e.Tick, Tag(e).Colour, sentence) : Render(e);
 
-        return Line(e.Tick, Tag(e).Colour, sentence);
-    }
+    /// <summary>A line's time, faint, and its words: a sentence, or an event's code. The news, the trips and the events read alike by sharing it.</summary>
+    private static string Line(long tick, Color colour, string words) =>
+        $"{FaintOpens}{Units.FormatSimTime(tick)}[/color] {Coloured(colour, words)}";
 
-    /// <summary>A line in words: its time, faint, and its sentence. The news and the trips read alike by sharing it.</summary>
-    private static string Line(long tick, Color colour, string sentence) =>
-        $"[color=#{ShellPalette.TextFaint.ToHtml(false)}]{Units.FormatSimTime(tick)}[/color] " +
-        $"[color=#{colour.ToHtml(false)}]{sentence}[/color]";
+    // Made once, since every line written opens with it.
+    private static readonly string FaintOpens = $"[color=#{ShellPalette.TextFaint.ToHtml(false)}]";
+
+    private static string Coloured(Color colour, string words) => $"[color=#{colour.ToHtml(false)}]{words}[/color]";
 
     /// <summary>
     /// The log's five-character tag for a postponement. Only the tag lives here: which reason an
@@ -492,13 +480,8 @@ public sealed partial class EventLogPanel : PanelBase
 
     private static string Render(SimEvent e)
     {
-        var faint = ShellPalette.TextFaint.ToHtml(false);
-        var dim = ShellPalette.TextDim.ToHtml(false);
-        var (code, color) = Tag(e);
-
-        return $"[color=#{faint}]{Units.FormatSimTime(e.Tick)}[/color] " +
-               $"[color=#{color.ToHtml(false)}]{code}[/color] " +
-               $"{e.Subject.ToUpperInvariant()}[color=#{dim}]{Data(e)}[/color]";
+        var (code, colour) = Tag(e);
+        return $"{Line(e.Tick, colour, code)} {e.Subject.ToUpperInvariant()}{Coloured(ShellPalette.TextDim, Data(e))}";
     }
 
     /// <summary>

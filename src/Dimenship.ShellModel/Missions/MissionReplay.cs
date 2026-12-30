@@ -158,8 +158,6 @@ public sealed class MissionReplay
         if (AtEnd)
         {
             MoveTo(0);
-            Playing = true;
-            return;
         }
 
         Playing = !Playing;

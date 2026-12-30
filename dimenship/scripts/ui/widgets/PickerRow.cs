@@ -22,12 +22,11 @@ public sealed partial class PickerRow : PanelContainer
     private static readonly Vector2 WideImage = new(72, 44);
 
     private readonly PickerChoice _choice;
-    private readonly bool _sublineOnHover;
     private readonly bool _glass;
     private readonly bool _wrap;
 
-    private Label? _subline;
     private bool _hot;
+    private bool _lit;
     private bool _selected;
 
     /// <param name="wrap">
@@ -35,10 +34,9 @@ public sealed partial class PickerRow : PanelContainer
     /// wide as its longest row, but the side zone cannot, and a name or a stat change cut short there
     /// is a reading lost.
     /// </param>
-    public PickerRow(PickerChoice choice, bool sublineOnHover, bool glass, bool wrap = false)
+    public PickerRow(PickerChoice choice, bool glass, bool wrap = false)
     {
         _choice = choice;
-        _sublineOnHover = sublineOnHover;
         _glass = glass;
         _wrap = wrap;
 
@@ -94,16 +92,15 @@ public sealed partial class PickerRow : PanelContainer
 
         if (IsNodeReady())
         {
-            AddThemeStyleboxOverride("panel", Chrome());
+            Dress();
         }
     }
 
     public override void _Ready()
     {
-        AddThemeStyleboxOverride("panel", Chrome());
+        Dress();
 
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         AddChild(row);
 
         // A bot the bay cannot take is greyed, its picture drawn in the faint text colour.
@@ -134,14 +131,7 @@ public sealed partial class PickerRow : PanelContainer
         line.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         column.AddChild(line);
 
-        var name = new Label
-        {
-            Text = _choice.Name,
-            MouseFilter = MouseFilterEnum.Ignore,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            TextOverrunBehavior = _wrap ? TextServer.OverrunBehavior.NoTrimming : TextServer.OverrunBehavior.TrimEllipsis,
-            AutowrapMode = _wrap ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off,
-        };
+        var name = Line(_choice.Name);
         name.AddThemeColorOverride("font_color", Lit ? ShellPalette.TextTitle : ShellPalette.TextDim);
         line.AddChild(name);
 
@@ -176,17 +166,9 @@ public sealed partial class PickerRow : PanelContainer
         under.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         column.AddChild(under);
 
-        _subline = new Label
-        {
-            Text = _choice.Subline ?? "",
-            Visible = !_sublineOnHover,
-            MouseFilter = MouseFilterEnum.Ignore,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            TextOverrunBehavior = _wrap ? TextServer.OverrunBehavior.NoTrimming : TextServer.OverrunBehavior.TrimEllipsis,
-            AutowrapMode = _wrap ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off,
-            ThemeTypeVariation = _sublineOnHover ? ShellTheme.Micro : ShellTheme.Note,
-        };
-        under.AddChild(_subline);
+        var subline = Line(_choice.Subline ?? "");
+        subline.ThemeTypeVariation = ShellTheme.Note;
+        under.AddChild(subline);
 
         if (_choice.Note is not null)
         {
@@ -242,11 +224,9 @@ public sealed partial class PickerRow : PanelContainer
 
         if (IsNodeReady())
         {
-            AddThemeStyleboxOverride("panel", Chrome());
+            Dress();
         }
     }
-
-    private bool _lit;
 
     /// <summary>
     /// Lit only by <see cref="SetLit"/>, never by its own hover or focus. Robotics' side panel sets it
@@ -259,11 +239,22 @@ public sealed partial class PickerRow : PanelContainer
     private bool Hot => LitByOwner ? _lit : _hot || _lit;
 
     /// <summary>Hovered, focused or held lit first, then marked, then plain.</summary>
-    private StyleBoxFlat Chrome() =>
+    private void Dress() => AddThemeStyleboxOverride(
+        "panel",
         _glass ? ShellTheme.GlassCard(selected: Hot)
         : Hot ? ShellTheme.Card(selected: true)
         : _selected ? ShellTheme.CardMarked()
-        : ShellTheme.Card(selected: false);
+        : ShellTheme.Card(selected: false));
+
+    /// <summary>A line of the row's text, as wide as the row leaves it, and wrapped or cut as the row is told.</summary>
+    private Label Line(string text) => new()
+    {
+        Text = text,
+        MouseFilter = MouseFilterEnum.Ignore,
+        SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        TextOverrunBehavior = _wrap ? TextServer.OverrunBehavior.NoTrimming : TextServer.OverrunBehavior.TrimEllipsis,
+        AutowrapMode = _wrap ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off,
+    };
 
     private void Enter()
     {
@@ -273,12 +264,7 @@ public sealed partial class PickerRow : PanelContainer
         }
 
         _hot = true;
-        AddThemeStyleboxOverride("panel", Chrome());
-        if (_sublineOnHover && _subline is not null)
-        {
-            _subline.Visible = true;
-        }
-
+        Dress();
         Entered?.Invoke();
     }
 
@@ -290,12 +276,7 @@ public sealed partial class PickerRow : PanelContainer
         }
 
         _hot = false;
-        AddThemeStyleboxOverride("panel", Chrome());
-        if (_sublineOnHover && _subline is not null)
-        {
-            _subline.Visible = false;
-        }
-
+        Dress();
         Exited?.Invoke();
     }
 }

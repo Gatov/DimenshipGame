@@ -4,7 +4,6 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
-using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using Godot;
 
@@ -45,16 +44,8 @@ public sealed partial class MissionCard : PanelContainer
     /// <summary>The most a count reads before it stops counting: at speed a vessel emits thousands.</summary>
     private const long CountCap = 999;
 
-    /// <summary>
-    /// The square the card's frame leaves, which the still is laid out in. The scene is not a child of
-    /// the card itself, because the card would size it and the crop for the new size would then lay it
-    /// out a second time; sized from here, it takes its size and its window in one layout.
-    /// </summary>
-    private readonly Control? _stage;
-
     private readonly MissionScene? _scene;
     private readonly ContentCatalog _catalog;
-    private readonly Label _title;
     private readonly Label _word;
     private readonly Label? _line;
     private readonly ProgressBar? _bar;
@@ -84,13 +75,16 @@ public sealed partial class MissionCard : PanelContainer
 
         if (!key.IsEvents)
         {
-            _stage = new Control { MouseFilter = MouseFilterEnum.Ignore };
-            AddChild(_stage);
+            // The square the card's frame leaves, which the still is laid out in. The scene is not a child of
+            // the card itself, because the card would size it and the crop for the new size would then lay it
+            // out a second time; sized from here, it takes its size and its window in one layout.
+            var stage = new Control { MouseFilter = MouseFilterEnum.Ignore };
+            AddChild(stage);
 
             _scene = new MissionScene { Traced = false };
             _scene.ProblemFound += FallBack;
-            _stage.AddChild(_scene);
-            _stage.Resized += () => _scene.SetShape(_stage.Size, _scene.WindowFor(_stage.Size));
+            stage.AddChild(_scene);
+            stage.Resized += () => _scene.SetShape(stage.Size, _scene.WindowFor(stage.Size));
         }
 
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -104,9 +98,9 @@ public sealed partial class MissionCard : PanelContainer
         heading.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         top.AddChild(heading);
 
-        _title = Line(title, ShellTheme.Tag);
-        _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        heading.AddChild(_title);
+        var name = ShellTheme.Clipped(title, ShellTheme.Tag);
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        heading.AddChild(name);
 
         _mark = new Mark
         {
@@ -132,10 +126,8 @@ public sealed partial class MissionCard : PanelContainer
             _word = ShellTheme.Text("", ShellTheme.Value);
             body.AddChild(_word);
 
-            _line = ShellTheme.Text("", ShellTheme.Micro);
+            _line = ShellTheme.Clipped("", ShellTheme.Micro);
             _line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            _line.ClipText = true;
-            _line.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             _line.SizeFlagsVertical = SizeFlags.ExpandFill;
             _line.CustomMinimumSize = new Vector2(1, 0);
             body.AddChild(_line);
@@ -151,7 +143,7 @@ public sealed partial class MissionCard : PanelContainer
         footColumn.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
         foot.AddChild(footColumn);
 
-        _word = Line("", ShellTheme.Micro);
+        _word = ShellTheme.Clipped("", ShellTheme.Micro);
         footColumn.AddChild(_word);
 
         _bar = ShellTheme.PermilleMeter(ShellPalette.Projection, BarHeight);
@@ -192,10 +184,7 @@ public sealed partial class MissionCard : PanelContainer
         var landed = moment is null ? 0 : MissionProgress.Of(mission, moment.PhasePermille, sub)?.Landed ?? 0;
 
         _mark.Attention = feed.Attention;
-        if (_bar is not null)
-        {
-            _bar.Value = moment?.BarPermille ?? 0;
-        }
+        _bar!.Value = moment?.BarPermille ?? 0;
 
         var standing = (mission.Id, mission.Phase, landed);
         if (standing == _standing)
@@ -219,7 +208,9 @@ public sealed partial class MissionCard : PanelContainer
         if (_hasScene && moment is not null)
         {
             _scene!.Present(moment, CraftShift.Of(moment), sub);
-            Recrop();
+
+            // The window of the card's own square around where the action is, taken whole: a still does not ease.
+            _scene.Crop = _scene.WindowFor(_scene.Size) ?? _scene.Crop;
         }
     }
 
@@ -251,12 +242,12 @@ public sealed partial class MissionCard : PanelContainer
 
     private void Bind(MissionState mission, StratumDefinition? site)
     {
-        var timeline = site is null ? null : DemoTimelines.For(mission, _catalog);
-        _hasScene = _scene is not null && site is not null && timeline is not null;
+        var timeline = site is null ? null : SiteTimelines.For(mission, _catalog);
+        _hasScene = timeline is not null;
 
-        if (_hasScene)
+        if (timeline is not null)
         {
-            _scene!.Bind(site!, timeline!, mission);
+            _scene!.Bind(site!, timeline, mission);
         }
 
         ApplySceneVisibility();
@@ -275,23 +266,6 @@ public sealed partial class MissionCard : PanelContainer
         {
             _scene.Visible = _hasScene && _side >= MinSide;
         }
-    }
-
-    /// <summary>The window of the card's own square around where the action is, taken whole: a still does not ease.</summary>
-    private void Recrop()
-    {
-        if (_scene is not null && _hasScene && _scene.WindowFor(_scene.Size) is { } window)
-        {
-            _scene.Crop = window;
-        }
-    }
-
-    private static Label Line(string text, string style)
-    {
-        var label = ShellTheme.Text(text, style);
-        label.ClipText = true;
-        label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        return label;
     }
 
     /// <summary>

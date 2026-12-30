@@ -6,7 +6,6 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Trips;
 using Dimenship.Shell;
-using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using Godot;
 
@@ -583,7 +582,7 @@ public sealed partial class MissionScene : Control
     public void Reveal(MissionState mission)
     {
         if (_run is not null || _art is null || _site is null
-            || mission.Run is null || DemoTimelines.For(mission, ShellContent.Catalog) is not { } timeline)
+            || mission.Run is null || SiteTimelines.For(mission, ShellContent.Catalog) is not { } timeline)
         {
             return;
         }
@@ -974,7 +973,7 @@ public sealed partial class MissionScene : Control
                 continue;
             }
 
-            var place = DemoTimelines.RockPlace(number);
+            var place = SiteTimelines.RockPlace(number);
             var at = new Vector2(_places[place].X, _places[place].Y);
             var whole = RockLook.Radius(_run!.Rocks[number - 1].Load);
             var rock = new Rock(number, index, at, drawing, whole, at.DistanceTo(_rocks.Craft), _run.GoneAt(number)) { Radius = whole };

@@ -8,13 +8,6 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// One mission scene as loaded: its placement when it and its artwork file are good, or the warnings
-/// saying why not. <see cref="Art"/> is null exactly when there are warnings. The artwork itself is
-/// read by <see cref="DemoArtLibrary"/>, which <see cref="MissionScene"/> hands to a <see cref="LaserArt"/>.
-/// </summary>
-public sealed record SceneArtEntry(SceneArt? Art, IReadOnlyList<string> Warnings);
-
-/// <summary>
 /// One pebble's lines, about its own centre and at a radius of about 1, for the stage to stroke at whatever size and angle
 /// a rock has: its closed outline, whose first point is repeated last, and the edges of its facets.
 /// </summary>
@@ -49,7 +42,7 @@ public static class MissionArtLibrary
     /// <summary>The centre of the 32-unit square a pebble is drawn on, and how far its outline reaches from it, about.</summary>
     private const float RockCentre = 16f, RockReach = 12.5f;
 
-    private static readonly Dictionary<StratumId, SceneArtEntry> Scenes = new();
+    private static readonly Dictionary<StratumId, ArtEntry<SceneArt>> Scenes = new();
     private static readonly Dictionary<string, string?> Glyphs = new();
     private static readonly Dictionary<string, RockDrawing?> Rocks = new();
     private static readonly Dictionary<string, RigArt?> Rigs = new();
@@ -61,8 +54,11 @@ public static class MissionArtLibrary
     /// </summary>
     public static string ScenePath(string artwork) => $"{ScenesFolder}/{artwork}";
 
-    /// <summary>The scene of <paramref name="site"/>, loaded on first use.</summary>
-    public static SceneArtEntry Scene(StratumId site) => Once(Scenes, site, ReadScene);
+    /// <summary>
+    /// The scene of <paramref name="site"/>, loaded on first use. Its artwork is read by <see cref="DemoArtLibrary"/>, which
+    /// <see cref="MissionScene"/> hands to a <see cref="LaserArt"/>.
+    /// </summary>
+    public static ArtEntry<SceneArt> Scene(StratumId site) => Once(Scenes, site, ReadScene);
 
     /// <summary>
     /// The SVG source of the glyph called <paramref name="name"/> (<c>craft</c>,
@@ -149,7 +145,7 @@ public static class MissionArtLibrary
     private static Vector2[] Centred(SvgStroke stroke) =>
         stroke.Points.Select(point => new Vector2(point.X - RockCentre, point.Y - RockCentre) / RockReach).ToArray();
 
-    private static SceneArtEntry ReadScene(StratumId site)
+    private static ArtEntry<SceneArt> ReadScene(StratumId site)
     {
         var file = $"{site}.json";
         var warnings = new List<string>();
@@ -178,18 +174,6 @@ public static class MissionArtLibrary
             }
         }
 
-        if (warnings.Count == 0)
-        {
-            return new SceneArtEntry(art, warnings);
-        }
-
-        var named = warnings.Select(warning => $"{file}: {warning}").ToList();
-
-        foreach (var warning in named)
-        {
-            GD.PushWarning($"Mission art: {warning}");
-        }
-
-        return new SceneArtEntry(null, named);
+        return ArtEntry<SceneArt>.Of(art, warnings, "Mission art", file);
     }
 }

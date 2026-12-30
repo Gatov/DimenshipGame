@@ -124,6 +124,34 @@ public static class ShellTheme
         return label;
     }
 
+    /// <summary>
+    /// A label cut with an ellipsis where it has less room than its words need. It asks for no width, so it never widens what
+    /// it stands in, and in a row one that does not expand is drawn at none.
+    /// </summary>
+    public static Label Clipped(string text, string variation)
+    {
+        var label = Text(text, variation);
+        label.ClipText = true;
+        label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        return label;
+    }
+
+    /// <summary>
+    /// A reading at a size of its own, and in a colour of its own where <paramref name="colour"/> is given: overrides both, because a label
+    /// carries one variation and <see cref="Value"/> is it.
+    /// </summary>
+    public static Label Reading(int size, Color? colour = null)
+    {
+        var label = Text(string.Empty, Value);
+        label.AddThemeFontSizeOverride("font_size", size);
+        if (colour is { } own)
+        {
+            label.AddThemeColorOverride("font_color", own);
+        }
+
+        return label;
+    }
+
     /// <summary>Puts words on a line, and hides the line while there are none: an empty label still holds its height open in a column.</summary>
     public static void Say(Label line, string? words)
     {
@@ -660,15 +688,6 @@ public static class ShellTheme
     }
 
     /// <summary>
-    /// A popover's chrome: the launch holoscreen's bay picker. An opaque panel
-    /// fill rather than glass, because a popover sits over the glowing frame art and a translucent
-    /// one would put line art behind its text. The accent border ties it to the box it opened from,
-    /// which is selected in the same colour.
-    /// </summary>
-    public static StyleBoxFlat Popover() =>
-        Inset(Surface(ShellPalette.BgPanel, ShellPalette.RadiusLg, ShellPalette.Accent), ShellPalette.SpaceMd);
-
-    /// <summary>
     /// The demo director's glass over the working shell: the objective tracker. A <see cref="Box"/> in
     /// every respect but its border, which is <see cref="ShellPalette.ProjectionGuide"/> instead of the hairline
     /// <see cref="ShellPalette.Border"/>. The publisher demo spec (section 3) draws the briefing in
@@ -802,7 +821,7 @@ public static class ShellTheme
     /// <summary>
     /// A popover on the projector glass (the launch holoscreen's bay picker): the glass's lit fill,
     /// opaque enough that the craft beneath does not show through its rows, under a full projection
-    /// border, square as everything on the glass is. <see cref="Popover"/> is the console's.
+    /// border, square as everything on the glass is.
     /// </summary>
     public static StyleBoxFlat GlassPopover() => Projected(ShellPalette.GlassFillLit, ShellPalette.Projection);
 
@@ -896,11 +915,12 @@ public static class ShellTheme
 
     /// <summary>
     /// A 1px rule, square because a 1px rule has no corner to round. It carries no margin of its
-    /// own — the surrounding layout owns the space around it.
+    /// own — the surrounding layout owns the space around it. The console's hairline, unless <paramref name="colour"/> says
+    /// otherwise: on the projector glass it is <see cref="ShellPalette.ProjectionGuide"/>.
     /// </summary>
-    public static Control Divider() => new ColorRect
+    public static Control Divider(Color? colour = null) => new ColorRect
     {
-        Color = ShellPalette.Border,
+        Color = colour ?? ShellPalette.Border,
         CustomMinimumSize = new Vector2(0, 1),
         MouseFilter = Control.MouseFilterEnum.Ignore,
     };

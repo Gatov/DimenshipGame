@@ -100,7 +100,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   few), and `MissionScene` stands actors and their marks on `AtExact`, the leg's point unrounded, where the whole scene
   units of `At` hopped two or three pixels at a time; the camera, a card and a rock's cut face keep whole units.
   **A field trip is drawn on the kernel's clock, as its run flies it** (mining bot programs spec, Decision 9):
-  `DemoTimelines.Rift(run)` lays one lane per bot from the run's legs and `FieldRun.Left` says what each rock has at the
+  `SiteTimelines.Rift(run)` lays one lane per bot from the run's legs and `FieldRun.Left` says what each rock has at the
   same instant (`MissionTimeline.WorkAt`), so every miner is where the kernel has it, and a
   paused, resumed or sped-up feed keeps no clock of its own. `PacedSortie`, which drew a sortie in real seconds
   whatever the trip's length, went with the sorties; a fast trip is fast on screen. Once the trip is `Delivered` or `Lost` the
@@ -110,7 +110,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   header, report and footer together fit 45% of the view's height, and until the pad's next trip. A report too long for that leaves out its middle and counts
   it (`ReportLine.LeftOut`, `3 MORE LINES`), keeping its first line and its end, where a fight's bill stands; it was hidden whole, which hid the longest fights. Its first line sets the trip
   beside the last to the same site with as many bots (`MissionMonitorModel.Compared`: `HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37`),
-  and is absent on a first trip. **The feed is a reconstruction and says so**: `RECONSTRUCTED FROM BOT LOGS` stands in the
+  and is absent on a first trip and in a replay (`MissionMonitorModel.LiveReportOf`). **The feed is a reconstruction and says so**: `RECONSTRUCTED FROM BOT LOGS` stands in the
   header of a view at least 640 wide, because only logs cross between strata while a craft is out and a recording comes home
   with the bot (`docs/design/world-rules.md` §4.3), which is why the scene is a drawing and no video. There is no beat queue: the departure and landing are the kernel's own
   moments, and a pass the clock has left is never drawn, so none can play stale. A card is a still of
@@ -194,7 +194,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `docs/art/trip-simulation/`). The panel hands `MissionReplayView` the model's `Simulation` beside its `Replay`, and
   everything that marks one is drawn only then: the feed's header opens with a filled `SIMULATION` chip
   (`MissionFeedView.Show(mark:)`), its scene line reads `SIMULATED · NO CRAFT WAS SENT` (`source:`), a dashed edge
-  stands round the picture, and its report is `SimulatedTrip.Report`, the comparison with the trip as flown first and
+  stands round the picture, and its report is that of `SimulatedTrip.Lanes`, the comparison with the trip as flown first and
   every bot named as a virtual one. **The same chip stands in the row of controls, which no size of the view drops**;
   the header goes when the view is short, so the word must not live there alone. The row also carries CHANGE CREW
   (`ShellActions.SimulationRequested(null)`, the setup as it was left) and a GIVE button a gift (`ProgramGift.Of`,

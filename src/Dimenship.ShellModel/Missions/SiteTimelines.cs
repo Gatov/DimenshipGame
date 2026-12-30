@@ -2,9 +2,8 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.Trips;
 using Dimenship.Shell;
-using Dimenship.ShellModel.Missions;
 
-namespace Dimenship.ShellModel.Demo;
+namespace Dimenship.ShellModel.Missions;
 
 /// <summary>
 /// The mission scenes as timelines: the Rift's space miners flying the run the kernel worked out from their
@@ -16,7 +15,7 @@ namespace Dimenship.ShellModel.Demo;
 /// a mission program under an authored patrol, which was a second small simulation nobody played. What happens here is
 /// confined to the far side of the launch (D6); none of it is read by the kernel.
 /// </remarks>
-public static class DemoTimelines
+public static class SiteTimelines
 {
     private const string Landing = SceneArtSerializer.Landing;
 
@@ -127,11 +126,9 @@ public static class DemoTimelines
         for (var k = 1; k <= run.Rocks.Count; k++)
             placed[RockPlace(k)] = OnTheScene(run.Rocks[k - 1].At);
 
-        var lanes = Enumerable.Range(0, Math.Max(1, run.Bots.Count))
-            .Select(b => b < run.Bots.Count ? Legs(run, b, placed) : new List<TimelineEvent>())
-            .ToArray();
-        var further = lanes.Length > 1 ? lanes.Skip(1).ToArray() : null;
-        return new MissionTimeline(lanes[0], FurtherLanes: further, WorkTicks: run.WorkTicks, Placed: placed);
+        var lanes = run.Bots.Select((_, bot) => Legs(run, bot, placed)).ToArray();
+        return new MissionTimeline(
+            lanes.FirstOrDefault() ?? new List<TimelineEvent>(), FurtherLanes: lanes.Length > 1 ? lanes[1..] : null, WorkTicks: run.WorkTicks, Placed: placed);
     }
 
     /// <summary>The place in <see cref="MissionTimeline.Placed"/> of a field's rock <paramref name="rock"/>, numbered from 1.</summary>

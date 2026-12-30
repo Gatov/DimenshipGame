@@ -59,13 +59,9 @@ public sealed partial class ComputingCard : NodeCard
         column.AddChild(busy);
         _chart = new BusyChartView();
         busy.AddChild(_chart);
-        _percent = new Label
-        {
-            CustomMinimumSize = new Vector2(PercentWidth, 0),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            ThemeTypeVariation = ShellTheme.Value,
-        };
-        _percent.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+        _percent = ShellTheme.Reading(ShellPalette.FontMicro);
+        _percent.CustomMinimumSize = new Vector2(PercentWidth, 0);
+        _percent.HorizontalAlignment = HorizontalAlignment.Right;
         busy.AddChild(_percent);
 
         _power = Row(column, ShellPalette.TextDim, reading: true);

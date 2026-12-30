@@ -1,7 +1,7 @@
 # A Round of Simplification: Implementation Plan
 
-Status: In progress, 2026-12-29. The preparation, wave 1, the moves X1 to X3 and wave 2 are done. Wave 3 is next: X5, X4 and
-components 24 and 25, and then 16, 19, 22 and 26, which wait for `claude/computer-scans-for-sites` (*Wave 3*).
+Status: In progress, 2026-12-30. The preparation, the 26 components and the moves X1 to X5 are done. The ledger's sorting is next
+(*After the components*).
 The long tests are parked until mid-January 2027 (*The net's commands*).
 Review: `docs/reviews/2026-12-28-architecture-review.md` (findings B1 to B8).
 
@@ -153,10 +153,11 @@ well as signatures (`NamesInCode`); a constant leaves no trace there. `claude/de
 
 These two edit `DemoOverlay`, so they waited for `claude/demo-beat-9-c1289e`, which is on `master` since 2026-12-29. They open wave 3:
 
-- [ ] **X4: one projector screen (B4).** A `GlassScreen` control in `ui/glass/` owns the scrim, frost, slab, panel, placing, the press
+- [x] **X4: one projector screen (B4).** A `GlassScreen` control in `ui/glass/` owns the scrim, frost, slab, panel, placing, the press
       that finishes a reveal, and closing once. `CampaignIntro`, `LaunchHoloscreen` and `DemoOverlay` fill it. The demo's
-      non-blocking views stay the overlay's own.
-- [ ] **X5: mission scenes are the game's (B6).** `DemoTimelines` becomes `Missions/SiteTimelines`.
+      non-blocking views stay the overlay's own. Done 2026-12-29: the intro and the launch screen are the two that fill it, and the
+      overlay, which outlives its briefings, shares the scrim, the centring and the press.
+- [x] **X5: mission scenes are the game's (B6).** `DemoTimelines` becomes `Missions/SiteTimelines`. Done 2026-12-29: neither `Missions` nor a view of a trip names anything of `ShellModel.Demo` any more.
 
 ### Wave 2: after X1, X2 and X3
 
@@ -196,18 +197,22 @@ The quick tests pass and the demo's 26 checkpoint files are `master`'s byte for 
 
 ### Wave 3: after X4 and X5
 
-`claude/demo-beat-9-c1289e`, which this wave waited for, is on `master`. **`claude/computer-scans-for-sites` is being built since 2026-12-29** and edits, by its plan, `EventNews.cs` (16), `PublisherDemo.cs` and
-`DemoPlaythrough.cs` (19), `LaunchHoloscreen.cs` (22) and `ComputingSection.cs` (26), so those four wait for it, and 24 and 25 go first. X4 edits `LaunchHoloscreen.cs` as well, in the
-part that puts the screen up, which that plan leaves alone.
+`claude/demo-beat-9-c1289e` and `claude/computer-scans-for-sites`, which this wave waited for, are both on `master` since 2026-12-29. The second edits `EventNews.cs` (16), `PublisherDemo.cs` and `DemoPlaythrough.cs` (19),
+`LaunchHoloscreen.cs` (22) and `ComputingSection.cs` (26), so 24 and 25 went first, and those four are read with its code in them.
 
 | | # | Component | Lines | Net | Look here first |
 | :-- | --: | :--- | --: | :-- | :--- |
-| [ ] | 16 | **Mission models** | 4,078 | M | `MissionMonitorModel`, `PastFields` and `TripLog` need each other; `FightStage` is new |
-| [ ] | 19 | **The demo and its autopilot** | 3,900 | G | `DemoPlaythrough.Run` is one method of 286 lines and 51 branches, the largest in the code |
-| [ ] | 22 | **The launch screen** (Godot) | 3,800 | G | After X4. B7: `LaunchHoloscreen`, 59 fields; four loops that empty a container by hand |
-| [ ] | 24 | **The Mission Monitor** (Godot) | 2,673 | G | `MissionFeedView`, 40 fields; the feed and the card bind a timeline the same way |
-| [ ] | 25 | **The demo's glass and the intro** (Godot) | 3,988 | G | After X4; `BriefingPanel`'s constructor is 112 lines |
-| [ ] | 26 | **Panels and inspector** (Godot) | 3,387 | G | `OrderCards.Redraw` 90 lines and `Fill` with 20 branches |
+| [x] | 16 | **Mission models** | 4,078 | M | `MissionMonitorModel`, `PastFields` and `TripLog` need each other; `FightStage` is new |
+| [x] | 19 | **The demo and its autopilot** | 3,900 | G | `DemoPlaythrough.Run` is one method of 286 lines and 51 branches, the largest in the code |
+| [x] | 22 | **The launch screen** (Godot) | 3,800 | G | After X4. B7: `LaunchHoloscreen`, 59 fields; four loops that empty a container by hand |
+| [x] | 24 | **The Mission Monitor** (Godot) | 2,673 | G | `MissionFeedView`, 40 fields; the feed and the card bind a timeline the same way |
+| [x] | 25 | **The demo's glass and the intro** (Godot) | 3,988 | G | After X4; `BriefingPanel`'s constructor is 112 lines |
+| [x] | 26 | **Panels and inspector** (Godot) | 3,387 | G | `OrderCards.Redraw` 90 lines and `Fill` with 20 branches |
+
+**What wave 3 came to (2026-12-30).** 1,127 lines of production code fewer: 6 and 46 for the moves X5 and X4, and 134, 114, 315, 84, 150 and 282 for components 16, 19, 22, 24, 25 and 26. The intro and the launch screen are one kind of glass, a
+fact that a view kept beside its owner is asked of the owner, and what the ledger had kept for the panels is made in the theme. After each Godot component the game before and after it was played by script and compared by picture and by listing of the controls. For
+component 26 that is 39 scripts and 2,050 files, nine random walks among them. One walk differed once, while its window stood 126 pixels taller for some twenty steps, and was the same on both when it was played again. The demo's 26 checkpoint files
+are `master`'s byte for byte. The exported game loads every checkpoint. Of its three rehearsals two are clean, in 6:26, and the first stopped at NEW BOT in the evidence bot's beat, whose press did nothing. Pressed 42 times more in real time, at that very step, it never failed; with the mouse moved between the press and its release it fails each time, in the same way. So a hand on the mouse is the likely cause, and it was not seen. Nothing of the wave touches that step. The faults met are in the ledger, sections 22 and 26, and in issue #159; none is mended but the launch screen's white flash, which went to `master` by itself (#155).
 
 ### After the components
 
@@ -250,7 +255,7 @@ file is followed to its new place.
 19 src/Dimenship.ShellModel/Demo/*.cs src/Dimenship.ShellModel/Demo/Rehearsal/*.cs dimenship/scripts/rehearsal/*.cs
 20 dimenship/scripts/ui/{ShellTheme,ShellPalette,Labels,Conditions,ConfirmRow,BoxSection,FrostPane,ProgramButton,ProjectionGlow,ShellBackdrop,SpaceBackdrop}.cs
 21 dimenship/scripts/ui/focus/{programs,robotics}/*.cs dimenship/scripts/ui/widgets/{Ladder,LadderIndent}.cs
-22 dimenship/scripts/ui/launch/*.cs dimenship/scripts/ui/widgets/{FittingBox,PickerRow,LeaderLayer,LineArtThumb,FrameArtEntry}.cs
+22 dimenship/scripts/ui/launch/*.cs dimenship/scripts/ui/widgets/{FittingBox,PickerRow,LeaderLayer,LineArtThumb,ArtEntry}.cs
 23 dimenship/scripts/ui/missions/{MissionScene*,CovertStage,FieldBackdropLayer,GhostCraft,MissionArtLibrary,RigView}.cs dimenship/scripts/ui/widgets/SvgRaster.cs
 24 dimenship/scripts/ui/missions/{MissionCard,MissionFeedView,MissionMonitorPanel,MissionReplayView,RecordMark,ReplayLanesView}.cs
 25 dimenship/scripts/ui/{demo,intro,glass}/*.cs
@@ -302,7 +307,7 @@ tools/replay-diff.sh <the commit the pass started from>
 ```
 
 **The last two lines are parked until mid-January 2027, and every Slow test with them** (the owner, 2026-12-29): a pass runs the first two and says that the others are parked. Owed then:
-the Medium tests of Core and Replay, `tools/replay-diff.sh a4f1ffe` over components 7 to 14, the Slow tests of Replay and ShellModel, and the kernel's own.
+the Medium tests of Core and Replay, `tools/replay-diff.sh a4f1ffe` over components 7 to 14, the Slow tests of Replay and ShellModel, and the kernel's own. Wave 3 owes the same, but for the comparison: it left the rules of the kernel alone.
 
 ## What the controller does
 

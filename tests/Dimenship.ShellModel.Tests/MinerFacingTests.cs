@@ -1,6 +1,5 @@
 using Dimenship.Core.Trips;
 using Dimenship.Shell;
-using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
 
@@ -27,7 +26,7 @@ public class MinerFacingTests
     private static IEnumerable<(string Name, MissionTimeline Trip)> Trips() =>
         from seed in Enumerable.Range(1, 10)
         from bots in new[] { 1, 2 }
-        select ($"seed {seed}, {bots} bots", DemoTimelines.Rift(Runs.Of(bots, seed: (ulong)seed)));
+        select ($"seed {seed}, {bots} bots", SiteTimelines.Rift(Runs.Of(bots, seed: (ulong)seed)));
 
     private static double Angle(IReadOnlyDictionary<string, (int X, int Y)> places, Leg leg, Facing facing) =>
         StageMarks.FacingAngle(places, leg.Viewpoint, facing.Toward, facing.TurningFrom, facing.TurnPermille);

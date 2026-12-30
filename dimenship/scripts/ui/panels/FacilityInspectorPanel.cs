@@ -74,16 +74,13 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         gutter.AddThemeConstantOverride("margin_right", ShellPalette.SpaceMd);
         scroll.AddChild(gutter);
 
-        var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        column.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-        gutter.AddChild(column);
-        _column = column;
+        _column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        gutter.AddChild(_column);
 
         // The header is built like a node card's: the same icon at the same size beside the same
         // title, so the selected thing looks like the thing that was clicked on the graph.
         var head = new HBoxContainer();
-        head.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        column.AddChild(head);
+        _column.AddChild(head);
 
         _icon = new IconSlot(IconSlot.CardSize, ShellPalette.TextDim);
         head.AddChild(_icon);
@@ -94,13 +91,11 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
         // Every label here wraps rather than widening the panel: the side zone is as wide as its content's minimum,
         // so a long name would move the graph beside it from one selection to the next (ShellRoot.InspectorWidth).
-        _title = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        _title = ShellTheme.Wrapped(string.Empty, ShellTheme.Heading);
         _title.AddThemeColorOverride("font_color", ShellPalette.TextPrimary);
-        _title.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
         heading.AddChild(_title);
 
-        _subtitle = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        _subtitle.ThemeTypeVariation = ShellTheme.Note;
+        _subtitle = ShellTheme.Wrapped(string.Empty, ShellTheme.Note);
         heading.AddChild(_subtitle);
     }
 
@@ -119,14 +114,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         var view = _model.For(snapshot, selection, _context.Verbose);
         _title.Text = view.Title.ToUpperInvariant();
         _subtitle.Text = view.Subtitle;
-        if (view.Icon is { } icon)
-        {
-            _icon.SetIcon(icon.Domain, icon.Name);
-        }
-        else
-        {
-            _icon.Clear();
-        }
+        _icon.SetIcon(view.Icon);
 
         _sections[view.Subject].Refresh(snapshot, view);
         foreach (var (subject, section) in _sections)

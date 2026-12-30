@@ -2,7 +2,6 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Computing;
-using Dimenship.ShellModel.Demo;
 
 namespace Dimenship.ShellModel.Missions;
 
@@ -54,7 +53,7 @@ public static class TripLog
         return snapshot.Missions
             .Select(m => new TripRow(
                 m.Id, m.DepartedAtTick,
-                $"{snapshot.LabelOf(m.Dock)} to {EventNews.SiteOf(m, catalog)}, {Standing(m.Phase)}",
+                $"{snapshot.LabelOf(m.Dock)} to {EventNews.SiteOf(m.Site, catalog)}, {Standing(m.Phase)}",
                 LinkOf(m, catalog),
                 CanSimulate(m, snapshot, catalog)))
             .Select(row => row with { SimulateBusy = busy && row.Simulate })
@@ -79,7 +78,7 @@ public static class TripLog
     {
         ArgumentNullException.ThrowIfNull(mission);
         ArgumentNullException.ThrowIfNull(catalog);
-        if (catalog.Stratum(mission.Site) is null || !DemoTimelines.Sites.Contains(mission.Site))
+        if (catalog.Stratum(mission.Site) is null || !SiteTimelines.Sites.Contains(mission.Site))
         {
             return TripLink.None;
         }

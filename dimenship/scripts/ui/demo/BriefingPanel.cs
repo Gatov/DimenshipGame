@@ -113,7 +113,6 @@ public sealed partial class BriefingPanel : PanelContainer
     private readonly Button _hintButton;
     private readonly Button _goTo;
     private readonly Button _acknowledge;
-    private Beat? _bound;
 
     public BriefingPanel()
     {
@@ -127,30 +126,21 @@ public sealed partial class BriefingPanel : PanelContainer
         kickerRow.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         column.AddChild(kickerRow);
 
-        _kicker = ShellTheme.Text("", ShellTheme.Caption);
+        _kicker = ShellTheme.Text("", ShellTheme.Strong);
         _kicker.AddThemeColorOverride("font_color", ShellPalette.Projection);
-        _kicker.AddThemeFontSizeOverride("font_size", ShellPalette.FontBody);
         kickerRow.AddChild(_kicker);
         kickerRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
 
-        // A reading, so it draws in the fixed-width face and the seconds cannot jitter the line;
-        // its colour and size are the caption's beside it, as overrides, because a label carries
-        // one variation.
+        // A reading, so it draws in the fixed-width face and the seconds cannot jitter the line, at
+        // the theme's body size; dim as an override, because a label carries one variation.
         _clock = ShellTheme.Text("", ShellTheme.Value);
         _clock.AddThemeColorOverride("font_color", ShellPalette.TextDim);
-        _clock.AddThemeFontSizeOverride("font_size", ShellPalette.FontBody);
         kickerRow.AddChild(_clock);
 
-        _title = ShellTheme.Text("", ShellTheme.Headline);
-        _title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _title = ShellTheme.Wrapped("", ShellTheme.Headline);
         column.AddChild(_title);
 
-        var rule = new ColorRect
-        {
-            Color = ShellPalette.ProjectionGuide,
-            CustomMinimumSize = new Vector2(0, 1),
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
+        var rule = ShellTheme.Divider(ShellPalette.ProjectionGuide);
         column.AddChild(rule);
 
         var columns = _columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -176,7 +166,6 @@ public sealed partial class BriefingPanel : PanelContainer
         orders.AddChild(_body);
 
         _objectives = new VBoxContainer();
-        _objectives.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         orders.AddChild(_objectives);
 
         var heading = ShellTheme.Text("OBJECTIVES", ShellTheme.Caption);
@@ -186,8 +175,7 @@ public sealed partial class BriefingPanel : PanelContainer
         _checklist = new ObjectiveChecklist(ShellPalette.FontBriefing);
         _objectives.AddChild(_checklist);
 
-        _hint = ShellTheme.Text("", ShellTheme.Prose);
-        _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _hint = ShellTheme.Wrapped("", ShellTheme.Prose);
         _hint.AddThemeColorOverride("font_color", ShellPalette.Projection);
         _hint.AddThemeFontSizeOverride("font_size", ShellPalette.FontBriefing);
         _hint.Visible = false;
@@ -215,7 +203,6 @@ public sealed partial class BriefingPanel : PanelContainer
         buttons.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
 
         // Beside ACKNOWLEDGE and never in its place: Enter still only acknowledges, which is the presenter's route.
-        buttons.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         _goTo = new Button { Visible = false };
         ShellTheme.ApplySecondary(_goTo);
         _goTo.Pressed += () => ScreenRequested?.Invoke();
@@ -282,13 +269,9 @@ public sealed partial class BriefingPanel : PanelContainer
     /// <summary>
     /// Draws one moment of the reveal. Rising, the panel is transparent and the overlay's slab is
     /// what is seen. Tracing, the panel and its glass are there, the art draws itself and every row
-    /// is still dark. Flickering, the rows light top to bottom by <see cref="GlassMotion.FlickerOn"/>.
+    /// is still dark. Flickering, the rows light top to bottom (<see cref="GlassScreen.Light"/>).
     /// Settled, everything is on. Every part is drawn from its own permille, so a moment that jumps
     /// straight to settled, as a skip does, lands every part where it belongs.
-    /// <para>
-    /// A row that is not yet on is transparent rather than hidden, so it keeps its place and the
-    /// panel does not change height under the glass that has just settled onto it.
-    /// </para>
     /// </summary>
     public void Reveal(GlassMoment moment)
     {
@@ -301,14 +284,7 @@ public sealed partial class BriefingPanel : PanelContainer
             _art.Trace(moment.TracePermille);
         }
 
-        for (var row = 0; row < _rows.Length; row++)
-        {
-            var on = GlassMotion.FlickerOn(moment.FlickerPermille, row, _rows.Length);
-            foreach (var control in _rows[row])
-            {
-                control.Modulate = on ? Colors.White : Colors.Transparent;
-            }
-        }
+        GlassScreen.Light(_rows, moment.FlickerPermille);
     }
 
     /// <summary>HINT was pressed.</summary>
@@ -330,16 +306,14 @@ public sealed partial class BriefingPanel : PanelContainer
         _title.Text = beat.Title;
         _hint.Text = beat.Hint ?? "";
 
-        ClearBody();
-
+        ShellTheme.Clear(_body);
         foreach (var line in beat.Body)
         {
-            AddBodyLine(line);
+            _body.AddChild(ShellTheme.Wrapped(line, ShellTheme.Plate));
         }
 
         BindArt(beat.Art);
         _checklist.Bind(beat);
-        _bound = beat;
         _objectives.Visible = beat.Objectives.Count > 0;
     }
 
@@ -402,7 +376,7 @@ public sealed partial class BriefingPanel : PanelContainer
     /// </summary>
     private void ShowArt()
     {
-        DemoOverlay.SetShown(_artFrame, HasArt);
+        _artFrame.Visible = HasArt;
 
         // Fitted again, because the glass's height depends on whether there is a drawing, and the
         // 16:9 minimum would otherwise hide the change from the overlay: a beat with no drawing
@@ -413,37 +387,22 @@ public sealed partial class BriefingPanel : PanelContainer
         }
     }
 
-    private void ClearBody()
-    {
-        foreach (var child in _body.GetChildren())
-        {
-            _body.RemoveChild(child);
-            child.QueueFree();
-        }
-    }
-
-    private void AddBodyLine(string text)
-    {
-        var label = ShellTheme.Text(text, ShellTheme.Plate);
-        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _body.AddChild(label);
-    }
-
     /// <summary>
-    /// The readings that move while the panel is up: the latch, the hint and the clock. A null
-    /// <paramref name="tick"/> means no snapshot has arrived yet, and the clock is left blank
-    /// rather than claiming a time the shell has not been told.
+    /// The readings of <paramref name="beat"/>, the one bound, that move while the panel is up: the
+    /// latch, the hint and the clock. A null <paramref name="tick"/> means no snapshot has arrived yet,
+    /// and the clock is left blank rather than claiming a time the shell has not been told.
     /// </summary>
-    public void Refresh(IReadOnlyList<bool> ticks, bool hintShown, bool hasHint, long? tick)
+    public void Refresh(Beat beat, IReadOnlyList<bool> ticks, bool hintShown, long? tick)
     {
-        _checklist.Refresh(ticks);
-        ObjectiveTracker.ShowGoTo(_goTo, _bound?.ScreenFor(ticks));
+        _checklist.Refresh(beat, ticks);
+        ObjectiveTracker.ShowGoTo(_goTo, beat.ScreenFor(ticks));
 
-        DemoOverlay.SetShown(_hint, hintShown && hasHint);
+        var hasHint = beat.Hint is not null;
+        _hint.Visible = hintShown && hasHint;
 
         // The button goes once the hint is out, and never appears for a beat with no hint: a HINT
         // that revealed nothing would read as broken.
-        DemoOverlay.SetShown(_hintButton, hasHint && !hintShown);
+        _hintButton.Visible = hasHint && !hintShown;
 
         if (tick is { } now)
         {

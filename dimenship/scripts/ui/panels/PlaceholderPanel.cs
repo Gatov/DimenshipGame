@@ -12,22 +12,17 @@ namespace Dimenship.Ui;
 public sealed partial class PlaceholderPanel : PanelBase
 {
     private readonly string _body;
-    private readonly Color _accent;
 
-    public PlaceholderPanel(PanelId id, string title, string body, ZoneKind zone, Color? accent = null)
+    public PlaceholderPanel(PanelId id, string title, string body)
     {
         Id = id;
         Title = title;
-        Zone = zone;
         _body = body;
-        _accent = accent ?? ShellPalette.TextDim;
     }
 
     public override PanelId Id { get; }
 
     public override string Title { get; }
-
-    public ZoneKind Zone { get; }
 
     public override void _Ready()
     {
@@ -37,26 +32,17 @@ public sealed partial class PlaceholderPanel : PanelBase
         var column = new VBoxContainer();
         centre.AddChild(column);
 
-        var heading = new Label
-        {
-            Text = Title.ToUpperInvariant(),
-            HorizontalAlignment = HorizontalAlignment.Center,
-        };
-        heading.AddThemeColorOverride("font_color", _accent);
-        heading.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
+        var heading = ShellTheme.Text(Title.ToUpperInvariant(), ShellTheme.Heading);
+        heading.HorizontalAlignment = HorizontalAlignment.Center;
+        heading.AddThemeColorOverride("font_color", ShellPalette.StateFault);
         column.AddChild(heading);
 
         // No CustomMinimumSize here: a Label with autowrap enabled reports a minimal horizontal
         // minimum size on its own, so it wraps within whatever width the host zone actually has
         // instead of forcing that zone (and its siblings across a split) wide enough to fit one
         // unwrapped line.
-        var body = new Label
-        {
-            Text = _body,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            ThemeTypeVariation = ShellTheme.Prose,
-        };
+        var body = ShellTheme.Wrapped(_body, ShellTheme.Prose);
+        body.HorizontalAlignment = HorizontalAlignment.Center;
         body.AddThemeColorOverride("font_color", ShellPalette.TextFaint);
         column.AddChild(body);
     }

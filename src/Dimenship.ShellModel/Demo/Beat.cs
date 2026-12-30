@@ -146,13 +146,19 @@ public sealed record Beat(
     /// waited for or none is left. Never a later step's in its place, which would send the player past the one they are
     /// on, and never a suggested step's, since a tool on offer must not hide the way to the work the beat waits for.
     /// </summary>
-    public StepScreen? ScreenFor(IReadOnlyList<bool> ticks)
+    public StepScreen? ScreenFor(IReadOnlyList<bool> ticks) => NextRequired(ticks)?.Screen;
+
+    /// <summary>
+    /// The first open step that is not suggested, or null once every step that must be done is ticked, which is when the
+    /// director moves on. One reading for both, so the button cannot point at a step the director no longer waits for.
+    /// </summary>
+    internal Objective? NextRequired(IReadOnlyList<bool> ticks)
     {
         for (var i = 0; i < Objectives.Count && i < ticks.Count; i++)
         {
             if (!ticks[i] && !Objectives[i].Suggested)
             {
-                return Objectives[i].Screen;
+                return Objectives[i];
             }
         }
 

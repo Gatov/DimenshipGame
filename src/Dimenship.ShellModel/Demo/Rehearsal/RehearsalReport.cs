@@ -80,21 +80,11 @@ public sealed record RehearsalReport(
     /// </summary>
     public static RehearsalReport Of(RehearsalLog log, IReadOnlyList<RehearsalTarget> targets, RehearsalLimits limits)
     {
-        var rows = new List<RehearsalRow>();
-        foreach (var target in targets)
+        var rows = targets.Select(target =>
         {
-            long run = 0, waiting = 0;
-            foreach (var span in log.Beats)
-            {
-                if (target.BeatIds.Contains(span.BeatId))
-                {
-                    run += span.EndMs - span.StartMs;
-                    waiting += span.WaitingMs;
-                }
-            }
-
-            rows.Add(new RehearsalRow(target.Number, target.Name, target.TargetMs, run, waiting));
-        }
+            var spans = log.Beats.Where(span => target.BeatIds.Contains(span.BeatId)).ToList();
+            return new RehearsalRow(target.Number, target.Name, target.TargetMs, spans.Sum(s => s.EndMs - s.StartMs), spans.Sum(s => s.WaitingMs));
+        }).ToList();
 
         var total = rows.Sum(r => r.RunMs);
         var findings = new List<string>();
@@ -129,15 +119,10 @@ public sealed record RehearsalReport(
             }
         }
 
-        string? incomplete = null;
-        if (log.Stopped is { } stopped)
-        {
-            incomplete = $"could not {stopped.Step} ({stopped.Reason}) in {stopped.BeatId} at {Clock(stopped.AtMs)}";
-        }
-        else if (!log.Finished)
-        {
-            incomplete = "the demo did not finish";
-        }
+        var incomplete =
+            log.Stopped is { } stopped ? $"could not {stopped.Step} ({stopped.Reason}) in {stopped.BeatId} at {Clock(stopped.AtMs)}"
+            : !log.Finished ? "the demo did not finish"
+            : null;
 
         return new RehearsalReport(rows, total, findings, log.BriefingRevealMs.ToArray(), incomplete);
     }

@@ -59,62 +59,68 @@ public sealed partial class ComputingSection : InspectorSection
     private bool _simulating;
 
     public ComputingSection(ShellContext context)
-        : this(
-            context,
-            new Tile(ComputingReport.UseCaption, new StageIcon("status", "rate")),
-            new Tile(ComputingReport.PowerCaption, new StageIcon("status", "energy")),
-            new BusyChartView(ChartHeight),
-            ComputingServices.All.Select(service => new ServiceBox(service)).ToArray())
     {
-        foreach (var box in _services.Where(box => box.Command == SimulationWords.Simulate))
+        _context = context;
+
+        // The two side by side share the panel's width, which is fixed: neither may ask for any.
+        var tiles = Between(new HBoxContainer());
+        _use = new Tile(ComputingReport.UseCaption, new StageIcon("status", "rate"));
+        tiles.AddChild(_use);
+        _power = new Tile(ComputingReport.PowerCaption, new StageIcon("status", "energy"));
+        tiles.AddChild(_power);
+        _chart = Between(new BusyChartView(ChartHeight));
+
+        AddChild(ShellTheme.Wrapped(ComputingReport.Purpose, ShellTheme.Prose));
+        AddChild(ShellTheme.Text(ComputingReport.ServicesHeading, ShellTheme.Note));
+
+        // One box a service, in the table's order. Built once and never from a view, as every section's controls are: the
+        // services are the build's, and a box made again on a snapshot would drop a press in progress.
+        var services = new VBoxContainer();
+        services.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
+        AddChild(services);
+        _services = ComputingServices.All.Select(service => new ServiceBox(service, PressOf(service.Command))).ToArray();
+        foreach (var box in _services)
         {
-            box.Pressed = () =>
-            {
-                if (_simulating)
-                {
-                    context.Actions.SimulationClosed();
-                    _closedAtMs = Time.GetTicksMsec();
-                }
-                else if (_closedAtMs is not { } closed || Time.GetTicksMsec() - closed > DeafAfterClosingMs)
-                {
-                    context.Actions.SimulationRequested(_field);
-                    return;
-                }
-
-                // A pressed button keeps the focus, and Space, which the player means for the pause, would press it again as SIMULATE.
-                context.Actions.FocusReleased();
-            };
-        }
-
-        foreach (var box in _services.Where(box => box.Command == ComputingServices.Research))
-        {
-            box.Pressed = () =>
-            {
-                // The answer is dropped because a refusal would have nothing to tell. The button is off while a scan is under way and before
-                // there is a site to scan for, so only a second press before the next refresh is refused, and its scan has started.
-                context.Actions.Execute(new StartScan());
-
-                // As above: a short scan is over while the player still watches the panel, and Space would then start another.
-                context.Actions.FocusReleased();
-            };
+            services.AddChild(box);
         }
     }
 
-    private ComputingSection(ShellContext context, Tile use, Tile power, BusyChartView chart, ServiceBox[] services)
-        : base(
-            between: [Tiles(use, power), chart],
-            under:
-            [
-                Wrapped(ShellTheme.Prose, ComputingReport.Purpose),
-                ShellTheme.Text(ComputingReport.ServicesHeading, ShellTheme.Note),
-                Services(services),
-            ])
+    /// <summary>
+    /// What the button of a service does, by the service's word in the table, since the button's own may change. Null for a
+    /// service nothing answers, whose button is never enabled.
+    /// </summary>
+    private Action? PressOf(string command) => command switch
     {
-        _context = context;
-        _use = use;
-        _power = power;
-        _chart = chart;
-        _services = services;
+        SimulationWords.Simulate => PressSimulation,
+        ComputingServices.Research => PressResearch,
+        _ => null,
+    };
+
+    private void PressSimulation()
+    {
+        if (_simulating)
+        {
+            _context.Actions.SimulationClosed();
+            _closedAtMs = Time.GetTicksMsec();
+        }
+        else if (_closedAtMs is not { } closed || Time.GetTicksMsec() - closed > DeafAfterClosingMs)
+        {
+            _context.Actions.SimulationRequested(_field);
+            return;
+        }
+
+        // A pressed button keeps the focus, and Space, which the player means for the pause, would press it again as SIMULATE.
+        _context.Actions.FocusReleased();
+    }
+
+    private void PressResearch()
+    {
+        // The answer is dropped because a refusal would have nothing to tell. The button is off while a scan is under way and before
+        // there is a site to scan for, so only a second press before the next refresh is refused, and its scan has started.
+        _context.Actions.Execute(new StartScan());
+
+        // As above: a short scan is over while the player still watches the panel, and Space would then start another.
+        _context.Actions.FocusReleased();
     }
 
     public override void Refresh(WorldSnapshot snapshot, InspectorView view)
@@ -139,32 +145,6 @@ public sealed partial class ComputingSection : InspectorSection
         }
     }
 
-    /// <summary>The two tiles side by side, sharing the panel's width, which is fixed: neither may ask for any.</summary>
-    private static HBoxContainer Tiles(Tile use, Tile power)
-    {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        row.AddChild(use);
-        row.AddChild(power);
-        return row;
-    }
-
-    /// <summary>
-    /// One box a service, in the table's order. The boxes are built once and never from a view, as every section's
-    /// controls are: the services are the build's, and a box made again on a snapshot would drop a press in progress.
-    /// </summary>
-    private static VBoxContainer Services(ServiceBox[] services)
-    {
-        var list = new VBoxContainer();
-        list.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        foreach (var service in services)
-        {
-            list.AddChild(service);
-        }
-
-        return list;
-    }
-
     /// <summary>
     /// One service: its name and its state beside it, what it does, what it needs of the computer, its command, and under that what it has under
     /// way and what it last found. What never changes (the name and the icon) is set as it is built; the rest is shown again from the report on
@@ -185,15 +165,16 @@ public sealed partial class ComputingSection : InspectorSection
         private readonly Label _find;
         private readonly Label _findState;
         private readonly VBoxContainer _found;
+        private readonly Action? _pressed;
         private ComputingService? _shown;
 
         /// <summary>Whether the chip was last drawn lit, or null before it was drawn.</summary>
         private bool? _lit;
-        private Action? _pressed;
 
-        public ServiceBox(ComputingService service)
+        /// <param name="pressed">What the command does, or null for a service nothing answers.</param>
+        public ServiceBox(ComputingService service, Action? pressed)
         {
-            Command = service.Command;
+            _pressed = pressed;
             AddThemeStyleboxOverride("panel", ShellTheme.Box());
 
             var column = new VBoxContainer();
@@ -216,9 +197,9 @@ public sealed partial class ComputingSection : InspectorSection
             _chip.AddChild(_state);
             head.AddChild(_chip);
 
-            _does = Wrapped(ShellTheme.Prose, string.Empty);
+            _does = ShellTheme.Wrapped(string.Empty, ShellTheme.Prose);
             column.AddChild(_does);
-            _needs = Wrapped(ShellTheme.Caption, string.Empty);
+            _needs = ShellTheme.Wrapped(string.Empty, ShellTheme.Caption);
             column.AddChild(_needs);
 
             // The main command's look whether or not it can be pressed: a disabled command has no fill in any look, so
@@ -228,36 +209,19 @@ public sealed partial class ComputingSection : InspectorSection
             _command.Pressed += () => _pressed?.Invoke();
             column.AddChild(_command);
 
-            _progress = Wrapped(ShellTheme.Caption, string.Empty);
+            _progress = ShellTheme.Wrapped(string.Empty, ShellTheme.Caption);
             column.AddChild(_progress);
 
             // What was found and what it is still worth are one thing said in two lines, so they stand closer than the rest.
             _found = new VBoxContainer();
             _found.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
             column.AddChild(_found);
-            _find = Wrapped(ShellTheme.Tag, string.Empty);
+            _find = ShellTheme.Wrapped(string.Empty, ShellTheme.Tag);
             _found.AddChild(_find);
-            _findState = Wrapped(ShellTheme.Caption, string.Empty);
+            _findState = ShellTheme.Wrapped(string.Empty, ShellTheme.Caption);
             _found.AddChild(_findState);
 
             Show(service);
-        }
-
-        /// <summary>The command's word in the table, by which the section knows which service a box is. The button's own may change.</summary>
-        public string Command { get; }
-
-        /// <summary>What the command does. A service nothing answers has none, and its button is never enabled.</summary>
-        public Action? Pressed
-        {
-            set
-            {
-                _pressed = value;
-                if (_shown is { } shown)
-                {
-                    _shown = null;
-                    Show(shown);
-                }
-            }
         }
 
         public void Show(ComputingService service)
@@ -314,14 +278,6 @@ public sealed partial class ComputingSection : InspectorSection
         }
     }
 
-    /// <summary>A label that wraps and never asks for width, since the side zone is as wide as its content's minimum.</summary>
-    private static Label Wrapped(string variation, string text) => new()
-    {
-        Text = text,
-        AutowrapMode = TextServer.AutowrapMode.WordSmart,
-        ThemeTypeVariation = variation,
-    };
-
     /// <summary>One figure: what it is, the number large, and its unit under it.</summary>
     private sealed partial class Tile : PanelContainer
     {
@@ -343,13 +299,8 @@ public sealed partial class ComputingSection : InspectorSection
             head.AddChild(new IconSlot(icon.Domain, icon.Name, IconSlot.RowSize, ShellPalette.TextDim));
             head.AddChild(ShellTheme.Text(caption, ShellTheme.Caption));
 
-            // A reading, so the fixed-width face; its size and colour are overrides because a label carries one variation.
-            _number = new Label
-            {
-                ThemeTypeVariation = ShellTheme.Value,
-                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-            };
-            _number.AddThemeFontSizeOverride("font_size", ShellPalette.FontNumeric);
+            _number = ShellTheme.Reading(ShellPalette.FontNumeric);
+            _number.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             column.AddChild(_number);
 
             _unit = ShellTheme.Text(string.Empty, ShellTheme.Caption);

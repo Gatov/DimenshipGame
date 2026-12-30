@@ -86,10 +86,7 @@ public static class PastFields
         ArgumentNullException.ThrowIfNull(catalog);
         return snapshot.Missions
             .Where(m => Offers(m, catalog))
-            .OrderByDescending(m => m.DepartedAtTick)
-            .ThenByDescending(m => m.Id.Value)
-            .Select(m => (MissionId?)m.Id)
-            .FirstOrDefault();
+            .MaxBy(m => (m.DepartedAtTick, m.Id.Value))?.Id;
     }
 
     /// <summary>The field of one trip, or null when it offers none.</summary>
@@ -97,7 +94,7 @@ public static class PastFields
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(catalog);
-        return snapshot.Missions.FirstOrDefault(m => m.Id == trip) is { } mission ? FieldOf(mission, snapshot, catalog) : null;
+        return snapshot.Mission(trip) is { } mission ? FieldOf(mission, snapshot, catalog) : null;
     }
 
     /// <summary>
