@@ -261,7 +261,8 @@ theme holds: the swarm can talk round another AI and cannot talk round a list of
 
 > *Note, 2026-12-30 (`docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decisions 15 to 17, built):* circling is now one tactic of
 > four, and a program sets it. A fighter whose program sets none flies head on. How a circle is flown is still what this says. In a scenario with story locks
-> it is not there from the start: the vessel finds it in the Ship Wreck's drones (Decision 20, built).
+> it is not there from the start: the vessel finds it in the Ship Wreck's drones (Decision 20, built). A program may also set the distance, as a percent of the
+> best range (its Decision 11, built).
 
 A bot or drone whose target is an enemy steers every tick. It holds the distance of its weapon's best range and moves
 across the line to its target, so it goes round it. The target, if it fights back, does the same.

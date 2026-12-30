@@ -102,9 +102,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   is refused. A purpose lists the kinds its programs may target in its `targets`; an unknown kind is refused. Shipped are `rock`, with its `load`, and the fight's `enemy` and `scrap`.
 - **Tactics are content too** (`catalog/tactics.json`; fighter programs spec, `2026-12-29-fighter-programs-worth-writing-design.md`, Decision 19): an
   id, a label and the `maneuver` the kernel has for it, at most one a maneuver. A purpose lists its programs' in an optional `tactics`, and a program
-  that sets one its purpose does not list is refused by path, so a miner's and a facility's have none.
-- **`"find": true` on a tactic, or on a property of a target kind, says that a vessel has to find it** (the same spec, Decision 20). `if any`, `target distance` and
-  `drop target` are the kernel's own to mark (`ProgramFinds`). What no site's swarm uses could never be found: marked in content it is refused, and one of the three words is then open. What a site teaches is what its swarm's program uses and is authored nowhere
+  that sets one its purpose does not list is refused by path, so a miner's and a facility's have none. **`range`** (`least` and `most`, percent of the weapon's best
+  range; Decision 11) is what a program may say with it, `"percent"` on the step. Only a maneuver that holds a distance may have one, and a percent past it, or on a tactic
+  without, is refused by path. `most` is one of the fights' numbers: past it a Rail Gun is never shot at (`docs/design/balance.md`, *Fights*).
+- **`"find": true` on a tactic, or on a property of a target kind, says that a vessel has to find it** (the same spec, Decision 20). `if any`, `target distance`,
+  `drop target` and the number on a tactic are the kernel's own to mark (`ProgramFinds`). What no site's swarm uses could never be found: marked in content it is refused, and one of the four is then open. What a site teaches is what its swarm's program uses and is authored nowhere
   else. A preset that uses a find ships like any other and is listed once the vessel has it all.
 - **Frames, fittings and purposes are content** (bot equipment spec, `2026-12-25-bot-equipment-and-robotics-design.md`,
   Decisions 1 and 3; the loader's half is `JsonContentSource.Bots.cs`). A bot's item requires a `frame`, refused on anything else:
@@ -153,7 +155,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   every list the player reads is built from `Programs`, so none has to leave one out. Each is `for`
   one kind of facility (`factory`, `matter_reactor` or `mission_dock`) or the purpose of a bot's tool, by its id
   (`mining`), and **the first for a kind is what that kind starts on** (for a purpose, what a new bot of it starts on until
-  the player sets another). A bot's actions are `target`, `tactics` (a tactic's id), `drop` (`target`) and `return` (`craft`), and its conditions `any` (a `kind`, and `stages` that
+  the player sets another). A bot's actions are `target`, `tactics` (a tactic's id, with an optional `percent`), `drop` (`target`) and `return` (`craft`), and its conditions `any` (a `kind`, and `stages` that
   are where lines alone), `target_distance` (`compare` and `amount`, milli-metres), `no_target`,
   `carries_cargo`, `at_craft`, `cannot_fire`, `cargo_fill` (`compare` and `percent`, of what the bot can carry) and `armour` (the same two, of
   what it left with), and no other. A pad's

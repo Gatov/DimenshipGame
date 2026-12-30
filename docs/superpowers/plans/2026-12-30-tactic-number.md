@@ -1,8 +1,8 @@
 # A Number on a Tactic Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
-Status: Draft, 2026-12-30.
+Status: Built, 2026-12-30.
 
 **Goal:** a fighter's program can say how far off a tactic is flown, `tactics = head on at 120 % of best range`; a vessel finds the number in the Lost
 Freighter's drones; and a preset that ships, Stand Off, shows what it is for.
@@ -38,7 +38,7 @@ when to break away, by metres, but not where to stay.
 2. **A bot told to hold a range past its weapon's far range stays there and hits nothing.** No gun that ships has one inside 120 %. The alternative, holding it to the
    far range in silence, would be a rule that stands in no line of the program.
 3. **The Lost Freighter's swarm uses it, and only its hurt drones do**: under half its strength a drone circles `at 110 % of best range`, 55 m of a gun that is
-   best at 50. No other shipped swarm can: the first find has to be `circle`. Said for every drone, a number of 80 to 115 breaks the fourth rule of the
+   best at 50. No other shipped swarm can: the first find has to be `circle`. Said for every drone, a number of 70 to 115 breaks the fourth rule of the
    spec's Decision 1, that a pair on one drone is behind at one site; said for the hurt ones it moves no tuned fight by more than a few kilograms.
 4. **The editor draws a list after the tactic, `at best range` or `at`, and with `at` a number and `% of best range`.** A size of a job is drawn so. The list is there only
    for a tactic with limits and once the number is found.
@@ -77,35 +77,35 @@ when to break away, by metres, but not where to stay.
 
 **Produces:** `SetTactics(TacticId Tactic, int? RangePercent = null)`; `BotLeg.RangePercent` (`int?`); the JSON field `percent` on a `tactics` step.
 
-- [ ] Failing tests in `TacticTests`: `ANumberOnATactic_IsTheShareOfItsBestRangeItHolds` (head on and circle, at 50 and 120, settle within 2 % of
+- [x] Failing tests in `TacticTests`: `ANumberOnATactic_IsTheShareOfItsBestRangeItHolds` (head on and circle, at 50 and 120, settle within 2 % of
   `BestRange * n / 100`); `ATacticAtAHundredPercent_IsFlownAsWithNoNumber`; `AChangeOfTheNumberAlone_IsAnotherLegOfTheSameFight`;
   `ARangePastTheGunsReach_IsHeld_AndNothingIsHit`; `TheShortestAndTheLongestRange_AreFlownAtAnyShare`. In `TacticStepTests`: a step with a percent reads and
   writes as it stands, and one without writes no `percent`.
-- [ ] The kernel change, green, commit.
+- [x] The kernel change, green, commit.
 
 ### Task 2: What may be said, and what has to be found
 
 **Produces:** `RangeLimits(int Least, int Most)` on `TacticDefinition.Range`, null for a tactic that holds none; `ProgramFinds.TacticRange`
 (`word:tactic_range`, `at % of best range`); `ProgramCheck.Faults(..., IReadOnlyList<TacticDefinition> tactics)`.
 
-- [ ] Failing tests: the loader reads the limits and refuses them on a maneuver that holds no range, below 1, and upside down; the check refuses a number on a
+- [x] Failing tests: the loader reads the limits and refuses them on a maneuver that holds no range, below 1, and upside down; the check refuses a number on a
   tactic with none (`'break distance' holds no range.`) and one past the limits (`'head on' is flown at 50 to 120 % of best range, not 140.`); the text reads
   `tactics = circle at 110 % of best range`; a program with a number uses the find, and one without does not; the vessel finds it at the Lost Freighter and not at
   the Ship Wreck.
-- [ ] The rules, the content (limits, the swarm's 110, Stand Off, content 0.12.0), green.
-- [ ] `FightNumbersTests`: `StandOff_IsAheadOfBasicFighterWithARailGun_AndBehindItWithAPulseGun` at each site; `NoNumberAlone_IsBestAtBothSites` over
+- [x] The rules, the content (limits, the swarm's 110, Stand Off, content 0.12.0), green.
+- [x] `FightNumbersTests`: `StandOff_IsAheadOfBasicFighterWithARailGun_AndBehindItWithAPulseGun` at each site; `NoNumberAlone_IsBestAtBothSites` over
   both tactics at every tenth from 50 to 120 and both guns. Then every other test of the class. Commit.
 
 ### Task 3: The editor and the replay say it
 
 **Produces:** `SlotUse.Range`; `ReasonWords.Flown(string tactic, int? percent)`.
 
-- [ ] Failing tests in `ProgramBlocksTests`, `FindsOnScreenTests` and `ReplayReasonsTests`: the list and the number; the number gone with `break distance` and kept
+- [x] Failing tests in `ProgramBlocksTests`, `FindsOnScreenTests` and `ReplayReasonsTests`: the list and the number; the number gone with `break distance` and kept
   between `head on` and `circle`; no list before the find; `NEW: AT % OF BEST RANGE` after it; `HEAD ON AT 120 % BY HOLD` for a bot and `CIRCLE` for a drone; one span in the lanes.
-- [ ] Green, commit.
+- [x] Green, commit.
 
 ### Task 4: The game and the documents
 
-- [ ] The thirteen checkpoints are recorded again, and verify in a copy of the game. One Godot run draws the block with its controls.
-- [ ] `docs/design/{programming,balance,game-design}.md`, Decision 11 of both specs, *What is built*, the ticket's *Left to the builder* line, the nested `CLAUDE.md` files.
-- [ ] All quick suites. One fresh review of the branch, one fix pass, failing test first.
+- [x] The thirteen checkpoints are recorded again, and verify in a copy of the game. One Godot run draws the block with its controls.
+- [x] `docs/design/{programming,balance,game-design}.md`, Decision 11 of both specs, *What is built*, the ticket's *Left to the builder* line, the nested `CLAUDE.md` files.
+- [x] All quick suites. One fresh review of the branch, one fix pass, failing test first.

@@ -455,6 +455,9 @@ the `Trips/FieldTrip` files fly the trip.
 - **A tactic is read off this tick's run and kept nowhere** (`2026-12-29-fighter-programs-worth-writing-design.md`, "the fighter programs spec",
   Decisions 15 to 18): the last one reached is flown, none is `Maneuver.HeadOn`, and only an enemy is flown at by one. What was flown is
   `BotLeg.Flown`, so a change of it is a new leg of the same fight. It decides nothing of a shot.
+- **The number on a tactic is a percent of the weapon's best range** (Decision 11; `SetTactics.RangePercent`, `BotLeg.RangePercent`), null where the line says
+  none, and a change of it alone is a new leg too. The range flown is held to `FieldRules.LongestDistance` in `Unit.Range`, so no content can hand `Steering` one it refuses. Past the
+  gun's far range the bot stays there and hits nothing: it is what its program says.
 - **`drop target` is of the run it stands in** (Decision 22): the flier has no target from that line on, and one it picks below, the same one included, is
   what it goes on with, so a program that drops and picks the same enemy every tick is one fight and one leg. What was let go is the trace's
   (`TraceEntry.Dropped`).

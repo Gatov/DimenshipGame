@@ -38,6 +38,11 @@
 > swarm's program used. Until then they are not offered, a preset that uses one is not listed, and a program that says one is refused. In Sandbox all
 > of them are open. Two presets use them, Take Turns and Focus Fire.
 
+> *Note, 2026-12-30 (the same document, Decision 11, built):* a tactic that holds a distance takes a number, `tactics = head on at 120 % of best range`, the
+> share of the weapon's best range the bot stays at. `head on` and `circle` take one, from 50 to 120, and `break distance` and `retreat` take none. With no
+> number it is the best range, as before. It is a percent and not metres, so one program can serve a gun of 25 m and one of 60. Like the other words it is
+> found, in the Lost Freighter's drones. The preset Stand Off uses it, and is for the Rail Gun: with a Pulse Gun it flies out of its own fight.
+
 > *Note, 2026-12-27 (`docs/superpowers/specs/2026-12-27-batch-size-from-energy-design.md`):* a program's sizes are pieces and
 > kilograms, the unit its questions already used, or a number of full runs. Resource Storage is to have a program of its own that makes tasks
 > out of need, which is not designed. §7.2's compute cost is built: see the note there.

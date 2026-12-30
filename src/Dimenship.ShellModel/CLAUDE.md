@@ -254,7 +254,8 @@ a change of unit starts at 1 and there is no hint.
 
 **`ProgramBlocks`** is what can be dropped for a type (a `ProgramFor`: a facility type or the purpose of a bot's tool; a bot is offered
 the questions of any bot, and `armour is [n] %` and `this cannot fire` only where its purpose's tools are weapons, `target = [kind]` (the kinds its purpose lists, `SlotUse.Kind`; a fresh one comes with `sort by
-distance low first`), `tactics = [tactic]` where its purpose lists any (`TacticsFor`, `SlotUse.Tactic`), `where [property] [cmp] [n]`, `sort by [property] [low|high] first`, `return to craft` and
+distance low first`), `tactics = [tactic]` where its purpose lists any (`TacticsFor`, `SlotUse.Tactic`; one that holds a range has a list more, `at best range` or `at`, and then the percent, `SlotUse.Range`, once the
+number is found or the line says one; a pick of a tactic that holds none drops it, and one that does keeps it), `where [property] [cmp] [n]`, `sort by [property] [low|high] first`, `return to craft` and
 `exit`, and nothing of a facility's; every type is offered `exit`; a stage's controls ask the kind of the target above it, `ProgramBlocks.Within`, passed to
 `Slots` and `With`: distance and locks, then the kind's own, numbers only for a sort, locks 0 to 8, kg and m in whole
 units, a tag by = and != over its values; a where switched to a tag becomes `= first value`, to a number `>= 0`, which lets everything through). The
@@ -336,7 +337,7 @@ their tick. `ReplayWords` holds every word of it.
 - **A fight has a lane a drone too, under the bots'** (drone swarm spec, Decision 16): `Bots`, `Drones`, and `All`, which is the order a view draws and a
   picked lane is counted in. A fight's span is with one target, `LaneSpan.Whom`, and ends where the flier turns to another; the tooltip and the sentence
   both name it from there. A drone's fall is a mark on its lane and on the lane of the bot that felled it. A lane ends `Down` in `LaneTone.Fallen`.
-- **A change of tactic does not cut a fight's span**, and a retreat is a span of its own (`LaneKind.Retreating`), with a `Whom` while the bot still has an enemy:
+- **A change of tactic, or of its number, does not cut a fight's span**, and a retreat is a span of its own (`LaneKind.Retreating`), with a `Whom` while the bot still has an enemy:
   one that calls it off goes on with the same fight.
 - **The lanes are not mining's alone** (the owner, 2026-12-27: a combat mode is to use them). A `LaneKind` names a
   `LaneTone` (`LaneLook.ToneOf`) and a word, a view draws tones and knows no kind, and its legend is `Kinds`, the kinds
@@ -357,7 +358,7 @@ does, as one sentence, `{NAME} · {DOING} · {CAUSE}`, and at VERBOSE the rows o
   kernel's `FieldTrace` in force there. Nothing here reads a program but for the line an entry's path points at.
 - **A fighting flier's sentence says its last shot at the target it has now** (`2026-12-29-fighter-programs-worth-writing-design.md`, Decision 4), with what range
   and turning took of it, between the doing and the cause. It is *for* so much and never *did* it, since the target may have fallen first in that tick.
-- **It names the tactic flown and what set it** (Decisions 15 to 18): `CIRCLE BY DODGE`, or `HEAD ON, NO RULE SETS ONE`. The rule is the trace's
+- **It names the tactic flown and what set it** (Decisions 11 and 15 to 18): `CIRCLE BY DODGE`, `HEAD ON AT 120 % BY FIGHT`, or `HEAD ON, NO RULE SETS ONE`. The rule is the trace's
   (`TraceEntry.FlownBy`), and never read off the program. A target let go is said after the pick that followed, for as long as that pick stands
   (`ReasonWords.LetGo`, off the pick's `Dropped`; Decision 22), and a row has a tag of its drone only where the target asks it. A drone's names the tactic alone. A retreat's cause is the action that set it.
 - **A drone's sentence says what it does and never why** (drone swarm spec, Decision 16), and lists no rows: the swarm's program is a find of a later step.

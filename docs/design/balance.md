@@ -176,7 +176,7 @@ Every figure is a placeholder (content 0.7.0, `docs/superpowers/specs/2026-12-28
 ## Fights
 
 Tuned in content 0.11.0, to the targets of `docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decisions 1 and 3. The measurements
-are in `docs/reviews/2026-12-30-fight-tuning.md`, and `FightNumbersTests` holds the targets on every build. **No number here moves alone**: the drones' turning
+are in `docs/reviews/2026-12-30-fight-tuning.md`, and `FightNumbersTests` holds the targets on every build. Content 0.12.0 added the number on a tactic (Decision 11) and moved no other number. **No number here moves alone**: the drones' turning
 speed decides whether circling is worth anything, and the metal of a plate whether leaving is. Change one and run those tests.
 
 | | Ship Wreck | Lost Freighter |
@@ -206,16 +206,30 @@ speed decides whether circling is worth anything, and the metal of a plate wheth
 - **A drone of either site leaves the same Scrap.** The freighter pays with more drones and with what they teach. The more each holds, the
   less a broken plate matters: at 150 kg, leaving the freighter's five hardly paid.
 - **The Pulse Gun does 35 at up to 25 m, and nothing from 70 m**, where it did 25 and nothing from 50 m, because the drones are stronger and it should still reach one that gives ground.
-- **The Rail Gun is as it was, and is the gun for a player who writes.** It costs 80 kg where the Pulse Gun costs 60. With the best preset it lands a tenth more at the wreck and a
-  quarter as much at the freighter, and with Basic Fighter it loses metal there. A program written for it wins nearly every fight at either site.
+- **The Rail Gun is as it was, and is the gun for a player who writes.** It costs 80 kg where the Pulse Gun costs 60. With the best preset it earns a tenth more at the wreck and
+  a quarter less at the freighter, and with Basic Fighter it loses metal there. A program written for it wins nearly every fight at either site.
+- **A tactic is flown at 50 to 120 % of the weapon's best range, and the 120 is the tightest number here.** The freighter's guns end at 75 m, and 125 % of a Rail Gun's 60 m
+  is exactly that: by that line alone a pair wins 71 % of its fights there, and at 140 % it wins 99 % at both sites, unhurt. At 120 % it wins 50 % and earns 165 kg, where
+  Stand Off earns 219. A swarm that reached further would allow more. Stand Off is for the Rail Gun alone:
+
+  | A pair, metal a fight | Lost Freighter | Ship Wreck |
+  |---|---:|---:|
+  | Rail Gun, Basic Fighter | -22 kg | 347 kg |
+  | Rail Gun, Stand Off | 219 kg | 371 kg |
+  | Pulse Gun, Basic Fighter | 76 kg | 218 kg |
+  | Pulse Gun, Stand Off | -68 kg | 126 kg |
+
+- **Only the freighter's hurt drones fly by a number**, 110 % once under half their strength, which is where the vessel finds it. Flown by every drone, any number from 70 to 115
+  puts a pair on one drone ahead of a pair that spreads there, or level with it, and the two sites have to differ in that.
 - **Take Turns breaks away from a drone nearer than 70 m**, which is as far as the wreck's drones and the Pulse Gun reach. At 80 m one bot alone with a Rail Gun, which reaches 110 m, won 98 % of its
   fights or more at both sites and landed more than two: it was never where a drone could hit it. A crew has to be two. A player may still write that line with 80 m in it, and
   only another swarm, or faster drones, would answer it.
 - **What a player can write beats every preset.** Basic Fighter that circles and has no armour line wins every fight with Pulse Guns, and lands within a tenth of the best program found at the
   wreck and the most of any at the freighter. No number tried stops it without making the five drones hopeless for the presets. One line alone does not do it: circling, or
-  leaving out the armour line, is behind a preset at one site at least.
+  leaving out the armour line, is behind a preset at one site at least. The number adds one more such pair of changes: with Rail Guns, head on at 120 % and no armour line wins 94 % at
+  the freighter and all at the wreck.
 - **A broken plate has to be repaired before the next fight.** A pair on any preset, with one bot sent out with its plate broken, wins next to nothing at either site: that bot turns for home at once.
-- **The plate, the other presets and the drones' programs are as they were.** They were placeholders until this pass, and it found no reason to move them.
+- **The plate, the other presets and the wreck's drones' program are as they were.** They were placeholders until this pass, and it found no reason to move them.
 
 ## Upgrades (planned, not built)
 
