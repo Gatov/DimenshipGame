@@ -113,11 +113,10 @@ public sealed record MissionTimeline(
     /// <summary>
     /// A moment of the Working phase in thousandths of the events' own count: milli-ticks where they are in ticks, by the
     /// kernel's own reading of a moment (<see cref="MissionProgress.MilliTick"/>), which the header counts by too. A
-    /// rounding of its own here once had the header a tick behind the rocks.
+    /// rounding of its own here once had the header a tick behind the rocks. Of an authored work, a thousand long, it is the
+    /// moment as it stands.
     /// </summary>
-    private long Into(int permille, int subPermille) => WorkTicks is { } ticks
-        ? MissionProgress.MilliTick(ticks, permille, subPermille)
-        : ((long)permille * 1000) + Math.Clamp(subPermille, 0, 999);
+    private long Into(int permille, int subPermille) => MissionProgress.MilliTick(WorkEnd, permille, subPermille);
 
     /// <summary>
     /// How far into the work a moment of the trip is, in milli-ticks where the events are in ticks (<see cref="WorkTicks"/>):
@@ -169,7 +168,7 @@ public sealed record MissionTimeline(
     /// A second lane's dock counts for the same reason: a scene placing only the first would
     /// stand the second miner nowhere.
     /// </remarks>
-    public IEnumerable<string> Places => Bot.Concat((FurtherLanes ?? Array.Empty<IReadOnlyList<TimelineEvent>>()).SelectMany(l => l))
+    public IEnumerable<string> Places => Lanes.SelectMany(lane => lane)
         .Concat(Covert?.Walk ?? Array.Empty<TimelineEvent>())
         .SelectMany(e => new[] { e.From, e.To, e.Face }.OfType<string>())
         .Concat(Covert is null ? Array.Empty<string>() : new[] { CovertTrip.Ripple })
@@ -220,7 +219,7 @@ public sealed record MissionTimeline(
     {
         var moment = Into(permille, subPermille);
         if (lane == 0)
-            return Bot.Count == 0 ? null : WithFacing(Bot, moment);
+            return Bot.Count == 0 ? null : Resolve(Bot, moment);
 
         if (FurtherLanes is null || lane < 0 || lane > FurtherLanes.Count)
             throw new ArgumentOutOfRangeException(nameof(lane), lane, $"The timeline has {Lanes.Count} lane(s).");
@@ -229,14 +228,7 @@ public sealed record MissionTimeline(
         if (events.Count == 0 || moment < events[0].Start * 1000L || (moment >= events[^1].End * 1000L && events[^1].End < WorkEnd))
             return null;
 
-        return WithFacing(events, moment);
-    }
-
-    /// <summary>Where a lane with events stands at <paramref name="moment"/> (<see cref="Into"/>), doing what, facing which way.</summary>
-    private static (Leg Where, TimelineEventKind Doing, Facing? Facing) WithFacing(IReadOnlyList<TimelineEvent> events, long moment)
-    {
-        var (where, doing, inside, into, before) = Resolve(events, moment);
-        return (where, doing, inside is null ? null : FacingIn(inside, into, before));
+        return Resolve(events, moment);
     }
 
     /// <summary>
@@ -269,16 +261,14 @@ public sealed record MissionTimeline(
     /// <summary>
     /// Inside an event, the way through it. Between events or after the last, standing at the
     /// previous event's end; before the first, at its start. Standing is <see cref="TimelineEventKind.Hold"/>
-    /// whatever the neighbouring event was, so a bot that has finished mining is not drawn mining.
-    /// The event it is inside, and how far into it, come back with it, for the facing.
+    /// whatever the neighbouring event was, so a bot that has finished mining is not drawn mining, and faces nothing.
     /// <para>
     /// <paramref name="moment"/> is in thousandths of the events' count (<see cref="Into"/>). In whole permille the way
     /// through a short event moved in steps: a permille of the Rift's work is about 45 ms at the demo's ×5, so a flight
     /// stood still for a frame in every few.
     /// </para>
     /// </summary>
-    private static (Leg Where, TimelineEventKind Doing, TimelineEvent? Inside, long Into, TimelineEvent? Before) Resolve(
-        IReadOnlyList<TimelineEvent> events, long moment)
+    private static (Leg Where, TimelineEventKind Doing, Facing? Facing) Resolve(IReadOnlyList<TimelineEvent> events, long moment)
     {
         TimelineEvent? previous = null;
         foreach (var e in events)
@@ -288,14 +278,14 @@ public sealed record MissionTimeline(
             if (moment < e.End * 1000L)
             {
                 var into = moment - (e.Start * 1000L);
-                return (LegIn(e, into), e.Kind, e, into, previous);
+                return (LegIn(e, into), e.Kind, FacingIn(e, into, previous));
             }
 
             previous = e;
         }
 
         var place = previous?.To ?? events[0].From;
-        return (new Leg(place, place, 0), TimelineEventKind.Hold, null, 0, previous);
+        return (new Leg(place, place, 0), TimelineEventKind.Hold, null);
     }
 }
 
@@ -396,10 +386,7 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
     /// follows by itself. A replay's sentence asks this and not the first lane, so before any pick it is about the bot
     /// in the picture, which is the first one out.
     /// </summary>
-    public int LaneOn(int? lane) => Picked(lane) ?? FollowedLane;
-
-    /// <summary>A lane asked for, when the trip has it.</summary>
-    private int? Picked(int? lane) => lane is { } picked && picked >= 0 && picked <= (FurtherCrew?.Count ?? 0) ? picked : null;
+    public int LaneOn(int? lane) => lane is { } picked && picked >= 0 && picked <= (FurtherCrew?.Count ?? 0) ? picked : FollowedLane;
 
     /// <summary>
     /// Fills <paramref name="beside"/> with what a following viewer keeps in view beside <see cref="Followed"/>, in the

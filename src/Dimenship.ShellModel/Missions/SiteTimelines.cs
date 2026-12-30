@@ -126,11 +126,9 @@ public static class SiteTimelines
         for (var k = 1; k <= run.Rocks.Count; k++)
             placed[RockPlace(k)] = OnTheScene(run.Rocks[k - 1].At);
 
-        var lanes = Enumerable.Range(0, Math.Max(1, run.Bots.Count))
-            .Select(b => b < run.Bots.Count ? Legs(run, b, placed) : new List<TimelineEvent>())
-            .ToArray();
-        var further = lanes.Length > 1 ? lanes.Skip(1).ToArray() : null;
-        return new MissionTimeline(lanes[0], FurtherLanes: further, WorkTicks: run.WorkTicks, Placed: placed);
+        var lanes = run.Bots.Select((_, bot) => Legs(run, bot, placed)).ToArray();
+        return new MissionTimeline(
+            lanes.FirstOrDefault() ?? new List<TimelineEvent>(), FurtherLanes: lanes.Length > 1 ? lanes[1..] : null, WorkTicks: run.WorkTicks, Placed: placed);
     }
 
     /// <summary>The place in <see cref="MissionTimeline.Placed"/> of a field's rock <paramref name="rock"/>, numbered from 1.</summary>

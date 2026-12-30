@@ -234,15 +234,8 @@ public sealed partial class MissionMonitorPanel : PanelBase
         {
             _log.Visible = false;
             _feed.Visible = true;
-            var news = LatestNaming(snapshot, pad);
-            var report = MissionMonitorModel.ReportOf(mission, snapshot);
-
-            // How it did against the trip before stands first. A replay has no such line, since the pad's later trips are not
-            // what it was flown against.
-            if (_context.Catalog.Stratum(mission.Site) is { } site && MissionMonitorModel.Compared(mission, site, snapshot.Missions) is { } comparison)
-            {
-                report = report.Prepend(comparison).ToList();
-            }
+            var news = MissionMonitorModel.LatestNaming(snapshot, pad);
+            var report = MissionMonitorModel.LiveReportOf(mission, snapshot, _context.Catalog);
 
             // A live feed's lines lead nowhere: there is no moment of a trip on screen to go to.
             _feed.Show(PadWord(pad), mission, ReportLine.Plain(report), news,
@@ -369,19 +362,5 @@ public sealed partial class MissionMonitorPanel : PanelBase
         }
 
         return pad.Value.ToUpperInvariant();
-    }
-
-    /// <summary>The latest event with this pad as its subject that its ticker says (<see cref="EventNews.IsPadNews"/>): a launch, a cancel, a landing, the pad being built.</summary>
-    private static SimEvent? LatestNaming(WorldSnapshot snapshot, ExecutorId pad)
-    {
-        for (var i = snapshot.RecentEvents.Count - 1; i >= 0; i--)
-        {
-            if (snapshot.RecentEvents[i].Subject == pad.Value && EventNews.IsPadNews(snapshot.RecentEvents[i]))
-            {
-                return snapshot.RecentEvents[i];
-            }
-        }
-
-        return null;
     }
 }

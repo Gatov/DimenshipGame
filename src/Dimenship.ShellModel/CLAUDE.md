@@ -333,9 +333,9 @@ their tick. `ReplayWords` holds every word of it.
 - **The lanes are not mining's alone** (the owner, 2026-12-27: a combat mode is to use them). A `LaneKind` names a
   `LaneTone` (`LaneLook.ToneOf`) and a word, a view draws tones and knows no kind, and its legend is `Kinds`, the kinds
   the lanes hold. A new mode appends kinds and rows; it opens no view.
-- **A replay's lanes are `MissionMonitorModel.LanesOf`, a simulation's `SimulatedTrip.Lanes`**, each naming its bots as
-  its report does (`ReportOf`, `Report`), so the texts of a lanes' report are that report line for line; a simulation's
-  comparison leads as a line about no moment.
+- **A replay's lanes are `MissionMonitorModel.LanesOf`, a simulation's `SimulatedTrip.Lanes`.** A replay's name their bots as
+  `ReportOf` does, so the texts of the lanes' report are that report line for line. A simulation's are the only report it has,
+  and its comparison leads there as a line about no moment.
 
 **`ReplayReasons`** (`Missions/`; trip simulation spec, Decisions 16 and 17) is why each bot of a replay does what it
 does, as one sentence, `{NAME} · {DOING} · {CAUSE}`, and at VERBOSE the rows of the rocks its pick weighed.
@@ -349,8 +349,7 @@ does, as one sentence, `{NAME} · {DOING} · {CAUSE}`, and at VERBOSE the rows o
 - **Every word is in `ReasonWords`**, which takes no decision, and a rule's line is `RuleText`'s, never written again:
   a rock's reading is cut from the line `RuleText` prints for a where on that property.
 - **`Listed` is the rows with what each is** (`ReasonRow`: its words and a `RowTone`, the heading, the rock chosen,
-  one left behind it, one refused), so a view lights a row without reading its words; `Rows` and `Tones` are its two
-  halves. `Shown` is the cells a view draws of them as `ReplayLaneLayout.Verbose` stands them, the one that counts
+  one left behind it, one refused), so a view lights a row without reading its words. `Shown` is the cells a view draws of them as `ReplayLaneLayout.Verbose` stands them, the one that counts
   the rocks left out included.
 - **Outside the work there is no sentence and no row**: the tick the work ends on is outside it. A row's ticks count
   from the launch, as the replay's clock and its marks do.
@@ -385,7 +384,7 @@ Decisions 1 to 12) flies virtual copies of the player's bots over a field a past
 - **A simulation is worked out outside the world and changes nothing.** `SimulatedTrip.Fly` calls the kernel's public
   `FieldRun.Of` with a delivered trip's `FieldSeed` and a `CopyCrew` a bay (the bot, its build and a program). It sends no
   command. That one is open, which keeps the computer busy, is the shell's to tell the kernel (*the computer*, below). Its `Mission` (id -1, launched at tick 0, delivered) is in no snapshot: it is
-  made so `MissionReplay` and `TripClock` read it as they read a trip. `Report` opens with `Compared`, the trip as flown.
+  made so `MissionReplay` and `TripClock` read it as they read a trip. The report of its `Lanes` opens with `Compared`, the trip as flown.
 - **`PastFields.Of` lists the fields on offer**, the delivered trips to a rock field, newest first, each a `PastField`. A field with a swarm is
   offered nowhere (drone swarm spec, Decision 17); a replay's reasons ask for the field found and not for one on offer, or a fight would have none.
   `PastFields.Offers` is the one question behind the log's SIMULATE link, a replay's SIMULATE and the computer's hold

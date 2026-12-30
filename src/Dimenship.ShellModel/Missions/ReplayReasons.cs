@@ -83,34 +83,20 @@ public sealed class ReplayReasons
             return "";
         }
 
-        var work = ticksFromLaunch - _lanes.WorkStart;
-        if (IsDrone(lane))
-        {
-            return ReasonWords.Told(_lanes.All[lane].Name, Doing(lane, ticksFromLaunch, work));
-        }
-
-        return ReasonWords.Sentence(_lanes.Bots[lane].Name, Doing(lane, ticksFromLaunch, work), Cause(lane, _trace.At(lane, work)));
+        var (name, doing) = (_lanes.All[lane].Name, Doing(lane, ticksFromLaunch));
+        return IsDrone(lane)
+            ? ReasonWords.Told(name, doing)
+            : ReasonWords.Sentence(name, doing, Cause(lane, _trace.At(lane, ticksFromLaunch - _lanes.WorkStart)));
     }
 
     /// <summary>
     /// The verbose rows under the sentence: when the decision in force was made, then one row for each rock its pick
     /// weighed, in number order. A target kept shows the rocks as its pick weighed them, and a cause with no pick has
     /// the first row alone. None outside the work.
-    /// </summary>
-    public IReadOnlyList<string> Rows(int lane, long ticksFromLaunch) =>
-        Listed(lane, ticksFromLaunch).Select(row => row.Text).ToList();
-
-    /// <summary>
-    /// What each of <see cref="Rows"/>' rows is, in their order, for a view to light them by: the heading, the rock
-    /// chosen, the others left, and the refused. Sixteen rows of one tone make the player read every one for the rock
-    /// that was chosen, and a view that told them apart by their words would decide what the words mean.
-    /// </summary>
-    public IReadOnlyList<RowTone> Tones(int lane, long ticksFromLaunch) =>
-        Listed(lane, ticksFromLaunch).Select(row => row.Tone).ToList();
-
-    /// <summary>
-    /// <see cref="Rows"/> and <see cref="Tones"/> as the one list they are halves of, which is what a view is handed:
-    /// two lists side by side must be kept to one length by whoever carries them, and each is the weighing worded again.
+    /// <para>
+    /// Each says what it is (<see cref="ReasonRow.Tone"/>), for a view to light it by. Sixteen rows of one tone make the player
+    /// read every one for the rock that was chosen, and a view that told them apart by their words would decide what the words mean.
+    /// </para>
     /// </summary>
     public IReadOnlyList<ReasonRow> Listed(int lane, long ticksFromLaunch)
     {
@@ -168,11 +154,12 @@ public sealed class ReplayReasons
     private bool IsDrone(int lane) => lane >= _lanes.Bots.Count;
 
     /// <summary>The lane's span under the tick, worded with where the run's leg there leads or stands.</summary>
-    private string Doing(int lane, long tick, long work)
+    private string Doing(int lane, long tick)
     {
         var kind = _lanes.SpanAt(lane, tick)!.Kind;
         var drone = IsDrone(lane);
-        var leg = drone ? _trace.Run.DroneLegAt(lane - _lanes.Bots.Count, work * MilliTick) : _trace.Run.LegAt(lane, work * MilliTick);
+        var moment = (tick - _lanes.WorkStart) * MilliTick;
+        var leg = drone ? _trace.Run.DroneLegAt(lane - _lanes.Bots.Count, moment) : _trace.Run.LegAt(lane, moment);
 
         // The number of an engaged flier's leg is the enemy's, which for a drone is a bot's place in the crew.
         return kind switch
@@ -287,7 +274,7 @@ public sealed class ReplayReasons
 public readonly record struct ReasonRow(string Text, RowTone Tone, TargetNoun What = TargetNoun.Rock);
 
 /// <summary>
-/// What one of a replay's verbose rows is (<see cref="ReplayReasons.Tones"/>): the heading that gives the ticks, the
+/// What one of a replay's verbose rows is (<see cref="ReplayReasons.Listed"/>): the heading that gives the ticks, the
 /// rock the pick chose, a rock it left in the order behind that one, or a rock a stage refused. A view lights a row by
 /// this and never by reading its words.
 /// </summary>

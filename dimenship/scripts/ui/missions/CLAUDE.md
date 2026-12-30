@@ -109,7 +109,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   two-bot trip on Nearest Rock leaves two to eight), while the
   header, report and footer together fit 45% of the view's height, and until the pad's next trip. Its first line sets the trip
   beside the last to the same site with as many bots (`MissionMonitorModel.Compared`: `HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37`),
-  and is absent on a first trip. **The feed is a reconstruction and says so**: `RECONSTRUCTED FROM BOT LOGS` stands in the
+  and is absent on a first trip and in a replay (`MissionMonitorModel.LiveReportOf`). **The feed is a reconstruction and says so**: `RECONSTRUCTED FROM BOT LOGS` stands in the
   header of a view at least 640 wide, because only logs cross between strata while a craft is out and a recording comes home
   with the bot (`docs/design/world-rules.md` §4.3), which is why the scene is a drawing and no video. There is no beat queue: the departure and landing are the kernel's own
   moments, and a pass the clock has left is never drawn, so none can play stale. A card is a still of
@@ -193,7 +193,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `docs/art/trip-simulation/`). The panel hands `MissionReplayView` the model's `Simulation` beside its `Replay`, and
   everything that marks one is drawn only then: the feed's header opens with a filled `SIMULATION` chip
   (`MissionFeedView.Show(mark:)`), its scene line reads `SIMULATED · NO CRAFT WAS SENT` (`source:`), a dashed edge
-  stands round the picture, and its report is `SimulatedTrip.Report`, the comparison with the trip as flown first and
+  stands round the picture, and its report is that of `SimulatedTrip.Lanes`, the comparison with the trip as flown first and
   every bot named as a virtual one. **The same chip stands in the row of controls, which no size of the view drops**;
   the header goes when the view is short, so the word must not live there alone. The row also carries CHANGE CREW
   (`ShellActions.SimulationRequested(null)`, the setup as it was left) and a GIVE button a gift (`ProgramGift.Of`,

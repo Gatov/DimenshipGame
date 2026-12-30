@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -500,6 +501,40 @@ public class MissionMonitorModelTests
         Assert.That(MissionMonitorModel.Compared(older, Runs.Rift, missions), Is.Null, "the first with two bots");
         Assert.That(MissionMonitorModel.Compared(alone, Runs.Rift, missions), Is.Null, "the only one with one bot");
         Assert.That(MissionMonitorModel.Compared(home with { Phase = MissionPhase.Inbound }, Runs.Rift, missions), Is.Null, "not home yet");
+    }
+
+    /// <summary>The panel shows this list as it is, so what stands first in it is settled here and not in the view.</summary>
+    [Test]
+    public void ALiveFeedsReport_IsLedByTheComparison_WhereThereIsOne()
+    {
+        var home = RiftTrip(MissionPhase.Delivered, 2) with { Id = new MissionId(2), DepartedAtTick = 500 };
+        var first = Crewed(2) with { Missions = new[] { home } };
+        var second = first with { Missions = new[] { RiftTrip(MissionPhase.Delivered, 2), home } };
+        var report = MissionMonitorModel.ReportOf(home, first);
+        Assert.That(report, Is.Not.Empty, "fixture");
+
+        Assert.That(MissionMonitorModel.LiveReportOf(home, first, Vessel.Catalog), Is.EqualTo(report), "no trip before it");
+        Assert.That(MissionMonitorModel.LiveReportOf(home, second, Vessel.Catalog),
+            Is.EqualTo(report.Prepend(MissionMonitorModel.Compared(home, Runs.Rift, second.Missions)!)));
+        Assert.That(MissionMonitorModel.LanesOf(home, Runs.Rift, second)!.Report.Select(line => line.Text), Is.EqualTo(report), "a replay's has none");
+        Assert.That(MissionMonitorModel.LiveReportOf(home with { Phase = MissionPhase.Inbound }, second, Vessel.Catalog), Is.Empty, "not home yet");
+        Assert.That(MissionMonitorModel.LiveReportOf(home with { Site = new StratumId("gone") }, second, Vessel.Catalog), Is.EqualTo(report), "a site the content no longer has");
+    }
+
+    [Test]
+    public void APadsTicker_SaysTheLatestNewsAboutThatPad_ItsLaunchIncluded()
+    {
+        SimEvent Event(long tick, EventCode code, ExecutorId subject) => new(tick, EventCategory.Logistics, code, subject.Value, SimEvent.NoData);
+        var built = Event(1, EventCode.FacilityBuilt, DockA);
+        var launched = Event(2, EventCode.ExpeditionLaunched, DockA);
+        var snapshot = new Vessel().Engine.Snapshot with
+        {
+            RecentEvents = new[] { built, launched, Event(3, EventCode.RunStarted, DockA), Event(4, EventCode.ExpeditionReturned, DockB) },
+        };
+
+        Assert.That(MissionMonitorModel.LatestNaming(snapshot, DockA), Is.SameAs(launched), "a run is not news, and the landing is another pad's");
+        Assert.That(MissionMonitorModel.LatestNaming(snapshot with { RecentEvents = new[] { launched, built } }, DockA), Is.SameAs(built), "the last listed");
+        Assert.That(MissionMonitorModel.LatestNaming(snapshot with { RecentEvents = new[] { launched } }, DockB), Is.Null);
     }
 
     [Test]

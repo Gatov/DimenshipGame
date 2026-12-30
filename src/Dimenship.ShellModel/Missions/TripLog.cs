@@ -53,7 +53,7 @@ public static class TripLog
         return snapshot.Missions
             .Select(m => new TripRow(
                 m.Id, m.DepartedAtTick,
-                $"{snapshot.LabelOf(m.Dock)} to {EventNews.SiteOf(m, catalog)}, {Standing(m.Phase)}",
+                $"{snapshot.LabelOf(m.Dock)} to {EventNews.SiteOf(m.Site, catalog)}, {Standing(m.Phase)}",
                 LinkOf(m, catalog),
                 CanSimulate(m, snapshot, catalog)))
             .Select(row => row with { SimulateBusy = busy && row.Simulate })

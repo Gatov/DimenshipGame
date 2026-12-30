@@ -124,7 +124,7 @@ changed. No game writes such a save: it takes an edit by hand or a damaged file.
   divided, and none is `checked`, so it wraps where it did.
 - **"The events since I last looked" is worked out three times**: `Replay.cs:493`, `ShellModel/Missions/MissionMonitorModel.cs:522` and
   `dimenship/scripts/ui/SimulationDriver.cs:285`. Fix: one question on `WorldSnapshot`. A weak one, since each does something else when it
-  has missed some. Looked at with component 14 and left: the callers are of components 6 and 16, and no line would be fewer.
+  has missed some. Looked at with component 14 and again with 16, and left: no line would be fewer.
 - **Four of the Replay test classes load the content for themselves**, with the same `Content` and `Catalog` and most of the same `Script` and `Run`
   (`ControllerTests.cs:17`, `ExperimentTests.cs:20`, `ReplayTests.cs:17`, `UnfinishedPlayTests.cs:17`). Fix: one helper. Not done: no signature asks
   for it, and the tests' helpers are step L2.
@@ -361,7 +361,7 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 ### Outside the trips' files
 
 - **A thousand milli-ticks to the tick is a private constant in five files**: `FieldRun.cs:109`, `Flight.cs:35`, `Steering.cs:58`, and in the shell's models `FightStage.cs:92` and `ReplayReasons.cs:34`. Fix: one, beside
-  `Units.MilliPerUnit`. Four lines fewer. Not done: `Units` is of component 13 and the two models of 16.
+  `Units.MilliPerUnit`. Four lines fewer. Not done: `Units` is of component 13 and three of the five are the kernel's, so component 16, which has the other two, could not make it either.
 
 ### Inside them, and left
 
@@ -730,7 +730,8 @@ Both were read in the code of the starting commit (`ef98374`) and then seen wher
 ### Outside these files
 
 - **What a further lane's bot does is asked for in two ways.** `StagePose.Crew` puts the first bot and the others in one list and makes the list anew on every read, and `StagePose.Lane`, which answers one lane and makes nothing, is private. So `MissionScene.Place` takes the first bot from three members and the others from
-  `FurtherCrew`. Fix: `Lane` is public, answers nothing for a lane the pose has not, and `Place` asks it: four lines fewer. Not done: component 16.
+  `FurtherCrew`. Fix: `Lane` is public, answers nothing for a lane the pose has not, and `Place` asks it: four lines fewer. Not done, with component 16 either: every line it saves is in `MissionScene`, which that component
+  might not edit.
 
 ### Inside them, and left
 
@@ -745,10 +746,11 @@ No fault was found in these files. Everything here was read in the code of the s
 
 ### Outside these files
 
-- **Two rules of the Missions panel stand in Godot code no test reaches**: which event a pad's ticker shows, the latest that is about the pad (`MissionMonitorPanel.LatestNaming`), and that the comparison with the trip before leads the report of a
-  live feed and of no replay (`MissionMonitorPanel.cs:240`). Fix: both on `MissionMonitorModel`, beside `ReportOf` and `Compared`, with a test each. Not done: component 16.
+- *Done with component 16:* two rules of the Missions panel stood in Godot code no test reaches: which event a pad's ticker shows, the latest that is about the pad, and that the comparison with the trip before leads the report of a
+  live feed and of no replay. They are `MissionMonitorModel.LatestNaming` and `LiveReportOf`, with a test each.
 - **A pad is named `PAD 1` by two rules**, `MissionMonitorPanel.PadWord` and `MissionMonitorModel.PadName`. They are not the same: a pad that is not there reads its id in capitals in the one and `PAD 0` in the other, and the second lists the vessel's
-  facilities on each call. Fix: one, over the list of pads, with one answer for a pad that is not there. Not done: component 16, and one of the two answers changes.
+  facilities on each call. Fix: one, over the list of pads, with one answer for a pad that is not there. Not done, with component 16 either: one of the two answers changes, and a save can ask for it. Loading holds a mission's dock to be a facility
+  of the vessel and not to be a launch pad (`WorldSave.Checks.cs:809`).
 - **A landed trip's report and its comparison are worded again on every snapshot** while its feed stays in the main space (`MissionMonitorPanel.cs:238`), and the feed then finds them the same as before. Fix: keep them for the trip and its phase. Not done: more to read, for work
   nobody has measured.
 - **A label cut with an ellipsis is set up by hand in two more places**: `panels/OrderCards.cs:264` and `panels/RoomControls.cs:279`. Fix: `ShellTheme.Clipped`, which this pass made of the four copies in its own files. Not done: component 26.
@@ -798,6 +800,28 @@ None of these is beside a line the pass changed.
 - **The briefing's checklist asks for hints it never shows** (`ObjectiveChecklist.ShowHint`): the model makes a small list on every snapshot, and with `hints: false` there is no line to show it on. Fix: leave early. Not done: a branch more, for work nobody has measured.
 - **The largest 16:9 pane that fits a frame is worked out in two places**, with the same margins and the same room for the emitter: `BriefingPanel.Fit` (`demo/BriefingPanel.cs:244`), and `GlassScreen.Place` with `CampaignIntro.Fit`. Fix: the overlay hands its briefing the room `GlassScreen` takes off. Not done: each is two
   expressions, and a name for the room with its comment would be as long.
+
+## 16. Mission models
+
+No fault was found in these files. The lines named here are those of the code as this component leaves it.
+
+### Comments
+
+- **The short `StagePose.At` is said to be "a card's, or the demo's"** (`Missions/MissionTimeline.cs:451`), and a card is said to leave the sub-permille 0 (`462`). Only tests call the short one, and a card hands on what `TripClock.PhaseSubPermille` tells it
+  (`MissionCard.cs:183` and `210`).
+
+### Outside these files
+
+- **The vessel's launch pads are asked for of the monitor's model.** `PadsOf`, `PadName` and `ReadyPads` stand on `MissionMonitorModel`, and `LaunchComposer`, `LaunchPadChoice`, `RoboticsRows`, `DemoPlaythrough`, `ShellRoot` and `PastFields` ask them without having a monitor. It is also the one real circle among the three classes this
+  component was listed for: the model asks `PastFields` for a trip's field, and the field asks the model for its pad's name. Fix: a small `Pads` beside `TripClock`. Not done: no line fewer, and the callers are of three other components.
+
+### Inside them, and left
+
+- **`StagePose.Followed` is `FollowedOn(null)`** (`Missions/MissionTimeline.cs:374`), and only tests read it. Not done: the notes and `MissionScene` explain the camera by its name, and a dozen assertions read better with it.
+- **`TripOnScreen.Pick` is `MaxBy` written out** (`Missions/TripClock.cs:230`). Not done: the demo's overlay asks it over and over, and the loop makes nothing.
+- **That a fight's lanes are the bots first and the drones after is counted in three places**: `FightStage`, `ReplayLanes.All` and `ReplayReasons.IsDrone`. Fix: one type for a lane's number. Not done: each needs it in a line or two, and the type would be longer than the three.
+- **The Rift's first dock and the ship wreck's are the same two numbers** (`Missions/SiteTimelines.cs:34` and `46`). They are read off two drawings, and either may be drawn again without the other. Not done.
+- **The long methods were each looked at for a part that reads alone.** `MissionMonitorModel.Observe` and `ReplayLanes.SpansOf` came out shorter where they stand. `ReplayReasons.Cause`, `SiteTimelines.Legs` and `ReplayLanes.Of` are one list each, in the order of what they tell, and cut up they would hand all their locals on.
 
 ## The moves X1 to X3
 

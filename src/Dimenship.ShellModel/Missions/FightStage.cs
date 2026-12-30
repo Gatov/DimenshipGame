@@ -158,8 +158,8 @@ public sealed class FightStage
         var shots = IsOver(milliTick)
             ? Array.Empty<ShotPose>()
             : _shots[tick].Select(shot => new ShotPose(
-                On(shot.ByDrone ? _run.DronePlace(shot.Shooter - 1, milliTick) : _run.Place(shot.Shooter - 1, milliTick)),
-                On(shot.ByDrone ? _run.Place(shot.Target - 1, milliTick) : _run.DronePlace(shot.Target - 1, milliTick)),
+                On(PlaceOf(shot.ByDrone, shot.Shooter - 1, milliTick)),
+                On(PlaceOf(!shot.ByDrone, shot.Target - 1, milliTick)),
                 shot.ByDrone, shot.Damage > 0, (int)(milliTick % MilliTick))).ToArray();
         return new FightPose(
             Enumerable.Range(0, _run.Bots.Count).Select(bot => Bot(bot, milliTick)).ToArray(),
@@ -204,28 +204,25 @@ public sealed class FightStage
     private FlierPose Bot(int bot, long milliTick)
     {
         var over = IsOver(milliTick);
-        var leg = _run.LegAt(bot, milliTick);
         var left = over && !_run.ComesHome(bot);
-        var doing = left || (!over && leg.Kind == LegKind.Down) ? FlierDoing.Down
-            : over ? FlierDoing.Aboard
-            : DoingOf(leg.Kind, aboard: FlierDoing.Aboard);
+        var aimed = LastOf(_run.Outcomes[bot].DownAt, milliTick);
         return new FlierPose(
             On(_run.Place(bot, milliTick)),
-            Nose(bot, _run.Outcomes[bot].DownAt, milliTick),
-            Aim(bot, _run.Outcomes[bot].DownAt, milliTick),
-            doing,
+            Nose(bot, aimed),
+            Aim(isDrone: false, bot, aimed),
+            left ? FlierDoing.Down : over ? FlierDoing.Aboard : DoingOf(_run.LegAt(bot, milliTick).Kind, aboard: FlierDoing.Aboard),
             left ? 0 : ShellMath.Permille(_run.Carried(bot, milliTick), _run.Carries(bot)));
     }
 
     private FlierPose Drone(int drone, long milliTick)
     {
         var down = _run.DroneDownAt(drone) is { } fell && milliTick >= fell * MilliTick;
-        var leg = _run.DroneLegAt(drone, milliTick);
+        var aimed = LastOf(_run.DroneDownAt(drone), milliTick);
         return new FlierPose(
             On(_run.DronePlace(drone, milliTick)),
-            Nose(_run.Bots.Count + drone, _run.DroneDownAt(drone), milliTick),
-            Aim(_run.Bots.Count + drone, _run.DroneDownAt(drone), milliTick),
-            down ? FlierDoing.Down : IsOver(milliTick) ? FlierDoing.Out : DoingOf(leg.Kind, aboard: FlierDoing.Out),
+            Nose(_run.Bots.Count + drone, aimed),
+            Aim(isDrone: true, drone, aimed),
+            down ? FlierDoing.Down : IsOver(milliTick) ? FlierDoing.Out : DoingOf(_run.DroneLegAt(drone, milliTick).Kind, aboard: FlierDoing.Out),
             down ? ShellMath.Permille(_run.ScrapLeft(drone, milliTick), _run.Swarm!.Drone.Scrap) : 0);
     }
 
@@ -242,33 +239,31 @@ public sealed class FightStage
     /// <summary>
     /// Which way a flier is turned: the way its thruster pushes it, since that is the only way it has to push, so one that brakes flies tail first and
     /// one that circles leans into its turn. Its gun is on a turret and points elsewhere (<see cref="Aim"/>). One that is not pushed keeps the way it
-    /// had, as does one that is down and a drone left behind. The fight itself has no noses, and spends no time on turning one.
+    /// had, as does one that is down and a drone left behind (<see cref="LastOf"/>). The fight itself has no noses, and spends no time on turning one.
     /// </summary>
-    private FlierNose Nose(int flier, long? downAt, long milliTick)
+    private FlierNose Nose(int flier, long moment)
     {
         var noses = _noses[flier];
-        var moment = LastOf(downAt, milliTick);
         var tick = (int)Math.Min(moment / MilliTick, noses.Length - 1);
         return new FlierNose(noses[tick], noses[Math.Min(tick + 1, noses.Length - 1)], (int)(moment % MilliTick));
     }
 
-    /// <summary>Which way a flier's gun points: at whoever it is after, or null. That of one that fell stays where it was.</summary>
-    private StagePoint? Aim(int flier, long? downAt, long milliTick)
+    /// <summary>Which way a flier's gun points: at whoever it is after, or null. That of one that fell stays where it was (<see cref="LastOf"/>).</summary>
+    private StagePoint? Aim(bool isDrone, int flier, long moment)
     {
-        var isDrone = flier >= _run.Bots.Count;
-        var own = isDrone ? flier - _run.Bots.Count : flier;
-        var moment = LastOf(downAt, milliTick);
-        var leg = isDrone ? _run.DroneLegAt(own, moment) : _run.LegAt(own, moment);
+        var leg = isDrone ? _run.DroneLegAt(flier, moment) : _run.LegAt(flier, moment);
         if (leg.Kind != LegKind.Engage)
         {
             return null;
         }
 
-        var (at, enemy) = isDrone
-            ? (_run.DronePlace(own, moment), _run.Place(leg.Rock - 1, moment))
-            : (_run.Place(own, moment), _run.DronePlace(leg.Rock - 1, moment));
+        var at = PlaceOf(isDrone, flier, moment);
+        var enemy = PlaceOf(!isDrone, leg.Rock - 1, moment);
         return enemy == at ? null : new StagePoint(enemy.X - at.X, enemy.Y - at.Y);
     }
+
+    /// <summary>Where a flier of either crew is, by its place in that crew.</summary>
+    private FieldPoint PlaceOf(bool isDrone, int flier, long milliTick) => isDrone ? _run.DronePlace(flier, milliTick) : _run.Place(flier, milliTick);
 
     /// <summary>
     /// The moment itself, or the last instant before the flier fell or the work ended: at the tick of either the leg is already another, and there is no
