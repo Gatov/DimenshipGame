@@ -894,8 +894,7 @@ public sealed partial class MissionFeedView : Control
     /// </summary>
     private static Label Reading()
     {
-        var label = ShellTheme.Text("", ShellTheme.Value);
-        label.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+        var label = ShellTheme.Reading(ShellPalette.FontMicro);
         label.VerticalAlignment = VerticalAlignment.Center;
         return label;
     }

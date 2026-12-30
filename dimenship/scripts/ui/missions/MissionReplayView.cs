@@ -197,8 +197,7 @@ public sealed partial class MissionReplayView : VBoxContainer
         _legendRoom = new Control { Visible = false, MouseFilter = MouseFilterEnum.Ignore };
         row.AddChild(_legendRoom);
 
-        _time = ShellTheme.Text("", ShellTheme.Value);
-        _time.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+        _time = ShellTheme.Reading(ShellPalette.FontMicro);
         _time.VerticalAlignment = VerticalAlignment.Center;
         row.AddChild(_time);
 

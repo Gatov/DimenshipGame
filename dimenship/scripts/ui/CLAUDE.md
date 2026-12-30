@@ -87,7 +87,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   colour that changes with state stays an override set where the state is read, and an override
   wins over the style beneath it; a `font_size` of `FontBody` is the theme default and is never
   set by hand. A label can carry one variation, so a `Value` reading keeps its colour and size as
-  overrides. `RichTextLabel`, which is only
+  overrides, which `Reading(size, colour)` sets. `RichTextLabel`, which is only
   the event log, draws in the Mono. The paths live in `ShellPalette` and only `ShellTheme.Build`
   loads them. A face that fails to load is a warning and Godot's own font, never fatal. The fonts
   ship unmodified with `assets/fonts/OFL.txt`, and their `.import` sidecars come from the editor,

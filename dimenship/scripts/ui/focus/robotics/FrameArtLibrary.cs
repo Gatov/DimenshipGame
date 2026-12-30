@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
@@ -19,9 +18,9 @@ namespace Dimenship.Ui;
 /// </summary>
 public static class FrameArtLibrary
 {
-    private static readonly Dictionary<ItemId, FrameArtEntry> Entries = new();
+    private static readonly Dictionary<ItemId, ArtEntry<FrameArt>> Entries = new();
 
-    public static FrameArtEntry For(ItemId frame, IReadOnlyList<string> sockets)
+    public static ArtEntry<FrameArt> For(ItemId frame, IReadOnlyList<string> sockets)
     {
         if (!Entries.TryGetValue(frame, out var entry))
         {
@@ -43,7 +42,7 @@ public static class FrameArtLibrary
         return DemoArtLibrary.Load(picture).Svg is { } svg ? SvgRaster.Rasterise($"frame:{picture}", svg, scalePermille) : null;
     }
 
-    private static FrameArtEntry Read(ItemId frame, IReadOnlyList<string> sockets)
+    private static ArtEntry<FrameArt> Read(ItemId frame, IReadOnlyList<string> sockets)
     {
         var placement = LineArtThumb.AssetsRoot + BotArt.Placement(frame);
         var drawing = LineArtThumb.AssetsRoot + BotArt.Drawing(frame);
@@ -70,17 +69,6 @@ public static class FrameArtLibrary
             warnings.Add($"'{drawing}' is missing");
         }
 
-        if (warnings.Count == 0)
-        {
-            return new FrameArtEntry(art, FileAccess.GetFileAsString(drawing), warnings);
-        }
-
-        var named = warnings.Select(warning => $"{frame}: {warning}").ToList();
-        foreach (var warning in named)
-        {
-            GD.PushWarning($"Frame art: {warning}");
-        }
-
-        return new FrameArtEntry(null, null, named);
+        return ArtEntry<FrameArt>.Of(art, warnings, "Frame art", frame.Value);
     }
 }

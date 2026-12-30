@@ -200,12 +200,7 @@ public partial class StartScreen : Control
         _titleLabel.AddThemeFontSizeOverride("font_size", ShellPalette.FontTitle);
         _titleLabel.AddThemeColorOverride("font_color", ShellPalette.GlassRim);
 
-        var rule = new ColorRect
-        {
-            Color = ShellPalette.ProjectionGuide,
-            CustomMinimumSize = new Vector2(0, 1),
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
+        var rule = ShellTheme.Divider(ShellPalette.ProjectionGuide);
         _column.AddChild(rule);
         _column.MoveChild(rule, _titleLabel.GetIndex() + 1);
 

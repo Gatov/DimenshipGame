@@ -140,12 +140,7 @@ public sealed partial class BriefingPanel : PanelContainer
         _title = ShellTheme.Wrapped("", ShellTheme.Headline);
         column.AddChild(_title);
 
-        var rule = new ColorRect
-        {
-            Color = ShellPalette.ProjectionGuide,
-            CustomMinimumSize = new Vector2(0, 1),
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
+        var rule = ShellTheme.Divider(ShellPalette.ProjectionGuide);
         column.AddChild(rule);
 
         var columns = _columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };

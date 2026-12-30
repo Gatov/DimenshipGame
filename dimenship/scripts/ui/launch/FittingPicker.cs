@@ -13,61 +13,125 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed record PickerChoice(
     string Name,
-    string? Subline,
-    string? Art,
-    bool Enabled,
-    string? Note,
-    string? Chip,
-    bool Current);
+    string? Subline = null,
+    string? Art = null,
+    bool Enabled = true,
+    string? Note = null,
+    string? Chip = null,
+    bool Current = false);
 
 /// <summary>
 /// The choices one box offers, opened beside that box: the bots a craft bay can take on the launch
 /// holoscreen (launch holoscreen spec, Decision 3). It draws the rows it is handed and knows nothing
-/// of bays, in <see cref="PickerRow"/>s.
+/// of bays, in <see cref="PickerRow"/>s, under a title and a close button, with a notch pointing at the box.
+/// It is glass (<see cref="ShellTheme.GlassPopover"/>), because an opaque popover read as a window laid on the pane.
+/// <para>
+/// A <see cref="Control"/> laid over the stage, never a <c>Window</c> or <c>PopupPanel</c>, for
+/// the reason <see cref="SettingsOverlay"/> gives: the shell's frost shader samples
+/// <c>SCREEN_UV</c>, and a second viewport would sample nothing.
+/// </para>
+/// <para>
+/// It closes on its own close button, on a click anywhere outside it, and when the view asks
+/// (<c>Esc</c>, a choice made, another field). The outside click is seen in <see cref="_Input"/> and
+/// deliberately not consumed, so the click still lands on whatever it was aimed at — a click on
+/// another box closes this picker and opens that box's in one gesture.
+/// </para>
 /// </summary>
-public sealed partial class FittingPicker : StagePopover
+public sealed partial class FittingPicker : PanelContainer
 {
-    private readonly bool _sublineOnHover;
+    private const int Width = 300;
+
+    private const float NotchSize = 8f;
+
+    private readonly string _title;
     private readonly List<PickerRow> _rows = new();
     private IReadOnlyList<PickerChoice> _choices;
+    private VBoxContainer _list = null!;
+    private bool _closing;
 
     /// <param name="title">The line across the top.</param>
     /// <param name="choices">The rows, top to bottom.</param>
-    /// <param name="sublineOnHover">
-    /// Whether a row's subline shows only while it is hovered or focused, for a subline that is a
-    /// preview rather than part of what the row is (a bay's frame name is the latter).
-    /// </param>
-    /// <param name="glass">Drawn as glass, popover and rows, for the launch holoscreen's lit pane.</param>
-    public FittingPicker(string title, IReadOnlyList<PickerChoice> choices, bool sublineOnHover = false, bool glass = false)
-        : base(title)
+    public FittingPicker(string title, IReadOnlyList<PickerChoice> choices)
     {
+        _title = title;
         _choices = choices;
-        _sublineOnHover = sublineOnHover;
-        Glass = glass;
+        MouseFilter = MouseFilterEnum.Stop;
+        CustomMinimumSize = new Vector2(Width, 0);
     }
 
     /// <summary>Raised with the index of the chosen row.</summary>
     public Action<int>? Picked { get; set; }
 
-    /// <summary>Raised with the index of the row hovered or focused.</summary>
-    public Action<int>? Hovered { get; set; }
+    /// <summary>Raised once, as the picker closes for any reason.</summary>
+    public Action? Closed { get; set; }
 
-    public Action? HoverLeft { get; set; }
+    /// <summary>Where the notch meets the picker's side, in its own coordinates.</summary>
+    public float NotchY { get; set; }
 
-    /// <summary>The current row when there is one, so opening the picker previews no change.</summary>
-    public override void FocusFirst()
+    /// <summary>True when the notch is on the left edge, pointing left at a box to the picker's left.</summary>
+    public bool NotchOnLeft { get; set; }
+
+    public override void _Ready()
     {
-        foreach (var row in _rows)
+        AddThemeStyleboxOverride("panel", ShellTheme.GlassPopover());
+
+        var column = new VBoxContainer();
+        AddChild(column);
+
+        var header = new HBoxContainer();
+        column.AddChild(header);
+
+        var title = new Label
         {
-            if (row.Current)
-            {
-                row.GrabFocus();
-                return;
-            }
+            Text = _title,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+            VerticalAlignment = VerticalAlignment.Center,
+            ThemeTypeVariation = ShellTheme.Caption,
+        };
+        header.AddChild(title);
+
+        var close = new Button
+        {
+            Icon = IconSlot.Load("control", "close"),
+            FocusMode = FocusModeEnum.None,
+            TooltipText = "Close",
+        };
+
+        if (close.Icon is null)
+        {
+            close.Text = "✕";
         }
 
-        base.FocusFirst();
+        ShellTheme.ApplyGlass(close);
+        close.Pressed += Close;
+        header.AddChild(close);
+
+        _list = new VBoxContainer();
+        _list.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
+        column.AddChild(_list);
+
+        Fill();
     }
+
+    public void Close()
+    {
+        if (_closing)
+        {
+            return;
+        }
+
+        _closing = true;
+        Closed?.Invoke();
+        QueueFree();
+    }
+
+    /// <summary>
+    /// Gives the keyboard's focus to the current row when there is one, so opening the picker asks for no change, and else to the first
+    /// that takes it.
+    /// </summary>
+    public void FocusFirst() =>
+        (_rows.Find(row => row.Current) ?? _rows.Find(row => row.FocusMode == FocusModeEnum.All))?.GrabFocus();
 
     /// <summary>
     /// Redraws the rows when what they say has changed (the hangar's count moved under an open bay
@@ -82,35 +146,39 @@ public sealed partial class FittingPicker : StagePopover
         }
 
         _choices = choices;
-        if (!IsNodeReady())
-        {
-            return;
-        }
-
-        foreach (var row in _rows)
-        {
-            Rows.RemoveChild(row);
-            row.QueueFree();
-        }
-
+        ShellTheme.Clear(_list);
         _rows.Clear();
-        Fill(Rows);
+        Fill();
     }
 
-    protected override void Fill(VBoxContainer rows)
+    public override void _Input(InputEvent @event)
+    {
+        if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right }
+            && !GetGlobalRect().HasPoint(GetGlobalMousePosition()))
+        {
+            Close();
+        }
+    }
+
+    public override void _Draw()
+    {
+        var edge = NotchOnLeft ? 0f : Size.X;
+        var tip = new Vector2(edge + (NotchOnLeft ? -NotchSize : NotchSize), NotchY);
+        var upper = new Vector2(edge, NotchY - NotchSize);
+        var lower = new Vector2(edge, NotchY + NotchSize);
+
+        DrawColoredPolygon(new[] { upper, tip, lower }, ShellPalette.GlassFillLit);
+        DrawPolyline(new[] { upper, tip, lower }, ShellPalette.Projection, 1f, antialiased: true);
+    }
+
+    private void Fill()
     {
         for (var i = 0; i < _choices.Count; i++)
         {
             var index = i;
-            var row = new PickerRow(_choices[i], _sublineOnHover, Glass)
-            {
-                Entered = () => Hovered?.Invoke(index),
-                Exited = () => HoverLeft?.Invoke(),
-                Chosen = () => Picked?.Invoke(index),
-            };
-
+            var row = new PickerRow(_choices[i], glass: true) { Chosen = () => Picked?.Invoke(index) };
             _rows.Add(row);
-            rows.AddChild(row);
+            _list.AddChild(row);
         }
     }
 }

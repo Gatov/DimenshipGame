@@ -156,16 +156,10 @@ Each was seen on the starting commit (`6e38026`), and no file the game ships has
 
 ### Outside the drawing's files
 
-- **"Is the file there, does it read, is it for this one, is its artwork there" is written three times**: `CraftBayArt.cs:33`, `FrameArtLibrary.cs:53` and
-  `MissionArtLibrary.cs:152`, each with the same end, which names the warnings, pushes them and withholds the art. `CraftBayArt.cs:53` also spells a sentence of
-  `FrameArtSerializer.Check`. Fix: one loader for the three. It would want one result record too, an `ArtLoadResult<T>` for `FrameArtLoadResult`,
-  `SceneArtLoadResult` and `RigLoadResult`, which are the same record of three types. Not done: the callers are components 21, 22 and 23, and here
-  alone the shared result was eight lines fewer for a loader with two type parameters and a delegate.
-  Component 21 looked again at `FrameArtLibrary.cs:46` and left it. What the three share is the start (the file is there, it reads, it is checked) and the end (name, push, withhold). The middle differs: a frame's drawing is
-  named by `BotArt.Drawing` and not by its sidecar, is looked for even where the sidecar is missing, and is worded by its whole path. No caller names the three result records, only `SceneArtSerializerTests.cs:173` does. With
-  one of the three callers in hand a helper only added lines, so it is for whichever of components 22 and 23 comes last.
-  Component 23 found the same in `MissionArtLibrary`: a scene is checked against its site's name and its artwork is only looked for, not read. Its four caches are one there now, and its start is one line. What is left in common is the end, some eight lines
-  three times. For component 22, which is the last.
+- *Done with component 22, the last of the three:* `CraftBayArt`, `FrameArtLibrary` and `MissionArtLibrary` each named the warnings, pushed them and withheld the art. That end is `ArtEntry<T>.Of`
+  (`widgets/ArtEntry.cs`), and the one record of it stands for `FrameArtEntry` and `SceneArtEntry`. What comes before it stays apart, as component 21 found: a frame's drawing is named by `BotArt` and looked for even where the sidecar is missing, a scene is
+  checked against its site's name, and the craft against its own. So does the sentence of `FrameArtSerializer.Check` that `CraftBayArt.cs:48` spells itself: the check also asks which sockets there are, and how many bays the craft has is `BayLayout`'s
+  to ask. `FrameArtLoadResult`, `SceneArtLoadResult` and `RigLoadResult` are still the same record of three types. Not done: no caller names them, only `SceneArtSerializerTests.cs:173` does, and no line would go.
 - *Done with component 5:* `BaseGraphFocus.Magnification` was `GraphCamera.View.Scale` written again.
 
 ### Inside them, and left
@@ -195,15 +189,11 @@ Both were read in the code of the starting commit (`8b67ed4`) and not seen in th
 - **"Show this icon, or empty the slot for none" is written out four times in the inspector**: `FacilityInspectorPanel.cs:122`, `inspector/RowList.cs:128`,
   `RoomControls.cs:297` and `MakeControls.cs:251`. Fix: `IconSlot.SetIcon(StageIcon?)`, which is there since this pass. About six lines fewer in each. Not
   done: component 26.
-- **Four loops still empty a container by hand** where `ShellTheme.Clear` does it: `launch/LaunchHoloscreen.cs:739`, `904`, `997` and `1074`. The demo's two, and a third in
-  `glass/PlateFrame.cs` that this list had missed, went with component 25. Not done: component 22.
-- **A dashed outline round a box is still worked out by hand in three places**: `widgets/FittingBox.cs:249` and `339` and `launch/LaunchHoloscreen.cs:1001`.
-  `ShellTheme.DrawDashedBox` is there since component 20, which gave it the card's outline (an inset below zero) and the dashed chip's. The same numbers come
-  out of it for the other three, compared mark by mark. The marked feed's was a fourth, and asks for it since component 24. Not done: component 22.
-- **A reading in a colour and a size of its own is put together by hand in nine places**: `ShellTheme.Value`, then the two overrides. At micro size `NodeCard.RowText`, `StatusBar.cs:328`,
-  `launch/FlightPlanStage.cs:571`, `launch/TripBar.cs:179`, `launch/LaunchHoloscreen.cs:608` and `panels/PadControls.cs:220`; at others `LaunchHoloscreen.cs:576` and `581` and
-  `panels/inspector/ComputingSection.cs:286`. The briefing's clock was a tenth, and its size was the theme's own. Fix: `ShellTheme.Reading(Color colour, int size)`, two lines fewer at each. Not done with component 20: nothing in its files would call it. With component 22, which has five of them, and which then
-  adds it to `ShellTheme`.
+- *Done with component 22:* the last four loops that emptied a container by hand, all in the launch screen, are `ShellTheme.Clear`. The demo's two, and a third in `glass/PlateFrame.cs` that this list had missed, went with component 25.
+- *Done with component 22:* the last three dashed outlines worked out by hand, two in `FittingBox` and one in the launch screen, are `ShellTheme.DrawDashedBox`. The trip bar's ghost (`launch/TripBar.cs`) looks like one and is not: its left side is open.
+- **A reading at a size of its own is put together by hand in six places under `panels/`**: `PadControls.cs:220`, `inspector/ComputingSection.cs:347`, `EnergyBudgetPanel.cs:230`, `OrderCards.cs:424` and `RoomControls.cs:246` and `287`. Fix:
+  `ShellTheme.Reading(size, colour)`, there since component 22, which has its own five of it, the feed's and the replay's clock. The colour is left out where the site sets none. Not done: component 26. Two of the base graph's cards have one too (`focus/ComputingCard.cs:62`, `focus/NodeCard.cs:768`). `NodeCard.RowText` and `StatusBar.cs:319`, which were
+  on this list, were looked at and left: the one is a reading only for some of its callers, and the other takes its label from the bar's own `AddLabel`.
 - *Done with component 20:* `ShellTheme.Tint` made a `StringName` for each question it put to the label. It keeps the name, and a card's headline and `IconRow` no longer keep their last colour beside it.
 - **Two members of the graph's shell types are used by tests alone**: `GraphGeometry.CellRect` (`GraphGeometry.cs:30`) and `GraphGrid.ContentSize`
   (`GraphGrid.cs:52`). `BaseGraphFocus.Build` measures its own cards, because the grid's size leaves out one drawn in the unplaced strip. Fix: drop them with their tests, or leave
@@ -588,7 +578,7 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 
 ### Outside these files
 
-- **`SimulationComposer.Readout` is read by tests alone** (`Launch/SimulationComposer.cs:325`): the screen puts the caption, the length and `AS FLOWN` in three labels of its own (`LaunchHoloscreen.cs:761`). Without it `SimulationWords.Readout` is a word only
+- **`SimulationComposer.Readout` is read by tests alone** (`Launch/SimulationComposer.cs:328`): the screen puts the caption, the length and `AS FLOWN` in three labels of its own (`LaunchHoloscreen.RenderFlown`). Without it `SimulationWords.Readout` is a word only
   tests read. Not done: four assertions read it, one of them what the presenter sees in the demo's playthrough, and the word is component 16's file.
 
 ### Inside them, and left
@@ -667,7 +657,7 @@ Both were read in the code of the starting commit (`a0ff4ca`) and not seen in th
   be written in two places, and nobody has measured the work.
 - **The start screen's sky makes the names of its shader's parameters anew on every frame** (`SpaceBackdrop.Drive`, three or four of them). Fix: keep the names, as `ProjectionGlow` does for its one. Not done: four lines more, on a screen that does nothing
   else.
-- **Style boxes are made anew at each call, and stay so.** `ProgramButton`, `BlockView`, `ApplyGlassEntry`, `CardMarked` and `LaunchHoloscreen.cs:918` each change the box they are given, so one box for all would change every control that wears it. The
+- **Style boxes are made anew at each call, and stay so.** `ProgramButton`, `BlockView`, `ApplyGlassEntry`, `CardMarked` and `LaunchHoloscreen.cs:796` each change the box they are given, so one box for all would change every control that wears it. The
   callers make theirs once or when a state changes, and `NodeCard` and `MissionFeedView` keep them.
 
 ## 21. Programs and Robotics screens
@@ -688,12 +678,12 @@ block, from `BlockView._CanDropData` or `BlockDropStrip._CanDropData`.
 ### Outside these files
 
 - **A label that wraps is set up by hand in some thirty places** in 15 files of components 5, 20, 22, 25 and 26, half of them under `panels/`. Fix: `ShellTheme.Wrapped`, which this pass made of the three copies in
-  its own files. A line saved at each. The feed's went with component 24, and the demo's and the plate's with component 25. Not done: the others.
+  its own files. A line saved at each. The feed's went with component 24, the demo's and the plate's with component 25, and the launch screen's two with component 22. Not done: the others.
 - **A refusal is put on its line by hand in three more places**: `panels/EjectControls.cs:153`, `panels/OrderCards.cs:480` and `panels/inspector/Sections.cs:146`. Fix: `ShellTheme.Say`, the same two lines. Not done: component 26.
-- **A frame's entry carries its drawing's source, and nobody reads it for a frame.** `FrameArtLibrary.Read` puts the text in `FrameArtEntry.Svg` (`widgets/FrameArtEntry.cs:10`), and the card draws `BotArt.Picture` through `DemoArtLibrary`, the frame with its tool on
-  it. Only the craft's entry is asked for it (`launch/FlightPlanStage.cs:426`). Fix: the field goes to the craft's library. Not done: the record is component 22's.
+- *Done with component 22:* an entry carried its drawing's source, which only the craft's was asked for. The stage takes the craft from `MissionArtLibrary.GlyphTexture`, as a scene does, so the entry is the placement alone. `craft.json` still names its artwork, and is
+  still refused where that file is missing, but the drawing is `craft.svg` whatever it names. `CraftBaysSidecarTests` holds the two to one name.
 - **The space between a row's or a column's controls is set by its theme name in some 155 places.** Fix: two factories on `ShellTheme` that take the space, `FacilityEditor.Line` and `BotCardView.Line` being two already. Not done: it touches every screen, and is a step of its own if it is one.
-  **Some forty of them say what the theme says already** (`SpaceMd` in an `HBoxContainer`, `SpaceSm` in a `VBoxContainer`, `ShellTheme.cs:280`), and there the line only goes, as it did at four rows of component 24's and three of component 25's.
+  **Some forty of them say what the theme says already** (`SpaceMd` in an `HBoxContainer`, `SpaceSm` in a `VBoxContainer`, `ShellTheme.cs:280`), and there the line only goes, as it did at four rows of component 24's, three of component 25's and ten of component 22's.
 - **An item's row, an icon beside words that wrap, is made in `robotics/CardStripView.cs:110` and in `panels/MakeControls.cs:239`.** The two differ in where the icon stands. Not done: component 26, and which of the two is meant changes what is drawn.
 
 ### Inside them, and left
@@ -715,6 +705,24 @@ The component waited for `claude/computer-scans-for-sites`, which is on `master`
 
 - **The site's window flashes solid white as the launch screen opens.** For about three frames of every opening with motion on, a tenth of a second at 30 frames a second, a white hexagon stands where the site's scene should be; a simulation's setup does the same. It was seen in
   the game before X4 (`cd8366c`) and after it. **Mended on `master` (#155).** The row's veil was a clip and so is the window, and the engine runs one at a time: inside another it draws the inner one's white mask. The veil is gone, since it hid nothing: a row is lit or fully transparent, and what is fully transparent is not drawn.
+
+The pass itself found no other. What follows was read in the code as this component leaves it. No test reaches these files.
+
+### Outside these files
+
+- **What a closed entry of the glass looks like is put together on the launch screen** (`LaunchHoloscreen.SiteEntry`): a `disabled` stylebox with the entry's own margins, and the dashed outline drawn from the button's `Draw`. The button's other looks are
+  `ShellTheme.ApplyGlassEntry`'s, which works out the same margins. Fix: the closed one there too, about six lines fewer. Not done: it gives a past trip's entry a look that it has no use for, and `ShellTheme` was open to this component only for what the ledger had promised.
+
+### Inside them, and left
+
+- **`LaunchHoloscreen` is still 1,405 lines and some fifty fields**, which is what this component was listed for. A class of its own for the rail's lists or for the readout would be handed `Mark`, `RailButton`, `RowNote`, `ListHeight` and `Send`, and come out longer. The readout, the line and the
+  captions cannot go to the setups either: they are worded with `Labels`, which is in the Godot project.
+- **The kind last listed is kept beside the sites it listed** (`_shownKind`). Another kind has always other sites, so the ids tell alone. Fix: the field goes, three lines. Not done: a reader would have to know that, and what the four lists of the screen are built again for was to stay as it is.
+- **`Pick` ends by drawing the screen that `Closed` has just drawn** (`LaunchHoloscreen.Pick`). Fix: only when there is no picker to close. Not done: it is harmless, and what a press does in which order is behaviour.
+- **A bay the setup has none of is drawn closed** (`FlightPlanStage.Show`, `new BayFace(null, null, null, false)`). It looks dead and is not: a press on another field closes the picker, which draws the stage of the old craft with the bays of the new one, before the stage is
+  built again.
+- **`FittingBox` keeps the nine things it was last told in fields**, because it is told before it is in the tree and builds itself in `_Ready`, as four controls of component 21 do. `PickerRow` keeps its choice for the same reason. Fix: build in the constructor. Not done, for the reason given there: signals
+  would be joined and children stand in the tree at another moment.
 
 ## 23. The mission scene
 
@@ -754,9 +762,10 @@ No fault was found in these files. Everything here was read in the code of the s
 - **A landed trip's report and its comparison are worded again on every snapshot** while its feed stays in the main space (`MissionMonitorPanel.cs:238`), and the feed then finds them the same as before. Fix: keep them for the trip and its phase. Not done: more to read, for work
   nobody has measured.
 - **A label cut with an ellipsis is set up by hand in two more places**: `panels/OrderCards.cs:264` and `panels/RoomControls.cs:279`. Fix: `ShellTheme.Clipped`, which this pass made of the four copies in its own files. Not done: component 26.
-- **A command that is off with its reason as its tooltip, and out of the Tab order with it, is written out in five places**: `missions/MissionReplayView.cs` at `366` and `391`, `panels/inspector/ComputingSection.cs:235`, `launch/LaunchHoloscreen.cs:638` and
-  `widgets/FittingBox.cs:205`. Fix: `ShellTheme.Hold(Button, string? reason)`. Not done: components 22 and 26, two of the five say something else as well, and `ComputingSection.cs` is being changed on another branch.
-- **The feed's `Reading` and the replay's clock are the `Value` label at micro size** that component 22 is to make as `ShellTheme.Reading` (section 20). Theirs set the size and no colour, so the factory's colour is best left out where none is given.
+- **A command that is off with its reason as its tooltip, and out of the Tab order with it, is written out in five places**: `missions/MissionReplayView.cs` at `365` and `391`, `panels/inspector/ComputingSection.cs:281`, `launch/LaunchHoloscreen.cs:1093` and
+  `widgets/FittingBox.cs:207`. Fix: `ShellTheme.Hold(Button, string? reason)`. Looked at with component 22 and left: a box is no `Button` and has no reason, and the replay's gift has a tooltip while it is on. That leaves the launch screen's gift and the replay's
+  SIMULATE, for which it saves nothing with its own comment counted. It pays, if at all, with component 26, which has the third.
+- *Done with component 22:* the feed's `Reading` and the replay's clock are `ShellTheme.Reading`, which sets no colour where none is given.
 
 ### Inside them, and left
 
@@ -791,7 +800,7 @@ None of these is beside a line the pass changed.
 - **The shell's facts are worked out on every frame of every beat.** `DemoOverlay._Process` compares `DemoHost.Facts` with the last it handed over, and `PublisherDemo.Facts` (`PublisherDemo.cs:344`) reads every bot's build twice, for a camera and for camouflage. Only DIRECTIVES 5 and 8 ask for a fact. Fix: a beat says
   whether it reads them. Not done: `PublisherDemo.cs` is being changed on another branch, and nobody has measured the work. **Looked at with component 19 and left**: a fact
   that turns in any beat has the overlay deliver the snapshot again (`DemoOverlay.cs:339`), and a beat that did not read the facts would end that. Nobody has measured the work yet.
-- **The faint line under a glass's title is made by hand in three places**: `demo/BriefingPanel.cs:143`, `StartScreen.cs:203` and `launch/LaunchHoloscreen.cs:315`. Fix: `ShellTheme.Divider` takes the colour, five lines fewer at each. Not done: with component 22, which has the third.
+- *Done with component 22:* the faint line under the title of the briefing, of the start screen and of the launch screen is `ShellTheme.Divider`, which takes the colour.
 
 ### Inside them, and left
 

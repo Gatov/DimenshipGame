@@ -39,11 +39,6 @@ public sealed partial class LineArtThumb : Control
     /// </summary>
     private const float HaloStrength = 0.7f;
 
-    public LineArtThumb(string path, int size, Color tint)
-        : this(path, new Vector2(size, size), tint)
-    {
-    }
-
     /// <param name="box">The area to fit the drawing's strokes into, keeping their proportions.</param>
     public LineArtThumb(string path, Vector2 box, Color tint)
     {

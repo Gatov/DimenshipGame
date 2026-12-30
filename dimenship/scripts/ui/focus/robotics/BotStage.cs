@@ -38,7 +38,7 @@ public sealed partial class BotStage : Control
     private Label _notice = null!;
 
     private ItemId? _frame;
-    private FrameArtEntry? _entry;
+    private ArtEntry<FrameArt>? _entry;
     private IReadOnlyList<SocketBox> _shown = Array.Empty<SocketBox>();
 
     /// <summary>A box was clicked, or took the keyboard's focus.</summary>
@@ -204,7 +204,7 @@ public sealed partial class BotStage : Control
     }
 
     /// <summary>No art: the boxes in the frame's order down a plain column, and a second where the stage is short, under what is wrong.</summary>
-    private void Column(FrameArtEntry entry)
+    private void Column(ArtEntry<FrameArt> entry)
     {
         _art.Visible = false;
         _art.Texture = null;
