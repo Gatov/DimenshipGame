@@ -1,91 +1,96 @@
 # A Fighter's Program Is Worth Writing: Design
 
-Date: 2026-12-29
-Status: **Draft, started 2026-12-29. Not approved; Decisions 4 and 5 are built** (2026-12-30, `docs/superpowers/plans/2026-12-30-fight-replay-and-bill.md`,
-issue #146), **and nothing else of it is.** It was started at the owner's request
-after a brainstorm on 2026-12-28 and 2026-12-29 and the review of it,
-`docs/reviews/2026-12-29-combat-programs-review.md`. Every decision below is a proposal of the session that wrote this,
-marked **my call**, until the owner rules on it. Four of them reverse a decision of
-`2026-12-27-bots-fight-a-drone-swarm-design.md` and say so. The questions under *For the owner to settle* come first.
+Date: 2026-12-29, revised 2026-12-30
+Status: **Approved by the owner, 2026-12-30. Decisions 4 and 5 are built** (2026-12-30,
+`docs/superpowers/plans/2026-12-30-fight-replay-and-bill.md`, issue #146), **and nothing else of it is.** It was started
+after a brainstorm on 2026-12-28 and 2026-12-29 and the review of it, `docs/reviews/2026-12-29-combat-programs-review.md`.
+On 2026-12-30 the owner answered its seven questions and changed its language part: a fighter's program sets a
+**tactic**, tactics and words are **found**, and the work is built with the tuning last. *The owner's rulings* lists
+them. A decision marked **my call** was proposed by a session that wrote this, and *Calls to check* gathers the ones
+made on 2026-12-30; the owner approved the document with them in it.
+
+**Decision numbers are kept**, because code and tickets cite them. A decision that was replaced says by which, and the
+new ones begin at 15.
 
 ## Summary
 
 **What this is for.** A fight is won today by what the bots carry and by how many drones the seed grew. The owner asked
-what a fighter's program could look like so that writing one is useful and rewarding. This document says what has to
+what a fighter's program could be so that writing one is interesting and rewarding. This document says what has to
 change for that to be true, and in what order.
 
-**What the review found.** Four reviewers looked at the brainstorm's ideas for simplicity, for the player's interest, for
-flexibility, and for whether a program can give a build or a crew a real advantage. Two of them flew fights through the
-kernel. The finding that matters most is not about words at all:
+**What the review found.** Four reviewers looked at the first brainstorm's ideas, and two of them flew fights through
+the kernel. The best program was the shipped Basic Fighter with one line deleted: 38 fights won of 50 as shipped, all 50
+without `armour is < 30 %`. The number of drones decided a fight and the rules did not, nothing was at stake, one number
+would have won every fight alone, and the player could not run an experiment.
 
-- The best program today is the shipped Basic Fighter with one line deleted. As shipped it wins 38 fights of 50. Without
-  its `armour is < 30 %` line it wins all 50, for nine broken parts.
-- Two or three drones lose to any program. Six drones beat every program. The draw decides, and the player's rules do not.
-- No crew was lost in about 700 fights, and a broken plate costs less metal than one drone's scrap brings. Caution never
-  pays, so there is nothing for a retreat rule to weigh.
-- One trick would win everything. In a reviewer's test copy of the kernel, a Rail Gun held 15 m beyond its best range
-  took a tenth of the damage, and a bot just outside the drones' ring took none.
-- The player cannot run an experiment. `SIMULATE` is closed for fights, and one trip against two, three or four drones
-  proves nothing about a changed line.
+**What is proposed.**
 
-**What is proposed, in order.**
+- **A fighter's program sets a tactic** beside its target: how the bot flies while it is out. Four ship: `head on`,
+  `circle`, `break distance` and `retreat`. A tactic is said again on every tick and is never kept, so it lasts exactly
+  as long as the lines that reach it.
+- **`retreat` is a tactic too.** The bot flies home, and its program can call it off on the way. Once it is aboard, its
+  program is switched off for the rest of the trip.
+- **Two questions about the field:** `aims`, whom a drone is aiming at, and `if any enemy where ...`.
+- **A program can let its target go**, by a distance it states: `target distance is > N m` and `drop target`.
+- **Tactics and words are found.** The vessel begins with `head on` and `retreat` and wins the rest from the swarms
+  that use them.
+- **A second swarm, at a site of its own**, a bit stronger, whose drones break distance when hurt and come back.
+- **A fought field can be simulated**, against twenty swarms and not one.
+- **The numbers are tuned last**, once, against fliers that already behave as they will, and held by tests from then on.
 
-1. **Make the fight worth a program.** Drones see whoever is fighting them, so nothing is shot from safety. The
-   numbers are tuned until a retreat is sometimes right and sometimes wrong.
-2. **Let the player find out.** A fight's replay shows what each shot lost to range and to the gun's turning, and whom
-   each drone aimed at. The report ends with a bill: scrap landed against what the repair will cost. `SIMULATE` opens on
-   a fought field and flies a crew against twenty swarms, not one.
-3. **Add two words and a second enemy.** `aims` says whom a drone is aiming at. `if any enemy where ...` asks a question
-   about the field. A bot flying home is asked its program on every tick, so it can turn back; no new verb is needed for
-   "give ground and come back", which was the one tactic that measured as a gain for a crew. A second swarm, which
-   hunts whoever shoots it, ships with them, because only an enemy that behaves differently makes a different program
-   the right one.
-4. **Add a range to hold**, as a line of the target pick. It is the one word measured to belong to a build: right for a
-   Rail Gun, fatal on a Pulse Gun. It comes after step 1, or it is the trick above.
+**The order.** Tactics, then the simulation, then the questions, the finds and the second swarm, then the tuning pass,
+then a number on a tactic. Everything before the tuning pass can be built now.
 
-**What waits.** Sniper drones and bots, bait and tank, formations, and words for friends. They are sound ideas, and the
-measurements say why they do not pay yet: with two bots, one plate each and one kind of drone, spreading damage beats
-gathering it, and there is nobody to form up with. Each is listed under *Later* with what would bring it back.
+**What waits.** A number on a tactic, tactics of the player's own writing, snipers, roles, formations and words for
+friends, each under *Later* with what would bring it back.
 
 **What success looks like.** No single program is best against every swarm that ships, and a program written for a
-build beats Basic Fighter on that build by a margin the player can read in the bill.
+build or a pair beats Basic Fighter by a margin the player can read in the bill.
 
-**What needs the owner.** Seven questions, below. Four of them undo a decision already made: opening `SIMULATE` on
-fights, letting a retreat be called off, letting drones see past their ring, and whether the shipped program should
-keep a line that loses it fights. Until they are answered this is a draft and no ticket is opened.
+## The owner's rulings, 2026-12-30
 
-## For the owner to settle
+The seven questions the draft of 2026-12-29 left, in its order, and what was added the same day.
 
-1. **What should a fight be able to cost?** Today nothing is lost. The choices are numbers alone (a plate that costs more
-   than a drone's scrap, drones that hit harder), dents that are kept between trips (the fight spec's *Later*), or drones
-   that can down a bot before its weapon breaks. Proposed: numbers first, and a new rule only if tuning cannot do it
-   (Decision 3).
-2. **Does Basic Fighter keep its `armour is < 30 %` line?** It loses twelve fights of fourteen against four drones. It is
-   also the first thing a player would find and fix, which is a good first lesson if the tuning makes the line right
-   somewhere. Proposed: keep it, and tune until it is right against the larger swarms.
-3. **May `SIMULATE` open on a fought field now?** The fight spec's Decision 17 keeps it for a find. Proposed: open it,
-   and keep the drones' reasons as the find (Decision 6).
-4. **May a retreat be called off?** The fight spec's Decision 11 makes it a commitment. Proposed: a flight home is asked
-   every tick at a swarm (Decision 10).
-5. **May a drone see a bot outside its ring?** The fight spec's Decision 10 says it sees nothing there. Proposed: it sees
-   any bot that is fighting a drone of its swarm (Decision 2).
-6. **Where does the second swarm live?** A second site, or the lost ship growing either swarm by its seed. Proposed: a
-   second site, since a site names one swarm and what the player learns about a site should stay true (Decision 12).
-7. **Are the new words there from the start, or found?** Proposed: there from the start in a scenario without story
-   locks, and opened by the fight's flag where there are locks, as the fight's other words are (Decision 14).
+| | Question | Ruling |
+| :--- | :--- | :--- |
+| 1 | What should a fight be able to cost? | **Numbers alone, for now.** Dents that are kept are ticket #158 and are not built until numbers have been tried. |
+| 2 | Does Basic Fighter keep its `armour is < 30 %` line? | **It keeps it.** |
+| 3 | May `SIMULATE` open on a fought field? | **Yes.** |
+| 4 | May a retreat be called off? | **Yes, by the program, until the bot is aboard.** First ruled final; then: "let's make retreat a tactics. That would solve few problems and even allow 'cancelling' retreat. Once the bot is inside the craft, the program switches off." The player never steers by hand. |
+| 5 | May a drone see a bot outside its ring? | **Yes.** |
+| 6 | Where does the second swarm live? | **At a second site**, with one swarm: "second site still one swarm, just a bit stronger." |
+| 7 | Are the new words there from the start, or found? | **Found**, after fights: the first after the first fight, later ones from a swarm that used them. |
+
+Added the same day:
+
+- **Tactics.** "Maybe we should introduce something like 'tactics'? This will give us a chance to hand-out tactics
+  instead of or in addition to keywords. Then circling becomes a tactics, head-on (approach, and just keep the distance
+  without extra flying) also a tactics - probably first one, 'break distance' also a tactics. It could continue while we
+  are targeted and armor <50% for example in some program."
+- **A tactic is a name only, for now.** A number on one comes later, as a find.
+- **The order of building:** tactics first, the tuning last.
+- **Tactics that should pay:** switching places, picking the most damaged, and focusing on one enemy.
+- **How a flier gets away, and how a chase ends:** "The program should have a distance limit, not the tactics", and
+  "The program should switch target to the closest one if the current one is beyond some limit for example."
+- **The trip's end:** "Craft returns as soon as no our bots are out and still mobile."
+- **The story of the first fight:** "We will make first combat mission a 'not expected fight', where weapons are put
+  just in case, and come useful. And then player discovers, that faster stratas 'ship lost' is mostly down to rogue AI
+  or pirate bots operations." It is not designed here (*Later*).
+- **Later still:** "we could allow adding own tactics, for example in python, and this will bring some similarity to
+  'C-bots'."
 
 ## Goal
 
 A player who writes a program for a fighter gets something for it that the build alone would not give, can find out
 what, and has a reason to write a different program for another build and another enemy.
 
-It is reached in two parts. The fight is changed so that a program's choices have a price and a reward, and the player
-is given the means to see both. Then the language gains the fewest words that buy a tactic the fight rewards, each with
-the enemy that asks for it.
+It is reached in three parts. The language gains a second thing to set, a tactic, with the fewest questions that make
+choosing one worth a rule. The player is given the means to try a program without risking a crew. Then the fight's
+numbers are tuned so that a program's choices have a price and a reward.
 
 ## Source material
 
-The owner, in the conversation this came from:
+The owner, in the conversation of 2026-12-28 and 2026-12-29:
 
 - "Let's brainstorm what programs for combat bots may look like to make it useful and rewarding to work on programms."
 - "We will probably need to introduce new keywords."
@@ -97,85 +102,134 @@ The owner, in the conversation this came from:
 - On the review: perspectives "including simplicity, interesting for player, flexibility and ability to write programs
   that really give advantage to a specific build or group."
 
-`docs/reviews/2026-12-29-combat-programs-review.md` holds the suggestions as they were reviewed, the measurements, the
-four reviews and what was held. Its tables are cited here as Table A, B and C.
+The owner, 2026-12-30, beside what *The owner's rulings* quotes:
 
-Related documents: `2026-12-27-bots-fight-a-drone-swarm-design.md` (the fight; Decisions 10, 11, 13 and 17, and its
-*Later*), `2026-12-27-trip-simulation-and-analysis-design.md` (the Simulation, the lanes and the reasons),
-`2026-12-28-central-computing-micro-cores-design.md` (what a simulation needs free), `2026-12-21-target-picker-design.md`
-(stages), `2026-12-21-named-rules-design.md` (how rules run), `docs/design/programming.md` §1.2 and §3.3 (presets are
-enough for a player who does not program). Issues #127 (the fight), #129 (the language reviewed as a whole after
-combat) and #132 (a summary over many fields).
+- "Our goal is to make programming interesting and rewarding."
+- On a loose verb for giving ground: "just using words 'fall back' is a poor programming."
+- "instead of retreat, we could just use gain distance or fall back. Let's treat retreat as a simple to use final
+  command, but switching places should be a viable tactics. Another tactics that should have been useful is to target
+  most damaged or focus on one enemy."
+- On how words open: "We need to plan those, but open-up after combat missions (first word will be opened after first
+  mission, then probably chance - either pure chance, or if the seed put a program with the keyword into enemy and it
+  was salvaged)."
 
-## What exists today, as read on 2026-12-29
+`docs/reviews/2026-12-29-combat-programs-review.md` holds the first brainstorm's suggestions as they were reviewed, the
+measurements, the four reviews and what was held. Its tables are cited here as Table A, B and C. Its K1 is the `fly`
+line, which this revision takes up as the tactic.
 
-At `64ee419`, content `0.7.0`.
+Related documents: `2026-12-27-bots-fight-a-drone-swarm-design.md` ("the fight spec"; Decisions 10, 11, 13, 17 and 20,
+and its *Later*), `2026-12-27-trip-simulation-and-analysis-design.md` (the Simulation, the lanes and the reasons),
+`2026-12-28-central-computing-micro-cores-design.md` (what a simulation needs free),
+`2026-12-29-computer-scans-for-sites-design.md` (how the Ship Wreck is found, and the campaign's two lessons that lead
+to it), `2026-12-21-target-picker-design.md` (stages), `2026-12-21-named-rules-design.md` (how rules run),
+`docs/design/programming.md` §1.2 and §3.3 (presets are enough for a player who does not program). Issues #127 (the
+fight), #129 (the language reviewed as a whole after combat), #130 (a Python-like language), #132 (a summary over many
+fields), #145, #147, #148 and #149 (this document's steps as first ticketed), #153 (a crew against its own copy) and
+#158 (dents that are kept).
+
+## What exists today, as read on 2026-12-30
+
+At `9680074`, save version 21.
 
 - **A fighter can ask six things and do three.** `this has no target`, `carries cargo`, `at craft`, `this cannot fire`,
   `cargo is >= N % full`, `armour is < N %`; `target =` a kind with `where` and `sort by` stages, `return to craft`,
-  `exit`. The kinds are `enemy` (`strength`) and `scrap` (`load`), with the engine's `distance` and `locks`.
-- **One word shoots and flies.** A bot whose target is an enemy circles it at its weapon's best range, thrusters at
-  full, and fires. `Steering.Circle` takes any range; nothing a program says reaches it.
+  `exit`. The kinds are `enemy` (`strength`) and `scrap` (`load`), with the engine's `distance` and `locks`
+  (`programs.json`, `targets.json`).
+- **One word shoots and flies.** A flier whose target is an enemy circles it at its weapon's best range, thrusters at
+  full, and fires (`FieldTrip.Next`, `Steering.Circle`). `Steering.Circle` takes any range, and `Steering.Reach` flies
+  to a place. Nothing a program says reaches either.
 - **A target is kept.** `target =` does not replace one that is held. A bot never loses a drone but by its going down. A
-  drone drops a bot it no longer sees, and it sees only inside the ring.
-- **A bot is asked while it is docked, hovering or engaged**, and not while it flies to a place or loads. So a bot that
-  set off for home arrives before it is asked again, and then flies out again if a target line is reached.
-- **A trip ends when every bot is docked with nothing aboard, or down**, or at the work limit.
-- **A shot keeps its damage and not its two shares.** The replay names the rule behind what a bot of ours does, shows a
-  drone's deeds and not its reasons, and has a lane for each.
-- **`SIMULATE` is not offered on a field with a swarm**, and the launch screen promises nothing of a fight.
-- **A swarm is one program, one ring and one drone**, authored on its site. One swarm ships, `guard`, which picks the
-  weakest it sees and then the nearest. The lost ship takes two bots and grows two to four drones.
-- **Two weapons and one armour ship**, all with placeholder numbers. The basic fighter is a Hauler with the Pulse Gun.
+  drone drops a bot it no longer sees (`FieldTrip.Decide(Drone)`), and it sees only inside the ring (`FieldTrip.Sees`,
+  `SwarmRules.Guards`).
+- **A flier is asked its program while it is docked, hovering, engaged or patrolling** (`Unit.IsFree`), and not while it
+  flies to a place or loads. A bot that set off for home arrives before it is asked again, and then flies out again if a
+  target line is reached.
+- **A trip ends when every bot is down, or docked with nothing aboard and nothing it was told to do**
+  (`FieldTrip.Fly`), or after a recall: every bot down, the hold full, the field cleared, or the work limit.
+- **The replay says what range and turning took from a shot, and the report ends with a bill** (Decisions 4 and 5,
+  built). A program's row says how its fights came out.
+- **`SIMULATE` is not offered on a field with a swarm** (`PastFields.Offers`).
+- **A swarm is one program, one ring and one drone**, authored on its site (`SwarmRules`). One swarm ships, `guard`,
+  which picks the weakest it sees and then the nearest. The Ship Wreck takes two bots and grows two to four drones, with
+  a ring of 110 m.
+- **Two weapons and one armour plate ship**, all with placeholder numbers: the Pulse Gun (best range 25 m, far 50 m)
+  and the Rail Gun (60 m and 110 m). The basic fighter is a Hauler or a Surveyor with the Pulse Gun and the plate.
+- **Everything of a fight waits for the story flag `ship_wreck`** in a scenario with story locks. The campaign's
+  DIRECTIVE 10 opens the computer's scan and DIRECTIVE 11 the Ship Wreck with everything of a fight, both after the
+  publisher's demo ends. In Sandbox all of it is there from the start.
+- **Nothing a program may use is opened by play.** A purpose, a fitting and a site wait for a story flag, and the kernel
+  never decides when a flag is recorded.
 
 ## Approaches
 
-1. **Words first.** Add the brainstorm's nine keywords and let tuning follow. The review measured what that buys on
-   today's numbers: one of them wins every fight alone, most change nothing, and the player still cannot tell.
-2. **The fight first, then few words, each with its enemy.** Tune and show before the language grows, and add a word
-   only where a shipped enemy makes it the right one. *Proposed.*
-3. **Leave the language, and make fights a matter of builds.** It is the least to build, and it gives up what the owner
-   asked for.
+Two things were chosen: the form of the language, and the order of building.
+
+### The form
+
+1. **Loose words.** `aims`, `if any`, a `fall back` verb or a flight home that is asked on every tick, and a range as a
+   line of the pick. It is the fewest blocks. Each new way of flying would be another verb with rules of its own about
+   what is kept, and nothing would gather them. The owner: "just using words 'fall back' is a poor programming."
+2. **A tactic, as a second thing a program sets.** One slot beside `target =`, with a growing list of values that
+   content names and the kernel flies. Circling, holding a distance and breaking off are values of it, a range is later
+   a number on one, and each can be handed out as a find. It is a new form of sentence for a fighter. *The owner's
+   choice.* The review's flexibility reviewer asked for the same slot as `fly =`, and it was set aside for want of a
+   reason, which handing tactics out now gives.
+3. **Leave the language, and make fights a matter of builds.** The least to build, and it gives up the goal.
+
+### The order
+
+1. **Tune first**, as the draft of 2026-12-29 had it. Every word lands on a fight that already pays. But tuning is
+   parked by the owner until a pass of its own, so nothing could start, and numbers tuned for bots that all circle
+   would be tuned again once bots fly head on and break distance.
+2. **Tactics first, tuning last.** Tactics, the simulation, then the questions, the finds and the second swarm, then
+   the tuning pass, then a number on a tactic. Everything before the tuning can be built now, and the numbers are tuned
+   once, with the simulation as the instrument. The cost: until the tuning pass the new tactics exist in a fight that
+   pays nothing. *The owner's choice.*
+3. **The simulation first.** Order 2 with its first two steps swapped. The instrument comes soonest, but it would be
+   built for circling bots, and tactics are the larger change to the kernel.
 
 ## Decisions
 
-All **my call**, proposed.
-
 ### What the work is measured by
 
-#### 1. No one program is best against every shipped swarm, and a program for a build beats Basic Fighter on it
+#### 1. No one program is best against every shipped swarm, and a program for a build or a pair beats Basic Fighter
 
-Three things are held by tests over the shipped content, each flown over many seeds:
+Four things are held by tests over the shipped content, each flown over many seeds. **They are written with the tuning
+pass (step 4) and not before**, since nothing holds them until then.
 
 - Basic Fighter on the basic set wins some fights at every site with a swarm, and not all of them.
 - For each weapon that ships, a preset that ships (Decision 13) does better on a build with that weapon than Basic
   Fighter does on the same build, by the bill of Decision 5.
 - The preset that is best at one site with a swarm is not the best at every other.
+- At one shipped swarm a pair that focuses on one drone ends ahead of a pair that spreads, and at another it does not.
+  ***My call, 2026-12-30**, from the owner's "target most damaged or focus on one enemy".*
 
-*Why:* this is what "useful and rewarding" means when it is written as something a build can fail. Without it a retune
-can quietly bring back a single answer, which is what the review found today.
+*Why:* this is what "interesting and rewarding" means when it is written as something a build can fail. Without it a
+retune can quietly bring back a single answer.
 *What it costs:* these are Medium tests, and they bind the tuning, so a number of a weapon can no longer move alone.
 
-### The fight is made worth a program
+### The fight
 
-#### 2. A drone sees a bot inside its ring, and any bot that is fighting a drone of its swarm
+#### 2. A drone sees a bot inside its ring, and any bot that has one of its swarm in reach of its gun
 
-A bot whose target is a drone is seen by every drone of that swarm, wherever it is. A bot with no such target is seen
-only inside the ring, as today. So `return to craft`, which drops the target, still ends the chase at the ring's edge.
+A bot is seen by every drone of a swarm, wherever it is, while its target is a drone of that swarm, the target is
+within its weapon's far range, and its weapon can fire. Any other bot is seen only inside the ring, as today.
 
 **It reverses part of the fight spec's Decision 10**, "a swarm guards a ring around its ship, and sees nothing outside
-it".
+it". *The owner's ruling 5.*
 
-*Why:* the ring equals the Rail Gun's far range, and a bot outside it is shot at by nobody (review, C2 and Table C). A
-ring made wider than every weapon mends the shipped numbers and breaks again with the next weapon. A rule about who is
-seen holds for any number.
-*What was rejected:* a drone that sees only the bot that targets it. The swarm is one mind, and a rule for each drone
-would let two bots trade the swarm's sight between them.
-*What breaks otherwise:* Decision 11's range becomes the only word a player needs.
+*Revised 2026-12-30, **my call**:* the draft had "a bot whose target is a drone". With tactics a bot keeps its target
+while it breaks distance, so by that wording it could never be let go, and two bots could not switch places. By this
+one a bot is let go once it is out of the ring and its target is out of its gun's reach. Where its target is the
+drone that chases it, that takes a bot faster than the drone, or a program that drops the target (Decision 22).
+*Why not "a bot that fired":* a gun that fires every sixth tick would be seen and lost and seen again. What is asked
+needs no memory of an earlier tick.
+*Why at all:* the ring equals the Rail Gun's far range, and a bot outside it is shot at by nobody (review, C2 and Table
+C). A ring made wider than every weapon mends the shipped numbers and breaks again with the next weapon.
 
-#### 3. Tuning has three targets, and the numbers are the owner's
+#### 3. Tuning has four targets, uses numbers alone, and is the owner's to start
 
-The shipped numbers are placeholders. They are tuned until:
+The shipped numbers are placeholders. In a pass the owner starts, they are tuned until:
 
 - **A retreat is sometimes right.** Against some swarm that ships, a crew that leaves in time ends ahead on the bill of
   one that stays, and against another it ends behind.
@@ -183,9 +237,12 @@ The shipped numbers are placeholders. They are tuned until:
   hopeless for a good program.
 - **A crew can be lost, rarely.** A program that never leaves loses a crew at the largest swarm of a site often enough
   that the player has seen it happen.
+- **The first fight is won with nothing written.** Two bots on the basic set and Basic Fighter come home from the
+  smallest swarm the Ship Wreck grows. ***My call**, from the owner's first fight that is not expected, with weapons
+  "put just in case".*
 
-The tuning uses numbers alone: what a plate costs, how hard a drone hits, how many a site grows. If no numbers reach the
-three targets, damage that is kept between trips is the next thing to design, and it is not designed here.
+The tuning uses numbers alone: what a plate costs, how hard a drone hits, how many a site grows. *The owner's ruling
+1.* If no numbers reach the targets, #158 is the next thing to design.
 
 *Why:* a rule that weighs armour against scrap needs both to weigh something. Today a plate is 90 kg of metal and a
 drone leaves 150 kg of scrap, so the rule has one answer.
@@ -199,59 +256,55 @@ A shot records what range took from it and what following took, beside its damag
 picked, and a drone's lane says which bot it is aiming at. A drone's reasons stay withheld: whom it aims at is what it
 did.
 
-*Why:* `hit` and `threat` were asked for as words. As words they are numbers that swing on every tick and matter only at
-a pick, and sorting by `hit` measured worse than not (Table C). As something the player reads they are the explanation
-of every weak shot, which is the fight spec's anti-goal, "a fight the player cannot read".
-
-**Built 2026-12-30.** A shot is picked by picking a lane and a moment: the sentence under the lanes says the flier's last shot at the
-target it has now, what it was for, and what range and turning took of it. Nothing is added to the picture, and shots have no marks on
-the lanes, where a gun that fires every two ticks would bury the breaks and falls. A lane's fight is with one target: the span ends where the bot
-or the drone turns to another, and its tooltip names it.
+**Built 2026-12-30.** A shot is picked by picking a lane and a moment: the sentence under the lanes says the flier's
+last shot at the target it has now, what it was for, and what range and turning took of it. Nothing is added to the
+picture, and shots have no marks on the lanes, where a gun that fires every two ticks would bury the breaks and falls.
+A lane's fight is with one target: the span ends where the bot or the drone turns to another, and its tooltip names it.
 
 #### 5. A trip's report ends with a bill
 
 After a fight the report says what landed, in kilograms of Scrap, and what the REPAIR of what broke will take, in its
-items. The Programs view says, for a program, how its trips came out. Nothing new is saved for it: it is read off the
-trips the log keeps. Whether the log keeps enough is the plan's to find, and if it does not, the bill is of a trip only.
+items. The Programs view says, for a program, how its trips came out.
 
-*Why:* a fitting is whole or broken, so parts are the only thing a fight costs, and the bill is the only score.
-
-**Built 2026-12-30.** The log keeps enough, so a program's record reaches back over the whole campaign and nothing new is saved. A fight
-counts for a program when the copy that flew it has the same id and the same rules, and while it flies today as it flew; what is left out is
-counted on a line of its own. The bill charges what that trip broke, so a bot that left with a broken part has it on the bill of the trip that broke it. A
-bot that is gone is counted and not priced.
+**Built 2026-12-30.** The log keeps enough, so a program's record reaches back over the whole campaign and nothing new
+is saved. A fight counts for a program when the copy that flew it has the same id and the same rules, and while it
+flies today as it flew; what is left out is counted on a line of its own. The bill charges what that trip broke, so a
+bot that left with a broken part has it on the bill of the trip that broke it. A bot that is gone is counted and not
+priced.
 
 #### 6. `SIMULATE` opens on a fought field, and flies twenty swarms
 
 A fight that came home offers `SIMULATE`, as a mining trip does. The simulation flies the crew chosen against the field
 the trip met and against nineteen more grown from the same site, and says fights won, parts broken and scrap landed over
-the twenty, with any one of them to watch. The drones fly their program. Their reasons, and the program's text, are
-still a find.
+the twenty, with any one of them to watch. The drones fly their program. Their reasons stay withheld.
 
-**It reverses the fight spec's Decision 17**, "a fight cannot be simulated yet".
+**It reverses the fight spec's Decision 17**, "a fight cannot be simulated yet". *The owner's ruling 3.*
 
-*Why:* a real trip can cost the bots, and a site grows two, three or four drones, so one result credits no change. The
-review's reviewers each put this before any word.
-*What it must agree with:* a simulation needs its micro-cores free
-(`2026-12-28-central-computing-micro-cores-design.md`), and twenty fights are one simulation for that count.
+*Why:* a real trip can cost the bots, and a site grows two, three or four drones, so one result credits no change.
+*What it must agree with:* a simulation needs its micro-cores free, and twenty fights are one simulation for that count.
+*What a simulated crew may use:* only the tactics and words the vessel has (Decision 20). A simulation finds nothing.
+*Which swarm the twenty are:* the site's own, as the trip met it. The twenty differ in how many drones there are and
+where they stand.
 *What was rejected:* one field, as mining has. Against a swarm it would tell the player how that one seed went.
 
-### The words
+### What a fighter's program says
 
-#### 7. A fight adds one tag, one question and one line, and nothing else yet
+#### 7. A fight adds one thing to set, one tag, two questions and one action
 
-Decisions 8, 9 and 11. Every other word of the brainstorm is under *Later*, with what would bring it back.
+Decisions 8, 9, 15 and 22. Every other word of the first brainstorm is under *Later*.
+
+*Revised 2026-12-30:* it was "one tag, one question and one line". The line, a range on the pick, is Decision 11's and
+now waits. The rest are new, and all of them are the owner's of that day but the tag and the first question.
 
 *Why so few:* #129 is to make the language smaller, and comes after this. The simplicity review counted a fighter's
-palette at eleven blocks; this adds three.
+palette at eleven blocks; this adds five.
 
 #### 8. `aims` is a tag of `enemy`: `this`, `friend` or `nobody`
 
 To a bot, a drone aims at it, at another of its crew, or at nobody. To a drone the same word reads the other way, so a
-swarm's program can use it.
+swarm's program can use it. A flier aims at the target it holds.
 
-*Why:* it is the fact behind the one crew tactic that measured as a gain. It is a tag, and tag stages are already built
-and drawn.
+*Why:* it is the fact behind switching places. It is a tag, and tag stages are already built and drawn.
 *What it cannot say:* which friend. With two bots there is one. A third bot is the day that is designed (*Later*).
 
 #### 9. `if any <kind>`, with `where` lines, is a question
@@ -266,52 +319,251 @@ It is true when at least one thing of the kind passes every `where`. It has no c
 *Why:* without it each fact about the field is a new word (`this is aimed at`, `a friend is engaged`, `scrap is
 left`). With it they are one block, in the form a target already has.
 *What was rejected:* `count of ... is >= N`. With a count the answer to a site is "leave above N drones", written once.
-A count comes back when something needs it.
 
-#### 10. At a site with a swarm, a bot flying to a place is asked its program on every tick
+#### 10. Replaced by Decision 18: a retreat that can be called off is a tactic
 
-A flight home, and a flight to scrap, are asked as an engaged bot is. `return to craft` reached again changes nothing;
-a target line reached while flying home turns the bot round.
+The draft asked a bot its program on every tick of a flight home, so that a retreat could be called off. `retreat` is
+now a tactic, which is said on every tick as every tactic is. A bot sent home by `return to craft`, or bound for scrap,
+is not asked until it arrives, as today.
 
-**It reverses the last part of the fight spec's Decision 11**, "a bot that has set off for home is not asked again until
-it arrives, so a retreat is a commitment".
+#### 11. Replaced: a range to hold becomes a number on a tactic, and waits
 
-*Why:* with `aims` and `if any` this gives "leave while aimed at and hurt, come back when they have turned away" with
-no new verb. It kept every win and broke a fifth of the plates (Table C). `withdraw` was the brainstorm's word for it,
-and stood on a wrong reading: `return to craft` never ended a bot's part in a trip.
-*What it must not change:* Basic Fighter's trips. Its reasons to go home do not clear in a trip, so it should fly as it
-does; the plan shows that by `tools/replay-diff.sh` before anything else is built on it.
-*The fault it invites:* a retreat on a fact that clears undoes itself. A bot that leaves because it is aimed at is no
-longer aimed at once it is outside the ring. With armour beside it that is the tactic. Alone it is a bot going in and
-out to no purpose, and the replay's sentence has to say which rule sent it each way.
+The draft wrote a range as a line of the pick, `at 125 % of best range`. With tactics it is a number on one, such as
+`circle at 125 % of best range`. **The owner ruled on 2026-12-30 that a tactic is a name only for now**, and that the
+number comes later, as a find. It is step 5, after the tuning: the review measured a Rail Gun held 15 m past its best
+range as taking a tenth of the damage, so on untuned numbers one value of it wins every fight alone.
 
-#### 11. A range to hold is a line of the pick
+#### 15. `tactics =` is a second thing a fighter's program sets
 
 ```
-target = enemy
-  sort by distance low first
-  at 125 % of best range
+tactics = circle
 ```
 
-The bot circles its target at that share of its weapon's best range. It is kept with the target and dropped with it. A
-pick with no such line holds the best range, as today.
+A tactic is how a bot flies while it is out of the craft and fighting. It is an action, as `target =` is: it may stand
+anywhere a step may, and a later one in the same cycle overwrites an earlier one. *The owner's, 2026-12-30.*
 
-*Why a percent:* one program then serves a gun whose best range is 25 m and one whose best is 60 m, and reads as
-`armour is < 30 %` does.
-*Why on the pick:* it adds nothing new to keep. A separate `fly` line under `if this has no target`, where a player
-would put it, would last one tick or become a second kept thing.
-*Why it belongs to a build:* a Rail Gun at 75 m took a tenth of the damage of one at 60 m, and a Pulse Gun at 75 m won
-nothing (Table C).
-*It is built after Decisions 2 and 3,* or it is the whole answer to every fight.
-*What was rejected:* a second slot, `fly =`, beside `target =`. It is the more even form and the first thing to look at
-when a bot has something other than its target to fly round (*Later*).
+It changes nothing about shooting. A bot fires at its target whenever the target is inside its weapon's far range and
+its weapon can fire, whatever its tactic. There is still no word for attacking.
+
+`head on`, `circle` and `break distance` are flown round an enemy, so they are read only while the bot's target is
+one. `retreat` needs no target. A bot bound for scrap, or sent home by `return to craft`, is not asked its program
+until it arrives, as today, so no tactic reaches it on the way.
+
+*Why a second slot and not more verbs:* what a bot shoots and how it flies are two choices, and a build wants them made
+apart. A slot with named values is also something a find can add to without a new form of sentence each time.
+*What breaks otherwise:* each way of flying arrives as a verb with rules of its own, and #129 inherits them one by one.
+
+#### 16. Four tactics ship: `head on`, `circle`, `break distance` and `retreat`
+
+- **`head on`.** The bot closes to its weapon's best range from its target and holds that distance. It puts no thrust
+  across the line to its target, so it goes round nothing. Its target may still circle it.
+- **`circle`.** What every flier does today (the fight spec's Decision 11): it holds the best range and thrusts across
+  the line, so it goes round its target and is harder to follow, and so is its own aim.
+- **`break distance`.** The bot thrusts straight away from its target, at full, for as long as the tactic is said. It
+  keeps its target, and its gun fires while the target is still in reach.
+- **`retreat`.** The bot flies to the craft (Decision 18).
+
+*The owner named the four, and that head on is probably the first.* What each does exactly is ***my call***.
+
+*What they are for:* head on and circle trade being hit against hitting, by the following share of a shot (the fight
+spec's Decision 3). Break distance is how a hurt bot gets out from under a swarm's aim without ending its fight. Once
+it is out of the ring and has no drone in reach of its gun, the drones no longer see it (Decision 2), they turn to its
+partner, and when its program stops saying `break distance` it flies back in.
+
+**A tactic has no distance of its own.** How near an enemy must be for a bot to break away, and so how far it goes, is
+a number the program states, in a `where distance` line. *The owner's:* "the program should have a distance limit, not
+the tactics." Nothing stops a gun for it either: a bot that breaks distance fires while its target is in reach.
+
+Switching places, written with them:
+
+```
+SWAP OUT
+  if armour is < 50 %
+    if any enemy
+        where aims = this
+        where distance < 80 m
+      tactics = break distance
+      exit
+GO HOME
+  if armour is < 20 %
+    tactics = retreat
+    exit
+FIGHT
+  tactics = circle
+  if this has no target
+    target = enemy
+      sort by locks high first
+```
+
+*What a build has to do with it:* a drone that chases a bot stays as near as its own gun wants. A bot gets away from
+it by being the faster, so the thruster is part of this tactic, or by dropping it as a target (Decision 22) and leaving
+the ring.
+
+*The fault it invites:* a bot that breaks distance on a fact that clears comes straight back. A bot that leaves because
+it is aimed at is no longer aimed at once it is let go. With armour beside it that is the tactic. Two bots that both
+break distance at once leave nobody fighting, and the trip runs to its work limit (review, C6). The replay has to say
+which rule set each tactic, so that the player can read it.
+
+#### 17. A tactic is never kept: the program says it on every tick, and with none said the bot flies head on
+
+A fighter whose target is an enemy runs its program on every tick (the fight spec's Decision 12). The last `tactics =`
+that run reaches is how the bot flies on that tick. A run that reaches none flies `head on`. ***My call.***
+
+*Why:* the owner's "it could continue while we are targeted and armor <50%" is then what the rules already say, with
+nothing to cancel and nothing to remember. The simplicity review's first risk was that each new verb has to say whether
+what it sets is kept. A target is kept and a flight begun is finished; a tactic is neither.
+*Why head on is the one with nothing said:* every vessel has it from the start (Decision 20), so a program that names
+no tactic can always be flown, and it is the plain way to fight. The editor says so beside a fighter's rules.
+*What it changes:* Basic Fighter names no tactic, so it flies head on from this step, and every fight it flies comes
+out differently. Mining trips do not change.
+
+#### 18. `retreat` is a tactic: the bot flies home, and once it is aboard its program is switched off
+
+```
+GO HOME
+  if armour is < 30 %
+    tactics = retreat
+    exit
+```
+
+While its program says `tactics = retreat`, a bot flies to the craft. It is asked on every tick of the way, as it is in
+a fight, so a run that no longer reaches the line calls the retreat off, and the bot flies whatever tactic that run
+says. **When it docks, it unloads what it carries, and its program is switched off**: it stays aboard until the craft
+leaves, and comes home with the craft whatever becomes of the others. A bot that is aboard when its program first says
+`retreat` never leaves.
+
+*The owner's, 2026-12-30:* "let's make retreat a tactics. That would solve few problems and even allow 'cancelling'
+retreat. Once the bot is inside the craft, the program switches off." The owner had first ruled a retreat final, as a
+command of its own. As a tactic it is final where that matters, at the dock, and needs no word outside the slot.
+
+***My calls:***
+
+- **A retreating bot keeps its target, and fires while the target is in reach**, as with any tactic. So it is seen
+  while it has a drone in reach (Decision 2), and a retreat that is called off goes on with the fight it left.
+- **`retreat` wins over `return to craft`** when one run reaches both: each goes home, and the one that ends the bot's
+  part is the stronger.
+- **`return to craft` keeps its meaning**: fly home, unload, and be asked again, since it is how scrap is hauled. That
+  flight is not asked on the way and cannot be called off.
+
+The two lines of Basic Fighter's `Go home` rule become `tactics = retreat`, and its `armour is < 30 %` line stays (*the
+owner's ruling 2*). The line of its `Gather` rule that sends a full bot home stays `return to craft`, since that bot
+unloads and goes out again.
+
+**What ends a trip does not change in meaning.** The craft leaves when every bot is down, aboard after a retreat, or
+docked with nothing aboard and nothing its program sends it out for. That is the owner's "as soon as no our bots are
+out and still mobile", with the docked bot that is about to fly out again counted as out. The test in `FieldTrip.Fly`
+gains the case of a bot whose program is switched off.
+
+*What it solves:* there is one way to leave a fight and it is in the slot, a program can change its mind while the
+reason for leaving no longer holds, and nothing has to say what a second command does to a tactic.
+*The fault it invites:* a retreat on a fact that clears is called off as soon as it clears, and the bot turns round.
+Armour does not come back in a trip, so Basic Fighter's retreat always ends aboard. The replay names the rule that set
+the tactic on each tick it changed.
+
+**These five are a fighter's.** `tactics =`, `aims`, `if any`, `target distance` and `drop target` are offered to, and
+accepted from, a program of a purpose that lists tactics, and no other. ***My call.*** A miner's and a facility's
+programs are as they were. Whether `if any` belongs to every program is #129's to weigh.
+
+#### 19. Tactics are content, and the kernel flies each
+
+A tactic has an id and a label in the catalog, and names the way of flying the kernel has for it. A purpose lists the
+tactics its programs may set, as it lists the kinds they may target, and only a purpose whose tools are weapons lists
+any. A program that sets a tactic its purpose does not list is refused, by path, as any other fault is. ***My call.***
+
+A swarm's program sets tactics by the same words. `guard` gains `tactics = circle`, so a drone flies as it does today.
+
+*Why content:* a tactic then waits, opens and is listed by the rules content already has, and a new one is a way of
+flying in the kernel and a line of JSON, with no change to the language.
+*What it is not:* a tactic is not written by the player. One that is, is under *Later*.
+
+#### 22. A program can let its target go, by a distance it states
+
+```
+LET GO
+  if target distance is > 120 m
+    drop target
+FIGHT
+  if this has no target
+    target = enemy
+      sort by distance low first
+```
+
+- **`target distance is > N m`** is a question, in the form `armour is < N %` has: how far the target this flier holds
+  is from it. With no target it is false.
+- **`drop target`** is an action. From that line on the flier has no target, so a pick below it in the same cycle picks
+  again.
+
+*The owner's, 2026-12-30:* "The program should switch target to the closest one if the current one is beyond some limit
+for example." That it is a question and an action, and not one word that switches, is ***my call***: the pick the
+program already has then chooses what comes next, by any `where` and `sort by` and not only the closest.
+
+A bot's program may use them, and so may a swarm's. Nothing else about a target changes: one that is held is kept until
+it is down, the program drops it, or, for a drone, it is no longer seen.
+
+*Why:* it is how a chase ends, said by the program and by no rule of a tactic. A drone whose program has the limit
+turns from a bot that got far enough away to the nearest one. A bot whose program has it leaves a drone that slipped
+away and takes another, which is what lets the drone come back to be picked as the most damaged.
+*Where it was before:* the review set `drop target` aside, since picking again measured worse against drones that are
+all alike and all stay. A swarm whose drones break distance is what brings it back (Decision 12).
+*The fault it invites:* a limit shorter than the weapon's reach drops a target the bot could still hit, and a pick that
+takes the same drone again changes nothing. The replay names the rule that dropped a target, as it names the rule that
+picked it.
+
+### What a vessel has to write with
+
+#### 20. Tactics and words are found, and the vessel begins with `head on` and `retreat`
+
+**Replaces Decision 14**, "the new words wait for the story as the fight's do". *The owner's ruling 7.*
+
+- **What can be found:** `circle` and `break distance`, the tag `aims`, the questions `if any` and `target distance`,
+  and the action `drop target`. Everything a fighter can say today stays as it is, opened with the fight, and with it
+  come `tactics =`, `head on` and `retreat`, which Basic Fighter needs.
+- **How one is found.** When a craft comes home from a fight that was not lost, having landed scrap of a downed drone,
+  the vessel gains every tactic and word that swarm's program used and the vessel lacks. Until salvaging is designed,
+  landed scrap is what "salvaged" means. ***My call**, from the owner's second form:* "if the seed put a program with
+  the keyword into enemy and it was salvaged". The player then sees the drones do the new thing before the vessel can.
+  Chance has no part in it yet, since each shipped site has one swarm (Decision 21).
+- **The first find is `circle`.** The Ship Wreck's swarm circles, so the first fight brought home opens it. This is the
+  owner's "first word will be opened after first mission".
+- **What is found is the vessel's, and saved.** It is world state: a set of ids. The save moves a version, and the
+  demo's checkpoints are recorded again. A find is never lost, and a refit, a new bot or a lost crew does not change it.
+- **The kernel decides it, at the docking**, from the run, as it applies what a trip broke. It is no story flag and no
+  screen records it.
+- **What is not found is not offered and not accepted.** The Programs view leaves it out, a shipped program that uses
+  it is not listed, and a command that writes a program using it is refused in the player's words. Nothing found is
+  ever closed again, so no bot can keep a program that has become unwritable.
+- **The report says what was found**, as a line of its own, and the Programs view marks what is new.
+- **Where it applies.** In a scenario with story locks. In Sandbox everything is found from the start, as every site is
+  open there. ***My call.***
+
+*Why found and not given:* a new tactic is then a reward of a fight won, and the enemy that used it has already shown
+what it is for.
+*Why the vessel's and never a fitting's:* a program is for a purpose and not for a build. A word that a fitting
+brought would, on a bot without it, pick nothing and keep the bot aboard.
+
+#### 21. Withdrawn: a site's swarm flies one program
+
+A revision of 2026-12-30 let a site's swarm name a list of programs, with the trip's seed picking one, so that a find
+could come by chance. **The owner ruled the same day that the second site has one swarm**, so no shipped site would use
+a list, and it is not built. It is under *Later*.
 
 ### The enemies
 
-#### 12. A second swarm ships with the words, and it hunts whoever shoots it
+#### 12. A second swarm ships at a site of its own: a bit stronger, and its drones give ground when hurt
 
 ```
+LET GO
+  if target distance is > 90 m
+    drop target
+GIVE GROUND
+  if this is hurt
+    if any enemy
+        where aims = this
+        where distance < 60 m
+      tactics = break distance
+      exit
 HUNT
+  tactics = circle
   if this has no target
     target = enemy
       where aims = this
@@ -325,113 +577,195 @@ HOME
     return to craft
 ```
 
-It is written in the player's language with the player's words, as `guard` is. It ships at a site of its own.
+The text above is a sketch. It is written in the player's language with the player's words and tactics, as `guard` is,
+and its exact rules are the builder's, held to the tests below. **`this is hurt` is no word of the language**: a drone
+has one strength and no armour, so `armour is < N %` reads 0 on it, and what the line asks in its place is the
+builder's to settle. Without it a drone would run from the first shot.
 
-*Why:* only an enemy that behaves differently makes a different program the right one. Against `guard` the weakest bot
-is picked whatever it does; against this one, who fires first is who is chased.
-*The rule it is held to:* Decision 1's third test. If the program best against `guard` is best against this too, it
-does not ship as it is.
+*The owner's ruling 6:* it ships at a second site, which has this one swarm, "just a bit stronger" than the Ship
+Wreck's. How much stronger is a placeholder until the tuning pass.
 
-#### 13. Each word ships in a preset that uses it
+*Revised 2026-12-30, **my call**:* the draft's second swarm hunted whoever shot it. This one also gives ground, and lets
+a far target go. Against drones that slip away when hurt, two bots on one drone down it before it gets away, and a bot
+that picks the most damaged finishes the one that came back. That is what makes the owner's "target most damaged or
+focus on one enemy" pay because of how the enemy behaves, and not only because of its numbers. If the owner meant the
+second swarm to be `guard` with stronger drones and nothing more, this decision shrinks to that, and the finds of
+Decision 20 need another swarm to come from.
+*Why a second enemy at all:* only an enemy that behaves differently makes a different program the right one.
+*What it gives when beaten:* `break distance`, `aims`, `if any`, `target distance` and `drop target`, by Decision 20,
+all at once.
+*The rule it is held to:* Decision 1's third and fourth tests. If the program best against `guard` is best against this
+too, it does not ship as it is.
 
-Beside Basic Fighter, a preset for a pair that gives ground and one for a gun that stands off, each with one number a
-player can change.
+#### 13. Each tactic and each word ships in a preset that uses it
+
+Beside Basic Fighter, a preset for a pair that switches places and one that focuses. A preset is listed once everything
+it uses has been found.
 
 *Why:* `docs/design/programming.md` §1.2 and §3.3: a player who does not program plays with presets, and a player who
 does learns a word from a program that works.
 
-#### 14. The new words wait for the story as the fight's do
+#### 14. Replaced by Decision 20
 
-In a scenario with story locks they are offered when the fight's flag is recorded, and in every other scenario from the
-start. A word never waits for a fitting.
+The draft opened the new words with the fight's story flag.
 
-*Why not a fitting:* a program is for a purpose and not for a build, and a stage that asks a property a candidate lacks
-leaves the candidate out. A bot without the fitting would pick nothing and stay aboard.
+## Calls to check
+
+Made on 2026-12-30 by the session that wrote this revision. The owner approved the document with them in it, and none
+was ruled on one by one.
+
+1. A drone sees a bot outside the ring only while that bot has a drone **in reach of its gun** (Decision 2).
+2. `break distance` flies **away from the bot's own target**, and the bot keeps the target and keeps firing while in
+   reach (Decision 16).
+3. With no tactic said, a bot flies **head on** (Decision 17), so Basic Fighter's fights change in step 1.
+4. A retreating bot **keeps its target and fires while in reach**, `retreat` **wins over** `return to craft`, and
+   `return to craft` stays the flight that unloads and is asked again (Decision 18).
+5. Letting a target go is **a question and an action**, `target distance is > N m` and `drop target`, and the pick the
+   program already has chooses the next one (Decision 22).
+6. A find is **every tactic and word the beaten swarm's program used**, on a fight not lost that landed scrap
+   (Decision 20).
+7. Finds are held **in a scenario with story locks**, and Sandbox has everything from the start (Decision 20).
+8. The second swarm **gives ground and lets a far target go**, and is not only stronger, so that focus and most damaged
+   pay and the finds have a swarm to come from (Decision 12).
+9. The new words are **a fighter's alone** for now (Decision 18).
+10. A fourth test: **focus wins at one swarm and not at another** (Decision 1).
+11. A fourth tuning target: **the first fight is won with nothing written** (Decision 3).
 
 ## What is built, in order
 
-Each step becomes a ticket, with a plan of its own, once this is approved.
+Each step is a ticket with a plan of its own. The owner chose this order on 2026-12-30.
 
-1. **Who is seen, and the tuning.** Decisions 2 and 3, and the tests of Decision 1 that need no new word.
-2. **What a fight shows.** Decisions 4 and 5.
-3. **The simulation of a fight.** Decision 6.
-4. **The words and the second swarm.** Decisions 8, 9, 10, 12, 13 and 14.
-5. **A range to hold.** Decision 11, with its preset.
+1. **Tactics.** `tactics =`, the four tactics, and who a drone sees (Decisions 2, 15, 16, 17, 18 and 19). Held by
+   tests of what each does, and by none of who wins. All four tactics are open in every scenario until step 3 builds
+   the finds. A new ticket, which takes Decision 2 from #145.
+2. **The simulation of a fight.** Decision 6. Ticket #147.
+3. **The questions, letting a target go, the finds and the second swarm.** Decisions 8, 9, 12, 13, 20 and 22. Ticket
+   #148, rewritten.
+4. **The tuning pass, and its tests.** Decisions 1 and 3, when the owner starts it. Ticket #145.
+5. **A number on a tactic.** Decision 11, as a find. Ticket #149, rewritten.
+
+**Until mid-January 2027 the Medium tests, the Slow tests and `tools/replay-diff.sh` are parked**, by the owner. Steps 1
+to 3 change the fight's code in the kernel. What each merges without those runs is owed, and its pull request says so.
 
 ## Later, each with what would bring it back
 
-- **Sniper drones and bots.** A swarm of two makes needs a program for each make, or a question only a drone asks, and
-  `make` as a tag of `enemy`. On today's numbers a sniper is degenerate. It comes back with the first site whose swarm
-  has two kinds of drone. The owner's view stands: a sniper's own program is plain, and what it is for is to make the
-  rest of the crew's programs harder.
+- **A number on a tactic.** Step 5 above. A range in percent of the weapon's best range, found.
+- **Tactics the player writes.** The owner, 2026-12-30: "we could allow adding own tactics, for example in python, and
+  this will bring some similarity to 'C-bots'." A tactic would then be a small program that says where the thrusters
+  point on each tick, in a text language (#130), flown by the kernel under the rules every tactic is: whole numbers, no
+  clock and no chance. It comes back with #130.
+- **The story of the first fight.** The owner's fight that is not expected, with weapons carried just in case, and the
+  discovery that ships lost in faster strata are mostly the work of rogue AI or pirate bots. The campaign's DIRECTIVE
+  11 sends the player to a wreck that is known to be guarded, so that lesson would change. It needs a site that is not
+  a fight by its name, and a crew that is not all fighters, which the fight spec's Decision 19 rules out today. It is a
+  design of its own, with `docs/design/story.md`.
+- **Dents that are kept.** Ticket #158, if numbers alone cannot make a retreat a real choice.
+- **An enemy that can strand a bot**, by breaking its thruster first. A trait of one enemy, and not a rule of every
+  fight.
+- **Sniper drones and bots.** A swarm of two makes needs a program for each make, and `make` as a tag of `enemy`. It
+  comes back with the first site whose swarm has two kinds of drone. The owner's view stands: a sniper's own program is
+  plain, and what it is for is to make the rest of the crew's programs harder.
 - **Bait and tank.** They measured worse than two bots fighting alike, because each bot has one plate and a plate is
-  whole or broken. They come back with armour that differs between bots, with damage that is kept, or with a third bot.
+  whole or broken. They come back with armour that differs between bots, with #158, or with a third bot.
 - **Formations.** A site takes two bots, so a formation is a pair, and nothing in a fight depends on where a bot is
-  among its friends. They come back with a site for three or four, and with a rule that makes place matter: splash on a
-  heavy shot, or a screen fitting in the defense socket.
-- **`friend` as a kind, and a name for one friend.** `sort by armour high first` loses the tank once it is hurt. A tag
-  for the program a friend keeps, or one named pick a rule can refer to, is the question for a crew of three.
-- **A second slot, `fly =`.** With `return`, a range and a place to hold as its values.
-- **`drop target`, and reading the target that is held.** Picking again measured worse against drones that are alike.
+  among its friends. They come back with a site for three or four, as tactics that fly round a friend, and with a rule
+  that makes place matter: splash on a heavy shot, or a screen fitting in the defense socket.
+- **`friend` as a kind, and a name for one friend.** The question for a crew of three.
+- **More about the target that is held** than how far it is: its strength, and whom it aims at.
+- **A find that comes by chance.** A site whose swarm flies one of several programs, picked by the trip's seed, so that
+  what a fight can teach differs from trip to trip with no roll during one. The owner's "probably chance". It comes
+  back with a site that has two kinds of swarm.
 - **A count, and a count against a count.** "More of them than of us."
-- **A bot that holds its fire, and a place to hold by** (the ship, the craft).
-- **The station and the wreck.** A circle, a ring and a distance in a straight line are open space's. What the words
-  mean behind a wall is theirs to settle.
-- **Words as finds**, and the swarm's program as one.
+- **A bot that holds its fire, and a place to hold by** (the ship, the craft). The owner ruled on 2026-12-30 that a
+  tactic stops no gun.
+- **The swarm's program as a find**, to read and to copy, and the drones' reasons in a replay.
+- **A crew against its own copy** (#153), which needs a bot as an enemy.
+- **The station and the wreck.** A circle, a ring and a distance in a straight line are open space's. What a tactic
+  means behind a wall is theirs to settle.
 
 ## Documents that change with the build
 
-- `2026-12-27-bots-fight-a-drone-swarm-design.md`: a note at its Decisions 10, 11 and 17 naming what replaced each.
-- `docs/design/programming.md`: the tag, the question and the line.
-- `docs/design/balance.md`: the tuned numbers and the three targets they were tuned to.
-- `docs/design/mission-monitor.md`: a shot's shares and a drone's aim in the replay.
-- `docs/design/game-design.md`: what a fight can cost, when Decision 3 is settled; a revision note.
+- `2026-12-27-bots-fight-a-drone-swarm-design.md`: a note at its Decisions 10, 11, 13 and 17 naming what replaced or
+  added to each.
+- `docs/design/programming.md`: the tactic, the tag, the two questions and `drop target`, and that tactics and words are
+  found.
+- `docs/design/game-design.md`: what a tactic is and that the vessel finds them, in §5.13 and the glossary (*Tactic*,
+  *Find*); a revision note.
+- `docs/design/balance.md`: the tuned numbers and the targets they were tuned to, with step 4.
+- `docs/design/mission-monitor.md`: how each tactic is drawn, and the line of a find in a report.
 - The nested `CLAUDE.md` files of the code each step touches, as an invariant and a pointer here.
-- Issues #127, #129 and #132, with what this leaves them.
+- Issues #129, #132, #145, #147, #148, #149 and #153, with what this leaves each, once this is approved.
 
 ## Constraints
 
-- **The kernel keeps its rules.** Whole numbers, no Godot, declaration order. A range in percent rounds down and says so.
+- **The kernel keeps its rules.** Whole numbers, no Godot, declaration order. Each tactic rounds down where it rounds
+  and says so.
 - **A fight is still a pure function** of the site, the crew, the builds, the programs and the seed, worked out at the
-  launch and never saved.
-- **Mining trips come out the same**, by `tools/replay-diff.sh`, and so does Basic Fighter after Decision 10 and before
-  any retune.
-- **The save is not expected to move.** A program is saved in the form it is written in, a shot is part of a run that is
-  never saved, and the bill is read off the log. The plan confirms it.
-- **The publisher's demo does not change.** Everything here waits behind the fight's flag in the campaign.
+  launch and never saved. What a trip found is applied at the docking and not before, as what it broke is, or a find
+  would tell the player how a fight ends.
+- **Mining trips come out the same**, by `tools/replay-diff.sh`, when it is run again. Fights do not, from step 1.
+- **The save moves a version in step 3**, for what the vessel has found, and in no other step. A program is saved in
+  the form it is written in.
+- **The publisher's demo does not change.** Everything here waits behind the fight's flag in the campaign, and the
+  demo ends before it is recorded.
+- **The campaign's lessons 10 and 11 still play through** with Basic Fighter flying head on. The second asks for a crew
+  home from the Ship Wreck, and `DemoPlaythrough` plays it.
 
 ## Non-goals
 
-- Snipers, roles, formations, friends, a second slot, or any word under *Later*.
+- A number on a tactic, before step 5.
+- Tactics the player writes, snipers, roles, formations, friends, or any word under *Later*.
 - A third bot at a fight, a swarm of two makes, a station or a wreck.
-- Damage kept between trips, unless Decision 3's tuning fails.
+- Damage kept between trips (#158).
+- The story of the first fight.
 - The whole-language review of #129. This adds what a fight needs and leaves the rest for it.
 - A fight steered by hand, paused to give orders, or decided by a roll.
 
 ## Anti-goals
 
-- **A word that wins alone.** If one line added to Basic Fighter is best everywhere, the feature has failed whatever
-  else it does.
+- **A tactic or a word that wins alone.** If one line added to Basic Fighter is best everywhere, the feature has failed
+  whatever else it does.
 - **Two programs nobody can read together.** A pair's to-and-fro has to be told in the replay as plainly as one bot's.
 - **A player who must program to fight.** Presets are enough to play.
+- **A tactic that is a hidden rule.** What a bot flies is what its program last said, or head on, and the replay names
+  the rule.
 - **A mining trip, or the demo, that changed.**
 
 ## Left to the builder
 
-- The limits of a range in percent, and what a bot does when the range asked is past its weapon's far range.
-- How `if any` hangs its `where` lines in the tree, since a stage hangs only under a target today.
-- Whether a load of scrap is asked every tick too, and what that costs a run.
+- The exact sums of `head on` and `break distance` in `Steering`, beside `Circle` and `Reach`, and how a change of
+  tactic within one fight is kept on the run, so that the monitor and the replay can say which tactic a flier flew at
+  any tick and which rule set it.
+- The saved and authored form of `tactics =`, of `retreat` and of `if any`, how `if any` hangs its `where` lines in
+  the tree, since a stage hangs only under a target today, and what block the editor draws for each.
+- What a bot that breaks distance does at the edge of the field, and whether a drone may break distance past its ring.
+- What `retreat` is to a drone, which has no craft. No shipped swarm says it.
+- What "hurt" reads on a drone, for the second swarm, and the limits of the number in `target distance`.
 - How the nineteen other swarms of a simulation are seeded, so that the same choice of crew meets the same twenty.
-- What the log keeps of a trip's program, and so how far back the bill of a program can reach.
-- The second site's place, numbers and name, as placeholders.
+- The second site's place, numbers and name, as placeholders, and how it is opened in the campaign. It must not be
+  reachable before the Ship Wreck has been fought, or the first find is not `circle`. Today a site waits for a story
+  flag, and only one site may be found by the scan.
+- Which swarm's program uses a number on a tactic, so that step 5's find has somewhere to come from. It is planned with
+  step 5.
+- The wording of the report's line for a find, and of a refusal, in the house style.
+- Whether a load of scrap is asked on every tick, and what that costs a run.
 
 ## Done when
 
-- The seven questions under *For the owner to settle* are answered here, and the status says approved.
-- The three tests of Decision 1 pass over the shipped content.
-- On the default vessel, a player changes one number of a preset, simulates it against twenty swarms, and reads in the
-  bill that it did better or worse.
-- A replay of a lost fight says, for a shot that did little, whether range or turning took it.
-- `tools/replay-diff.sh master` reports every mining trip identical, the quick and Medium tests pass, and the demo's
-  checkpoints verify.
+- **Step 1.** On the default vessel, a fighter's program sets a tactic in the Programs view, and the Mission Monitor
+  shows the bot fly head on, circle and break distance as its rules say. A bot that retreats stays aboard with its
+  program off, a retreat its program stops saying is called off on the way, and a bot that returns with scrap flies
+  out again. A bot that shoots from outside the ring is seen, and one that broke distance, is
+  out of the ring and has no drone in reach is not. The replay names the rule behind each tactic.
+- **Step 2.** A player changes one line of a fighter's program, simulates it against twenty swarms, and reads that it
+  did better or worse. The same crew meets the same twenty every time.
+- **Step 3.** In the campaign, a vessel that has fought nothing is offered `head on` and `retreat` alone. The first fight brought
+  home opens `circle`, and the report says so. A second site's swarm gives ground, and beating it opens what it used.
+  A pair on the switching program is let go in turn by drones whose program has a limit, and a bot whose program has
+  one leaves a drone that slipped away and picks again. The replay names the rule behind each. The finds survive a save
+  and a load.
+- **Step 4.** The four tests of Decision 1 pass over the shipped content, and `docs/design/balance.md` says what the
+  numbers were tuned to.
+- **Step 5.** A tactic takes a number, and no number added alone to Basic Fighter is best against every shipped swarm.
+- The quick tests pass at every step, the demo's checkpoints verify, and each pull request says which long runs it owes.
 - Each step under *What is built* has a ticket.
