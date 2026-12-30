@@ -497,7 +497,7 @@ public sealed class ReplayLanesTests
         var lanes = ReplayLanes.Of(home, Runs.Rift, CrewNames.Of(home, snapshot))!;
 
         Assert.That(lanes.Bots.Select(lane => lane.Name), Is.EqualTo(home.Bots.Select(id => snapshot.Bots.Single(b => b.Id == id).Name)));
-        Assert.That(lanes.Report.Select(line => line.Text), Is.EqualTo(MissionMonitorModel.ReportOf(home, snapshot)));
+        Assert.That(lanes.Report.Select(line => line.Text), Is.EqualTo(MissionMonitorModel.ReportOf(home, snapshot, Vessel.Catalog)));
         Assert.That(lanes.Length, Is.EqualTo(home.DockedAtTick - home.DepartedAtTick), "launch to landing, as it flew");
     }
 
@@ -658,6 +658,55 @@ public sealed class ReplayLanesTests
         }
 
         Assert.That(kinds, Is.SupersetOf(new[] { LaneKind.Flying, LaneKind.Fighting, LaneKind.Loading, LaneKind.Unloading, LaneKind.Down }), "fixture");
+    }
+
+    /// <summary>
+    /// A long fight's report outgrew its strip, which was then hidden whole. The first line and the end stay, the bill in it, and a line of its own
+    /// says how many are missing, in the place of the first of them.
+    /// </summary>
+    [TestCase(12, 12, 0)]
+    [TestCase(4, 12, 0)]
+    [TestCase(14, 12, 3)]
+    [TestCase(13, 12, 2)]
+    [TestCase(9, 3, 7)]
+    public void AReportThatDoesNotFit_LeavesOutItsMiddle(int lines, int cells, int left)
+    {
+        Assert.That(ReportLine.LeftOut(lines, cells), Is.EqualTo(left));
+        Assert.That(left == 0 ? lines : lines - left + 1, Is.LessThanOrEqualTo(cells), "what is left and the line that counts the rest");
+    }
+
+    /// <summary>One line and a count would say nothing of how it ended.</summary>
+    [Test]
+    public void AReport_NeedsRoomForItsFirstLine_TheCount_AndTheLast() => Assert.That(ReportLine.LeftOut(9, 2), Is.Null);
+
+    /// <summary>A drone that turned to the other bot would read as one long fight, and its lane never say that it had turned.</summary>
+    [Test]
+    public void AFightsSpans_EndWhereTheTargetChanges_AndNameIt()
+    {
+        var turned = 0;
+        foreach (var (run, _, _) in Fights.Trips)
+        {
+            var lanes = Fights.Lanes(run);
+            var legs = run.Bots.Concat(run.Drones).ToList();
+            for (var i = 0; i < legs.Count; i++)
+            {
+                string Name(BotLeg leg) => i < run.Bots.Count ? $"DRONE {leg.Rock}" : $"HF-{run.Bays[leg.Rock - 1]}";
+                foreach (var leg in legs[i].Where(l => l.Kind == LegKind.Engage && l.End > l.Start))
+                {
+                    var span = lanes.SpanAt(i, lanes.WorkStart + leg.Start)!;
+                    Assert.That((span.Kind, span.Whom), Is.EqualTo((LaneKind.Fighting, Name(leg))));
+                    Assert.That(lanes.Tip(i, lanes.WorkStart + leg.Start), Is.EqualTo($"FIGHTING {Name(leg)} · {span.End - span.Start} S"));
+                }
+
+                var spans = lanes.All[i].Spans;
+                Assert.That(spans.Where(s => s.Kind != LaneKind.Fighting).Select(s => s.Whom), Is.All.Null);
+                var next = spans.Zip(spans.Skip(1)).Where(p => p.First.Kind == LaneKind.Fighting && p.Second.Kind == LaneKind.Fighting).ToList();
+                Assert.That(next.Any(p => p.First.Whom == p.Second.Whom), Is.False, "one target is one span");
+                turned += next.Count;
+            }
+        }
+
+        Assert.That(turned, Is.Positive, "fixture: nobody turned to another target");
     }
 
     /// <summary>A drone's fall is in the lane of the bot that felled it and in its own, on one tick and in one line of the report.</summary>

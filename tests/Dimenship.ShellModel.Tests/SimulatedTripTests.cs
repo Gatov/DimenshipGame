@@ -150,7 +150,7 @@ public sealed class SimulatedTripTests
         var snapshot = vessel.Engine.Snapshot;
         var field = FieldOf(vessel);
         var names = snapshot.Bots.Select(b => b.Name).ToList();
-        var flown = MissionMonitorModel.ReportOf(field.Trip, snapshot);
+        var flown = MissionMonitorModel.ReportOf(field.Trip, snapshot, Vessel.Catalog);
         Assert.That(flown.Any(line => names.Any(line.Contains)), Is.True, "fixture: the trip's report names a bot");
 
         var report = Fly(field, SimulatedTrip.AsFlown(field)).Report(snapshot);

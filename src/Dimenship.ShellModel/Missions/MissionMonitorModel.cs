@@ -113,9 +113,10 @@ public sealed class MissionMonitorModel : IParked
     /// EACH</c>. Empty until the craft is home and unloaded, because the lines explain a trip the player has watched end,
     /// and a line read while the bots still fly would answer a question nobody has asked yet; empty for a trip with no
     /// run. A trip that lost its crew has one all the same, which is where the player reads who fell to what. The notes need no catalog: a field's rocks are weighed, and the bots' names are
-    /// <paramref name="snapshot"/>'s, which is the vessel as it is now, for a replay too.
+    /// <paramref name="snapshot"/>'s, which is the vessel as it is now, for a replay too. A fight's ends with its bill (<see cref="FightBill"/>),
+    /// which is what <paramref name="catalog"/> is for.
     /// </summary>
-    public static IReadOnlyList<string> ReportOf(MissionState mission, WorldSnapshot snapshot)
+    public static IReadOnlyList<string> ReportOf(MissionState mission, WorldSnapshot snapshot, ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(mission);
         if (!MissionPhases.IsHome(mission.Phase) || mission.Run is not { } run)
@@ -124,8 +125,17 @@ public sealed class MissionMonitorModel : IParked
         }
 
         var crew = CrewNames.Of(mission, snapshot);
-        return run.Report.Select(note => RunNoteText.Of(note, crew)).ToList();
+        return run.Report.Select(note => RunNoteText.Of(note, crew)).Concat(BillOf(mission, catalog)).ToList();
     }
+
+    /// <summary>
+    /// The lines a report ends with, for the pad's feed and the replay alike, so that the two cannot end otherwise. None for a trip that flies otherwise
+    /// today (<see cref="MissionReplay.FliesOtherwise"/>): the bill is of today's run, and would say the hold got what it did not.
+    /// </summary>
+    private static IReadOnlyList<string> BillOf(MissionState mission, ContentCatalog catalog) =>
+        FightBill.Of(mission, catalog) is { } bill && catalog.Stratum(mission.Site) is { } site && !MissionReplay.FliesOtherwise(mission, site)
+            ? bill.Lines(catalog)
+            : Array.Empty<string>();
 
     /// <summary>
     /// A trip that is home as a lane for each bot under its replay (<see cref="ReplayLanes"/>), its bots named as
@@ -134,11 +144,11 @@ public sealed class MissionMonitorModel : IParked
     /// replay asks once with the trip it was opened on and never with <see cref="MissionReplay.Mission"/>, the trip at
     /// the moment on screen.
     /// </summary>
-    public static ReplayLanes? LanesOf(MissionState mission, StratumDefinition site, WorldSnapshot snapshot)
+    public static ReplayLanes? LanesOf(MissionState mission, StratumDefinition site, WorldSnapshot snapshot, ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(mission);
         ArgumentNullException.ThrowIfNull(snapshot);
-        return ReplayLanes.Of(mission, site, CrewNames.Of(mission, snapshot));
+        return ReplayLanes.Of(mission, site, CrewNames.Of(mission, snapshot), trailing: BillOf(mission, catalog));
     }
 
     /// <summary>
@@ -368,7 +378,7 @@ public sealed class MissionMonitorModel : IParked
                 EndReplay();
                 var site = catalog.Stratum(mission.Site)!;
                 Replay = new MissionReplay(mission, site);
-                Lanes = LanesOf(mission, site, snapshot);
+                Lanes = LanesOf(mission, site, snapshot, catalog);
                 Reasons = ReasonsOf(mission, Lanes, snapshot, catalog);
                 break;
         }

@@ -1,7 +1,8 @@
 # A Fighter's Program Is Worth Writing: Design
 
 Date: 2026-12-29
-Status: **Draft, started 2026-12-29. Not approved, and nothing of it is built.** It was started at the owner's request
+Status: **Draft, started 2026-12-29. Not approved; Decisions 4 and 5 are built** (2026-12-30, `docs/superpowers/plans/2026-12-30-fight-replay-and-bill.md`,
+issue #146), **and nothing else of it is.** It was started at the owner's request
 after a brainstorm on 2026-12-28 and 2026-12-29 and the review of it,
 `docs/reviews/2026-12-29-combat-programs-review.md`. Every decision below is a proposal of the session that wrote this,
 marked **my call**, until the owner rules on it. Four of them reverse a decision of
@@ -202,6 +203,11 @@ did.
 a pick, and sorting by `hit` measured worse than not (Table C). As something the player reads they are the explanation
 of every weak shot, which is the fight spec's anti-goal, "a fight the player cannot read".
 
+**Built 2026-12-30.** A shot is picked by picking a lane and a moment: the sentence under the lanes says the flier's last shot at the
+target it has now, what it was for, and what range and turning took of it. Nothing is added to the picture, and shots have no marks on
+the lanes, where a gun that fires every two ticks would bury the breaks and falls. A lane's fight is with one target: the span ends where the bot
+or the drone turns to another, and its tooltip names it.
+
 #### 5. A trip's report ends with a bill
 
 After a fight the report says what landed, in kilograms of Scrap, and what the REPAIR of what broke will take, in its
@@ -209,6 +215,11 @@ items. The Programs view says, for a program, how its trips came out. Nothing ne
 trips the log keeps. Whether the log keeps enough is the plan's to find, and if it does not, the bill is of a trip only.
 
 *Why:* a fitting is whole or broken, so parts are the only thing a fight costs, and the bill is the only score.
+
+**Built 2026-12-30.** The log keeps enough, so a program's record reaches back over the whole campaign and nothing new is saved. A fight
+counts for a program when the copy that flew it has the same id and the same rules, and while it flies today as it flew; what is left out is
+counted on a line of its own. The bill charges what that trip broke, so a bot that left with a broken part has it on the bill of the trip that broke it. A
+bot that is gone is counted and not priced.
 
 #### 6. `SIMULATE` opens on a fought field, and flies twenty swarms
 

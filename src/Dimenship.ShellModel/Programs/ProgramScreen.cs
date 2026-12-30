@@ -3,6 +3,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.ShellModel.Missions;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Robotics;
 
@@ -28,6 +29,7 @@ public sealed class ProgramScreen : IParked
     private readonly Dictionary<ProgramId, ProgramEditor> _drafts = new();
     private readonly Dictionary<ProgramFor, ProgramEditor> _new = new();
     private WorldSnapshot? _snapshot;
+    private (FacilityProgram Program, int Home, IReadOnlyList<string> Lines)? _record;
 
     public ProgramScreen(ContentCatalog catalog, Func<Command, CommandResult> execute)
     {
@@ -105,6 +107,32 @@ public sealed class ProgramScreen : IParked
         && RoomReport.For(_snapshot!, Catalog, target) is { CurrentLine: { } line } report
             ? report.ProgramLines[line].Path
             : null;
+
+    /// <summary>
+    /// How the fights of the program shown came out (<see cref="ProgramRecord"/>), and nothing for one no fight flew. Of the program as it is
+    /// applied and never of the draft, which has flown nothing: an edit half made would otherwise empty the record it is judged by.
+    /// <para>
+    /// Kept until the program or the trips that are home change. The view asks on every snapshot, and the answer walks every trip of the campaign.
+    /// </para>
+    /// </summary>
+    public IReadOnlyList<string> RecordLines
+    {
+        get
+        {
+            if (Shown is not { } shown || _snapshot is not { } snapshot || snapshot.Program(shown) is not { } program)
+            {
+                return Array.Empty<string>();
+            }
+
+            var home = snapshot.Missions.Count(m => MissionPhases.IsHome(m.Phase));
+            if (_record is not { } kept || kept.Home != home || kept.Program.Id != program.Id || !ProgramEditor.SameSteps(kept.Program.Rules, program.Rules))
+            {
+                _record = kept = (program, home, ProgramRecord.Of(snapshot, Catalog, program)?.Lines(Catalog) ?? Array.Empty<string>());
+            }
+
+            return kept.Lines;
+        }
+    }
 
     private ExecutorState? Facility => Target is { } target ? _snapshot?.Executor(target) : null;
 

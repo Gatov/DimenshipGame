@@ -107,7 +107,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   featured feed shows the run's report in a scrim strip standing on its footer
   (`MissionMonitorModel.ReportOf`: `HM-K8 AND HM-B3 SPLIT ROCK 3: 350 KG EACH`, `THE HOLD IS FULL`), its lines side by side in as few columns as fit (a
   two-bot trip on Nearest Rock leaves two to eight), while the
-  header, report and footer together fit 45% of the view's height, and until the pad's next trip. Its first line sets the trip
+  header, report and footer together fit 45% of the view's height, and until the pad's next trip. A report too long for that leaves out its middle and counts
+  it (`ReportLine.LeftOut`, `3 MORE LINES`), keeping its first line and its end, where a fight's bill stands; it was hidden whole, which hid the longest fights. Its first line sets the trip
   beside the last to the same site with as many bots (`MissionMonitorModel.Compared`: `HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37`),
   and is absent on a first trip. **The feed is a reconstruction and says so**: `RECONSTRUCTED FROM BOT LOGS` stands in the
   header of a view at least 640 wide, because only logs cross between strata while a craft is out and a recording comes home

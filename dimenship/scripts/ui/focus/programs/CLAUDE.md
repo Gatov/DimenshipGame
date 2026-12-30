@@ -30,7 +30,9 @@ and tested in `src/Dimenship.ShellModel/Programs/` (`ProgramScreen`, `ProgramEdi
   `ProgramPath`, and the canvas draws the rules that come back. It draws again only when the rules are others than the
   ones on screen, and not for a number, whose box already shows it: drawing again would take the box from under the
   hand on its arrow. `ProgramsFocus.OnSnapshot` redraws only when the programs, who runs them or the open recipes have
-  changed, so a tick never takes the focus; otherwise it only moves the job's mark.
+  changed, so a tick never takes the focus; otherwise it only moves the job's mark and sets the record's words.
+- **`RECORD` under `RUN BY` is how a fighter's program has done** (`ProgramScreen.RecordLines`, words and all; hidden for a program no fight flew).
+  `FacilityEditor.MarkRecord` sets it on every snapshot and never through `Redraw`, since a trip comes home while a number is being typed.
 - **A target's stages are its own list, drawn under it a step in** (`docs/superpowers/specs/2026-12-21-target-picker-design.md`).
   `EmitAction` follows a `TARGET` row with `EmitBody` over `ProgramPath.Stages`, so a `WHERE` or `SORT BY` row drags,
   drops, selects and shows REMOVE as any step does, and an empty list keeps its strip. A stage lands only in a target's

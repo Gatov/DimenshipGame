@@ -41,8 +41,11 @@ public class FightTests
             foreach (var shot in run.Shots)
             {
                 var gun = shot.ByDrone ? fight.DroneGun : fight.BotGun;
-                var hit = gun.Hit(Path(run, shot.ByDrone, shot.Shooter)[(int)shot.At], Path(run, !shot.ByDrone, shot.Target)[(int)shot.At]);
+                var (shooter, target) = (Path(run, shot.ByDrone, shot.Shooter)[(int)shot.At], Path(run, !shot.ByDrone, shot.Target)[(int)shot.At]);
+                var hit = gun.Hit(shooter, target);
                 Assert.That(shot.Damage, Is.EqualTo(hit), $"seed {seed}, {shot}");
+                Assert.That(shot.Shares, Is.EqualTo(gun.Shares(shooter, target)), $"seed {seed}, {shot}");
+                Assert.That(shot.Damage, Is.EqualTo(gun.Hit(shot.Shares)), $"seed {seed}, {shot}");
                 partly += hit > 0 && hit < gun.Damage ? 1 : 0;
                 var legs = shot.ByDrone ? run.Drones[shot.Shooter - 1] : run.Bots[shot.Shooter - 1];
                 Assert.That(legs.Any(l => l.Kind == LegKind.Engage && l.Rock == shot.Target && l.Start <= shot.At && shot.At < l.End), Is.True);
