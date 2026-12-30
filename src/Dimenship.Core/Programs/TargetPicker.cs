@@ -7,7 +7,7 @@ namespace Dimenship.Core.Programs;
 public sealed record TargetCandidate(int Number, IReadOnlyDictionary<string, long> Numbers, IReadOnlyDictionary<string, string> Tags);
 
 /// <summary>
-/// One candidate as a pick left it (trip simulation spec, Decision 16): its number, the numbers it was weighed by, and
+/// One candidate as a pick left it (trip simulation spec, Decision 16): its number, the numbers and tags it was weighed by, and
 /// either the stage that left it out, by its place in the stages from 0, or its place among those left, from 1.
 /// Exactly one of the two is set.
 /// <para>
@@ -15,7 +15,7 @@ public sealed record TargetCandidate(int Number, IReadOnlyDictionary<string, lon
 /// what <see cref="ProgramPath"/> addresses, so a reader finds the very line.
 /// </para>
 /// </summary>
-public sealed record Weighed(int Number, IReadOnlyDictionary<string, long> Numbers, int? RefusedBy, int? Place);
+public sealed record Weighed(int Number, IReadOnlyDictionary<string, long> Numbers, IReadOnlyDictionary<string, string> Tags, int? RefusedBy, int? Place);
 
 /// <summary>
 /// A pick with its working shown: what was chosen, and every candidate in number order, whatever order they came in.
@@ -77,8 +77,8 @@ public static class TargetPicker
         ArgumentNullException.ThrowIfNull(candidates);
         var judged = candidates.Select(c => (Candidate: c, By: RefusedBy(stages, c))).ToList();
         var placed = Ordered(stages, judged.Where(j => j.By < 0).Select(j => j.Candidate)).ToList();
-        var weighed = placed.Select((c, i) => new Weighed(c.Number, c.Numbers, null, i + 1))
-            .Concat(judged.Where(j => j.By >= 0).Select(j => new Weighed(j.Candidate.Number, j.Candidate.Numbers, j.By, null)))
+        var weighed = placed.Select((c, i) => new Weighed(c.Number, c.Numbers, c.Tags, null, i + 1))
+            .Concat(judged.Where(j => j.By >= 0).Select(j => new Weighed(j.Candidate.Number, j.Candidate.Numbers, j.Candidate.Tags, j.By, null)))
             .OrderBy(w => w.Number)
             .ToList();
         return new Weighing(placed.Count > 0 ? placed[0].Number : null, weighed);

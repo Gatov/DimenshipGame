@@ -328,6 +328,13 @@ public sealed partial class FacilityCanvas : ScrollContainer
                 ? new[] { Remove(at) }
                 : new[] { Ladder.SmallButton("MOVE UP", () => Change(e => e.MoveChoiceUp(at))), Remove(at) });
             chain.Add(at);
+
+            // An if any's where lines stand a step further in than what it does, as the program's text prints them, so neither list reads as the other's.
+            if (branch.If is AnyMatches)
+            {
+                EmitBody(ProgramPath.List(at, ProgramPath.Stages), guides.Append(BlockView.Fill(kind)).ToList(), BlockKind.Action);
+            }
+
             EmitBody(then, guides, kind);
             otherwise = ProgramPath.List(at, ProgramPath.Else);
             path = ProgramPath.At(otherwise, 0);
@@ -380,10 +387,10 @@ public sealed partial class FacilityCanvas : ScrollContainer
     {
         // Off the rules as they are now: earlier numbers on this block were given without drawing it again.
         var before = Words();
-        // A target's kind goes through SetKind, which drops the stages the new kind cannot answer in the same edit.
+        // The kind of a target or an if any goes through SetKind, which drops the stages the new kind cannot answer in the same edit.
         var changed = Give(e =>
         {
-            if (ProgramPath.Step(e.Rules, path) is SetTarget && value is not null)
+            if (ProgramPath.Weighs(ProgramPath.Step(e.Rules, path)) is not null && value is not null)
             {
                 e.SetKind(path, new TargetKindId(value), _screen.Catalog);
             }

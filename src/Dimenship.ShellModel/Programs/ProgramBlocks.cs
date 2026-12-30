@@ -15,6 +15,13 @@ namespace Dimenship.ShellModel.Programs;
 public sealed record ProgramBlock(string Words, RuleStep Step)
 {
     public string Keyword => ProgramBlocks.Keyword(Step);
+
+    /// <summary>
+    /// What is new on this block: <c>NEW</c> for a word the vessel has found, <c>NEW: CIRCLE</c> for what one of its lists has gained, and empty for the rest
+    /// (fighter programs spec, Decision 20). It is new until a program of the player's says it, which is read off the programs and remembered nowhere: a mark that went
+    /// away once the block was seen would be gone before the player had tried it.
+    /// </summary>
+    public string New { get; init; } = string.Empty;
 }
 
 /// <summary>What a control on a block picks.</summary>
@@ -105,9 +112,19 @@ public static class ProgramBlocks
             : Array.Empty<TacticDefinition>();
     }
 
+    /// <summary>Whether a program may say it now: it needs no finding, or the vessel has found it.</summary>
+    private static bool MaySay(FindId id, WorldSnapshot snapshot, ContentCatalog catalog) =>
+        snapshot.Finds.Contains(id) || !ProgramFinds.All(catalog).Contains(id);
+
+    /// <summary>What the vessel has found and no program of the player's says yet. None without story locks, where nothing was ever found.</summary>
+    private static IReadOnlyList<FindId> Untried(WorldSnapshot snapshot, ContentCatalog catalog) =>
+        snapshot.StoryLocks && snapshot.Finds.Count > 0
+            ? snapshot.Finds.Except(snapshot.Programs.Where(p => p.Id.IsWritten).SelectMany(p => ProgramFinds.UsedBy(p.Rules, catalog))).ToList()
+            : Array.Empty<FindId>();
+
     /// <summary>
     /// The blocks for a type of facility or bot, questions first, each filled in with values that can run, and none the kernel would
-    /// refuse. What a fight asks (<see cref="ArmourIs"/>, <see cref="Fact.CannotFire"/>) is offered to bots whose tool is a weapon and to no other: the kernel takes both in any
+    /// refuse: what has to be found is offered once it is (fighter programs spec, Decision 20). What a fight asks (<see cref="ArmourIs"/>, <see cref="Fact.CannotFire"/>) is offered to bots whose tool is a weapon and to no other: the kernel takes both in any
     /// bot's program, and a miner's would read a question that is always answered one way. A program that has them is shown and edited as any other.
     /// </summary>
     public static IReadOnlyList<ProgramBlock> For(ProgramFor program, WorldSnapshot snapshot, ContentCatalog catalog)
@@ -115,8 +132,10 @@ public static class ProgramBlocks
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(catalog);
         var blocks = new List<ProgramBlock>();
+        var untried = Untried(snapshot, catalog);
         if (program.IsBot)
         {
+            var kinds = KindsFor(program, catalog);
             Ask(new FactHolds(Fact.HasNoTarget));
             Ask(new FactHolds(Fact.CarriesCargo));
             Ask(new FactHolds(Fact.AtCraft));
@@ -131,21 +150,32 @@ public static class ProgramBlocks
                 Ask(new FactHolds(Fact.CannotFire));
             }
 
-            if (KindsFor(program, catalog) is [var first, ..])
+            if (kinds is [var first, ..])
             {
+                // A fight's own two questions, for a purpose with tactics (ProgramCheck.Fits says so), each with a distance of the ring's sort: a question that comes
+                // as "< 0 m" would never hold, and read as broken.
+                Word(ProgramFinds.IfAny, "any [kind]", new Branch(
+                    new AnyMatches(first.Id, new TargetStage[] { new WhereNumber(TargetProperties.Distance.Id, Comparison.LessThan, 60 * Units.MilliPerUnit) }),
+                    Array.Empty<RuleStep>(), null));
+                Word(ProgramFinds.TargetDistance, "target distance is [n] m", new Branch(
+                    new TargetDistanceIs(Comparison.GreaterThan, 90 * Units.MilliPerUnit), Array.Empty<RuleStep>(), null));
+
                 // A target dropped as it comes flies as Nearest Rock does (target picker spec, Decision 4): with no sort it
                 // would take the lowest-numbered thing, which reads as no choice at all.
                 Do(new SetTarget(first.Id, new TargetStage[] { new SortBy(TargetProperties.Distance.Id, SortOrder.Low) }), "= [kind]");
 
                 // The stages of the lesson (target picker spec, Decision 4): a where that skips a taken thing, and the sort
                 // that prefers a free one, each a block of its own dropped into a target's stages.
-                Do(new WhereNumber(TargetProperties.Locks.Id, Comparison.LessThan, 1), "[property] [cmp] [n]");
+                Do(new WhereNumber(TargetProperties.Locks.Id, Comparison.LessThan, 1), "[property] [cmp] [n]",
+                    NewIn(kinds.SelectMany(k => k.Properties.Select(p => ProgramFinds.Of(k.Id, p.Id)))));
                 Do(new SortBy(TargetProperties.Locks.Id, SortOrder.Low), "[property] [low|high] first");
+                Word(ProgramFinds.DropTarget, null, new DropTarget());
             }
 
-            if (TacticsFor(program, catalog) is [var tactic, ..])
+            var tactics = TacticsFor(program, catalog).Where(t => MaySay(ProgramFinds.Of(t.Id), snapshot, catalog)).ToList();
+            if (tactics is [var tactic, ..])
             {
-                Do(new SetTactics(tactic.Id), "= [tactic]");
+                Do(new SetTactics(tactic.Id), "= [tactic]", NewIn(tactics.Select(t => ProgramFinds.Of(t.Id))));
             }
 
             Do(new ReturnToCraft());
@@ -206,12 +236,28 @@ public static class ProgramBlocks
         }
 
         // A block with controls is given its words, with what is picked in brackets. One with none has them already.
-        void Do(RuleStep step, string? words = null)
+        void Do(RuleStep step, string? words = null, string fresh = "")
         {
             if (ProgramCheck.Takes(program, step))
             {
-                blocks.Add(new ProgramBlock(words ?? Plain(step, catalog), step));
+                blocks.Add(new ProgramBlock(words ?? Plain(step, catalog), step) { New = fresh });
             }
+        }
+
+        // A word of a fight: for a purpose with tactics, as the check has it, and once it may be said.
+        void Word(FindId id, string? words, RuleStep step)
+        {
+            if (TacticsFor(program, catalog).Count > 0 && MaySay(id, snapshot, catalog))
+            {
+                Do(step, words, untried.Contains(id) ? "NEW" : string.Empty);
+            }
+        }
+
+        // What a block's lists have gained, by name: the block itself the player has had all along.
+        string NewIn(IEnumerable<FindId> offered)
+        {
+            var names = offered.Where(untried.Contains).Select(id => ProgramFinds.Label(id, catalog).ToUpperInvariant()).Distinct().ToList();
+            return names.Count == 0 ? string.Empty : $"NEW: {string.Join(", ", names)}";
         }
     }
 
@@ -221,19 +267,20 @@ public static class ProgramBlocks
         WhereNumber or WhereTag => "WHERE",
         SortBy => "SORT BY",
         Branch => "IF",
+        DropTarget => "DROP",
         _ => RuleText.Verb(step),
     };
 
     /// <summary>
-    /// The kind of the target a stage stands under, which its controls offer the properties of, or null for a path that
-    /// is no stage of a target the catalog knows.
+    /// The kind of the target, or of the <c>if any</c>, a stage stands under, which its controls offer the properties of, or null for a path that
+    /// is no stage of a kind the catalog knows.
     /// </summary>
     public static TargetKind? Within(IReadOnlyList<ProgramRule> rules, string stagePath, ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         return ProgramPath.Split(stagePath) is { } at && ProgramPath.IsStages(at.List)
-            && ProgramPath.Step(rules, ProgramPath.OwnerOf(at.List)) is SetTarget target
-                ? catalog.TargetKind(target.Kind)
+            && ProgramPath.Weighs(ProgramPath.Step(rules, ProgramPath.OwnerOf(at.List))) is { } weighs
+                ? catalog.TargetKind(weighs.Kind)
                 : null;
     }
 
@@ -244,6 +291,7 @@ public static class ProgramBlocks
         LoadJob { Item: null } => "what job needs",
         UnloadThis => "this",
         ReturnToCraft => "to craft",
+        DropTarget => "target",
         _ => string.Empty,
     };
 
@@ -301,10 +349,10 @@ public static class ProgramBlocks
                 SetJob job => Job(job),
                 TakeOrderedWork work => new TakeOrderedWork(Ordered(work.Size)),
                 LoadJob { Item: { } item } => new LoadJob(Item("", item, Inputs(Type, snapshot, catalog), "for job")),
-                SetTarget target => target with { Kind = new TargetKindId(Pick(SlotUse.Kind, "=", target.Kind.Value,
-                    Offering(target.Kind.Value, KindsFor(program, catalog).Select(k => new SlotOption(k.Id.Value, k.Label.ToLowerInvariant()))))) },
+                SetTarget target => target with { Kind = Kind("=", target.Kind) },
                 SetTactics tactics => new SetTactics(new TacticId(Pick(SlotUse.Tactic, "=", tactics.Tactic.Value,
-                    Offering(tactics.Tactic.Value, TacticsFor(program, catalog).Select(t => new SlotOption(t.Id.Value, t.Label.ToLowerInvariant())))))),
+                    Offering(tactics.Tactic.Value, TacticsFor(program, catalog)
+                        .Where(t => MaySay(ProgramFinds.Of(t.Id), snapshot, catalog)).Select(t => new SlotOption(t.Id.Value, t.Label.ToLowerInvariant())))))),
                 WhereNumber where => Where(new WhereNumber(Property(where.Property), Compare("", where.Compare), StageAmount(where))),
                 WhereTag tag => Where(new WhereTag(
                     Property(tag.Property),
@@ -327,6 +375,10 @@ public static class ProgramBlocks
             StorageFillIs fill => new StorageFillIs(Compare("storage is", fill.Compare), Percent(fill.Percent, "% full")),
             CargoFillIs fill => new CargoFillIs(Compare("cargo is", fill.Compare), Percent(fill.Percent, "% full")),
             ArmourIs armour => new ArmourIs(Compare("armour is", armour.Compare), Percent(armour.Percent, "%")),
+            TargetDistanceIs far => new TargetDistanceIs(
+                Compare("target distance is", far.Compare),
+                Number(SlotUse.Amount, "", "", far.Amount, 0, ProgramCheck.MostUnits, TargetProperties.Distance.Unit, Units.MilliPerUnit)),
+            AnyMatches any => any with { Kind = Kind("any", any.Kind) },
             _ => condition,
         };
 
@@ -425,10 +477,14 @@ public static class ProgramBlocks
             SlotUse.Item, lead, now.Value,
             (offered.Contains(now) ? offered : offered.Prepend(now)).Select(i => new SlotOption(i.Value, RuleText.Name(i, catalog))).ToList(), trail));
 
-        // Every property for a where, and the numbers only for a sort.
+        private TargetKindId Kind(string lead, TargetKindId now) => new(Pick(
+            SlotUse.Kind, lead, now.Value, Offering(now.Value, KindsFor(program, catalog).Select(k => new SlotOption(k.Id.Value, k.Label.ToLowerInvariant())))));
+
+        // Every property for a where that may be asked now, and the numbers only for a sort.
         private string Property(string now, bool numbersOnly = false) => Pick(
             SlotUse.Property, "", now,
-            Offering(now, TargetProperties.Of(within).Where(p => !numbersOnly || p.Type == PropertyType.Number).Select(p => new SlotOption(p.Id, p.Label))));
+            Offering(now, TargetProperties.Of(within)
+                .Where(p => (!numbersOnly || p.Type == PropertyType.Number) && (within is null || MaySay(ProgramFinds.Of(within.Id, p.Id), snapshot, catalog))).Select(p => new SlotOption(p.Id, p.Label))));
 
         // Locks are a plain count of a crew's bots; a property in kg or m is boxed in whole units, as an amount is.
         private long StageAmount(WhereNumber where)

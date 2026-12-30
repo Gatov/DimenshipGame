@@ -212,19 +212,21 @@ public sealed class ProgramEditor
     }
 
     /// <summary>
-    /// Gives a target another kind, in one edit, keeping the stages the new kind can answer and dropping the rest: a
+    /// Gives a target, or an <c>if any</c>, another kind, in one edit, keeping the stages the new kind can answer and dropping the rest: a
     /// stage asking what the new kind lacks would be a fault the player did not make. Undo brings them back with the kind.
     /// </summary>
     public void SetKind(string targetPath, TargetKindId kind, ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        if (ProgramPath.Step(Rules, targetPath) is not SetTarget target)
-        {
-            throw new ArgumentException($"There is no target at '{targetPath}'.", nameof(targetPath));
-        }
-
         var to = catalog.TargetKind(kind) ?? throw new ArgumentException($"There is no kind of target '{kind}'.", nameof(kind));
-        Edit(ProgramPath.WithStep(Rules, targetPath, target with { Kind = kind, Stages = target.Stages.Where(s => Answers(to, s)).ToList() }));
+        Edit(ProgramPath.WithStep(Rules, targetPath, ProgramPath.Step(Rules, targetPath) switch
+        {
+            SetTarget target => target with { Kind = kind, Stages = Kept(target.Stages) },
+            Branch { If: AnyMatches any } branch => branch with { If = any with { Kind = kind, Where = Kept(any.Where) } },
+            _ => throw new ArgumentException($"There is no target at '{targetPath}'.", nameof(targetPath)),
+        }));
+
+        IReadOnlyList<TargetStage> Kept(IReadOnlyList<TargetStage> stages) => stages.Where(s => Answers(to, s)).ToList();
     }
 
     private static bool Answers(TargetKind kind, TargetStage stage) => stage switch
@@ -395,6 +397,7 @@ public sealed class ProgramEditor
     private static (string Path, object Step, bool Else) Own((string Path, RuleStep Step) at) =>
         at.Step switch
         {
+            Branch { If: AnyMatches any } asks => (at.Path, any.Kind, asks.Else is not null),
             Branch branch => (at.Path, branch.If, branch.Else is not null),
             SetTarget target => (at.Path, target.Kind, false),
             _ => (at.Path, at.Step, false),
@@ -405,9 +408,13 @@ public sealed class ProgramEditor
             ? ProgramCheck.Fits(branch.If, Type)
             : ProgramCheck.Takes(Type, s.Step));
 
-    /// <summary>A stage stands in a target's stages and nowhere else, and nothing else stands there.</summary>
-    private static bool StandsIn(string listPath, RuleStep step) =>
-        ProgramPath.IsStages(listPath) == step is TargetStage;
+    /// <summary>
+    /// A stage stands in a target's stages or an <c>if any</c>'s and nowhere else, and nothing else stands there. An <c>if any</c> takes no sort: it asks whether there is
+    /// one, and which comes first is nothing to it.
+    /// </summary>
+    private bool StandsIn(string listPath, RuleStep step) =>
+        ProgramPath.IsStages(listPath) == step is TargetStage
+        && (step is not SortBy || ProgramPath.Step(Rules, ProgramPath.OwnerOf(listPath)) is SetTarget);
 
     /// <summary>
     /// Whether a list as a drop would leave it is one the check takes: nothing in it after an exit (named rules spec,

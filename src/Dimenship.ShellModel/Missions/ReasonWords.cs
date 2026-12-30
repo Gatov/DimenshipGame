@@ -175,6 +175,17 @@ public static class ReasonWords
         return $"{amount} {(value == 1 && label.EndsWith('S') ? label[..^1] : label)}";
     }
 
+    /// <summary>A tag of what a pick weighed: <c>AIMS: FRIEND</c>.</summary>
+    public static string Reading(TargetProperty property, string value)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        ArgumentNullException.ThrowIfNull(value);
+        return $"{property.Label.ToUpperInvariant()}: {value.ToUpperInvariant()}";
+    }
+
+    /// <summary>A target let go, and the rule that did it: <c>DROPPED DRONE 2 BY LET GO</c>.</summary>
+    public static string LetGo(TargetNoun what, int number, string rule) => $"DROPPED {One(what, number)} BY {Heading(rule)}";
+
     /// <summary>What became of a rock a stage left out, by that stage's line.</summary>
     public static string RefusedBy(string stage) => $"REFUSED BY {stage}";
 

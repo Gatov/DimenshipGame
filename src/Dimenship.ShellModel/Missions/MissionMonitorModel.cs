@@ -121,11 +121,18 @@ public sealed class MissionMonitorModel : IParked
         }
 
         var crew = CrewNames.Of(mission, snapshot);
-        return run.Report.Select(note => RunNoteText.Of(note, crew)).Concat(BillOf(mission, catalog)).ToList();
+        return run.Report.Select(note => RunNoteText.Of(note, crew)).Concat(EndOf(mission, catalog)).ToList();
     }
 
     /// <summary>
-    /// The lines a report ends with, for the pad's feed and the replay alike, so that the two cannot end otherwise. None for a trip that flies otherwise
+    /// The lines a report ends with, for the pad's feed and the replay alike, so that the two cannot end otherwise: what was found, and the bill. What was found is
+    /// the vessel's record of that day, and so is said of a trip that flies otherwise today too. A simulation's report has neither, since nothing is found by one.
+    /// </summary>
+    private static IReadOnlyList<string> EndOf(MissionState mission, ContentCatalog catalog) =>
+        mission.Finds.Count == 0 ? BillOf(mission, catalog) : BillOf(mission, catalog).Prepend(RunNoteText.Found(mission.Finds, catalog)).ToList();
+
+    /// <summary>
+    /// A fight's bill as lines (<see cref="FightBill"/>). None for a trip that flies otherwise
     /// today (<see cref="MissionReplay.FliesOtherwise"/>): the bill is of today's run, and would say the hold got what it did not.
     /// </summary>
     private static IReadOnlyList<string> BillOf(MissionState mission, ContentCatalog catalog) =>
@@ -144,7 +151,7 @@ public sealed class MissionMonitorModel : IParked
     {
         ArgumentNullException.ThrowIfNull(mission);
         ArgumentNullException.ThrowIfNull(snapshot);
-        return ReplayLanes.Of(mission, site, CrewNames.Of(mission, snapshot), trailing: BillOf(mission, catalog));
+        return ReplayLanes.Of(mission, site, CrewNames.Of(mission, snapshot), trailing: EndOf(mission, catalog));
     }
 
     /// <summary>

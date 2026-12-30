@@ -45,6 +45,7 @@ public sealed partial class FacilityPalette : VBoxContainer
                 block.Step is Branch ? BlockKind.Condition : BlockKind.Action,
                 block.Keyword,
                 block.Words,
+                block.New,
                 () => new BlockDragData { Block = block }));
         }
     }

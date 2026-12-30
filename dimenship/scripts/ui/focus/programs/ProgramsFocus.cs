@@ -101,7 +101,7 @@ public sealed partial class ProgramsFocus : PanelBase
             return;
         }
 
-        Redraw(snapshot, afresh: _drawn is null || !_drawn.UnlockedRecipes.SequenceEqual(snapshot.UnlockedRecipes));
+        Redraw(snapshot, afresh: _drawn is null || !_drawn.UnlockedRecipes.SequenceEqual(snapshot.UnlockedRecipes) || !SameWords(_drawn, snapshot));
     }
 
     /// <summary>
@@ -151,7 +151,12 @@ public sealed partial class ProgramsFocus : PanelBase
     private static bool Same(WorldSnapshot one, WorldSnapshot other) =>
         one.Programs.SequenceEqual(other.Programs)
         && one.Executors.Select(e => (e.Id, e.Program, e.Built, e.Label)).SequenceEqual(other.Executors.Select(e => (e.Id, e.Program, e.Built, e.Label)))
-        && one.UnlockedRecipes.SequenceEqual(other.UnlockedRecipes);
+        && one.UnlockedRecipes.SequenceEqual(other.UnlockedRecipes)
+        && one.Finds.SequenceEqual(other.Finds);
+
+    /// <summary>Whether the palette would offer and mark the same: what is found, and the programs, one of which may have been the first to say it.</summary>
+    private static bool SameWords(WorldSnapshot one, WorldSnapshot other) =>
+        one.Finds.SequenceEqual(other.Finds) && (!other.StoryLocks || one.Programs.SequenceEqual(other.Programs));
 
     private void Press(System.Action press)
     {

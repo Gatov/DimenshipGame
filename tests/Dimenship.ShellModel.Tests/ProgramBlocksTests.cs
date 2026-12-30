@@ -225,7 +225,8 @@ public class ProgramBlocksTests
         Assert.That(blocks.Select(b => $"{b.Keyword} {b.Words}"), Is.EqualTo(new[]
         {
             "IF this has no target", "IF this carries cargo", "IF this is at the craft", "IF cargo is [n] % full", "IF armour is [n] %", "IF this cannot fire",
-            "TARGET = [kind]", "WHERE [property] [cmp] [n]", "SORT BY [property] [low|high] first", "TACTICS = [tactic]", "RETURN to craft", "EXIT ",
+            "IF any [kind]", "IF target distance is [n] m",
+            "TARGET = [kind]", "WHERE [property] [cmp] [n]", "SORT BY [property] [low|high] first", "DROP target", "TACTICS = [tactic]", "RETURN to craft", "EXIT ",
         }));
         var target = ProgramBlocks.Slots(blocks.Single(b => b.Step is SetTarget).Step, fighters, snapshot, Vessel.Catalog).Single();
         Assert.That(target.Options.Select(o => o.Label), Is.EqualTo(new[] { "enemy", "scrap" }));
@@ -266,11 +267,13 @@ public class ProgramBlocksTests
     }
 
     /// <summary>The program a player clones first: every line of it has its block, its controls and no fault.</summary>
-    [Test]
-    public void TheShippedFighter_CanBeReadAndEditedWhole()
+    [TestCase("basic_fighter")]
+    [TestCase("take_turns")]
+    [TestCase("focus_fire")]
+    public void AShippedFighter_CanBeReadAndEditedWhole(string id)
     {
         var snapshot = new Vessel().Engine.Snapshot;
-        var program = Vessel.Catalog.Program(new ProgramId("basic_fighter"))!;
+        var program = Vessel.Catalog.Program(new ProgramId(id))!;
         var editor = ProgramEditor.For(program);
 
         Assert.That(editor.Faults(Vessel.Catalog), Is.Empty);
