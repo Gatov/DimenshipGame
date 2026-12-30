@@ -36,6 +36,7 @@ public static partial class WorldSave
         CheckMissions(state, catalog, errors);
         CheckRoster(state, catalog, errors);
         CheckNewBotPrograms(state, catalog, errors);
+        CheckFinds(state, catalog, errors);
         CheckProgress(state, catalog, errors);
     }
 
@@ -1272,6 +1273,75 @@ public static partial class WorldSave
             else if (program.For != Programs.ProgramFor.OfPurpose(purpose))
             {
                 errors.Add($"{at}.program", $"program '{id}' is for {program.For}, and not for '{purpose}'.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// What was found (fighter programs spec, Decision 20): something the catalog has to be found, once, by a trip that came home from a swarm, in a world with story
+    /// locks; and no program anywhere that says what was not. Which trip it was is held no closer: what a trip brought is worked out from today's catalog, and a retune
+    /// that made an old fight a lost one would otherwise refuse the save.
+    /// </summary>
+    private static void CheckFinds(WorldState state, ContentCatalog catalog, List<SaveError> errors)
+    {
+        var all = Programs.ProgramFinds.All(catalog);
+        if (!state.StoryLocks && state.Finds.Count > 0)
+        {
+            errors.Add("finds", "names what was found, and in a world without story locks nothing has to be.");
+        }
+
+        var met = new HashSet<Programs.FindId>();
+        foreach (var (find, at) in Entries(state.Finds, "finds"))
+        {
+            if (!all.Contains(find.Id))
+            {
+                errors.Add($"{at}.id", $"'{find.Id}' is nothing the catalog loaded has to find.");
+            }
+            else if (!met.Add(find.Id))
+            {
+                errors.Add($"{at}.id", $"'{find.Id}' was found already.");
+            }
+
+            var trip = state.Missions.Missions.FirstOrDefault(m => m.Id == find.Trip);
+            if (trip is null)
+            {
+                errors.Add($"{at}.trip", $"there is no trip {find.Trip}.");
+            }
+            else if (trip.Phase != MissionPhase.Delivered || catalog.Stratum(trip.Target) is { Field.Swarm: null })
+            {
+                errors.Add($"{at}.trip", $"trip {find.Trip} brought no scrap of a drone home.");
+            }
+        }
+
+        var found = state.MayUse(catalog);
+        foreach (var (written, at) in Entries(state.Programs.Written, "programs"))
+        {
+            Check(written, $"{at}.rules");
+        }
+
+        foreach (var (pair, at) in Entries(state.NewBotPrograms.OrderBy(p => p.Key.Value, StringComparer.Ordinal).ToList(), "newBotPrograms"))
+        {
+            Check(pair.Value.IsWritten ? null : catalog.Program(pair.Value), $"{at}.program");
+        }
+
+        foreach (var (bot, at) in Entries(state.Bots.Bots, "bots.bots"))
+        {
+            Check(bot.Program is { IsWritten: false } kept ? catalog.Program(kept) : null, $"{at}.program");
+        }
+
+        foreach (var (mission, at) in Entries(state.Missions.Missions, "missions.missions"))
+        {
+            for (var i = 0; i < mission.Crew.Count; i++)
+            {
+                Check(mission.Crew[i], $"{at}.crew[{i}].rules");
+            }
+        }
+
+        void Check(Programs.FacilityProgram? program, string at)
+        {
+            if (program is not null && Programs.ProgramFinds.Lacking(program.Rules, found, catalog) is [var lacked, ..])
+            {
+                errors.Add(at, $"says '{Programs.ProgramFinds.Label(lacked, catalog)}', which the vessel has not found.");
             }
         }
     }

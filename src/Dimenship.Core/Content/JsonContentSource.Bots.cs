@@ -1,4 +1,5 @@
 using Dimenship.Core.Content.Json;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 
 namespace Dimenship.Core.Content;
@@ -222,7 +223,7 @@ public sealed partial class JsonContentSource
 
             if (read.Faults == before)
             {
-                result.Add(new TacticDefinition(new TacticId(id!), label!, Maneuvers[known].Value));
+                result.Add(new TacticDefinition(new TacticId(id!), label!, Maneuvers[known].Value, dto.Find == true));
             }
         }
 
@@ -459,6 +460,46 @@ public sealed partial class JsonContentSource
                 var at = Place("strata", strataFile.Strata, dto => dto.Id == site.Id.Value);
                 read["strata.json"].Refuse(
                     $"{at}.unlock", $"has to be '{flag}', which '{work}' waits for: nobody could be sent there before.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// What has to be found (fighter programs spec, Decision 20): each tactic and property marked so is in the program of some site's swarm, or nothing could ever open
+    /// it; and the first program for a purpose says none of it, or a new bot would start on a program its vessel may not write. Asked of the whole catalog, and only
+    /// where the rest of it is sound: a swarm left out for a fault of its own would have every find of its program told of too.
+    /// </summary>
+    private static void CheckFinds(
+        ContentCatalog catalog, TacticsFile tactics, TargetKindsFile targets, ProgramsFile programs, IReadOnlyDictionary<string, ContentFields> read)
+    {
+        if (read.Values.Any(r => r.Faults > 0))
+        {
+            return;
+        }
+
+        const string Nowhere = "has to be found, and no site's swarm has a program that uses it.";
+        var all = ProgramFinds.All(catalog);
+        foreach (var (id, tactic, kind, property) in ProgramFinds.Marked(catalog).Where(m => !all.Contains(m.Id)))
+        {
+            if (tactic is { } flown)
+            {
+                read["tactics.json"].Refuse($"{Place("tactics", tactics.Tactics, t => t.Id == flown.Value)}.find", Nowhere);
+            }
+            else
+            {
+                var at = Place("targetKinds", targets.TargetKinds, k => k.Id == kind!.Value.Value);
+                var declared = targets.TargetKinds!.First(k => k.Id == kind!.Value.Value).Properties;
+                read["targets.json"].Refuse($"{at}.{Place("properties", declared, p => p.Id == property)}.find", Nowhere);
+            }
+        }
+
+        foreach (var purpose in catalog.Purposes)
+        {
+            if (catalog.FirstProgramFor(ProgramFor.OfPurpose(purpose.Id)) is { } first && ProgramFinds.UsedBy(first.Rules, catalog) is [var used, ..])
+            {
+                read["programs.json"].Refuse(
+                    $"{Place("programs", programs.Programs, p => p.Id == first.Id.Value)}.rules",
+                    $"says '{ProgramFinds.Label(used, catalog)}', which has to be found, and is the program a new bot for {purpose.Label} starts on.");
             }
         }
     }

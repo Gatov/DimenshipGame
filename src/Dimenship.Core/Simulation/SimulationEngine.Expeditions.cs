@@ -436,7 +436,24 @@ public sealed partial class SimulationEngine
 
         var lost = run is { Lost: true };
         mission.Phase = lost ? MissionPhase.Lost : MissionPhase.Delivered;
+        if (run is { LandedScrap: true })
+        {
+            FindIn(mission);
+        }
+
         Emit(EventCategory.Logistics, lost ? EventCode.ExpeditionLost : EventCode.ExpeditionReturned, mission.Dock.Value,
             new Dictionary<string, long> { ["mission"] = mission.Id.Value });
+    }
+
+    /// <summary>
+    /// What the vessel learns of the swarm a trip beat (fighter programs spec, Decision 20): every tactic and word the drones' program uses that it has not found
+    /// yet. Decided here and told by no screen, since a find opens what the next command may say.
+    /// </summary>
+    private void FindIn(Mission mission)
+    {
+        if (State.StoryLocks && Catalog.Stratum(mission.Target)?.Field?.Swarm is { } swarm && Catalog.SwarmProgram(swarm.Program) is { } flown)
+        {
+            State.Finds.AddRange(ProgramFinds.Lacking(flown.Rules, State.MayUse(Catalog), Catalog).Select(id => new Find(id, mission.Id)));
+        }
     }
 }

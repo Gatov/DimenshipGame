@@ -147,11 +147,15 @@ public sealed partial class SimulationEngine
     private string NotFor(FacilityProgram program, PurposeId purpose) =>
         $"'{program.Label}' is no program for {Catalog.Purpose(purpose)!.Label.ToLowerInvariant()}.";
 
-    /// <summary>The program of this id, refused when there is none and when the story keeps back the work it is for.</summary>
+    /// <summary>
+    /// The program of this id, refused when there is none, when the story keeps back the work it is for, and when it uses a word the vessel has not found: a shipped
+    /// program that does is not listed, and one copied or given to a bot would put the word in the player's hands all the same.
+    /// </summary>
     private FacilityProgram RequireProgram(ProgramId id)
     {
         var program = State.ProgramOf(Catalog, id) ?? throw new ArgumentException($"There is no program '{id}'.");
         RequireOpen(program.For);
+        RequireFound(program.Rules);
         return program;
     }
 
@@ -186,6 +190,17 @@ public sealed partial class SimulationEngine
         if (ProgramCheck.Faults(type, rules, Catalog).FirstOrDefault() is { } fault)
         {
             throw new ArgumentException($"{fault.Path}: {fault.Message}");
+        }
+
+        RequireFound(rules);
+    }
+
+    /// <summary>Refuses rules that say what the vessel has yet to find (<see cref="WorldState.MayUse"/>), by the first thing that is.</summary>
+    private void RequireFound(IReadOnlyList<ProgramRule> rules)
+    {
+        if (ProgramFinds.Lacking(rules, State.MayUse(Catalog), Catalog) is [var lacked, ..])
+        {
+            throw new ArgumentException(ProgramFinds.Refusal(lacked, Catalog));
         }
     }
 }

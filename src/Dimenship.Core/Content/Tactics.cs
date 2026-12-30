@@ -27,4 +27,5 @@ public enum Maneuver
 /// <see cref="Content.Maneuver"/> it stands for. It has no number of its own: how near and how long is the program's to say, in the
 /// question above it. An id of content and not the enum, so that a tactic can later be found, as a program can.
 /// </summary>
-public sealed record TacticDefinition(TacticId Id, string Label, Maneuver Maneuver);
+/// <param name="ToFind">Whether a vessel has to find it before a program of the player's may set it (<c>find</c> in the file; Decision 20).</param>
+public sealed record TacticDefinition(TacticId Id, string Label, Maneuver Maneuver, bool ToFind = false);

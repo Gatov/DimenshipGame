@@ -101,6 +101,9 @@ public static partial class WorldSave
             .Select(pair => new NewBotProgramDto { Purpose = pair.Key.Value, Program = pair.Value.Value })
             .ToList(),
 
+        // In the order found, which play made the same whatever machine it ran on.
+        Finds = state.Finds.Select(f => new FindDto { Id = f.Id.Value, Trip = f.Trip.Value }).ToList(),
+
         // Written even when empty, and sorted here rather than left to the set's comparer, as
         // progress.flags is, so two saves of one world are byte-identical whatever the set was
         // built with.

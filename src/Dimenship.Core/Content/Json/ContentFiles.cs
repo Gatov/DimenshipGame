@@ -641,6 +641,9 @@ public sealed record TacticDto
 
     public string? Maneuver { get; init; }
 
+    /// <summary>Optional: whether a vessel has to find it first (fighter programs spec, Decision 20). Absent, everybody may set it.</summary>
+    public bool? Find { get; init; }
+
     public string? Notes { get; init; }
 }
 
@@ -676,6 +679,9 @@ public sealed record TargetPropertyDto
     public string? Unit { get; init; }
 
     public IReadOnlyList<string>? Values { get; init; }
+
+    /// <summary>Optional: whether a vessel has to find it first (fighter programs spec, Decision 20). Absent, every program may ask for it.</summary>
+    public bool? Find { get; init; }
 }
 
 /// <summary>A bot's frame. Volume and mass are milli-kilograms, and every field is required.</summary>

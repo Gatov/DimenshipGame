@@ -1547,7 +1547,7 @@ public class WorldSaveTests
         // The owner's decision: the room programs change what a room and an order are, and a version 6
         // world has plans, claims and queues no order could be made from. Nothing upgrades it.
         var catalog = Shipped.Catalog;
-        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(21));
+        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(22));
         var written = WorldSave.Write(catalog, Busy().State)
             .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", "\"saveVersion\": 6");
 
@@ -1559,7 +1559,7 @@ public class WorldSaveTests
         Assert.That(refusal.Path, Is.EqualTo("saveVersion"));
         Assert.That(
             refusal.Message,
-            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 21 only."));
+            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 22 only."));
     }
 
     /// <summary>
@@ -1579,7 +1579,7 @@ public class WorldSaveTests
 
         Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
         {
-            ("saveVersion", "This save is version 11. This build plays by new production rules and reads version 21 only."),
+            ("saveVersion", "This save is version 11. This build plays by new production rules and reads version 22 only."),
         }));
     }
 
@@ -1603,7 +1603,7 @@ public class WorldSaveTests
         Assert.That(result.State, Is.Null);
         Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
         {
-            ("saveVersion", "This save is version 16. This build plays by new production rules and reads version 21 only."),
+            ("saveVersion", "This save is version 16. This build plays by new production rules and reads version 22 only."),
         }));
     }
 
@@ -1625,7 +1625,7 @@ public class WorldSaveTests
         Assert.That(result.State, Is.Null);
         Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
         {
-            ("saveVersion", "This save is version 12. This build plays by new production rules and reads version 21 only."),
+            ("saveVersion", "This save is version 12. This build plays by new production rules and reads version 22 only."),
         }));
     }
 
@@ -1643,6 +1643,7 @@ public class WorldSaveTests
     [TestCase(18)]
     [TestCase(19)]
     [TestCase(20)]
+    [TestCase(21)]
     public void AnyOlderSave_IsRefused_InTheSameWords(int version)
     {
         var catalog = Shipped.Catalog;
@@ -1656,7 +1657,7 @@ public class WorldSaveTests
             Is.EqualTo(new[]
             {
                 ("saveVersion",
-                    $"This save is version {version}. This build plays by new production rules and reads version 21 only."),
+                    $"This save is version {version}. This build plays by new production rules and reads version 22 only."),
             }));
     }
 

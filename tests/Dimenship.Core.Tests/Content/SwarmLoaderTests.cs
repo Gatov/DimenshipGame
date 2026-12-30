@@ -121,6 +121,21 @@ public class SwarmLoaderTests
             Is.EqualTo(RuleText.Lines(catalog.Program(new ProgramId("fighter"))!, catalog).Select(l => l.Text)), "the tests' own copy is this one");
     }
 
+    private const string AimsTag = "{ \"id\": \"aims\", \"label\": \"aims\", \"type\": \"tag\", \"values\": [ \"this\", \"friend\", \"nobody\" ] }";
+
+    private static MemoryContentFileSystem Aiming(string property) => Valid().Edit(
+        ContentTree.Targets, "\"label\": \"Enemy\", \"properties\": [", $"\"label\": \"Enemy\", \"properties\": [ {property},");
+
+    /// <summary>The engine answers one of three words, so a kind that lists others would have a program wait for a word that never comes.</summary>
+    [TestCase("\"nobody\"", "\"noone\"")]
+    [TestCase(", \"nobody\"", "")]
+    [TestCase("\"type\": \"tag\", \"values\": [ \"this\", \"friend\", \"nobody\" ]", "\"type\": \"number\", \"unit\": \"count\"")]
+    public void WhomADroneAimsAt_IsATagOfTheEnginesThreeWords(string find, string replace)
+    {
+        Assert.That(Messages(Aiming(AimsTag).Load()), Is.Empty);
+        AssertOnlyError(Aiming(AimsTag.Replace(find, replace, StringComparison.Ordinal)), $"{Swarm}.kind");
+    }
+
     [Test]
     public void AFieldMayHoldRocksAndASwarm()
     {

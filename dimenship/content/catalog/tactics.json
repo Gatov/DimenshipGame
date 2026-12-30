@@ -11,6 +11,7 @@
       "id": "circle",
       "label": "circle",
       "maneuver": "circle",
+      "find": true,
       "notes": "Flies round the target at the weapon's best range."
     },
     {

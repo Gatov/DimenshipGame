@@ -246,7 +246,7 @@ public sealed partial class JsonContentSource
         CheckUnlocks(stratumList, strata, purposeList, purposes, fittingList, fittings, read);
         CheckFields(strata, stratumList, fittings, fittingList, programs, swarmList, read);
 
-        return new ContentCatalog(
+        var catalog = new ContentCatalog(
             version,
             new SchematicCatalog(schematicList),
             itemList,
@@ -267,6 +267,8 @@ public sealed partial class JsonContentSource
             Computers = computerList,
             Patterns = patternList,
         };
+        CheckFinds(catalog, tactics, targets, programs, read);
+        return catalog;
     }
 
     /// <summary>
@@ -361,7 +363,7 @@ public sealed partial class JsonContentSource
             }
 
             return read.Faults == before
-                ? new TargetProperty(id!, label!, type!.Value, dto.Unit, dto.Values ?? Array.Empty<string>())
+                ? new TargetProperty(id!, label!, type!.Value, dto.Unit, dto.Values ?? Array.Empty<string>()) { ToFind = dto.Find == true }
                 : null;
         }
     }

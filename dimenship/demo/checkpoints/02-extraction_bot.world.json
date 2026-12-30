@@ -1,5 +1,5 @@
 {
-  "saveVersion": 21,
+  "saveVersion": 22,
   "contentVersion": "0.9.0",
   "savedAtTick": 146,
   "state": {
@@ -5041,6 +5041,7 @@
     "nextProgramInstanceId": 0,
     "programs": [],
     "newBotPrograms": [],
+    "finds": [],
     "storyLocks": true,
     "storyFlags": []
   }

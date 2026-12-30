@@ -175,6 +175,7 @@ internal sealed class SnapshotBuilder
                 a.Acknowledged, a.Pinned))
             .ToList();
 
+        var mayUse = _state.MayUse(_catalog);
         return new WorldSnapshot(
             _state.Clock.Tick,
             resources,
@@ -201,7 +202,8 @@ internal sealed class SnapshotBuilder
             Computer = computer,
             Location = SiteLocation.Of(_state, _catalog),
             Orders = Orders(deliveries),
-            Programs = _state.AllPrograms(_catalog).Where(p => IsOpen(p.For)).ToList(),
+            Finds = mayUse,
+            Programs = _state.AllPrograms(_catalog).Where(p => IsOpen(p.For) && ProgramFinds.Lacking(p.Rules, mayUse, _catalog).Count == 0).ToList(),
             NewBotPrograms = NewBotPrograms(),
             Bots = _state.Bots.Bots.Select(Reading).ToList(),
             UnlockedRecipes = _catalog.Schematics.All.Select(r => r.Id).Where(_state.Progress.UnlockedSchematics.Contains).ToList(),
@@ -240,6 +242,9 @@ internal sealed class SnapshotBuilder
             Builds = mission.Builds.ToList(),
             Names = mission.Names.ToList(),
             DockedAtTick = MissionPhases.HasDocked(mission.Phase) ? mission.ArrivesAtTick : null,
+            Finds = _state.Finds.Any(f => f.Trip == mission.Id)
+                ? _state.Finds.Where(f => f.Trip == mission.Id).Select(f => f.Id).ToList()
+                : Array.Empty<FindId>(),
         };
     }
 

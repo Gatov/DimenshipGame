@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Programs;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Content;
@@ -54,6 +55,37 @@ public class TacticLoaderTests
         Assert.That(result.Catalog.Tactic(Maneuver.Retreat)!.Id, Is.EqualTo(new TacticId("home")));
         Assert.That(result.Catalog.Purpose(new PurposeId("combat"))!.Tactics, Is.EqualTo(new[] { new TacticId("home"), new TacticId("ram") }));
     }
+
+    [Test]
+    public void ATacticAndAProperty_MayHaveToBeFound()
+    {
+        var result = Found("circle").Edit(ContentTree.Targets, "\"id\": \"strength\", \"label\": \"strength\",", "\"id\": \"strength\", \"label\": \"strength\", \"find\": true,").Load();
+
+        Assert.That(Messages(result), Is.Empty);
+        Assert.That(result.Catalog!.Tactics.Where(t => t.ToFind).Select(t => t.Id.Value), Is.EqualTo(new[] { "circle" }));
+        Assert.That(ProgramFinds.All(result.Catalog).Select(id => id.Value), Is.EqualTo(new[] { "tactic:circle", "property:enemy.strength" }));
+    }
+
+    /// <summary>Marked all the same, it would be closed for good: nothing in the campaign could open it.</summary>
+    [Test]
+    public void WhatNoSwarmUses_CannotHaveToBeFound()
+    {
+        AssertError(Found("head_on").Load(), ContentTree.Tactics, "tactics[0].find");
+        AssertError(
+            Found("circle").Edit(ContentTree.Targets, "\"id\": \"load\", \"label\": \"load\", \"type\": \"number\", \"unit\": \"kg\" } ] },", "\"id\": \"load\", \"label\": \"load\", \"type\": \"number\", \"unit\": \"kg\", \"find\": true } ] },").Load(),
+            ContentTree.Targets, "targetKinds[1].properties[0].find");
+    }
+
+    /// <summary>A new bot would start on a program its vessel may not write.</summary>
+    [Test]
+    public void TheFirstProgramOfAPurpose_SaysNothingThatHasToBeFound() =>
+        AssertError(
+            Found("circle").Edit(ContentTree.Programs, "{ \"name\": \"Fight\", \"body\": [", "{ \"name\": \"Fight\", \"body\": [ { \"tactics\": \"circle\" },").Load(),
+            ContentTree.Programs, "programs[0].rules");
+
+    /// <summary>The tree with fighters and a swarm that circles, whose <paramref name="tactic"/> has to be found.</summary>
+    private static MemoryContentFileSystem Found(string tactic) => ContentTree.WithFighters().Write(ContentTree.Strata, ContentTree.SwarmSite)
+        .Edit(ContentTree.Tactics, $"\"maneuver\": \"{tactic}\"", $"\"maneuver\": \"{tactic}\", \"find\": true");
 
     [Test]
     public void APurpose_ThatSaysNothingOfTactics_HasNone() =>

@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Trips;
 
 namespace Dimenship.Core.Presentation;
@@ -48,6 +49,13 @@ public static class RunNoteText
             _ => throw new ArgumentOutOfRangeException(nameof(note), note.Kind, "A note the report does not word."),
         };
     }
+
+    /// <summary>
+    /// The line that says what a trip found (fighter programs spec, Decision 20): <c>FOUND IN THE DRONES' PROGRAM: CIRCLE</c>. No <see cref="RunNote"/>, since what was
+    /// new to the vessel is the vessel's to know, and the same trip flown again would find nothing.
+    /// </summary>
+    public static string Found(IReadOnlyList<FindId> finds, ContentCatalog catalog) =>
+        $"FOUND IN THE DRONES' PROGRAM: {string.Join(", ", finds.Select(id => ProgramFinds.Label(id, catalog).ToUpperInvariant()))}";
 
     private static string WaitPlace(int rock) => rock switch
     {

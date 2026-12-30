@@ -79,6 +79,23 @@ public sealed class WorldState
     /// </summary>
     public required SortedSet<string> StoryFlags { get; init; }
 
+    /// <summary>
+    /// What the vessel found in the programs of drones it beat, in the order found, and on which trip (fighter programs spec, Decision 20). Never taken back, so no bot
+    /// keeps a program that has become one nobody may write. Nothing is kept where the scenario has no story locks: there everything may be used from the start
+    /// (<see cref="MayUse"/>), and a record of it would be the catalog written into a save.
+    /// </summary>
+    public List<Find> Finds { get; } = new();
+
+    /// <summary>
+    /// What a program of the player's may say of all there is to find, in <see cref="ProgramFinds.All"/>'s order. The one answer for the commands, the snapshot and
+    /// the check of a save, so that no screen offers a word the kernel refuses.
+    /// </summary>
+    public IReadOnlyList<FindId> MayUse(ContentCatalog catalog)
+    {
+        var all = ProgramFinds.All(catalog);
+        return StoryLocks ? all.Where(id => Finds.Any(f => f.Id == id)).ToList() : all;
+    }
+
     public required ProgramLedger Programs { get; init; }
 
     /// <summary>

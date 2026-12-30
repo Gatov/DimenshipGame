@@ -540,3 +540,9 @@ public sealed class ProgramLedger
 
     internal void Forget(ProgramId id) => _written.RemoveAll(p => p.Id == id);
 }
+
+/// <summary>
+/// A word or a tactic the vessel found in the program of drones it beat, and the trip that brought it (fighter programs spec, Decision 20). The trip is kept so that its
+/// report can say so whenever it is read: worked out again from the run, an old trip would claim what a later one had found first.
+/// </summary>
+public sealed record Find(FindId Id, MissionId Trip);

@@ -1,5 +1,5 @@
 {
-  "saveVersion": 21,
+  "saveVersion": 22,
   "contentVersion": "0.9.0",
   "savedAtTick": 548,
   "state": {
@@ -5781,6 +5781,7 @@
       }
     ],
     "newBotPrograms": [],
+    "finds": [],
     "storyLocks": true,
     "storyFlags": [
       "lawyer_request"

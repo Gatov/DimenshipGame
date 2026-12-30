@@ -533,7 +533,14 @@ public sealed record WorldSnapshot(
     public IReadOnlyList<OrderReading> Orders { get; init; } = Array.Empty<OrderReading>();
 
     /// <summary>
-    /// Every program there is, the shipped ones in file order and then the player's in the order written. Carried
+    /// What a program of the player's may say of all that has to be found (<see cref="State.WorldState.MayUse"/>), in the catalog's order: what the vessel has found, and
+    /// everything where the scenario has no story locks. A screen offers what is here and what needs no finding.
+    /// </summary>
+    public IReadOnlyList<FindId> Finds { get; init; } = Array.Empty<FindId>();
+
+    /// <summary>
+    /// Every program there is that the player may use, the shipped ones in file order and then the player's in the order written. One for work the story keeps back is
+    /// left out, and one that says what the vessel has not found (<see cref="Finds"/>). Carried
     /// because the player's are state: a screen that asked the catalog would show a facility on one of them
     /// running nothing.
     /// </summary>
@@ -731,6 +738,9 @@ public sealed record MissionState(
     /// </para>
     /// </summary>
     public long? DockedAtTick { get; init; }
+
+    /// <summary>What this trip found in the program of the drones it beat (<see cref="State.Find"/>), for its report. Empty for nearly every trip.</summary>
+    public IReadOnlyList<FindId> Finds { get; init; } = Array.Empty<FindId>();
 }
 
 /// <summary>

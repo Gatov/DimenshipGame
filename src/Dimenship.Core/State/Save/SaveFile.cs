@@ -75,6 +75,9 @@ public sealed record WorldStateDto
     /// </summary>
     public IReadOnlyList<NewBotProgramDto>? NewBotPrograms { get; init; }
 
+    /// <summary>What the vessel found in the programs of drones it beat, in the order found (version 22). Required, and empty where nothing was.</summary>
+    public IReadOnlyList<FindDto>? Finds { get; init; }
+
     /// <summary>
     /// Whether the campaign's sites wait for their story flags, as its scenario says. Required; a
     /// value that disagrees with the scenario is drift, reported naming the scenario.
@@ -319,6 +322,14 @@ public sealed record WrittenProgramDto
     public string? For { get; init; }
 
     public IReadOnlyList<RuleDto>? Rules { get; init; }
+}
+
+/// <summary>A word or a tactic the vessel found, and the trip that brought it (version 22).</summary>
+public sealed record FindDto
+{
+    public string? Id { get; init; }
+
+    public long? Trip { get; init; }
 }
 
 /// <summary>The program a new bot of one purpose starts on (version 10; keyed by the purpose from 17).</summary>
