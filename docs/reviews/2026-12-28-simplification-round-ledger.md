@@ -699,14 +699,17 @@ block, from `BlockView._CanDropData` or `BlockDropStrip._CanDropData`.
 
 ## 22. The launch screen
 
-The component waited for `claude/computer-scans-for-sites`, which is on `master` since 2026-12-29. One fault was met before it, when the move X4 was compared in the running game, and it is mended.
+The component waited for `claude/computer-scans-for-sites`, which is on `master` since 2026-12-29. One fault was met before it, when the move X4 was compared in the running game, and it is mended. Another was met as the component itself was compared, and stands.
 
 ### Faults, which a pass may not mend
 
 - **The site's window flashes solid white as the launch screen opens.** For about three frames of every opening with motion on, a tenth of a second at 30 frames a second, a white hexagon stands where the site's scene should be; a simulation's setup does the same. It was seen in
   the game before X4 (`cd8366c`) and after it. **Mended on `master` (#155).** The row's veil was a clip and so is the window, and the engine runs one at a time: inside another it draws the inner one's white mask. The veil is gone, since it hid nothing: a row is lit or fully transparent, and what is fully transparent is not drawn.
+- **The keyboard's focus leaves the launch screen for what stands behind it.** Seen as this component was compared in the running game: Tab and Down go the same way before it (`2696e83`) and after, and Enter was tried after it alone. Tab goes from CONFIRM LAUNCH to the shell's `Base Graph` and `Programs`, and Enter there opens Programs
+  behind the open screen; Space does nothing, since the screen swallows it. With a bay's picker open on its first row, Down goes to a storage card of the base graph, and the next Down comes back to the picker's second row. The screen stops the mouse and nothing holds the keys: no control in
+  `dimenship/scripts` names a focus neighbour. The intro and the other modal surfaces were not tried. Fix: a modal screen keeps the focus among its own controls, once for all of them, in `GlassScreen` or with `ModalStack`. Not done: what a key does is behaviour.
 
-The pass itself found no other. What follows was read in the code as this component leaves it. No test reaches these files.
+Reading the pass's files found no other. What follows was read in the code as this component leaves it. No test reaches these files; the screen was compared in the running game, before and after, over 22 scripts.
 
 ### Outside these files
 
