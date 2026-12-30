@@ -1,8 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
-using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
-using Dimenship.Core.Tests.Trips;
 
 namespace Dimenship.Core.Tests.Simulation;
 

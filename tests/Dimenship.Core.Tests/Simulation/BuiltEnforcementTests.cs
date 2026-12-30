@@ -1,6 +1,5 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
-using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using NUnit.Framework;
 

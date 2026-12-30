@@ -1,6 +1,5 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
-using Dimenship.Core.Simulation;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Content;
