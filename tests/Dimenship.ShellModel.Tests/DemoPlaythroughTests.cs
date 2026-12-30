@@ -251,7 +251,7 @@ public class DemoPlaythroughTests
 
         Assert.That(PublisherDemo.PrefersFreeRocks(program), Is.False);
         Assert.That(PublisherDemo.PrefersFreeRocks(taught), Is.True, "the program the lesson's middle step ticks");
-        Assert.That(MissionMonitorModel.ReportOf(last, played), Does.Contain("HM-K8 AND HM-B3 SPLIT ROCK 2: 982 AND 800 KG"), "story section 3.6 quotes it");
+        Assert.That(MissionMonitorModel.ReportOf(last, played, Vessel.Catalog), Does.Contain("HM-K8 AND HM-B3 SPLIT ROCK 2: 982 AND 800 KG"), "story section 3.6 quotes it");
         Assert.That(Runs.Of(2, taught, last.FieldSeed!.Value).Report.Where(n => n.Kind == RunNoteKind.Split), Is.Empty);
     }
 
@@ -499,7 +499,7 @@ public class DemoPlaythroughTests
         var slow = CrewsOf(played)[0];
 
         var setup = new SimulationComposer(Vessel.Catalog, played, new SimulationSetup(), slow.Id);
-        var lanes = MissionMonitorModel.LanesOf(slow, Runs.Rift, played)!;
+        var lanes = MissionMonitorModel.LanesOf(slow, Runs.Rift, played, Vessel.Catalog)!;
 
         Assert.That(setup.Trip!.Crew.Select(c => c.Program), Is.All.Matches<FacilityProgram>(PublisherDemo.LeavesSmallRocks), "fixture: the copies fly what the bots keep");
         Assert.That(setup.Trip.Compared, Is.EqualTo("SIMULATED 2:50 · AS FLOWN 3:37 · LANDED 8,000 KG · AS FLOWN 8,000 KG"));

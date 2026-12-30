@@ -99,6 +99,7 @@ public sealed partial class ProgramsFocus : PanelBase
         {
             _drawn = snapshot;
             _facility?.MarkJob();
+            _facility?.MarkRecord();
             return;
         }
 

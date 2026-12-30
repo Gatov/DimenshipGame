@@ -21,6 +21,20 @@ public static class Gunnery
     /// <summary>
     /// What a shot does, from where the two are and how they go at one moment: the damage, less the range's share and the
     /// following's, each in permille and rounded down, and the product rounded down once. 0 for a target out of reach.
+    /// </summary>
+    public static long Hit(this WeaponPart weapon, Flier shooter, Flier target) => weapon.Hit(weapon.Shares(shooter, target));
+
+    /// <summary>What a shot does that is left these shares of its damage.</summary>
+    public static long Hit(this WeaponPart weapon, ShotShares shares)
+    {
+        checked
+        {
+            return weapon.Damage * shares.Range * shares.Following / (Whole * Whole);
+        }
+    }
+
+    /// <summary>
+    /// The two shares by themselves, which is the whole of why a shot did little.
     /// <para>
     /// The gun follows the line between the two, so what counts is how fast that line turns: the speed across it, one flier's
     /// against the other's, over the distance. A shooter's own circling therefore spoils its aim as its target's does, and a
@@ -28,18 +42,14 @@ public static class Gunnery
     /// of the line is that turning in radians, so no angle is worked out.
     /// </para>
     /// </summary>
-    public static long Hit(this WeaponPart weapon, Flier shooter, Flier target)
+    public static ShotShares Shares(this WeaponPart weapon, Flier shooter, Flier target)
     {
         var distance = shooter.At.DistanceTo(target.At);
-        if (distance > weapon.FarRange)
-        {
-            return 0;
-        }
 
-        checked
-        {
-            return weapon.Damage * RangeShare(weapon, distance) * FollowingShare(weapon, shooter, target) / (Whole * Whole);
-        }
+        // Out of reach the gun follows nothing, and a line of any length is not squared.
+        return distance > weapon.FarRange
+            ? new ShotShares(0, Whole)
+            : new ShotShares(RangeShare(weapon, distance), FollowingShare(weapon, shooter, target));
     }
 
     private static long RangeShare(WeaponPart weapon, long distance) =>

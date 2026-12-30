@@ -30,6 +30,9 @@ public static class ReplayWords
     /// <summary>That chip's tooltip.</summary>
     public const string NewerRulesTip = "The rules have changed since this trip flew. This is the trip as they fly it today.";
 
+    /// <summary>What stands in the place of a report's lines that did not fit, which are never fewer than two.</summary>
+    public static string MoreLines(int count) => $"{count} MORE LINES";
+
     /// <summary>What a drone is called, by its number from 1, as the report calls it: <c>DRONE 3</c>.</summary>
     public static string Drone(int number) => $"DRONE {number}";
 
@@ -49,6 +52,6 @@ public static class ReplayWords
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A kind of span with no word."),
     };
 
-    /// <summary>A span's tooltip: its kind and its length in the report's own unit, <c>WAITING 12 S</c>.</summary>
-    public static string Span(LaneKind kind, long ticks) => $"{Of(kind)} {ticks} S";
+    /// <summary>A span's tooltip: its kind and its length in the report's own unit, <c>WAITING 12 S</c>, and of a fight who with, <c>FIGHTING DRONE 2 · 12 S</c>, whose dot keeps the two numbers apart.</summary>
+    public static string Span(LaneKind kind, long ticks, string? whom = null) => $"{Of(kind)}{(whom is null ? "" : $" {whom} ·")} {ticks} S";
 }

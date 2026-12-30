@@ -57,9 +57,12 @@ public class AftermathTests
         var (engine, trip, _) = Lost();
         var name = trip.Names.Single();
 
-        var report = MissionMonitorModel.ReportOf(trip, engine.Snapshot);
+        var report = MissionMonitorModel.ReportOf(trip, engine.Snapshot, Catalog);
         Assert.That(report, Has.Some.Contains(name));
-        Assert.That(MissionMonitorModel.LanesOf(trip, Site(trip), engine.Snapshot)!.Report.Select(l => l.Text), Is.EqualTo(report));
+        Assert.That(report.TakeLast(2), Is.EqualTo(new[] { "LANDED NOTHING", "LOST 1 BOT" }), "it ends with its bill");
+        var lanes = MissionMonitorModel.LanesOf(trip, Site(trip), engine.Snapshot, Catalog)!;
+        Assert.That(lanes.Report.Select(l => l.Text), Is.EqualTo(report));
+        Assert.That(lanes.Report.TakeLast(2).Select(l => l.At), Is.All.Null, "a bill is about no moment");
         Assert.That(MissionLog.Of(trip, Site(trip), engine.Snapshot)[^1].Step, Is.EqualTo(MissionLogStep.Docked));
         Assert.That(MissionMonitorModel.Compared(trip, Site(trip), engine.Snapshot.Missions), Is.Null, "its length is not one to beat");
     }

@@ -665,12 +665,75 @@ public sealed class ReplayReasonsTests
                 LegKind.Down => "DOWN IN OPEN SPACE",
                 _ => "PATROLLING THE SHIP",
             };
-            Assert.That(said, Is.EqualTo($"DRONE {lane - run.Bots.Count + 1} · {doing}"));
+            var parts = said.Split(" · ");
+            Assert.That(parts.Take(2), Is.EqualTo(new[] { $"DRONE {lane - run.Bots.Count + 1}", doing }));
+
+            // It may have fired on the very tick it turned to this one, and what a shot did is no reason.
+            Assert.That(parts.Skip(2).ToArray(), Has.Length.LessThanOrEqualTo(leg.Kind == LegKind.Engage ? 1 : 0).And.All.StartWith("LAST SHOT FOR "));
         }
 
         var (first, crew, seed) = Fights.Trips[0];
         var lanes = Fights.Lanes(first);
         Assert.That(Fights.Reasons(first, crew, seed).Rows(first.Bots.Count, lanes.WorkStart), Is.Empty);
+    }
+
+    /// <summary>What each share took, and not what it left: the player asks what became of the rest.</summary>
+    [TestCase(80, 1000, 1000, "LAST SHOT FOR 80: NOTHING LOST")]
+    [TestCase(48, 600, 1000, "LAST SHOT FOR 48: RANGE TOOK 40 %")]
+    [TestCase(20, 1000, 255, "LAST SHOT FOR 20: TURNING TOOK 74.5 %")]
+    [TestCase(20, 500, 500, "LAST SHOT FOR 20: RANGE TOOK 50 %, TURNING 50 % OF THE REST")]
+    [TestCase(0, 0, 400, "LAST SHOT FOR 0: RANGE TOOK 100 %")]
+    public void AShot_SaysWhatEachShareTook(long damage, long range, long following, string words) =>
+        Assert.That(ReasonWords.LastShot(new Shot(3, true, 1, 1, damage, new ShotShares(range, following))), Is.EqualTo(words));
+
+    /// <summary>At every tick of every fight: the last shot at the target the flier has now, and none where it has not fired at it.</summary>
+    [Test]
+    public void AFightersSentence_SaysItsLastShotAtItsTarget_AndNoOlderOne()
+    {
+        var (told, silent) = (0, 0);
+        foreach (var (run, crew, seed) in Fights.Trips)
+        {
+            var (lanes, reasons) = (Fights.Lanes(run), Fights.Reasons(run, crew, seed));
+            for (var lane = 0; lane < lanes.All.Count; lane++)
+            {
+                var (drone, number) = lane < run.Bots.Count ? (false, lane + 1) : (true, lane - run.Bots.Count + 1);
+                var own = run.Shots.Where(s => s.ByDrone == drone && s.Shooter == number).ToList();
+                for (var tick = lanes.WorkStart; tick < lanes.WorkEnd; tick++)
+                {
+                    var span = lanes.SpanAt(lane, tick)!;
+                    var shots = own.Where(s => lanes.WorkStart + s.At >= span.Start && lanes.WorkStart + s.At <= tick).ToList();
+                    var said = reasons.Sentence(lane, tick);
+                    if (span.Kind == LaneKind.Fighting && shots.Count > 0)
+                    {
+                        Assert.That(said, Does.StartWith($"{lanes.All[lane].Name} · FIGHTING {span.Whom} · {ReasonWords.LastShot(shots[^1])}"));
+                        told++;
+                    }
+                    else
+                    {
+                        Assert.That(said, Does.Not.Contain("SHOT"));
+                        silent += span.Kind == LaneKind.Fighting ? 1 : 0;
+                    }
+                }
+            }
+        }
+
+        Assert.That((told > 0, silent > 0), Is.EqualTo((true, true)), "fixture: nobody fired, or everybody always had");
+    }
+
+    /// <summary>The fight the player most wants explained: every shot of it that did less than half says what took the rest.</summary>
+    [Test]
+    public void ALostFight_SaysWhetherRangeOrTurningTookAWeakShot()
+    {
+        var (run, crew, seed) = Fights.Trips.FirstOrDefault(t => t.Run.Lost);
+        Assert.That(run, Is.Not.Null, "fixture: no fight is lost");
+        var (lanes, reasons) = (Fights.Lanes(run), Fights.Reasons(run, crew, seed));
+        var weak = run.Shots.Where(s => s.ByDrone && s.Damage * 2 < run.Swarm!.Drone.Weapon.Damage).ToList();
+        Assert.That(weak, Is.Not.Empty, "fixture: every shot did much");
+        foreach (var shot in weak)
+        {
+            var said = reasons.Sentence(run.Bots.Count + shot.Shooter - 1, lanes.WorkStart + shot.At);
+            Assert.That(said, Does.Contain("RANGE TOOK").Or.Contain("TURNING TOOK"));
+        }
     }
 
     /// <summary>No sentence and no row of a fight calls anything in it a rock, and every one at every tick can be said.</summary>

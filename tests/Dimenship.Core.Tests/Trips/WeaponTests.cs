@@ -52,6 +52,16 @@ public class WeaponTests
     public void BothShares_AreTaken() => Assert.That(Gun.Hit(Here, At(60_000, 0, 0, 12_000)), Is.EqualTo(500_000 / 2));
 
     [Test]
+    public void AShotsShares_SayWhatRangeLeft_AndWhatFollowingDid()
+    {
+        Assert.That(Gun.Shares(Here, At(40_000, 0)), Is.EqualTo(new ShotShares(1000, 1000)));
+        Assert.That(Gun.Shares(Here, At(50_000, 0)), Is.EqualTo(new ShotShares(750, 1000)));
+        Assert.That(Gun.Shares(Here, At(40_000, 0, 0, 8_000)), Is.EqualTo(new ShotShares(1000, 500)));
+        Assert.That(Gun.Shares(Here, At(60_000, 0, 0, 12_000)), Is.EqualTo(new ShotShares(500, 500)));
+        Assert.That(Gun.Shares(Here, At(80_001, 0, 0, 12_000)), Is.EqualTo(new ShotShares(0, 1000)), "out of reach, nothing is followed");
+    }
+
+    [Test]
     public void AShootersOwnCircling_SpoilsItsAim()
     {
         var circling = At(0, 0, 0, 8_000);

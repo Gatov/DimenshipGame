@@ -116,6 +116,9 @@ public sealed partial class MissionFeedView : Control
     private readonly PanelContainer _report;
 
     private readonly GridContainer _reportLines;
+
+    /// <summary>The line that counts the ones left out, second in the grid and hidden while the report fits whole.</summary>
+    private Label? _reportMore;
     private IReadOnlyList<ReportLine> _reportShown = Array.Empty<ReportLine>();
 
     /// <summary>
@@ -300,6 +303,13 @@ public sealed partial class MissionFeedView : Control
 
             _reportLines.AddChild(label);
         }
+
+        _reportMore = ShellTheme.Text(string.Empty, ShellTheme.Micro);
+        _reportMore.Visible = false;
+        _reportMore.MouseFilter = MouseFilterEnum.Ignore;
+        _reportMore.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _reportLines.AddChild(_reportMore);
+        _reportLines.MoveChild(_reportMore, Math.Min(1, lines.Count));
 
         Relayout();
     }
@@ -812,9 +822,11 @@ public sealed partial class MissionFeedView : Control
     /// The report's height, its lines in as few columns side by side as bring it within <paramref name="room"/> and never
     /// more than hold the longest line whole. Two bots on Nearest Rock leave two to eight lines, and at the console's
     /// usual height a single column of more than three was over the limit, so the longest reports were not shown at all.
+    /// Where the most columns there are do not hold it, its middle is left out, as <see cref="ReportLine.LeftOut"/> says.
     /// </summary>
     private float ReportHeight(float room)
     {
+        LeaveOut(0);
         var widest = _reportLines.GetChildren().OfType<Label>()
             .Max(line => line.GetThemeFont("font").GetStringSize(line.Text, HorizontalAlignment.Left, -1, line.GetThemeFontSize("font_size")).X);
         var most = Math.Max(1, (int)(Size.X / (widest + (2 * ShellPalette.SpaceMd))));
@@ -825,7 +837,35 @@ public sealed partial class MissionFeedView : Control
             _reportLines.Columns++;
         }
 
+        for (var rows = (_reportShown.Count - 1) / _reportLines.Columns; rows > 0 && _report.GetCombinedMinimumSize().Y > room; rows--)
+        {
+            if (ReportLine.LeftOut(_reportShown.Count, rows * _reportLines.Columns) is not { } left)
+            {
+                break;
+            }
+
+            LeaveOut(left);
+        }
+
         return _report.GetCombinedMinimumSize().Y;
+    }
+
+    /// <summary>Hides <paramref name="count"/> of the report's lines after the first and counts them in their place, or shows them all for 0.</summary>
+    private void LeaveOut(int count)
+    {
+        if (_reportMore is null)
+        {
+            return;
+        }
+
+        _reportMore.Text = count > 0 ? ReplayWords.MoreLines(count) : string.Empty;
+        _reportMore.Visible = count > 0;
+        var at = 0;
+        foreach (var line in _reportLines.GetChildren().OfType<Label>().Where(line => line != _reportMore))
+        {
+            line.Visible = at == 0 || at > count;
+            at++;
+        }
     }
 
     private static void Set(Label label, string text)

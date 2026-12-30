@@ -276,7 +276,10 @@ built-in program tries the change first, then sends `CloneProgram` and makes it 
 fit leaves no copy, and every bot at home that kept the original keeps the copy, as new bots do if they started on it (commands after the clone's, since
 `CloneProgram` names a facility; CLONE does the same); a bot away stays on the original; `Apply` keeps the undo
 (`ProgramEditor.Applied`); `JobStep` is null on a changed draft, whose lines the facility has not read. The view calls
-`See` with every snapshot. **`ProgramTargets`** lists what runs a program: the facilities, then under BOTS each purpose
+`See` with every snapshot. **A fighter's program shows how its fights came out** (`ProgramRecord`, `RecordLines`;
+`2026-12-29-fighter-programs-worth-writing-design.md`, Decision 5): of the program as applied and never of the draft, over every trip the vessel keeps whose
+own copy of the program has the same id **and** the same rules, whatever they are called (`ProgramEditor.SameSteps`), and which flies today as it flew (`MissionReplay.FliesOtherwise`,
+which `UnderNewerRules` asks too). What either leaves out is counted on a line of its own. A crew's two programs have each their own bots' share. **`ProgramTargets`** lists what runs a program: the facilities, then under BOTS each purpose
 some program is for, by its label (`Mining rocks`, `Purpose` set and `Runs` what a new bot of it starts on), then `Story missions` (`Runs`
 null, only to say the mission is uploaded: `Missions/EvidenceMission`); and the programs of a type with who runs
 each, unbuilt slots included, since the kernel refuses to delete a program for those too, and for a bot program
@@ -309,7 +312,7 @@ one. Nothing is recorded: `MissionState.Run` already holds the run the kernel wo
 **a replay is worked out with today's catalog**, and a retuned site replays an old trip differently (#115). A rock
 field is grown again from the seed the mission saved (`Mission.FieldSeed`), so the rocks of a replay are the trip's. The open replay is
 `MissionMonitorModel.Replay`: while there is one, nothing featured counts as seen. **A replay whose `Length` is not what the
-trip took says so** (`UnderNewerRules`, against `MissionState.DockedAtTick`; trip simulation spec, Decision 15), and a
+trip took, or whose crew is lost where the trip's was not, says so** (`UnderNewerRules`, against `MissionState.DockedAtTick`; trip simulation spec, Decision 15), and a
 simulation, which docked nowhere, never does. `SeekTick` goes to a tick exactly, for a moment the report names; `Seek`
 is the scrub bar's, and a permille of a long trip is several ticks wide. `Hold` stops it there until PLAY, which is what
 a press on a mark or on a line of the report asks; `TicksFromLaunch` is where it stands in `SeekTick`'s terms.
@@ -329,19 +332,25 @@ their tick. `ReplayWords` holds every word of it.
   in; `MarkTip`: every line that stands on a mark). A mark carries its tick, its line's number and its words, and
   nothing of the kernel's note.
 - **A fight has a lane a drone too, under the bots'** (drone swarm spec, Decision 16): `Bots`, `Drones`, and `All`, which is the order a view draws and a
-  picked lane is counted in. A drone's fall is a mark on its lane and on the lane of the bot that felled it. A lane ends `Down` in `LaneTone.Fallen`.
+  picked lane is counted in. A fight's span is with one target, `LaneSpan.Whom`, and ends where the flier turns to another; the tooltip and the sentence
+  both name it from there. A drone's fall is a mark on its lane and on the lane of the bot that felled it. A lane ends `Down` in `LaneTone.Fallen`.
 - **The lanes are not mining's alone** (the owner, 2026-12-27: a combat mode is to use them). A `LaneKind` names a
   `LaneTone` (`LaneLook.ToneOf`) and a word, a view draws tones and knows no kind, and its legend is `Kinds`, the kinds
   the lanes hold. A new mode appends kinds and rows; it opens no view.
 - **A replay's lanes are `MissionMonitorModel.LanesOf`, a simulation's `SimulatedTrip.Lanes`.** A replay's name their bots as
   `ReportOf` does, so the texts of the lanes' report are that report line for line. A simulation's are the only report it has,
   and its comparison leads there as a line about no moment.
+- **A fight's report ends with its bill** (`FightBill`; `2026-12-29-fighter-programs-worth-writing-design.md`, Decision 5): what landed, who is lost, and what
+  mending what broke takes, as lines about no moment. The price is `JobRecipe`'s, as REPAIR's order is, and is of what this trip broke: a fitting that was
+  broken as the bot left is on the bill of the trip that broke it. Only a trip that met a swarm has one, and only while it flies today as it flew.
 
 **`ReplayReasons`** (`Missions/`; trip simulation spec, Decisions 16 and 17) is why each bot of a replay does what it
 does, as one sentence, `{NAME} · {DOING} · {CAUSE}`, and at VERBOSE the rows of the rocks its pick weighed.
 
 - **It works no cause out.** The doing is the lane's span and the run's leg under the tick; the cause is the entry of the
   kernel's `FieldTrace` in force there. Nothing here reads a program but for the line an entry's path points at.
+- **A fighting flier's sentence says its last shot at the target it has now** (`2026-12-29-fighter-programs-worth-writing-design.md`, Decision 4), with what range
+  and turning took of it, between the doing and the cause. It is *for* so much and never *did* it, since the target may have fallen first in that tick.
 - **A drone's sentence says what it does and never why** (drone swarm spec, Decision 16), and lists no rows: the swarm's program is a find of a later step.
   What a number is of, a rock, a drone or scrap, is `TargetNoun`'s to say, since a rock and a drone may both be 2.
 - **`Of` answers null unless the run flown while tracing is the run handed in**, and for a trip with no lanes, so a

@@ -29,6 +29,7 @@ namespace Dimenship.ShellModel.Missions;
 public sealed class MissionReplay
 {
     private readonly MissionState _trip;
+    private readonly StratumDefinition _site;
 
     /// <summary>The mission as it stood in each timed phase, in order, with the milli-tick the phase ends at, counted from the launch.</summary>
     private readonly List<(long End, MissionState Mission)> _standings = new();
@@ -49,6 +50,7 @@ public sealed class MissionReplay
         }
 
         _trip = mission;
+        _site = site;
 
         foreach (var phase in TripClock.TimedPhases)
         {
@@ -89,10 +91,24 @@ public sealed class MissionReplay
     /// The trip took another number of ticks than this replay does (trip simulation spec, Decision 15): the rules have
     /// changed since it flew, and what plays is the trip as they fly it today. A replay is worked out with today's
     /// catalog and keeps no record of the flight, so the tick the craft docked (<see cref="MissionState.DockedAtTick"/>)
-    /// is the one witness, and a retune that leaves the length as it was goes unsaid. Never true of a simulation, which
+    /// and whether its crew was lost are the witnesses, and a retune that leaves both as they were goes unsaid. Never true of a simulation, which
     /// docked nowhere: it was flown under today's rules to begin with.
     /// </summary>
-    public bool UnderNewerRules => _trip.DockedAtTick is { } docked && docked - _trip.DepartedAtTick != Length;
+    public bool UnderNewerRules => FliesOtherwise(_trip, _site);
+
+    /// <summary>
+    /// Whether a trip that is home flies otherwise under today's rules: it took another number of ticks than it would now, or its crew was
+    /// lost and today is not, or the other way round. Whoever reads a past trip's run for what happened asks this first, since the run is today's.
+    /// False for one that docked nowhere, which is a simulation.
+    /// </summary>
+    public static bool FliesOtherwise(MissionState trip, StratumDefinition site)
+    {
+        ArgumentNullException.ThrowIfNull(trip);
+        ArgumentNullException.ThrowIfNull(site);
+        return trip.DockedAtTick is { } docked
+            && (docked - trip.DepartedAtTick != TripClock.TripLength(site, trip.Work!)
+                || (trip.Run is { } run && run.Lost != (trip.Phase == MissionPhase.Lost)));
+    }
 
     /// <summary>How many whole ticks after the launch this moment is: what <see cref="SeekTick"/> takes.</summary>
     public long TicksFromLaunch => _at / 1000;

@@ -41,7 +41,8 @@ internal sealed partial class FieldTrip
             if (weapon.Reaches(unit.Motion, target.Motion))
             {
                 unit.ReloadedAt = tick + weapon.FireTicks;
-                _shots.Add(new Shot(tick, unit is Drone, NumberOf(unit), enemy, weapon.Hit(unit.Motion, target.Motion)));
+                var shares = weapon.Shares(unit.Motion, target.Motion);
+                _shots.Add(new Shot(tick, unit is Drone, NumberOf(unit), enemy, weapon.Hit(shares), shares));
             }
         }
     }
