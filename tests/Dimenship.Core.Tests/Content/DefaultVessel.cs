@@ -96,8 +96,6 @@ internal static class DefaultVessel
     /// under the pads and belongs to no facility's card.</summary>
     public static readonly StorageId Hangar = new("hangar");
 
-    /// <summary>The vessel's permanent energy sink. It draws and produces nothing.</summary>
-    public static readonly PowerSinkId StabilizationField = new("stabilization_field");
     public static readonly SchematicId ExtractHydrogen = new("extract_hydrogen");
 
     // A reactor's processing modes: the same Matter Mix separated to favour one output or another,
@@ -114,7 +112,6 @@ internal static class DefaultVessel
     /// single factory run rather than a recursive expansion of the whole chain.
     /// </summary>
     public static readonly SchematicId AssembleDockUnit = new("assemble_dock_unit");
-    public static readonly SchematicId AssembleReactorUnit = new("assemble_reactor_unit");
     public static readonly SchematicId AssembleFactoryUnit = new("assemble_factory_unit");
     public static readonly ExecutorId Extractor01 = new("extractor_01");
     public static readonly ExecutorId ReactorA = new("reactor_a");
@@ -128,20 +125,11 @@ internal static class DefaultVessel
     public static readonly ExecutorId ReactorAFeed = new("reactor_a_feed");
     public static readonly ExecutorId ReactorAReturn = new("reactor_a_return");
     public static readonly ExecutorId ReactorBFeed = new("reactor_b_feed");
-    public static readonly ExecutorId ReactorBReturn = new("reactor_b_return");
     public static readonly ExecutorId FactoryAFeed = new("factory_a_feed");
-    public static readonly ExecutorId FactoryBFeed = new("factory_b_feed");
     public static readonly ExecutorId FactoryLinkAb = new("factory_link_ab");
-    public static readonly ExecutorId FactoryLinkBc = new("factory_link_bc");
     public static readonly ExecutorId FactoryAReturn = new("factory_a_return");
-    public static readonly ExecutorId FactoryBFeedComponents = new("factory_b_feed_components");
-    public static readonly ExecutorId FactoryBReturn = new("factory_b_return");
-    public static readonly ExecutorId FactoryCFeedModules = new("factory_c_feed_modules");
-    public static readonly ExecutorId FactoryCReturn = new("factory_c_return");
     public static readonly ExecutorId DockASupply = new("dock_a_supply");
     public static readonly ExecutorId DockAReturn = new("dock_a_return");
-    public static readonly ExecutorId DockBSupply = new("dock_b_supply");
-    public static readonly ExecutorId DockBReturn = new("dock_b_return");
 
     /// <summary>Each factory's line to the hangar. Alpha's is built; Beta's and Gamma's come with
     /// their factories.</summary>

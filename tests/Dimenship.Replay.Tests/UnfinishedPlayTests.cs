@@ -1,7 +1,7 @@
-using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using NUnit.Framework;
+using static Dimenship.Replay.Tests.Harness;
 
 namespace Dimenship.Replay.Tests;
 
@@ -14,31 +14,14 @@ namespace Dimenship.Replay.Tests;
 /// </summary>
 public class UnfinishedPlayTests
 {
-    private static readonly ContentLoadResult Content =
-        new JsonContentSource(new DirectoryContentFileSystem(Path.Combine(AppContext.BaseDirectory, "content")))
-            .Load();
-
     private static readonly string[] Scripts =
     {
         "first-reactor_b.json", "first-factory_b.json", "first-factory_c.json", "first-dock_b.json",
     };
 
-    private static ContentCatalog Catalog =>
-        Content.Catalog
-        ?? throw new InvalidOperationException(
-            "the shipped content does not load:\n" + string.Join("\n", Content.Errors));
+    private static ReplayScript Unfinished(string file) => ShippedScript(Path.Combine("unfinished", file));
 
-    private static ScriptLoadResult Parse(string json) => ReplayScript.Parse(json, Catalog, Content.Scenarios);
-
-    private static ReplayScript Unfinished(string file)
-    {
-        var result = Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scripts", "unfinished", file)));
-        Assert.That(result.Errors, Is.Empty, "the shipped script does not parse");
-        return result.Script!;
-    }
-
-    private static ReplayResult Run(ReplayScript script, string policy) =>
-        Replay.Run(Catalog, script, Policies.Create(policy));
+    private static ReplayResult Play(ReplayScript script, string policy) => Run(script, Policies.Create(policy));
 
     /// <summary>
     /// The four first choices under both ways of playing, at batch 1 (every room's own) and at batch
@@ -84,11 +67,11 @@ public class UnfinishedPlayTests
     {
         var script = Unfinished(file) with { Batch = batch };
 
-        var result = Run(script, policy);
+        var result = Play(script, policy);
         while (result.Built.Any(b => b.Tick is null)
                && result.Built.Max(b => b.Tick ?? 0) > result.EndTick - Stalled)
         {
-            result = Run(script with { EndTick = result.EndTick + Further }, policy);
+            result = Play(script with { EndTick = result.EndTick + Further }, policy);
         }
 
         Assert.That(result.Built.Select(b => b.Facility), Is.EqualTo(script.BuildOrder));
@@ -151,7 +134,7 @@ public class UnfinishedPlayTests
         var script = Unfinished("first-reactor_b.json") with { EndTick = 600, Batch = batch };
         var watch = new Watch(Policies.Create(policy)!);
 
-        var result = Replay.Run(Catalog, script, watch);
+        var result = Run(script, watch);
 
         Assert.That(
             result.ControllerOrders.Take(2).Select(o => (o.Demand.Goal.Item.Value, o.PlacedAtTick)),
@@ -175,7 +158,7 @@ public class UnfinishedPlayTests
         var script = Unfinished("first-reactor_b.json") with { EndTick = 507 };
         var watch = new Watch(Policies.Create("attentive")!);
 
-        var result = Replay.Run(Catalog, script, watch);
+        var result = Run(script, watch);
 
         Assert.That(
             result.ControllerOrders.Take(2).Select(o => (o.Demand.Goal.Item.Value, o.PlacedAtTick, o.ReadyAtTick)),
@@ -209,7 +192,7 @@ public class UnfinishedPlayTests
         var script = Unfinished("first-reactor_b.json") with { EndTick = 4_000 };
         var watch = new Launches(Policies.Create("attentive")!);
 
-        Replay.Run(Catalog, script, watch);
+        Run(script, watch);
 
         Assert.That(watch.Seen.Select(l => l.Flew), Is.EqualTo(watch.Seen.Select(l => l.Free.Take(2).ToList())));
         Assert.That(watch.Seen.Select(l => l.Flew.Count).Distinct(), Is.EquivalentTo(new[] { 1, 2 }), "one miner at first, and then both");
@@ -246,7 +229,7 @@ public class UnfinishedPlayTests
     {
         var script = Unfinished("first-reactor_b.json") with { EndTick = 600 };
 
-        var result = Run(script, policy);
+        var result = Play(script, policy);
 
         var orders = ForItsSpaces(result);
         Assert.That(orders.Select(o => o.Item.Value), Is.EqualTo(new[] { "component", "bulkhead" }));
@@ -282,7 +265,7 @@ public class UnfinishedPlayTests
     {
         var script = Unfinished("first-reactor_b.json") with { EndTick = 2_000 };
 
-        var result = Replay.Run(Catalog, script,
+        var result = Run(script,
             new DropsTheParts(Policies.Create("attentive")!));
 
         Assert.That(ForItsSpaces(result).Take(4).Select(g => g.Item.Value),
@@ -327,7 +310,7 @@ public class UnfinishedPlayTests
         var script = Unfinished("first-reactor_b.json") with { EndTick = 27 * Units.TicksPerHour };
         var watch = new Watch(new Misspend(Policies.Create("attentive")!));
 
-        var result = Replay.Run(Catalog, script, watch);
+        var result = Run(script, watch);
 
         Assert.That(result.ControllerOrders[0].Demand.Goal.Item.Value, Is.EqualTo("component"));
         var miner = result.ControllerOrders.FirstOrDefault(o => o.Demand.Goal.Item.Value == "hauler" && o.ReadyAtTick is not null);
@@ -355,7 +338,7 @@ public class UnfinishedPlayTests
         var script = Unfinished("first-reactor_b.json");
 
         var reports = new string[2];
-        Parallel.For(0, reports.Length, i => reports[i] = ReplayReport.Format(Run(script, "attentive")));
+        Parallel.For(0, reports.Length, i => reports[i] = ReplayReport.Format(Play(script, "attentive")));
         var (first, second) = (reports[0], reports[1]);
 
         Assert.That(second, Is.EqualTo(first));
@@ -407,7 +390,7 @@ public class UnfinishedPlayTests
             }
             """).Script!;
 
-        var result = Run(script, "attentive");
+        var result = Play(script, "attentive");
 
         Assert.That(script.BuildOrder, Is.Empty);
         Assert.That(result.Built, Is.Empty);

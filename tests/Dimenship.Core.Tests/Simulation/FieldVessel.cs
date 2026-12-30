@@ -3,6 +3,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Programs;
 using Dimenship.Core.Trips;
 
 namespace Dimenship.Core.Tests.Simulation;
@@ -83,27 +84,22 @@ internal static class FieldVessel
     /// <summary>Nearest Rock's Go home, its exit included, and a Find that skips a rock another bot has.</summary>
     public static IReadOnlyList<ProgramRule> SpreadOut => new[]
     {
-        new ProgramRule("Go home", new RuleStep[]
-        {
-            new Branch(new FactHolds(Fact.CarriesCargo), new RuleStep[] { new ReturnToCraft(), new ExitProgram() }, null),
-        }),
-        new ProgramRule("Find", new RuleStep[]
-        {
-            new Branch(new FactHolds(Fact.HasNoTarget),
-                new RuleStep[] { new SetTarget(new TargetKindId("rock"), new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low) }) }, null),
-        }),
+        SpecPrograms.NearestRock.Rules[0],
+        Find(new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low)),
     };
+
+    /// <summary>With no target, the rock these stages come to.</summary>
+    public static ProgramRule Find(params TargetStage[] stages) => new("Find", new RuleStep[]
+    {
+        SpecPrograms.If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(new TargetKindId("rock"), stages) }),
+    });
 
     /// <summary>A rock straight out from the craft, which a flight reaches without a turn to either side.</summary>
     public static FieldRock RockAt(long metres, long kilograms) => new(new FieldPoint(metres * 1000, 0), kilograms * 1000);
 
     /// <summary>Adds a program for the miner and answers its id.</summary>
-    public static ProgramId Write(SimulationEngine engine, string name, IReadOnlyList<ProgramRule> rules)
-    {
-        var result = engine.Execute(new AddProgram(ProgramFor.OfPurpose(Mining), name, rules));
-        return (result as CommandAccepted)?.Program
-            ?? throw new InvalidOperationException((result as CommandRefused)?.Reason ?? "not accepted");
-    }
+    public static ProgramId Write(SimulationEngine engine, string name, IReadOnlyList<ProgramRule> rules) =>
+        Commands.Accept(engine, new AddProgram(ProgramFor.OfPurpose(Mining), name, rules)).Program!.Value;
 
     /// <summary>Advances until the newest mission is delivered, and answers how many ticks that took.</summary>
     public static long UntilDelivered(SimulationEngine engine)

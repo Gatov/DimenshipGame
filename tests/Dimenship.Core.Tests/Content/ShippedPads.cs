@@ -1,8 +1,7 @@
-using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
-using Dimenship.Core.State;
+using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Content;
@@ -27,19 +26,18 @@ internal static class ShippedPads
         var pad = engine.State.Vessel.Facilities.Single(f => f.Id == dock);
         var order = ConstructionOrder.For(engine.Catalog.Facility(pad.Archetype)!, pad.Id, pad.LocalStorage)!;
 
-        Assert.That(engine.Execute(new PlaceOrder(engine.PlanOrder(order.Request))), Is.InstanceOf<CommandAccepted>());
+        Commands.Accept(engine, new PlaceOrder(engine.PlanOrder(order.Request)));
         return AdvanceUntil(engine, () => pad.Built);
     }
 
     /// <summary>
-    /// Presses ASSEMBLE for one bot (<see cref="BotOrder"/>, which delivers it to the hangar)
-    /// built as the demo builds one on this frame,
-    /// and advances until it is free there. The tick it was.
+    /// Presses ASSEMBLE for one bot (<see cref="BotOrder"/>, which delivers it to the hangar) built as the demo builds one on
+    /// this frame, and advances until it is free there. The tick it was.
     /// </summary>
     public static long AssembleBot(SimulationEngine engine, ItemId bot)
     {
         var order = BotOrder.New(engine.Snapshot, new BotDesign(Shipped.BasicSet(bot), null));
-        Assert.That(engine.Execute(new PlaceOrder(engine.PlanOrder(order))), Is.InstanceOf<CommandAccepted>());
+        Commands.Accept(engine, new PlaceOrder(engine.PlanOrder(order)));
         return AdvanceUntil(engine, () => engine.Free(DefaultVessel.Hangar, bot) == 1_000);
     }
 

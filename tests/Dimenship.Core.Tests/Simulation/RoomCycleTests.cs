@@ -7,6 +7,7 @@ using Dimenship.Core.Tests.Programs;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
 using static Dimenship.Core.Tests.Orders.OrderEngine;
+using static Dimenship.Core.Tests.Simulation.Commands;
 
 namespace Dimenship.Core.Tests.Simulation;
 
@@ -37,12 +38,7 @@ public class RoomCycleTests
         return engine;
     }
 
-    private static ProgramId Accepted(SimulationEngine engine, Command command)
-    {
-        var result = engine.Execute(command);
-        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-        return ((CommandAccepted)result).Program ?? default;
-    }
+    private static ProgramId Accepted(SimulationEngine engine, Command command) => Accept(engine, command).Program ?? default;
 
     [Test]
     public void ALaterJob_OverwritesTheEarlier()

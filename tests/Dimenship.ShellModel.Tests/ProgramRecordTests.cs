@@ -1,9 +1,6 @@
 using Dimenship.Core.Content;
-using Dimenship.Core.Presentation;
-using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
-using Dimenship.Core.Tests.Simulation;
 using Dimenship.ShellModel.Missions;
 using Dimenship.ShellModel.Programs;
 using NUnit.Framework;

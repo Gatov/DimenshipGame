@@ -1,8 +1,7 @@
-using Dimenship.Core.Content;
-using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using NUnit.Framework;
+using static Dimenship.Replay.Tests.Harness;
 
 namespace Dimenship.Replay.Tests;
 
@@ -17,24 +16,6 @@ namespace Dimenship.Replay.Tests;
 /// </summary>
 public class ExperimentTests
 {
-    private static readonly ContentLoadResult Content =
-        new JsonContentSource(new DirectoryContentFileSystem(Path.Combine(AppContext.BaseDirectory, "content")))
-            .Load();
-
-    private static ContentCatalog Catalog =>
-        Content.Catalog
-        ?? throw new InvalidOperationException(
-            "the shipped content does not load:\n" + string.Join("\n", Content.Errors));
-
-    private static ReplayResult Run(string file, IController? controller = null)
-    {
-        var parsed = ReplayScript.Parse(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scripts", file)), Catalog, Content.Scenarios);
-        Assert.That(parsed.Errors, Is.Empty, "the fixture script does not parse");
-        var script = parsed.Script!;
-        return Replay.Run(Catalog, script, controller);
-    }
-
     private static Changeovers ChangeoversAt(ReplayResult result, string facility) =>
         result.Changeovers.Single(c => c.Facility == new ExecutorId(facility));
 
@@ -56,7 +37,7 @@ public class ExperimentTests
         // make either. The bound on Alpha's changeovers stays, the guard against the eight it once made. The bound on
         // all of them was half of E1's 39 and is now E1's own: a factory that makes parts as they are needed changes
         // over for each.
-        var queue = Run("e1-a-sustained.json");
+        var queue = Run(ShippedScript("e1-a-sustained.json"));
 
         Assert.That(Working(queue, "reactor_a"), Is.GreaterThan(0));
         Assert.That(new[] { "factory_a", "factory_b", "factory_c" }.Count(f => Working(queue, f) > 0), Is.GreaterThan(1));

@@ -2,7 +2,6 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
-using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
@@ -11,6 +10,7 @@ using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
 using static Dimenship.Core.Tests.Orders.OrderEngine;
+using static Dimenship.Core.Tests.Simulation.Commands;
 
 namespace Dimenship.Core.Tests.Orders;
 
@@ -32,18 +32,7 @@ public class DesignOrderTests
         return engine;
     }
 
-    private static ProgramId Written(SimulationEngine engine, string name)
-    {
-        var result = engine.Execute(new AddProgram(ProgramFor.OfPurpose(Mining), name, FieldVessel.SpreadOut));
-        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-        return ((CommandAccepted)result).Program!.Value;
-    }
-
-    private static void Accept(SimulationEngine engine, Command command)
-    {
-        var result = engine.Execute(command);
-        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-    }
+    private static ProgramId Written(SimulationEngine engine, string name) => FieldVessel.Write(engine, name, FieldVessel.SpreadOut);
 
     /// <summary>The figures of the two bot recipes the designs replaced, with 20 kg of metal and 600 of energy on the second for its camouflage.</summary>
     [Test]

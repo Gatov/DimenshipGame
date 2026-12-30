@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Dimenship.Core.Content;
-using Dimenship.Core.Content.Json;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
@@ -14,8 +14,6 @@ namespace Dimenship.Core.Tests.Programs;
 /// </summary>
 public class NamedRuleTests
 {
-    private static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-
     /// <summary>A cycle that records what it was told to do, and whose job flips <c>this has no job</c> as a room's does.</summary>
     private sealed class Cycle : IProgramCycle
     {
@@ -57,7 +55,7 @@ public class NamedRuleTests
     private static ProgramRule Rule(string name, params RuleStep[] body) => new(name, body);
 
     private static IReadOnlyList<ProgramFault> Faults(ProgramFor type, params ProgramRule[] rules) =>
-        ProgramCheck.Faults(type, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Shipped.Catalog.TargetKinds, Shipped.Catalog.Purposes);
+        ProgramCheck.Faults(type, rules, Shipped.Catalog);
 
     [Test]
     public void Run_DoesEveryActionReached_InOrder()
@@ -154,8 +152,7 @@ public class NamedRuleTests
     [Test]
     public void ARuleWrittenWithAKind_IsRefused_AtItsRule()
     {
-        var failure = Assert.Throws<JsonException>(() =>
-            JsonSerializer.Deserialize<IReadOnlyList<RuleDto>>("""[ { "rule": "job", "body": [ { "unload": "this" } ] } ]""", Options));
+        var failure = Assert.Throws<JsonException>(() => SavedRules.Read("""[ { "rule": "job", "body": [ { "unload": "this" } ] } ]""", out _));
 
         Assert.That(failure!.Path, Is.EqualTo("$[0].rule"));
     }
@@ -164,23 +161,19 @@ public class NamedRuleTests
     public void NameAndExit_RoundTrip()
     {
         const string text = """[{"name":"Hold","body":[{"if":"no_job","then":[{"exit":"here"}]}]}]""";
-        var paths = new List<string>();
 
-        var rules = ProgramJson.Read(JsonSerializer.Deserialize<IReadOnlyList<RuleDto>>(text, Options), (path, _) => paths.Add(path));
+        var rules = SavedRules.Read(text, out var refused);
 
-        Assert.That(paths, Is.Empty);
-        Assert.That(JsonSerializer.Serialize(ProgramJson.Write(rules!), Options), Is.EqualTo(text));
+        Assert.That(refused, Is.Empty);
+        Assert.That(SavedRules.Write(rules!), Is.EqualTo(text));
     }
 
     [Test]
     public void AnExitOfAnotherWord_IsRefused_AtIt()
     {
-        var paths = new List<string>();
+        SavedRules.Read("""[{"name":"Hold","body":[{"exit":"now"}]}]""", out var refused);
 
-        ProgramJson.Read(
-            JsonSerializer.Deserialize<IReadOnlyList<RuleDto>>("""[{"name":"Hold","body":[{"exit":"now"}]}]""", Options), (path, _) => paths.Add(path));
-
-        Assert.That(paths, Is.EqualTo(new[] { "rules[0].body[0].exit" }));
+        Assert.That(refused, Is.EqualTo(new[] { "rules[0].body[0].exit" }));
     }
 
     [Test]

@@ -1,4 +1,3 @@
-using Dimenship.Shell;
 using NUnit.Framework;
 
 namespace Dimenship.Shell.Tests;

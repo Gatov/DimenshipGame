@@ -4,6 +4,7 @@ using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
 using NUnit.Framework;
+using static Dimenship.Core.Tests.Simulation.Commands;
 using static Dimenship.Core.Tests.Simulation.FieldVessel;
 
 namespace Dimenship.Core.Tests.Simulation;
@@ -24,12 +25,6 @@ public class FieldSeedTests
         .Stratum(Survey, MissionKind.Scavenging, Mining, Array.Empty<ItemAmount>(), Transit, workTicks: 30);
 
     private static ulong[] Streams(SimulationEngine engine) => engine.State.Random.Streams.ToArray();
-
-    private static void Accept(SimulationEngine engine, Command command)
-    {
-        var result = engine.Execute(command);
-        Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-    }
 
     [Test]
     public void ALaunchToAField_TakesOneNumber_AndATimedSiteNone()

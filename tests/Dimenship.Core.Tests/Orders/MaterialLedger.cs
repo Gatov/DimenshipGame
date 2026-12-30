@@ -203,6 +203,13 @@ internal sealed class MaterialLedger
         return change;
     }
 
+    /// <summary>A change as a fault prints it.</summary>
+    public static string Show(IReadOnlyDictionary<ItemId, long> change) => string.Join(", ", change.Select(c => $"{c.Key} {c.Value:+#;-#}"));
+
+    /// <summary>The most lots a machine has the energy for in one run of a recipe, and one of a recipe that takes more than it has.</summary>
+    public static long FullRun(SimulationEngine engine, FacilityInstance room, SchematicDefinition recipe) =>
+        Math.Max(1, engine.Catalog.Facility(room.Archetype)!.Run!.Value.Energy / Math.Max(1, recipe.Energy.Value));
+
     /// <summary>Takes the world as it stands as the new starting point, after a command the test checked itself.</summary>
     public void Rebase()
     {
@@ -260,7 +267,7 @@ internal sealed class MaterialLedger
                 continue;
             }
 
-            var most = Math.Max(1, _engine.Catalog.Facility(facility.Archetype)!.Run!.Value.Energy / Math.Max(1, Recipe(_engine.Catalog, task.Job).Energy.Value));
+            var most = FullRun(_engine, facility, Recipe(_engine.Catalog, task.Job));
             if (task.RunLots > most || task.RunLots <= 0)
             {
                 return $"tick {_engine.State.Clock.Tick}: {facility.Id} makes {task.RunLots} lots in a run that has energy for {most}";
@@ -367,8 +374,6 @@ internal sealed class MaterialLedger
         var change = Change(expected, _weighed);
         return change.Count == 0
             ? RunFault()
-            : $"tick {_engine.State.Clock.Tick}: material appeared or vanished: "
-              + string.Join(", ", change.Select(c => $"{c.Key} {c.Value:+#;-#}"))
-              + "; it changed by " + string.Join(", ", Change(before, _weighed).Select(c => $"{c.Key} {c.Value:+#;-#}"));
+            : $"tick {_engine.State.Clock.Tick}: material appeared or vanished: {Show(change)}; it changed by {Show(Change(before, _weighed))}";
     }
 }

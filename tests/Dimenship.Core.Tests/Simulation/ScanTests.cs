@@ -3,6 +3,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
 using NUnit.Framework;
+using static Dimenship.Core.Tests.Simulation.Commands;
 using static Dimenship.Core.Tests.Simulation.CoreVessel;
 
 namespace Dimenship.Core.Tests.Simulation;
@@ -27,12 +28,6 @@ public class ScanTests
     private static WorldBuilder WithSite(WorldBuilder world) => world
         .Stratum(Far, MissionKind.Investigation, null, Array.Empty<ItemAmount>(), transitTicks: 10, workTicks: 20)
         .Found(Far, goodForTicks: 90);
-
-    private static void Accepted(SimulationEngine engine, Command command)
-    {
-        var result = engine.Execute(command);
-        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-    }
 
     private static void Refused(SimulationEngine engine, string reason)
     {
@@ -62,7 +57,7 @@ public class ScanTests
         engine.Advance(5);
         Assert.That(Reading(engine).Scan, Is.Null, "none is under way");
 
-        Accepted(engine, new StartScan());
+        Accept(engine, new StartScan());
         Assert.That(Reading(engine).Scan, Is.EqualTo(new ScanReading(0, 20, Runs: true)), "while paused");
 
         engine.Advance(19);
@@ -83,7 +78,7 @@ public class ScanTests
     public void AScanStandsStill_WhileItsShareIsNotFree_AndGoesOnByItself()
     {
         var engine = World(1, 6_000).Engine();
-        Accepted(engine, new StartScan());
+        Accept(engine, new StartScan());
         engine.Advance(3);
         Ordered(engine, A, 1);
         Until(engine, () => Runs(engine, A));
@@ -116,7 +111,7 @@ public class ScanTests
             Ordered(world, C, 7);
         }
 
-        Accepted(engine, new StartScan());
+        Accept(engine, new StartScan());
         var (ran, stood) = (0, 0);
         for (var tick = 0; tick < 500; tick++)
         {
@@ -142,15 +137,15 @@ public class ScanTests
     public void ASimulation_OpensOverAScan_WhichThenStandsStill()
     {
         var engine = World(1, 10_000).Engine();
-        Accepted(engine, new StartScan());
+        Accept(engine, new StartScan());
         engine.Advance(5);
 
-        Accepted(engine, new OpenSimulation());
+        Accept(engine, new OpenSimulation());
         Assert.That((Reading(engine).Scan, Reading(engine).InUse), Is.EqualTo((new ScanReading(5, 20, Runs: false), Idle + 8_000)), "while paused");
         engine.Advance(10);
         Assert.That(Computer(engine).ScanDone, Is.EqualTo(5));
 
-        Accepted(engine, new CloseSimulation());
+        Accept(engine, new CloseSimulation());
         engine.Advance(1);
         Assert.That(Computer(engine).ScanDone, Is.EqualTo(6));
     }
@@ -162,7 +157,7 @@ public class ScanTests
         engine.Advance(1);
         var before = Reading(engine);
 
-        Accepted(engine, new StartScan());
+        Accept(engine, new StartScan());
 
         var read = Reading(engine);
         Assert.That(
@@ -178,7 +173,7 @@ public class ScanTests
     public void ARoomThatWaits_IsToldWhatIsFree_WithoutTheScan()
     {
         var engine = World(2, 10_000, scanTicks: 200).Engine();
-        Accepted(engine, new StartScan());
+        Accept(engine, new StartScan());
         Ordered(engine, A, 3);
         Ordered(engine, B, 3);
 
@@ -192,7 +187,7 @@ public class ScanTests
     public void ASecondPress_IsRefused_AndKeepsTheWorkDone()
     {
         var engine = World(1, 12_000).Engine();
-        Accepted(engine, new StartScan());
+        Accept(engine, new StartScan());
         engine.Advance(7);
 
         Refused(engine, "A scan is already running.");
@@ -208,7 +203,7 @@ public class ScanTests
         Ordered(engine, A, 1);
         Until(engine, () => Runs(engine, A));
 
-        Accepted(engine, new StartScan());
+        Accept(engine, new StartScan());
         engine.Advance(3);
 
         Assert.That((Reading(engine).InUse, Reading(engine).Free), Is.EqualTo((Working, 0L)));
@@ -221,7 +216,7 @@ public class ScanTests
         foreach (var (capacity, runs) in new[] { (Idle + Share, true), (Idle + Share - 1, false) })
         {
             var engine = World(1, capacity).Engine();
-            Accepted(engine, new StartScan());
+            Accept(engine, new StartScan());
             Assert.That(Reading(engine).Scan!.Runs, Is.EqualTo(runs), $"{capacity}");
         }
     }
@@ -234,22 +229,22 @@ public class ScanTests
 
         var campaign = World(1, 12_000, unlock: Flag).StoryLocks().Engine();
         Refused(campaign, "Scanning for sites is closed until the story reaches it.");
-        Accepted(campaign, new RecordStoryFlag(Flag));
-        Accepted(campaign, new StartScan());
+        Accept(campaign, new RecordStoryFlag(Flag));
+        Accept(campaign, new StartScan());
 
-        Accepted(World(1, 12_000, unlock: Flag).Engine(), new StartScan());
+        Accept(World(1, 12_000, unlock: Flag).Engine(), new StartScan());
     }
 
     [Test]
     public void AScanMayStart_WhileALocationIsHeld_WhichStaysUntilTheNewOne()
     {
         var engine = World(1, 12_000).Engine();
-        Accepted(engine, new StartScan());
+        Accept(engine, new StartScan());
         engine.Advance(20);
         var first = Computer(engine).Found;
         Assert.That(first, Is.EqualTo(new FoundSite(Far, 20)), "fixture");
 
-        Accepted(engine, new StartScan());
+        Accept(engine, new StartScan());
         engine.Advance(19);
         Assert.That(Computer(engine).Found, Is.EqualTo(first));
 
@@ -262,7 +257,7 @@ public class ScanTests
     {
         var world = World(1, 6_000);
         var whole = world.Engine();
-        Accepted(whole, new StartScan());
+        Accept(whole, new StartScan());
         whole.Advance(8);
 
         var loaded = Reloaded(world, whole);

@@ -114,7 +114,8 @@ Done on 2026-12-30: 6.1 in `5ca2b3e4`, 18.1 in `0e017c2d` and 5.1 in `06e4a62c`.
 ## Already placed
 
 - **Issue #159:** 22.2 and 26.1 to 26.5.
-- **Step L2, the tests' helpers:** 2.8 (21 attributes go once three tests write a program as the save does), 2.9, 3.9, 10.3 and X.2.
+- **Step L2, the tests' helpers:** 2.8 (21 attributes go once three tests write a program as the save does), 2.9, 3.9, 10.3 and X.2. All five are done. What that pass left is section 27 of the ledger, which came
+  after this sorting. Its first two entries, the sums that random play still takes from the kernel, are for when the `Medium` tests run again, which is what would show that sums of its own agree.
 
 ## Declined (102)
 

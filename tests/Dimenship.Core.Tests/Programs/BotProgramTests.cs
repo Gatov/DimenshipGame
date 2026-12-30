@@ -1,5 +1,3 @@
-using System.Text.Encodings.Web;
-using System.Text.Json;
 using Dimenship.Core.Content;
 using Dimenship.Core.Content.Json;
 using Dimenship.Core.Programs;
@@ -25,7 +23,7 @@ public sealed class BotProgramTests
     private static SetTarget Nearest => new(Rock, new TargetStage[] { new SortBy("distance", SortOrder.Low) });
 
     private static IReadOnlyList<ProgramFault> Faults(ProgramFor type, IReadOnlyList<ProgramRule> rules) =>
-        ProgramCheck.Faults(type, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Shipped.Catalog.TargetKinds, Shipped.Catalog.Purposes);
+        ProgramCheck.Faults(type, rules, Shipped.Catalog);
 
     [Test]
     public void NearestRock_Ships_ForTheExtractionBot_AndPrintsAsTheSpecShowsIt()
@@ -106,19 +104,14 @@ public sealed class BotProgramTests
     {
         const string written = """[{"name":"Go home","body":[{"if":"cargo_fill","compare":">=","percent":100,"then":[{"return":"craft"},{"exit":"here"}]}]}]""";
         var full = new CargoFillIs(Comparison.GreaterOrEqual, 100);
-        var options = new JsonSerializerOptions
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        };
 
-        var read = ProgramJson.Read(
-            JsonSerializer.Deserialize<IReadOnlyList<RuleDto>>(written, options), (path, message) => Assert.Fail($"{path}: {message}"))!;
+        var read = SavedRules.Read(written, out var refused)!;
+        Assert.That(refused, Is.Empty);
 
         Assert.Multiple(() =>
         {
             Assert.That(((Branch)read[0].Body[0]).If, Is.EqualTo(full));
-            Assert.That(JsonSerializer.Serialize(ProgramJson.Write(read), options), Is.EqualTo(written));
+            Assert.That(SavedRules.Write(read), Is.EqualTo(written));
             Assert.That(
                 RuleText.Lines(new FacilityProgram(new ProgramId("user:1"), "Fill", ProgramFor.OfPurpose(new PurposeId("mining")), read), Shipped.Catalog).Select(l => l.Text),
                 Is.EqualTo(new[] { "GO HOME", "if cargo is >= 100 % full", "  return to craft", "  exit" }));
@@ -131,18 +124,13 @@ public sealed class BotProgramTests
     public void TheWordsOfAFighter()
     {
         const string written = """[{"name":"Go home","body":[{"if":"armour","compare":"<","percent":30,"then":[{"return":"craft"}]},{"if":"cannot_fire","then":[{"return":"craft"}]}]}]""";
-        var options = new JsonSerializerOptions
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        };
 
-        var read = ProgramJson.Read(
-            JsonSerializer.Deserialize<IReadOnlyList<RuleDto>>(written, options), (path, message) => Assert.Fail($"{path}: {message}"))!;
+        var read = SavedRules.Read(written, out var refused)!;
+        Assert.That(refused, Is.Empty);
 
         Assert.That(((Branch)read[0].Body[0]).If, Is.EqualTo(new ArmourIs(Comparison.LessThan, 30)));
         Assert.That(((Branch)read[0].Body[1]).If, Is.EqualTo(new FactHolds(Fact.CannotFire)));
-        Assert.That(JsonSerializer.Serialize(ProgramJson.Write(read), options), Is.EqualTo(written));
+        Assert.That(SavedRules.Write(read), Is.EqualTo(written));
         Assert.That(Faults(ProgramFor.OfPurpose(new PurposeId("mining")), read), Is.Empty);
         foreach (var type in new[] { FacilityType.Factory, FacilityType.MatterReactor, FacilityType.MissionDock })
         {
