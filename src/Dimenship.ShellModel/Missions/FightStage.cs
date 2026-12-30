@@ -134,7 +134,7 @@ public sealed class FightStage
     /// <summary>Where the ship lies.</summary>
     public StagePoint Ship { get; }
 
-    /// <summary>How far round it the drones see, in thousandths of a scene unit.</summary>
+    /// <summary>How far round it the drones see everybody, in thousandths of a scene unit.</summary>
     public long Ring { get; }
 
     /// <summary>How many lanes a replay of this trip has: the bots', then the drones'.</summary>
@@ -170,22 +170,28 @@ public sealed class FightStage
     }
 
     /// <summary>
-    /// The lane a viewer is on (<c>ReplayLanes.All</c>): <paramref name="picked"/> when the trip has it, a drone's too, else the first bot that is out and
-    /// still flies, else the first that is out, else the first.
+    /// The lane a viewer is on (<c>ReplayLanes.All</c>): <paramref name="picked"/> when the trip has it, a drone's too, else the first bot that is out,
+    /// still flies and is in the picture, <paramref name="canvas"/> units wide and high, else the first that flies, else the first that is out, else the
+    /// first. The picture ends and a flight away from the fight need not (<see cref="Maneuver.BreakDistance"/>), so a viewer that went with the first
+    /// bot would leave the fight for an empty edge.
     /// </summary>
-    public int LaneOn(int? picked, long milliTick)
+    public int LaneOn(int? picked, long milliTick, (int Width, int Height) canvas)
     {
         if (picked is { } lane && lane >= 0 && lane < Lanes)
         {
             return lane;
         }
 
-        var bots = At(milliTick).Bots.Select((pose, bot) => (Bot: bot, pose.Doing)).Where(b => b.Doing != FlierDoing.Aboard).ToList();
-        return bots.Where(b => b.Doing != FlierDoing.Down).Concat(bots).Select(b => b.Bot).FirstOrDefault();
+        var bots = At(milliTick).Bots.Select((pose, bot) => (Bot: bot, pose.Doing, pose.At)).Where(b => b.Doing != FlierDoing.Aboard).ToList();
+        var flying = bots.Where(b => b.Doing != FlierDoing.Down).ToList();
+        return flying.Where(b => IsOn(canvas, b.At)).Concat(flying).Concat(bots).Select(b => b.Bot).FirstOrDefault();
     }
 
-    /// <summary>Where the flier of <paramref name="lane"/> is, or null for one that is aboard, which leaves a viewer on the craft.</summary>
-    public StagePoint? PlaceOn(int lane, long milliTick)
+    /// <summary>
+    /// Where a viewer on <paramref name="lane"/> looks: at its flier, at the ship once that has left the picture, or null for one that is aboard, which
+    /// leaves a viewer on the craft.
+    /// </summary>
+    public StagePoint? LookAt(int lane, long milliTick, (int Width, int Height) canvas)
     {
         if (lane < 0 || lane >= Lanes)
         {
@@ -194,8 +200,11 @@ public sealed class FightStage
 
         var all = At(milliTick);
         var pose = lane < all.Bots.Count ? all.Bots[lane] : all.Drones[lane - all.Bots.Count];
-        return pose.Doing == FlierDoing.Aboard ? null : pose.At;
+        return pose.Doing == FlierDoing.Aboard ? null : IsOn(canvas, pose.At) ? pose.At : Ship;
     }
+
+    private static bool IsOn((int Width, int Height) canvas, StagePoint at) =>
+        at.X >= 0 && at.Y >= 0 && at.X <= canvas.Width * 1000L && at.Y <= canvas.Height * 1000L;
 
     /// <summary>Whether the work has ended and the craft is on its way home, or never had a tick of it.</summary>
     private bool IsOver(long milliTick) => milliTick >= _run.WorkTicks * Units.MilliPerTick;

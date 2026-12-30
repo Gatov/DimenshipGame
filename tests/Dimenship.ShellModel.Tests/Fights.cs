@@ -67,6 +67,18 @@ internal static class Fights
         .First(t => t.Run.Bots[0].Any(l => l.Kind == LegKind.Retreat && l.Rock > 0)
             && t.Run.Bots[0].Zip(t.Run.Bots[0].Skip(1)).Any(p => p.First.Flown == Maneuver.HeadOn && p.Second.Flown == Maneuver.Circle && p.First.Rock == p.Second.Rock));
 
+    /// <summary>A trip of a bot that breaks distance for good beside one that fights on, long enough for the first to leave the picture, and one of the first alone.</summary>
+    public static (FieldRun Pair, FieldRun Alone) Leaving { get; } =
+        (Enumerable.Range(1, 60).Select(seed => Fly((ulong)seed, Crew(Away, ToTheEnd))).First(r => r.Bots[1].Any(l => l.Kind == LegKind.Engage && l.End > 60)),
+            Fly(1, Crew(Away)));
+
+    private static FacilityProgram Away => Fighter with
+    {
+        Id = new ProgramId("user:8"),
+        Label = "Away",
+        Rules = new[] { Fighter.Rules.Single(r => r.Name == "Fight"), new ProgramRule("Leave", new RuleStep[] { new SetTactics(Vessel.Catalog.Tactic(Maneuver.BreakDistance)!.Id) }) },
+    };
+
     /// <summary>A trip that is home, or whose crew is lost, as a snapshot carries one, with <paramref name="run"/> for its run.</summary>
     public static MissionState Over(FieldRun run) => new(
         new MissionId(7), ShipWreck, new ExecutorId("dock_a"), MissionKind.Combat, run.Lost ? MissionPhase.Lost : MissionPhase.Delivered,

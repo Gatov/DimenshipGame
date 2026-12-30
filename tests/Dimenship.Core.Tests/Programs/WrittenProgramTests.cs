@@ -244,4 +244,22 @@ public class WrittenProgramTests
         Assert.That(read.Succeeded, Is.True, string.Join("\n", read.Errors));
         Assert.That(WorldSave.Write(Shipped.Catalog, read.State!), Is.EqualTo(text));
     }
+
+    [Test]
+    public void ATactic_IsSavedAndReadBack_AndASaveThatGivesAMinerOne_IsRefusedAtItsPath()
+    {
+        var engine = Shipped.Engine();
+        Accepted(engine, new AddProgram(ProgramFor.OfPurpose(new PurposeId("combat")), "Dodge", new[] { new ProgramRule("Dodge", new RuleStep[] { new SetTactics(new TacticId("circle")) }) }));
+
+        var text = WorldSave.Write(Shipped.Catalog, engine.State);
+        var read = WorldSave.Read(text, Shipped.Catalog, Shipped.Scenarios);
+
+        Assert.That(read.Succeeded, Is.True, string.Join("\n", read.Errors));
+        Assert.That(WorldSave.Write(Shipped.Catalog, read.State!), Is.EqualTo(text));
+
+        var miners = text.Replace("\"for\": \"combat\"", "\"for\": \"mining\"");
+        Assert.That(miners, Is.Not.EqualTo(text), "the save says what a program is for in these words");
+        Assert.That(
+            string.Join("\n", WorldSave.Read(miners, Shipped.Catalog, Shipped.Scenarios).Errors), Does.Contain("rules[0].body[0].tactics"));
+    }
 }

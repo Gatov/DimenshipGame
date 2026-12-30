@@ -201,7 +201,7 @@ public static class Steering
     /// with the drag, so it stands still before a target that does, and one that flies round it is let go round.
     /// <para>
     /// The speed it wants toward its range is the largest it can still stop from, as in <see cref="Reach"/>, reckoned as the target
-    /// sees it, and up to the two top speeds, since a target that comes on closes the gap as well. It makes up what the drag took along
+    /// sees it, and up to its own top speed and the target's speed together, since a target that comes on closes the gap as well. It makes up what the drag took along
     /// the line, or it would lag behind a target that runs.
     /// </para>
     /// <para>

@@ -20,8 +20,9 @@ public sealed record DroneDefinition(long Acceleration, WeaponPart Weapon, long 
 /// <para>
 /// Distances are in millimetres. The ship the swarm guards lies <see cref="Distance"/> straight out from the craft's first
 /// dock, and does nothing. <see cref="Fewest"/> to <see cref="Most"/> drones are grown <see cref="Near"/> to <see cref="Far"/>
-/// from it, on any side, and circle it that far out. <see cref="Ring"/> is how far from the ship a drone sees: what is outside it is nothing to a drone,
-/// so a bot gets away by getting out of it and not by speed alone, and the craft lies outside it always.
+/// from it, on any side, and circle it that far out. <see cref="Ring"/> is how far from the ship a drone sees everybody. Outside it
+/// a drone sees only a bot that could shoot at its swarm (fighter programs spec, Decision 2), so a bot gets away by getting out of the ring and out of
+/// its own gun's reach, and not by speed alone. The craft lies outside it always.
 /// </para>
 /// <para>
 /// <see cref="Kind"/> is the kind of target the fliers of the two crews are to each other's programs: a drone to a bot, and a

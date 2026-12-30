@@ -457,7 +457,7 @@ public class ProgramScreenTests
     public void AFightersProgram_SaysHowABotFliesWithNoTactic_AndNoOtherDoes()
     {
         _screen.PickPurpose(new PurposeId("combat"));
-        Assert.That(_screen.TacticsNote, Is.EqualTo("With no tactic set, a bot flies head on."));
+        Assert.That(_screen.TacticsNote, Is.EqualTo("A tactic lasts while a rule sets it. With none set, a bot flies head on."));
         _screen.PickPurpose(Mining);
         Assert.That(_screen.TacticsNote, Is.Empty);
         _screen.Pick(Alpha);

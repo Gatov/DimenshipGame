@@ -279,7 +279,7 @@ fit leaves no copy, and every bot at home that kept the original keeps the copy,
 `See` with every snapshot. **A fighter's program shows how its fights came out** (`ProgramRecord`, `RecordLines`;
 `2026-12-29-fighter-programs-worth-writing-design.md`, Decision 5): of the program as applied and never of the draft, over every trip the vessel keeps whose
 own copy of the program has the same id **and** the same rules, whatever they are called (`ProgramEditor.SameSteps`), and which flies today as it flew (`MissionReplay.FliesOtherwise`,
-which `UnderNewerRules` asks too). What either leaves out is counted on a line of its own. A crew's two programs have each their own bots' share. `TacticsNote` says how a bot flies that no rule tells, since a default stands in no line. **`ProgramTargets`** lists what runs a program: the facilities, then under BOTS each purpose
+which `UnderNewerRules` asks too). What either leaves out is counted on a line of its own. A crew's two programs have each their own bots' share. `TacticsNote` says that a tactic lasts while a rule sets it and how a bot flies with none, since neither stands in a line. **`ProgramTargets`** lists what runs a program: the facilities, then under BOTS each purpose
 some program is for, by its label (`Mining rocks`, `Purpose` set and `Runs` what a new bot of it starts on), then `Story missions` (`Runs`
 null, only to say the mission is uploaded: `Missions/EvidenceMission`); and the programs of a type with who runs
 each, unbuilt slots included, since the kernel refuses to delete a program for those too, and for a bot program
@@ -384,7 +384,9 @@ every flier's place, turn, aim and cargo, the shots, the breaks and falls, and t
   the report words, so a picture, a lane's mark and a line are one moment. A stage that asked who was in range would one day draw a hit nobody took.
 - **A flier is turned by its thrust and its gun by its enemy** (`FlierNose`, `FlierPose.Aim`), on a retreat too. A push under a tenth of the full is rounding in a flight at top speed, and turns
   nobody.
-- **It is a function of its moment**, so a pause holds it and a scrub draws it right both ways. `LaneOn` and `PlaceOn` count lanes as `ReplayLanes.All` does.
+- **It is a function of its moment**, so a pause holds it and a scrub draws it right both ways. `LaneOn` and `LookAt` count lanes as `ReplayLanes.All` does.
+- **A flight away from the fight leaves the picture, and a viewer does not go with it**: with nothing picked it is on a bot still in the picture, and
+  looks at the ship where the one it is on has gone.
 
 **`MissionLog`** (`Missions/`) is what happened on one trip, in order: the craft's steps and every bot's legs, each at the
 vessel's tick, for debugging and analysis (#115). It is worked out from the mission's record like a replay, so it is not
