@@ -100,3 +100,9 @@ public readonly record struct TargetKindId(string Value)
 {
     public override string ToString() => Value;
 }
+
+/// <summary>Identifier for a way to fly a fight, <c>break_distance</c> (fighter programs spec, Decision 19).</summary>
+public readonly record struct TacticId(string Value)
+{
+    public override string ToString() => Value;
+}

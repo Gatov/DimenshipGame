@@ -27,6 +27,9 @@ public sealed record CopyCrew(int Bay, BotId Bot, BotBuild Build, FacilityProgra
 /// <see cref="Mission"/> is the trip as a mission record, home and delivered, so <see cref="MissionReplay"/> and the feed
 /// play it with the code that plays a real one. It is in no snapshot.
 /// </para>
+/// <para>
+/// Where the field has a swarm the trip is one of twenty (<see cref="Fights"/>), and is flown on a seed of its own.
+/// </para>
 /// </summary>
 public sealed class SimulatedTrip
 {
@@ -36,8 +39,12 @@ public sealed class SimulatedTrip
     /// </summary>
     public static readonly MissionId Id = new(-1);
 
-    private SimulatedTrip(PastField field, IReadOnlyList<CopyCrew> crew, FieldRun run)
+    /// <summary>A trip already flown, for <see cref="Fly"/> and <see cref="SimulatedFights"/> alone: the run is the crew's on that seed.</summary>
+    internal SimulatedTrip(PastField field, IReadOnlyList<CopyCrew> crew, FieldRun run, ulong seed, SimulatedFights? fights = null, int swarm = 0)
     {
+        Seed = seed;
+        Fights = fights;
+        Swarm = swarm;
         Field = field;
         Crew = crew;
         Run = run;
@@ -54,7 +61,7 @@ public sealed class SimulatedTrip
             Work: SiteWork.Of(field.Site, run),
             Run: run,
             Crew: crew.Select(c => c.Program).ToList(),
-            FieldSeed: field.Seed)
+            FieldSeed: seed)
         {
             Bots = crew.Select(c => c.Bot).ToList(),
             Builds = crew.Select(c => c.Build).ToList(),
@@ -64,6 +71,15 @@ public sealed class SimulatedTrip
 
     /// <summary>The field flown, and the trip it is compared with.</summary>
     public PastField Field { get; }
+
+    /// <summary>What the field flown grew from: the past trip's own seed, but for nineteen of a fight's twenty.</summary>
+    public ulong Seed { get; }
+
+    /// <summary>The twenty fights this is one of, or null where nobody was to be fought.</summary>
+    public SimulatedFights? Fights { get; }
+
+    /// <summary>Its place among <see cref="Fights"/>, from 0, the swarm the past trip met.</summary>
+    public int Swarm { get; }
 
     /// <summary>The copies that flew, in bay order.</summary>
     public IReadOnlyList<CopyCrew> Crew { get; }
@@ -80,13 +96,21 @@ public sealed class SimulatedTrip
     /// <summary>Launch to landing, in ticks.</summary>
     public long Ticks { get; }
 
-    /// <summary>The simulation beside the trip as flown, in one line (<see cref="SimulationWords.Compared"/>).</summary>
-    public string Compared => SimulationWords.Compared(Ticks, Field.FlownTicks, Run.Landed, Field.Flown.Landed);
+    /// <summary>
+    /// The simulation beside the trip as flown, in one line (<see cref="SimulationWords.Compared"/>), and a fight beside the crew as flown against the same
+    /// swarm (<see cref="SimulationWords.OneOf"/>).
+    /// </summary>
+    public string Compared => Fights is { } fights
+        ? SimulationWords.OneOf(
+            Swarm, Run.Drones.Count, SimulationWords.Outcome(Run), SimulationWords.Outcome(fights.AsFlown[Swarm]),
+            FightTotals.Of(new[] { Run }), FightTotals.Of(new[] { fights.AsFlown[Swarm] }))
+        : SimulationWords.Compared(Ticks, Field.FlownTicks, Run.Landed, Field.Flown.Landed);
 
     /// <summary>
     /// The trip <paramref name="crew"/> flies on <paramref name="field"/>. The crew may come in any order and is flown in
     /// bay order, as the kernel requires. A crew of nobody is refused: it would be a craft that went and came back, and
-    /// a report that compared it with the trip as flown would compare nothing.
+    /// a report that compared it with the trip as flown would compare nothing. Over a field with a swarm it is the first of
+    /// the crew's twenty, so nobody is handed a fight flown once.
     /// </summary>
     public static SimulatedTrip Fly(PastField field, IReadOnlyList<CopyCrew> crew, ContentCatalog catalog)
     {
@@ -98,9 +122,14 @@ public sealed class SimulatedTrip
             throw new ArgumentException("A simulation flies at least one copy.", nameof(crew));
         }
 
+        if (field.IsFight)
+        {
+            return SimulatedFights.Fly(field, crew, catalog).Trips[0];
+        }
+
         var inBayOrder = crew.OrderBy(c => c.Bay).ToList();
         var run = FieldRun.Of(field.Site, field.Dock, Members(inBayOrder), catalog, field.Seed);
-        return new SimulatedTrip(field, inBayOrder, run);
+        return new SimulatedTrip(field, inBayOrder, run, field.Seed);
     }
 
     /// <summary>
@@ -121,7 +150,7 @@ public sealed class SimulatedTrip
     {
         ArgumentNullException.ThrowIfNull(lanes);
         ArgumentNullException.ThrowIfNull(catalog);
-        return ReplayReasons.Of(lanes, Run, Field.Site, Field.Dock, Members(Crew), catalog, Field.Seed);
+        return ReplayReasons.Of(lanes, Run, Field.Site, Field.Dock, Members(Crew), catalog, Seed);
     }
 
     /// <summary>
@@ -140,13 +169,15 @@ public sealed class SimulatedTrip
     /// The simulation as a lane for each copy under its replay (<see cref="ReplayLanes"/>). What it says about itself is their
     /// report: the comparison, a line about no moment, and then the run's own notes, so a mark's line number counts the comparison.
     /// Every bot is named as a copy. The names are <paramref name="snapshot"/>'s, the vessel as it is now, as a replay's are; a
-    /// bot the vessel no longer has is named by its bay, since the simulation it flew in is still on screen.
+    /// bot the vessel no longer has is named by its bay, since the simulation it flew in is still on screen. A fight's report ends
+    /// with its bill, as a real one's does.
     /// </summary>
-    public ReplayLanes Lanes(WorldSnapshot snapshot)
+    public ReplayLanes Lanes(WorldSnapshot snapshot, ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(catalog);
         var names = Crew.ToDictionary(c => c.Bay, c => SimulationWords.Copy(BotNames.Of(snapshot, c.Bot) ?? $"BAY {c.Bay}"));
-        return ReplayLanes.Of(Mission, Field.Site, names, new[] { Compared })
+        return ReplayLanes.Of(Mission, Field.Site, names, new[] { Compared }, FightBill.Of(Mission, catalog)?.Lines(catalog))
             ?? throw new InvalidOperationException("A simulation is a trip that is home and has a run.");
     }
 }

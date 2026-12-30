@@ -69,6 +69,7 @@ internal static class ContentTree
     public const string Programs = "catalog/programs.json";
     public const string Strata = "catalog/strata.json";
     public const string Targets = "catalog/targets.json";
+    public const string Tactics = "catalog/tactics.json";
     public const string Fittings = "catalog/fittings.json";
     public const string Purposes = "catalog/purposes.json";
     public const string Computers = "catalog/computers.json";
@@ -154,8 +155,14 @@ internal static class ContentTree
             """)
         .Edit(Purposes, "\"purposes\": [", """
             "purposes": [
-                { "id": "combat", "label": "Fighting", "letter": "F", "targets": [ "enemy", "scrap" ],
+                { "id": "combat", "label": "Fighting", "letter": "F", "targets": [ "enemy", "scrap" ], "tactics": [ "head_on", "circle", "retreat" ],
                   "basicSets": [ { "frame": "digger", "fittings": [ { "socket": "tool", "fitting": "gun" } ] } ] },
+            """)
+        .Write(Tactics, """
+            { "tactics": [
+                { "id": "head_on", "label": "head on", "maneuver": "head_on" },
+                { "id": "circle", "label": "circle", "maneuver": "circle" },
+                { "id": "retreat", "label": "retreat", "maneuver": "retreat" } ] }
             """)
         .Edit(Programs, "\"programs\": [", """
             "swarmPrograms": [
@@ -163,19 +170,27 @@ internal static class ContentTree
                   { "name": "Guard", "body": [
                     { "if": "no_target", "then": [ { "target": "enemy", "stages": [
                         { "sort": "strength", "order": "low" }, { "sort": "distance", "order": "low" } ] } ] } ] },
+                  { "name": "Fly", "body": [ { "tactics": "circle" } ] },
                   { "name": "Home", "body": [
                     { "if": "no_target", "then": [ { "return": "craft" } ] } ] } ] } ],
               "programs": [
                 { "id": "fighter", "label": "Fighter", "for": "combat", "rules": [
                   { "name": "Go home", "body": [
-                    { "if": "armour", "compare": "<", "percent": 30, "then": [ { "return": "craft" }, { "exit": "here" } ] },
-                    { "if": "cannot_fire", "then": [ { "return": "craft" }, { "exit": "here" } ] } ] },
+                    { "if": "armour", "compare": "<", "percent": 30, "then": [ { "tactics": "retreat" }, { "exit": "here" } ] },
+                    { "if": "cannot_fire", "then": [ { "tactics": "retreat" }, { "exit": "here" } ] } ] },
                   { "name": "Fight", "body": [
                     { "if": "no_target", "then": [ { "target": "enemy", "stages": [ { "sort": "distance", "order": "low" } ] } ] } ] },
                   { "name": "Gather", "body": [
                     { "if": "no_target", "then": [ { "target": "scrap", "stages": [ { "sort": "distance", "order": "low" } ] } ] },
                     { "if": "cargo_fill", "compare": ">=", "percent": 100, "then": [ { "return": "craft" } ] } ] } ] },
             """);
+
+    /// <summary>A tree with fighters that know no tactic: neither program says one and their purpose lists none.</summary>
+    public static MemoryContentFileSystem WithoutTactics(MemoryContentFileSystem tree) => tree
+        .Edit(Purposes, " \"tactics\": [ \"head_on\", \"circle\", \"retreat\" ],", "")
+        .Edit(Programs, "\"percent\": 30, \"then\": [ { \"tactics\": \"retreat\" }", "\"percent\": 30, \"then\": [ { \"return\": \"craft\" }")
+        .Edit(Programs, "\"cannot_fire\", \"then\": [ { \"tactics\": \"retreat\" }", "\"cannot_fire\", \"then\": [ { \"return\": \"craft\" }")
+        .Edit(Programs, "{ \"tactics\": \"circle\" }", "{ \"return\": \"craft\" }");
 
     /// <summary>
     /// <paramref name="tree"/> with its collector made a dock whose craft is <paramref name="craft"/>, the JSON fields of one. The
@@ -200,7 +215,7 @@ internal static class ContentTree
                   "catalog": [
                     "items.json", "schematics.json", "facilities.json", "transports.json",
                     "storages.json", "sinks.json", "reactors.json", "programs.json", "strata.json",
-                    "targets.json", "fittings.json", "purposes.json", "computers.json", "patterns.json"
+                    "targets.json", "tactics.json", "fittings.json", "purposes.json", "computers.json", "patterns.json"
                   ],
                   "scenarios": [ "vessel.json" ]
                 }
@@ -313,6 +328,7 @@ internal static class ContentTree
                 { "targetKinds": [
                     { "id": "rock", "label": "Rock", "properties": [ { "id": "load", "label": "load", "type": "number", "unit": "kg" } ] } ] }
                 """)
+            .Write(Tactics, """{ "tactics": [] }""")
             .Write(Fittings, """{ "fittings": [] }""")
             .Write(Purposes, """{ "purposes": [] }""")
             .Write(Computers, """{ "computers": [] }""")

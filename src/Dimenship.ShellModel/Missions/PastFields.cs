@@ -6,7 +6,7 @@ using Dimenship.Core.Trips;
 namespace Dimenship.ShellModel.Missions;
 
 /// <summary>
-/// A rock field a real trip found, named by that trip (trip simulation spec, Decision 4): the one thing a simulation may
+/// A field a real trip found, its rocks or its swarm, named by that trip (trip simulation spec, Decision 4): the one thing a simulation may
 /// fly. It is the trip's record and nothing kept beside it, so the field is grown again from <see cref="Seed"/> with
 /// today's catalog, as a replay's is, and a field is never offered that no craft of the player's has been to.
 /// <para>
@@ -25,6 +25,12 @@ public sealed record PastField(MissionState Trip, StratumDefinition Site, Facili
 
     /// <summary>Launch to landing, in ticks, of the trip as flown: what a simulation's own length is read beside.</summary>
     public long FlownTicks => TripClock.TripLength(Site, Trip.Work!);
+
+    /// <summary>Whether drones guard the site, so that a simulation over it is <see cref="SimulatedFights"/> and never one flight.</summary>
+    public bool IsFight => Site.Field is { Swarm: not null };
+
+    /// <summary>How many drones the trip met: 0 where there is no swarm.</summary>
+    public int Drones => Flown.Drones.Count;
 
     /// <summary>How many rocks the field has.</summary>
     public int Rocks => Flown.Rocks.Count;
@@ -46,12 +52,17 @@ public sealed record PastField(MissionState Trip, StratumDefinition Site, Facili
     /// <summary>The first half of <see cref="Words"/>, which names the field by its trip: <c>T+04:31:02 · PAD 1</c>.</summary>
     public string Name => $"{Units.FormatSimTime(Trip.DepartedAtTick)} · {PadName}";
 
-    /// <summary>The second half: what the trip found and how long it was flown, <c>9 ROCKS · 14,200 KG · FLOWN IN 3:37</c>.</summary>
-    public string Found => $"{Rocks} ROCKS · {ItemQuantity.Digits(Total)} KG · FLOWN IN {TripClock.Text(FlownTicks)}";
+    /// <summary>
+    /// The second half: what the trip found and how long it was flown, <c>9 ROCKS · 14,200 KG · FLOWN IN 3:37</c>, and of a fight whom it met and how it came
+    /// out, <c>3 DRONES · WON · FLOWN IN 3:37</c>.
+    /// </summary>
+    public string Found => IsFight
+        ? $"{SimulationWords.Drones(Drones)} · {SimulationWords.Outcome(Flown)} · FLOWN IN {TripClock.Text(FlownTicks)}"
+        : $"{Rocks} ROCKS · {ItemQuantity.Digits(Total)} KG · FLOWN IN {TripClock.Text(FlownTicks)}";
 }
 
 /// <summary>
-/// The fields on offer to a simulation: one for every trip that came home from a rock field with nobody to fight in it.
+/// The fields on offer to a simulation: one for every trip that brought its field home, from the rocks or from a fight.
 /// <para>
 /// Read off the mission records, which are kept for the life of the campaign, and never listed anywhere else: a list
 /// kept beside them would be the trips stored a second way, and would go stale on the first load of an older save.
@@ -100,14 +111,14 @@ public static class PastFields
     /// <summary>
     /// Whether <paramref name="mission"/> offers its field. It does once it is home with a run to show: a trip still
     /// away has a field the player is watching for the first time, a trip called back saw none, and a timed site has
-    /// none. <b>A field with a swarm is not offered</b> (drone swarm spec, Decision 17): flying a changed program against a swarm before
-    /// risking a bot is what the enemy's data, a find of a later step, is to buy. The one test, so a trip's line in the log offers a simulation exactly when the setup lists its field.
+    /// none. <b>A lost trip does only when a bot of it came home</b>, one that never left the craft (fighter programs spec, Decision 6; the owner,
+    /// 2026-12-29): with nobody back, nobody knows whom they met. The one test, so a trip's line in the log offers a simulation exactly when the setup lists its field.
     /// </summary>
     public static bool Offers(MissionState mission, ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(mission);
         ArgumentNullException.ThrowIfNull(catalog);
-        return SiteOf(mission, catalog) is { Field.Swarm: null };
+        return SiteOf(mission, catalog) is not null && (mission.Phase != MissionPhase.Lost || mission.Run!.Outcomes.Any(outcome => !outcome.Left));
     }
 
     private static PastField? FieldOf(MissionState mission, WorldSnapshot snapshot, ContentCatalog catalog) =>

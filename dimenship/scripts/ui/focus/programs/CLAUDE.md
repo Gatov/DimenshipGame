@@ -33,6 +33,7 @@ and tested in `src/Dimenship.ShellModel/Programs/` (`ProgramScreen`, `ProgramEdi
   changed, so a tick never takes the focus; otherwise it only moves the job's mark and sets the record's words.
 - **`RECORD` under `RUN BY` is how a fighter's program has done** (`ProgramScreen.RecordLines`, words and all; hidden for a program no fight flew).
   `FacilityEditor.MarkRecord` sets it on every snapshot and never through `Redraw`, since a trip comes home while a number is being typed.
+- **The line under `RUN BY` ends with the model's `TacticsNote`** for a fighter's program, after whatever else it says; a refusal alone stands there without it.
 - **A target's stages are its own list, drawn under it a step in** (`docs/superpowers/specs/2026-12-21-target-picker-design.md`).
   `EmitAction` follows a `TARGET` row with `EmitBody` over `ProgramPath.Stages`, so a `WHERE` or `SORT BY` row drags,
   drops, selects and shows REMOVE as any step does, and an empty list keeps its strip. A stage lands only in a target's
@@ -40,6 +41,10 @@ and tested in `src/Dimenship.ShellModel/Programs/` (`ProgramScreen`, `ProgramEdi
   `CanMove` say so, so a stage dragged into a rule's own body shows no landing. A stage's controls ask the kind of the
   target above it (`ProgramBlocks.Within`, passed to `Slots` and `With`), and picking another kind on a `TARGET` goes
   through `ProgramEditor.SetKind`, which drops the stages the new kind cannot answer in the same edit.
+- **An `IF any`'s where lines stand a step further in than what it does** (`2026-12-29-fighter-programs-worth-writing-design.md`, Decision 9), and are drawn by the same
+  `EmitBody`. Its kind is picked through `SetKind` too.
+- **The palette is drawn again when a find or a program changes what is `NEW`** (`ProgramsFocus.SameWords`), and the canvas with it, since its lists offer the
+  new words too. A number being typed as that trip lands is lost with its box, as one is when a recipe opens.
 - **Where a drop lands on an `IF`:** a question dropped in the middle takes the place of the one there, near the top it
   goes before the `IF`, and near the bottom first under it. A step goes before it (top half) or first under it. `ELSE IF`
   and `ELSE` take a step first under them. A block shows REMOVE, and an `IF` its `+ ELSE IF` and `+ ELSE`, while

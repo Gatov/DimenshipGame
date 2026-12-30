@@ -82,7 +82,7 @@ public static class Steering
     /// flier would hunt round the place and never be found to have arrived.
     /// </para>
     /// <para>
-    /// It has no drag, which <see cref="Circle"/> has: it chooses its speed, and its top speed is a cap.
+    /// It has no drag, which every way of flying at a target has: it chooses its speed, and its top speed is a cap.
     /// </para>
     /// </summary>
     public static Flier Reach(Flier flier, FieldPoint place, long acceleration, long topSpeed)
@@ -99,9 +99,7 @@ public static class Steering
             FieldVelocity wanted = default;
             if (line.Length > 0)
             {
-                var stopping =
-                    (FieldPoint.Root(acceleration * acceleration + 8 * acceleration * line.Length) - acceleration) / 2;
-                wanted = line.Split(Math.Min(topSpeed, Math.Min(stopping, line.Length)), 0);
+                wanted = line.Split(Math.Min(topSpeed, Math.Min(Stopping(line.Length, acceleration), line.Length)), 0);
             }
 
             return Moved(flier, flier.Velocity, Held(Less(wanted, flier.Velocity), acceleration), topSpeed);
@@ -166,18 +164,7 @@ public static class Steering
         long topSpeed)
     {
         Check(flier, acceleration, topSpeed);
-        if (range is < 1 or > FieldRules.LongestDistance)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(range), range, $"A flier circles at a range of 1 to {FieldRules.LongestDistance}.");
-        }
-
-        if (targetVelocity.Speed > FastestSpeed)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(targetVelocity), targetVelocity, $"A target goes no faster than {FastestSpeed}.");
-        }
-
+        Check(targetVelocity, range);
         checked
         {
             var velocity = flier.Velocity;
@@ -207,6 +194,74 @@ public static class Steering
             return Moved(flier, coast, thrust, topSpeed);
         }
     }
+
+    /// <summary>
+    /// The flier one tick later, going straight at its target to a range and holding it there (fighter programs spec, Decision 16):
+    /// every push is along the line to the target, out as well as in, and none is across it. What the flier had across the line dies
+    /// with the drag, so it stands still before a target that does, and one that flies round it is let go round.
+    /// <para>
+    /// The speed it wants toward its range is the largest it can still stop from, as in <see cref="Reach"/>, reckoned as the target
+    /// sees it, and up to its own top speed and the target's speed together, since a target that comes on closes the gap as well. It makes up what the drag took along
+    /// the line, or it would lag behind a target that runs.
+    /// </para>
+    /// <para>
+    /// A target that flies is left half of the correction, for the reason <see cref="Meant"/> gives: two that fly head on at each other
+    /// would each make the whole of it, and undo it on the next tick. Behind a target that makes none of it, a flier takes a few ticks
+    /// longer to come to its range and may pass it by a little.
+    /// </para>
+    /// </summary>
+    public static Flier HeadOn(
+        Flier flier,
+        FieldPoint target,
+        FieldVelocity targetVelocity,
+        long range,
+        long acceleration,
+        long topSpeed)
+    {
+        Check(flier, acceleration, topSpeed);
+        Check(targetVelocity, range);
+        checked
+        {
+            var coast = Coast(flier.Velocity, acceleration, topSpeed);
+            var line = Line.Of(target.X - flier.At.X, target.Y - flier.At.Y);
+            if (line.Length == 0)
+            {
+                return Moved(flier, coast, new FieldVelocity(acceleration, 0), topSpeed);
+            }
+
+            var gap = line.Length - range;
+            var left = Math.Abs(gap);
+            var closing = Math.Sign(gap) * Math.Min(topSpeed + targetVelocity.Speed, Math.Min(Stopping(left, acceleration), left));
+            var drift = Less(coast, targetVelocity);
+            var push = closing - (drift.X * line.X + drift.Y * line.Y) / line.Length;
+            if (targetVelocity.Speed > 0)
+            {
+                push /= 2;
+            }
+
+            return Moved(flier, coast, line.Split(Math.Clamp(push, -acceleration, acceleration), 0), topSpeed);
+        }
+    }
+
+    /// <summary>
+    /// The flier one tick later, at full thrust straight away from where its target is, with the drag of a flier that fights, so it ends
+    /// at its top speed. It knows no distance to stop at: that is the program's to say (fighter programs spec, Decision 16). On its target
+    /// it pushes along X, as <see cref="Circle"/> does.
+    /// </summary>
+    public static Flier Away(Flier flier, FieldPoint target, long acceleration, long topSpeed)
+    {
+        Check(flier, acceleration, topSpeed);
+        var line = Line.Of(checked(target.X - flier.At.X), checked(target.Y - flier.At.Y));
+        return Moved(
+            flier,
+            Coast(flier.Velocity, acceleration, topSpeed),
+            line.Length == 0 ? new FieldVelocity(acceleration, 0) : line.Split(-acceleration, 0),
+            topSpeed);
+    }
+
+    /// <summary>The largest speed from which a flier can still stop in a distance, braking by whole ticks and counting the one in hand.</summary>
+    private static long Stopping(long distance, long acceleration) => checked(
+        (FieldPoint.Root(acceleration * acceleration + 8 * acceleration * distance) - acceleration) / 2);
 
     /// <summary>
     /// How far from its target a flier means to be at the end of this tick. Of one that stands, its range. Of one that flies, half way from where the two are to
@@ -285,14 +340,14 @@ public static class Steering
         }
     }
 
-    /// <summary>What the drag of a circling flier leaves of its velocity.</summary>
+    /// <summary>What the drag of a flier that fights leaves of its velocity.</summary>
     private static FieldVelocity Coast(FieldVelocity velocity, long acceleration, long topSpeed) => checked(new FieldVelocity(
         velocity.X - velocity.X * acceleration / topSpeed,
         velocity.Y - velocity.Y * acceleration / topSpeed));
 
     /// <summary>
     /// What the thruster gave a flier that went from <paramref name="before"/> to <paramref name="to"/> in a tick, which is the way it was turned: the
-    /// change of its velocity, and what the drag took of it where it <paramref name="circles"/>. Read off the two and kept nowhere, so
+    /// change of its velocity, and what the drag took of it where it <paramref name="circles"/>, or flies at a target another way. Read off the two and kept nowhere, so
     /// a drawing asks here and has no sum of its own. By where the flier got to and not by how it then went, since one shot down on
     /// that tick is at rest from its end and still flew it.
     /// </summary>
@@ -362,6 +417,22 @@ public static class Steering
         {
             throw new ArgumentOutOfRangeException(
                 nameof(flier), flier, $"A flier goes no faster than its top speed, {topSpeed}.");
+        }
+    }
+
+    /// <summary>Refuses a range no weapon has and a target faster than any flier, by name.</summary>
+    private static void Check(FieldVelocity targetVelocity, long range)
+    {
+        if (range is < 1 or > FieldRules.LongestDistance)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(range), range, $"A flier fights at a range of 1 to {FieldRules.LongestDistance}.");
+        }
+
+        if (targetVelocity.Speed > FastestSpeed)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(targetVelocity), targetVelocity, $"A target goes no faster than {FastestSpeed}.");
         }
     }
 

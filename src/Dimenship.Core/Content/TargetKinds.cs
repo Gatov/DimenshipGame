@@ -26,6 +26,12 @@ public sealed record TargetProperty(string Id, string Label, PropertyType Type, 
     /// <summary>The units a number property may be in.</summary>
     public static readonly IReadOnlyList<string> Units = new[] { "kg", "m", "count" };
 
+    /// <summary>
+    /// Whether a vessel has to find it before a program of the player's may ask for it (<c>find</c> in the file; fighter programs spec, Decision 20;
+    /// <see cref="Programs.ProgramFinds"/>).
+    /// </summary>
+    public bool ToFind { get; init; }
+
     /// <summary>Whether its values are milli-units, shown to the player in whole ones.</summary>
     public bool Milli => Unit is "kg" or "m";
 }

@@ -22,6 +22,27 @@
 > questions of its own: `if armour is < 30 %`, of what it left the craft with, and `if this cannot fire`. The view offers them only for bots whose
 > tools are weapons. The drones run a program of the same language, which the player is shown nowhere: a replay says what a drone does and not why.
 
+> *Note, 2026-12-30 (`docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decisions 15 to 19, built):* a fighter's
+> program has one more action, `tactics =`, which says how the bot flies at its enemy: `head on` (straight to its weapon's best range, and
+> hold it), `circle` (go round it there), `break distance` (straight away from it, for as long as a run says so) or `retreat` (home, and stay).
+> A later one overwrites an earlier one, nothing is remembered between runs, and a bot no rule tells flies head on. A tactic changes nothing
+> about shooting. A retreat is asked again on every tick of the way, so a rule may call it off until the bot is aboard; then its program is
+> off to the end of the trip. Tactics are content and a purpose lists its own, so a later one can be found. Further on, the player might write
+> tactics of their own, in Python for example. That is a direction and is not designed.
+
+> *Note, 2026-12-30 (`docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decisions 8, 9, 12, 13, 20 and 22, built):* a
+> fighter's program can ask three more things and do one. `where aims = this` (or `friend`, or `nobody`) is a stage: whom a drone has for its target.
+> `if any enemy`, with `where` lines of its own and no `sort by`, is true when at least one passes every line. `if target distance is > 90 m` is how
+> far the target it holds is, and false with none. `drop target` lets the target go, so a pick below it picks again. **These words, and the tactics
+> `circle` and `break distance`, are found** in a campaign: a crew that comes home with scrap of a drone it downed brings every word and tactic that
+> swarm's program used. Until then they are not offered, a preset that uses one is not listed, and a program that says one is refused. In Sandbox all
+> of them are open. Two presets use them, Take Turns and Focus Fire.
+
+> *Note, 2026-12-30 (the same document, Decision 11, built):* a tactic that holds a distance takes a number, `tactics = head on at 120 % of best range`, the
+> share of the weapon's best range the bot stays at. `head on` and `circle` take one, from 50 to 120, and `break distance` and `retreat` take none. With no
+> number it is the best range, as before. It is a percent and not metres, so one program can serve a gun of 25 m and one of 60. Like the other words it is
+> found, in the Lost Freighter's drones. The preset Stand Off uses it, and is for the Rail Gun: with a Pulse Gun it flies out of its own fight.
+
 > *Note, 2026-12-27 (`docs/superpowers/specs/2026-12-27-batch-size-from-energy-design.md`):* a program's sizes are pieces and
 > kilograms, the unit its questions already used, or a number of full runs. Resource Storage is to have a program of its own that makes tasks
 > out of need, which is not designed. §7.2's compute cost is built: see the note there.
@@ -181,7 +202,7 @@ Mission programming should focus on autonomous field behavior. The player cannot
 | Robot group | Formation priorities, shared retreat rules, evidence handling, hauler coordination | Improves mission survival and output quality. |
 | Mission dock | Launch conditions, repeat safe routes, pause if storage high, reserve drones for story operation | Prevents bad launches and supports long stable TimeFlow runs. |
 | Investigation package | When to scan, sample, preserve, retreat, or request verification | Improves evidence quality and reduces sample loss. |
-| Combat-as-hazard response | When to suppress, avoid, retreat, shield, or continue objective. Built for one kind of fight (`docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`): which drone to go for, when to gather scrap, when to fly home | Turns combat into a preparation and automation test rather than reflex gameplay. |
+| Combat-as-hazard response | When to suppress, avoid, retreat, shield, or continue objective. Built for one kind of fight (`docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`): which drone to go for, how to fly at it, when to gather scrap, when to fly home and when to stay there | Turns combat into a preparation and automation test rather than reflex gameplay. |
 
 ## 4.2 Mission examples
 

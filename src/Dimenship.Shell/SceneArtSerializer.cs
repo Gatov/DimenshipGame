@@ -36,12 +36,14 @@ public sealed record SceneArt(
     /// The window of <paramref name="shape"/> to show of the scene with nobody on it: about its <see cref="SceneArtSerializer.Ship"/> where it places
     /// one, else about <paramref name="otherwise"/>, else about the middle of the drawing. The launch screen shows a site twice, small in its list
     /// and large at the end of the flight plan, and asks here for both. A host that chose for itself would frame the middle, where a scene need not
-    /// have drawn anything: the wreck stands well to the left of it, and its window would be empty.
+    /// have drawn anything: the wreck stands well to the left of it, and its window would be empty. A window about a ship is no taller than
+    /// <see cref="ViewHeight"/>, or a drawing with room above and below its ship would show it small in a great deal of nothing.
     /// </summary>
     public (int X, int Y, int Width, int Height) WindowAtRest((int Width, int Height) shape, (int X, int Y)? otherwise = null)
     {
-        var about = Places.TryGetValue(SceneArtSerializer.Ship, out var ship) ? ship : otherwise ?? (Canvas.Width / 2, Canvas.Height / 2);
-        return PointOfInterest.Frame(Canvas, about, shape);
+        return Places.TryGetValue(SceneArtSerializer.Ship, out var ship)
+            ? PointOfInterest.Frame(Canvas, ship, shape, ViewHeight)
+            : PointOfInterest.Frame(Canvas, otherwise ?? (Canvas.Width / 2, Canvas.Height / 2), shape);
     }
 }
 

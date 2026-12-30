@@ -508,7 +508,7 @@ public class RoboticsScreenTests
         _screen.Pick(Second);
         Assert.That(Card.Figures.Select(f => f.Label),
             Is.EqualTo(new[] { "SPACE", "HOLD", "POWER", "MASS", "ACCELERATION", "DAMAGE", "RANGE", "ARMOUR" }));
-        Assert.That((Figure("DAMAGE"), Figure("RANGE"), Figure("ARMOUR")), Is.EqualTo(("25 EVERY 2 s", "25 TO 50 m", "300")));
+        Assert.That((Figure("DAMAGE"), Figure("RANGE"), Figure("ARMOUR")), Is.EqualTo(("35 EVERY 2 s", "25 TO 70 m", "300")));
     }
 
     /// <summary>Drone swarm spec, Decision 20: in a campaign that has not come to the ship wreck, no weapon, plate or purpose of a fight is named.</summary>

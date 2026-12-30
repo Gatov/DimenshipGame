@@ -103,6 +103,11 @@ public static partial class WorldSave
 
         RestorePrograms(dto.Programs, state, read);
         RestoreNewBotPrograms(dto.NewBotPrograms, state, read);
+        foreach (var (find, at) in read.Each(dto.Finds, "finds"))
+        {
+            state.Finds.Add(new Find(new Programs.FindId(read.Text(find.Id, $"{at}.id")), new MissionId(read.Value(find.Trip, $"{at}.trip"))));
+        }
+
         RestoreProgress(progress, state, read);
         if (ordersDto is not null)
         {

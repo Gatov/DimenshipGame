@@ -134,6 +134,10 @@ would tell how the trip ends. A cancelled trip never met a field.
 A field is named by its trip, since it has no name of its own: the launch time, the pad, the number of rocks, their
 total, and how long the trip took as flown.
 
+> *Added, 2026-12-30*, by `docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decision 6: a fought field is on offer too, from a trip
+> that a bot came home from, a lost one included. A simulation of it is twenty fights, the field met and nineteen more swarms of the site, compared with the
+> crew as flown over the same twenty, and its fighters are copied repaired. A rock field is simulated as it was.
+
 *Why past fields:* the owner's choice of three. The bots' logs recorded that field, so the vessel can redraw it; the
 first real trip stays the only way to meet a field; and the comparison with the trip as flown is on the same rocks.
 

@@ -880,11 +880,16 @@ public class LaunchComposerTests
 
     private static readonly StratumId ShipWreck = new("ship_wreck");
 
-    /// <summary>A scan played from its press to its find, which is how a player comes by a location.</summary>
+    /// <summary>Scans played from press to find until one is the Ship Wreck's, which is how a player comes by its location: scans find the sites in turn.</summary>
     private static void Scan(Vessel vessel)
     {
-        Assert.That(vessel.Engine.Execute(new StartScan()), Is.InstanceOf<CommandAccepted>());
-        vessel.Engine.Advance(600);
+        for (var scan = 0; scan == 0 || (scan < 2 && vessel.Engine.Snapshot.Location?.Site != ShipWreck); scan++)
+        {
+            Assert.That(vessel.Engine.Execute(new StartScan()), Is.InstanceOf<CommandAccepted>());
+            vessel.Engine.Advance(600);
+        }
+
+        Assert.That(vessel.Engine.Snapshot.Location?.Site, Is.EqualTo(ShipWreck), "fixture");
         Assert.That(vessel.Engine.Snapshot.Location?.Standing, Is.EqualTo(LocationStanding.Good), "fixture: the scan stood still");
     }
 
@@ -978,7 +983,7 @@ public class LaunchComposerTests
             Strata = shipped.Strata.Select(s => s.Id == Rift ? s with { Scan = new SiteScan(100) } : s).ToList(),
         };
 
-        var composer = new LaunchComposer(catalog, VesselWith(Surveyor).Engine.Snapshot, DockA);
+        var composer = new LaunchComposer(catalog, VesselWith(Surveyor).Engine.Snapshot with { SitesToFind = new[] { Rift } }, DockA);
 
         Assert.That(composer.KindLock(MissionKind.Mining)?.Tag, Is.EqualTo("NO COORDINATES"), "fixture");
         Assert.That((composer.Kind, composer.Site.Id), Is.EqualTo((MissionKind.Investigation, DayBehind)));
@@ -1139,7 +1144,7 @@ public class LaunchComposerTests
 
     /// <summary>
     /// The limit is when the craft calls its bots back, and one that is far out flies home after it. A number called the most would be broken by
-    /// a trip, which the program here makes: it fights and gathers and never goes home of itself.
+    /// a trip, which the program here makes: it flies off from the drones and never turns home of itself.
     /// </summary>
     [Test]
     public void ATripToAFight_MayRunPastItsLimit_SoTheLimitIsNotCalledTheMost()
@@ -1151,14 +1156,14 @@ public class LaunchComposerTests
             Rules = new[]
             {
                 Fights.Fighter.Rules.Single(r => r.Name == "Fight"),
-                new ProgramRule("Gather", new RuleStep[]
+                new ProgramRule("Fly", new RuleStep[]
                 {
-                    new Branch(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(new TargetKindId("scrap"), Array.Empty<TargetStage>()) }, null),
+                    new SetTactics(Vessel.Catalog.Tactic(Maneuver.BreakDistance)!.Id),
                 }),
             },
         };
         var crew = new[] { new CrewMember(Runs.Set(Fighting, Surveyor).With("tool", new FittingId("rail_gun_mk1")), stays, 1) };
-        var works = Enumerable.Range(1, 60).Select(seed => Fights.Fly((ulong)seed, crew).WorkTicks).ToList();
+        var works = Enumerable.Range(1, 3).Select(seed => Fights.Fly((ulong)seed, crew).WorkTicks).ToList();
 
         Assert.That(works.Max(), Is.GreaterThan(Fights.Site.Field!.WorkLimit));
     }
@@ -1176,9 +1181,9 @@ public class LaunchComposerTests
         Assert.That(TripWords.Fast(trip, 5), Is.EqualTo("2:00 AT ×5"));
         Assert.That(
             TripWords.FightLine("1 BOT", trip, swarm, "SCRAP"),
-            Is.EqualTo("1 BOT · DANGEROUS · 2 TO 4 DRONES · RECALLED AFTER 10:00 · HAUL WHAT SCRAP IT CAN"));
-        Assert.That(TripWords.FightDetail(swarm, "SCRAP", 10_200), Is.EqualTo("2 TO 4 DRONES\nEXPIRES IN 2:50:00"));
-        Assert.That(TripWords.FightDetail(swarm, "SCRAP", null), Is.EqualTo("2 TO 4 DRONES\nHAULS SCRAP"));
+            Is.EqualTo("1 BOT · DANGEROUS · 3 TO 4 DRONES · RECALLED AFTER 10:00 · HAUL WHAT SCRAP IT CAN"));
+        Assert.That(TripWords.FightDetail(swarm, "SCRAP", 10_200), Is.EqualTo("3 TO 4 DRONES\nEXPIRES IN 2:50:00"));
+        Assert.That(TripWords.FightDetail(swarm, "SCRAP", null), Is.EqualTo("3 TO 4 DRONES\nHAULS SCRAP"));
     }
 
     [Test]
@@ -1259,9 +1264,23 @@ public class LaunchComposerTests
         var composer = Composer(DockA, vessel);
 
         Assert.That(composer.Kinds.Select(composer.KindLock), Is.All.Null);
-        Assert.That(Vessel.Catalog.Strata.Select(s => composer.SiteLock(s.Id)), Is.All.Null);
+        Assert.That(Vessel.Catalog.Strata.Where(s => composer.SiteLock(s.Id) is not null).Select(s => s.Id.Value), Is.EqualTo(new[] { "lost_freighter" }), "the next scan's");
         Assert.That(composer.ChooseKind(MissionKind.Investigation), Is.True);
         Assert.That(composer.Site.Id, Is.EqualTo(DayBehind));
+    }
+
+    /// <summary>A place nobody has heard of: a row that said it has to be found would send a player to scan for what no scan finds yet.</summary>
+    [Test]
+    public void ASiteNoScanCanFindYet_IsNotListed_AndIsOnceItCan()
+    {
+        var vessel = VesselOf(Runs.Set(Fighting, Hauler));
+        Scan(vessel);
+        var composer = Composer(DockA, vessel);
+        composer.ChooseKind(MissionKind.Combat);
+        Assert.That(composer.Sites.Select(s => s.Id.Value), Is.EqualTo(new[] { "ship_wreck", "lost_freighter" }), "in Sandbox both may be found");
+
+        composer.Refresh(vessel.Engine.Snapshot with { SitesToFind = new[] { ShipWreck } });
+        Assert.That(composer.Sites.Select(s => s.Id), Is.EqualTo(new[] { ShipWreck }));
     }
 
     // A program per bay (mining bot programs spec, Decision 7).

@@ -7,7 +7,7 @@ namespace Dimenship.ShellModel.Missions;
 
 /// <summary>
 /// The mission scenes as timelines: the Rift's space miners flying the run the kernel worked out from their
-/// programs, the corridor's covert trip, and the fight at the ship wreck, which the demo never shows, since a campaign has it closed.
+/// programs, the corridor's covert trip, and the fights, which the demo never shows, since a campaign has it closed.
 /// </summary>
 /// <remarks>
 /// The corridor's trip is authored whole and is the same every time (<c>2026-12-17-evidence-drone-design.md</c>): the mission
@@ -40,13 +40,19 @@ public static class SiteTimelines
 
     private static readonly StratumId RiftSite = new("shallow_rift");
     private static readonly StratumId DayBehindSite = new("native_day_behind");
-    private static readonly StratumId ShipWreckSite = new("ship_wreck");
 
-    /// <summary>Where the ship wreck's scene has the first dock, which its field is counted from as the Rift's is from <see cref="RiftDock"/>.</summary>
-    private static readonly (int X, int Y) ShipWreckDock = (230, 150);
+    /// <summary>
+    /// The sites whose trip is a fight, and where each one's scene has the first dock, which its field is counted from as the Rift's is from
+    /// <see cref="RiftDock"/>. One plan, in the middle of the drawing: the freighter's is three windows high, since its drones give ground and a bot goes after them.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<StratumId, (int X, int Y)> FightDocks = new Dictionary<StratumId, (int X, int Y)>
+    {
+        [new("ship_wreck")] = (230, 150),
+        [new("lost_freighter")] = (230, 450),
+    };
 
     /// <summary>The sites that have a scene. A trip to any other has nothing to animate.</summary>
-    public static IReadOnlyCollection<StratumId> Sites { get; } = new[] { RiftSite, DayBehindSite, ShipWreckSite };
+    public static IReadOnlyCollection<StratumId> Sites { get; } = new[] { RiftSite, DayBehindSite }.Concat(FightDocks.Keys).ToArray();
 
     /// <summary>
     /// The timeline of <paramref name="mission"/>, or null for a site with no scene. Whether its bot is hidden is read off what
@@ -73,8 +79,8 @@ public static class SiteTimelines
             return run is null ? Unseen : Rift(run);
         if (site == DayBehindSite)
             return hidden ? DayBehind : DayBehindInTheOpen;
-        if (site == ShipWreckSite)
-            return run is null ? Unseen : ShipWreck(run);
+        if (FightDocks.TryGetValue(site, out var dock))
+            return run is null ? Unseen : Fight(run, dock);
         return null;
     }
 
@@ -86,12 +92,9 @@ public static class SiteTimelines
     private static readonly MissionTimeline Unseen =
         new(Array.Empty<TimelineEvent>());
 
-    /// <summary>The fight at the ship wreck, flown as <paramref name="run"/> has it (<see cref="FightStage"/>).</summary>
-    public static MissionTimeline ShipWreck(FieldRun run)
-    {
-        ArgumentNullException.ThrowIfNull(run);
-        return new MissionTimeline(Array.Empty<TimelineEvent>(), WorkTicks: run.WorkTicks, Fight: new FightStage(run, ShipWreckDock));
-    }
+    /// <summary>A fight with a swarm, flown as <paramref name="run"/> has it (<see cref="FightStage"/>), on a scene whose first dock is <paramref name="dock"/>.</summary>
+    private static MissionTimeline Fight(FieldRun run, (int X, int Y) dock) =>
+        new(Array.Empty<TimelineEvent>(), WorkTicks: run.WorkTicks, Fight: new FightStage(run, dock));
 
     /// <summary>
     /// The Shallow Rift: a crew of space miners flying <paramref name="run"/>, one lane per bot, on the trip's own field

@@ -79,6 +79,15 @@ public static class ReplayLaneLayout
     public static int HeightIn(int bodyHeight, int lanes) =>
         lanes > 0 && bodyHeight - Height(lanes) - SentenceLine >= SceneLeast ? Height(lanes) : 0;
 
+    /// <summary>The height of the strip over the picture that lists a simulation's fights, the gap under it included.</summary>
+    public const int SwarmLine = 24;
+
+    /// <summary>
+    /// The height that strip gets of <paramref name="bodyHeight"/>, taken before the lanes ask for theirs (<see cref="HeightIn"/>): all of it, or 0 where the
+    /// scene would be left under <see cref="SceneLeast"/>. So it goes after the lanes, since a fight can be watched without them and no other fight reached without it.
+    /// </summary>
+    public static int SwarmLineIn(int bodyHeight) => bodyHeight - SwarmLine >= SceneLeast ? SwarmLine : 0;
+
     /// <summary>
     /// Where <paramref name="tick"/> of a trip <paramref name="length"/> ticks long stands, between the scrub bar's
     /// <paramref name="left"/> end and its <paramref name="right"/>.

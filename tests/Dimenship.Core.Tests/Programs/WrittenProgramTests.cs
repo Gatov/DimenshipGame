@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -63,7 +64,7 @@ public class WrittenProgramTests
         Assert.That((Running(engine, FactoryA).Label, Room(engine, FactoryA).Batch!.Lots), Is.EqualTo(("F.A", 48)));
         Assert.That((Running(engine, FactoryB).Label, Room(engine, FactoryB).Batch!.Lots), Is.EqualTo(("F.B", 80)));
         Assert.That(engine.Snapshot.Programs.Select(p => p.Label),
-            Is.EqualTo(new[] { "Basic", "Full Load", "Basic Reactor", "Empty", "Nearest Rock", "Basic Fighter", "F.A", "F.B" }));
+            Is.EqualTo(new[] { "Basic", "Full Load", "Basic Reactor", "Empty", "Nearest Rock", "Basic Fighter", "Take Turns", "Focus Fire", "Stand Off", "F.A", "F.B" }));
     }
 
     [Test]
@@ -237,5 +238,23 @@ public class WrittenProgramTests
 
         Assert.That(read.Succeeded, Is.True, string.Join("\n", read.Errors));
         Assert.That(WorldSave.Write(Shipped.Catalog, read.State!), Is.EqualTo(text));
+    }
+
+    [Test]
+    public void ATactic_IsSavedAndReadBack_AndASaveThatGivesAMinerOne_IsRefusedAtItsPath()
+    {
+        var engine = Shipped.Engine();
+        Accepted(engine, new AddProgram(ProgramFor.OfPurpose(new PurposeId("combat")), "Dodge", new[] { new ProgramRule("Dodge", new RuleStep[] { new SetTactics(new TacticId("circle")) }) }));
+
+        var text = WorldSave.Write(Shipped.Catalog, engine.State);
+        var read = WorldSave.Read(text, Shipped.Catalog, Shipped.Scenarios);
+
+        Assert.That(read.Succeeded, Is.True, string.Join("\n", read.Errors));
+        Assert.That(WorldSave.Write(Shipped.Catalog, read.State!), Is.EqualTo(text));
+
+        var miners = text.Replace("\"for\": \"combat\"", "\"for\": \"mining\"");
+        Assert.That(miners, Is.Not.EqualTo(text), "the save says what a program is for in these words");
+        Assert.That(
+            string.Join("\n", WorldSave.Read(miners, Shipped.Catalog, Shipped.Scenarios).Errors), Does.Contain("rules[0].body[0].tactics"));
     }
 }

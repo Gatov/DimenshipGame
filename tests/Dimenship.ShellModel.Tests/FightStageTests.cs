@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Trips;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
@@ -13,6 +14,8 @@ namespace Dimenship.ShellModel.Tests;
 public sealed class FightStageTests
 {
     private static readonly (int X, int Y) Dock = SceneArtTests.Scene("ship_wreck").Places["dock"];
+
+    private static readonly (int Width, int Height) Scene = SceneArtTests.Scene("ship_wreck").Canvas;
 
     private static StagePoint On(FieldPoint at) => new((Dock.X * 1000L) + at.X, (Dock.Y * 1000L) + at.Y);
 
@@ -49,6 +52,45 @@ public sealed class FightStageTests
 
         Assert.That(stage.Ship, Is.EqualTo(new StagePoint(ship.X * 1000L, ship.Y * 1000L)));
         Assert.That(stage.Ring, Is.EqualTo(Fights.Site.Field!.Swarm!.Ring));
+    }
+
+    /// <summary>The second site's drawing is its own and the plan is the first's, so a retuned distance has to move its ship too.</summary>
+    [Test]
+    public void TheLostFreighter_IsDrawnAsAFight_WithItsShipWhereTheSiteHasIt()
+    {
+        var site = Vessel.Catalog.Stratum(new StratumId("lost_freighter"))!;
+        var stage = SiteTimelines.For(site.Id, FieldRun.Of(site, Runs.Dock, Fights.Crew(Fights.Fighter), Vessel.Catalog, 1), hidden: false)!.Fight!;
+        var ship = SceneArtTests.Scene("lost_freighter").Places["ship"];
+
+        Assert.That(stage.Ship, Is.EqualTo(new StagePoint(ship.X * 1000L, ship.Y * 1000L)));
+        Assert.That(stage.Ring, Is.EqualTo(site.Field!.Swarm!.Ring));
+    }
+
+    /// <summary>
+    /// A viewer may only look where there is a drawing. Drones that give ground lead a bot past the strip that holds a fight whose drones stay, and the lane then says
+    /// FIGHTING over a picture with nobody in it.
+    /// </summary>
+    [Test]
+    public void WhoeverFightsAtTheFreighter_IsOnItsDrawing_OnEveryShippedProgram()
+    {
+        var site = Vessel.Catalog.Stratum(new StratumId("lost_freighter"))!;
+        var canvas = SceneArtTests.Scene("lost_freighter").Canvas;
+        foreach (var program in Vessel.Catalog.Programs.Where(p => p.For == ProgramFor.OfPurpose(Fights.Fighting)))
+        {
+            for (ulong seed = 1; seed <= 12; seed++)
+            {
+                var run = FieldRun.Of(site, Runs.Dock, Fights.Crew(program, program), Vessel.Catalog, seed);
+                var stage = SiteTimelines.For(site.Id, run, hidden: false)!.Fight!;
+                for (var tick = 0; tick < run.WorkTicks; tick++)
+                {
+                    foreach (var at in stage.At(tick * 1000L).Bots.Where(b => b.Doing == FlierDoing.Fighting).Select(b => b.At))
+                    {
+                        Assert.That(
+                            at.X >= 0 && at.X <= canvas.Width * 1000L && at.Y >= 0 && at.Y <= canvas.Height * 1000L, Is.True, $"{program.Label}, seed {seed}, tick {tick}: {at}");
+                    }
+                }
+            }
+        }
     }
 
     [Test]
@@ -143,7 +185,7 @@ public sealed class FightStageTests
     [Test]
     public void AFlierIsTurnedByItsThrust_AndItsGunByItsEnemy()
     {
-        var (aimed, sideways) = (0, 0);
+        var (aimed, sideways, retreating) = (0, 0, 0);
         foreach (var (run, _, _) in Fights.Trips)
         {
             var stage = Stage(run);
@@ -154,8 +196,10 @@ public sealed class FightStageTests
                 for (var bot = 0; bot < run.Bots.Count; bot++)
                 {
                     var (flier, leg, thrust) = (pose.Bots[bot], run.LegAt(bot, at), run.BotThrust(bot, tick));
-                    Assert.That(flier.Aim is not null, Is.EqualTo(leg.Kind == LegKind.Engage || leg.Kind == LegKind.Down && LastBefore(run, bot) == LegKind.Engage));
-                    if (leg.Kind != LegKind.Engage)
+                    var last = leg.Kind == LegKind.Down ? LastBefore(run, bot) : leg;
+                    Assert.That(flier.Aim is not null, Is.EqualTo(last.Kind is LegKind.Engage or LegKind.Retreat && last.Rock > 0));
+                    retreating += leg.Kind == LegKind.Retreat && leg.Rock > 0 ? 1 : 0;
+                    if (leg.Kind is not (LegKind.Engage or LegKind.Retreat) || leg.Rock == 0)
                     {
                         continue;
                     }
@@ -163,6 +207,11 @@ public sealed class FightStageTests
                     var enemy = pose.Drones[leg.Rock - 1].At;
                     aimed++;
                     Assert.That(flier.Aim, Is.EqualTo(new StagePoint(enemy.X - flier.At.X, enemy.Y - flier.At.Y)));
+                    if (thrust.Speed * 10 < run.Accelerates(bot))
+                    {
+                        continue;
+                    }
+
                     Assert.That((flier.Nose.From, flier.Nose.Permille), Is.EqualTo((new StagePoint(thrust.X, thrust.Y), 250)));
                     var (x, y) = (enemy.X - flier.At.X, enemy.Y - flier.At.Y);
                     sideways += Math.Abs((thrust.X * y) - (thrust.Y * x)) > Math.Abs((thrust.X * x) + (thrust.Y * y)) ? 1 : 0;
@@ -180,9 +229,10 @@ public sealed class FightStageTests
         }
 
         Assert.That(aimed, Is.GreaterThan(0));
+        Assert.That(retreating, Is.GreaterThan(0), "fixture: nobody retreated from an enemy");
         Assert.That(sideways, Is.GreaterThan(0), "fixture: nobody ever pushed more across the line to its enemy than along it");
 
-        static LegKind LastBefore(FieldRun run, int bot) => run.LegAt(bot, (run.Outcomes[bot].DownAt!.Value * 1000) - 1).Kind;
+        static BotLeg LastBefore(FieldRun run, int bot) => run.LegAt(bot, (run.Outcomes[bot].DownAt!.Value * 1000) - 1);
     }
 
     [Test]
@@ -228,12 +278,34 @@ public sealed class FightStageTests
         var stage = Stage(run);
         var after = run.Outcomes[0].DownAt!.Value * 1000;
 
-        Assert.That(stage.LaneOn(null, after - 1), Is.EqualTo(0));
-        Assert.That(stage.LaneOn(null, after), Is.EqualTo(1), "one that is down has nothing more to show");
-        Assert.That(stage.LaneOn(0, after), Is.EqualTo(0), "but a pick stands");
-        Assert.That(stage.LaneOn(2, after), Is.EqualTo(2));
-        Assert.That(stage.PlaceOn(2, after), Is.EqualTo(On(run.DronePlace(0, after))));
-        Assert.That(stage.LaneOn(2 + run.Drones.Count, after), Is.EqualTo(1), "a lane the trip has not is no pick");
+        Assert.That(stage.LaneOn(null, after - 1, Scene), Is.EqualTo(0));
+        Assert.That(stage.LaneOn(null, after, Scene), Is.EqualTo(1), "one that is down has nothing more to show");
+        Assert.That(stage.LaneOn(0, after, Scene), Is.EqualTo(0), "but a pick stands");
+        Assert.That(stage.LaneOn(2, after, Scene), Is.EqualTo(2));
+        Assert.That(stage.LookAt(2, after, Scene), Is.EqualTo(On(run.DronePlace(0, after))));
+        Assert.That(stage.LaneOn(2 + run.Drones.Count, after, Scene), Is.EqualTo(1), "a lane the trip has not is no pick");
+    }
+
+    /// <summary>
+    /// Nothing stops a bot that breaks distance, and the drawing ends. A viewer that went with it would stand at the edge over empty space while the
+    /// other bot fights on, or over the drones that are still there.
+    /// </summary>
+    [Test]
+    public void ABotThatHasLeftThePicture_IsFollowedNoFurther()
+    {
+        var gone = Fights.Leaving;
+        var (pair, alone) = (Stage(gone.Pair), Stage(gone.Alone));
+        bool Seen(FieldRun run, int bot, long tick) => On(run.Place(bot, tick * 1000)) is var at && at.X >= 0 && at.Y >= 0 && at.X <= Scene.Width * 1000L && at.Y <= Scene.Height * 1000L;
+
+        var left = Enumerable.Range(0, (int)gone.Pair.WorkTicks).First(t => !Seen(gone.Pair, 0, t) && Seen(gone.Pair, 1, t) && gone.Pair.LegAt(1, t * 1000L).Kind == LegKind.Engage);
+        Assert.That(pair.LaneOn(null, left * 1000L, Scene), Is.EqualTo(1), "the one still in the picture");
+        Assert.That(pair.LaneOn(0, left * 1000L, Scene), Is.EqualTo(0), "but a pick stands");
+        Assert.That(pair.LookAt(0, left * 1000L, Scene), Is.EqualTo(pair.Ship), "and with it gone the ship is looked at");
+
+        var last = Enumerable.Range(0, (int)gone.Alone.WorkTicks).First(t => !Seen(gone.Alone, 0, t));
+        Assert.That(alone.LaneOn(null, last * 1000L, Scene), Is.EqualTo(0), "nobody else to be about");
+        Assert.That(alone.LookAt(0, last * 1000L, Scene), Is.EqualTo(alone.Ship));
+        Assert.That(alone.LookAt(0, (last - 1) * 1000L, Scene), Is.EqualTo(On(gone.Alone.Place(0, (last - 1) * 1000L))));
     }
 
     [Test]
@@ -241,7 +313,7 @@ public sealed class FightStageTests
     {
         var run = Fights.Trips.First(t => !t.Run.Lost).Run;
 
-        Assert.That(Stage(run).PlaceOn(0, run.WorkTicks * 1000), Is.Null);
+        Assert.That(Stage(run).LookAt(0, run.WorkTicks * 1000, Scene), Is.Null);
     }
 
     [Test]

@@ -1,4 +1,5 @@
 using Dimenship.Core.Content.Json;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 
 namespace Dimenship.Core.Content;
@@ -189,6 +190,76 @@ public sealed partial class JsonContentSource
         return result;
     }
 
+    private static readonly (string Name, Maneuver Value)[] Maneuvers =
+    {
+        ("head_on", Maneuver.HeadOn), ("circle", Maneuver.Circle), ("break_distance", Maneuver.BreakDistance), ("retreat", Maneuver.Retreat),
+    };
+
+    /// <summary>
+    /// The tactics in file order, each one of the kernel's maneuvers and no two the same: a report has the maneuver a bot flew and says
+    /// it by the tactic's name, so a second name for one would leave it a choice.
+    /// </summary>
+    private static IReadOnlyList<TacticDefinition> LinkTactics(TacticsFile file, ContentFields read)
+    {
+        var result = new List<TacticDefinition>();
+        var seen = new HashSet<string>();
+        var flown = new HashSet<string>();
+        foreach (var (dto, at) in read.Each(file.Tactics, "tactics"))
+        {
+            var before = read.Faults;
+            var id = read.Id(dto.Id, at, seen);
+            var label = read.Required(dto.Label, $"{at}.label");
+            var known = Array.FindIndex(Maneuvers, m => m.Name == dto.Maneuver);
+            if (known < 0)
+            {
+                read.Refuse($"{at}.maneuver", dto.Maneuver is null
+                    ? "is required."
+                    : $"'{dto.Maneuver}' is not one of {string.Join(", ", Maneuvers.Select(m => m.Name))}.");
+            }
+            else if (!flown.Add(dto.Maneuver!))
+            {
+                read.Refuse($"{at}.maneuver", $"'{dto.Maneuver}' is another tactic's already.");
+            }
+
+            var range = Range(dto.Range, known < 0 ? null : Maneuvers[known].Value, $"{at}.range", read);
+            if (read.Faults == before)
+            {
+                result.Add(new TacticDefinition(new TacticId(id!), label!, Maneuvers[known].Value, dto.Find == true, range));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>What a program may say of a tactic's range, or null where content lets it say nothing.</summary>
+    private static RangeLimits? Range(RangeLimitsDto? dto, Maneuver? maneuver, string at, ContentFields read)
+    {
+        if (dto is null || maneuver is null)
+        {
+            return null;
+        }
+
+        if (!TacticDefinition.HoldsARange(maneuver.Value))
+        {
+            read.Refuse(at, "is for a tactic that holds a distance from its target.");
+            return null;
+        }
+
+        if (dto.Least is not (>= 1 and <= RangeLimits.Highest) || dto.Most is not { } most)
+        {
+            read.Refuse(dto.Least is >= 1 and <= RangeLimits.Highest ? $"{at}.most" : $"{at}.least", $"has to be 1 to {RangeLimits.Highest}, in percent of the best range.");
+            return null;
+        }
+
+        if (most < dto.Least || most > RangeLimits.Highest)
+        {
+            read.Refuse($"{at}.most", $"has to be {dto.Least} to {RangeLimits.Highest}, not {most}.");
+            return null;
+        }
+
+        return new RangeLimits((int)dto.Least, (int)most);
+    }
+
     private static ToolPart? Tool(
         ToolDto? dto, SocketKind? kind, IReadOnlyList<PurposeDto> purposes, string at, ContentFields read)
     {
@@ -277,7 +348,7 @@ public sealed partial class JsonContentSource
     /// <summary>The purposes in file order, each with the basic set of every frame it can be built on.</summary>
     private static IReadOnlyList<PurposeDefinition> LinkPurposes(
         PurposesFile file, IReadOnlyList<ItemDefinition> items, IReadOnlyList<FittingDefinition> fittings,
-        IReadOnlyList<TargetKind> kinds, ContentFields read)
+        IReadOnlyList<TargetKind> kinds, IReadOnlyList<TacticDefinition> tactics, ContentFields read)
     {
         var result = new List<PurposeDefinition>();
         var seen = new HashSet<string>();
@@ -308,12 +379,56 @@ public sealed partial class JsonContentSource
                 }
             }
 
+            var flown = Tactics(dto, tactics, fittings, $"{at}.tactics", read);
             var sets = BasicSets(dto.BasicSets, items, fittings, $"{at}.basicSets", read);
             read.StoryFlag(dto.Unlock, $"{at}.unlock");
             if (read.Faults == before)
             {
-                result.Add(new PurposeDefinition(new PurposeId(id!), label!, letter!.Value, targets, sets, dto.Unlock));
+                result.Add(new PurposeDefinition(new PurposeId(id!), label!, letter!.Value, targets, sets, dto.Unlock) { Tactics = flown });
             }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// The tactics a purpose lists, or none where it says nothing: most work has none. They are for work whose every tool is a weapon,
+    /// since a tactic is how a bot flies at an enemy it shoots at. And one of them all flies head on, or a report of a bot whose program set
+    /// nothing would have no word for what it did.
+    /// </summary>
+    private static IReadOnlyList<TacticId> Tactics(
+        PurposeDto dto, IReadOnlyList<TacticDefinition> tactics, IReadOnlyList<FittingDefinition> fittings, string at, ContentFields read)
+    {
+        var result = new List<TacticId>();
+        if (dto.Tactics is not { Count: > 0 })
+        {
+            return result;
+        }
+
+        foreach (var (written, where) in read.Each(dto.Tactics, at))
+        {
+            if (tactics.FirstOrDefault(t => t.Id.Value == written) is not { } tactic)
+            {
+                read.Refuse(where, $"'{written}' is no tactic in tactics.json.");
+            }
+            else if (result.Contains(tactic.Id))
+            {
+                read.Refuse(where, $"'{written}' is listed already.");
+            }
+            else
+            {
+                result.Add(tactic.Id);
+            }
+        }
+
+        if (fittings.FirstOrDefault(f => f.Tool is { Weapon: null } tool && tool.Purpose.Value == dto.Id) is { } harmless)
+        {
+            read.Refuse(at, $"are for a fight, and '{dto.Id}' has a tool that is no weapon, {harmless.Label}.");
+        }
+
+        if (tactics.All(t => t.Maneuver != Maneuver.HeadOn))
+        {
+            read.Refuse(at, "need a tactic in tactics.json that flies head_on: it is what a bot flies while its program sets none.");
         }
 
         return result;
@@ -375,6 +490,55 @@ public sealed partial class JsonContentSource
                 var at = Place("strata", strataFile.Strata, dto => dto.Id == site.Id.Value);
                 read["strata.json"].Refuse(
                     $"{at}.unlock", $"has to be '{flag}', which '{work}' waits for: nobody could be sent there before.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// What has to be found (fighter programs spec, Decision 20): each tactic and property marked so is in the program of some site's swarm, or nothing could ever open
+    /// it; a site that is found only after another's drones were learned from names one whose drones teach something; and the first program for a purpose says none of it, or a new bot would start on a program its vessel may not write. Asked of the whole catalog, and only
+    /// where the rest of it is sound: a swarm left out for a fault of its own would have every find of its program told of too.
+    /// </summary>
+    private static void CheckFinds(
+        ContentCatalog catalog, TacticsFile tactics, TargetKindsFile targets, ProgramsFile programs, StrataFile strata, IReadOnlyDictionary<string, ContentFields> read)
+    {
+        if (read.Values.Any(r => r.Faults > 0))
+        {
+            return;
+        }
+
+        const string Nowhere = "has to be found, and no site's swarm has a program that uses it.";
+        var all = ProgramFinds.All(catalog);
+        foreach (var (id, tactic, kind, property) in ProgramFinds.Marked(catalog).Where(m => !all.Contains(m.Id)))
+        {
+            if (tactic is { } flown)
+            {
+                read["tactics.json"].Refuse($"{Place("tactics", tactics.Tactics, t => t.Id == flown.Value)}.find", Nowhere);
+            }
+            else
+            {
+                var at = Place("targetKinds", targets.TargetKinds, k => k.Id == kind!.Value.Value);
+                var declared = targets.TargetKinds!.First(k => k.Id == kind!.Value.Value).Properties;
+                read["targets.json"].Refuse($"{at}.{Place("properties", declared, p => p.Id == property)}.find", Nowhere);
+            }
+        }
+
+        foreach (var site in catalog.SitesToFind)
+        {
+            if (site.Scan!.After is { } after && ProgramFinds.TaughtBy(catalog.Stratum(after), catalog).Count == 0)
+            {
+                read["strata.json"].Refuse(
+                    $"{Place("strata", strata.Strata, s => s.Id == site.Id.Value)}.scan.after", $"'{after}' has no drones that use anything to be found, so it would wait for good.");
+            }
+        }
+
+        foreach (var purpose in catalog.Purposes)
+        {
+            if (catalog.FirstProgramFor(ProgramFor.OfPurpose(purpose.Id)) is { } first && ProgramFinds.UsedBy(first.Rules, catalog) is [var used, ..])
+            {
+                read["programs.json"].Refuse(
+                    $"{Place("programs", programs.Programs, p => p.Id == first.Id.Value)}.rules",
+                    $"says '{ProgramFinds.Label(used, catalog)}', which has to be found, and is the program a new bot for {purpose.Label} starts on.");
             }
         }
     }

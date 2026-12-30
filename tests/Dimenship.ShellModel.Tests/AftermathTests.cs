@@ -160,12 +160,9 @@ public class AftermathTests
         Assert.That(composer.Trip!.Run.Landed, Is.Positive);
     }
 
-    /// <summary>
-    /// Trying a program against a swarm before a bot is risked is what the enemy's data is to buy (drone swarm spec, Decision 17), so no list, link or
-    /// button offers a fight's field, lost or won.
-    /// </summary>
+    /// <summary>A crew that is gone brings nothing home, its field included (the owner, 2026-12-29), so no list, link or button offers it.</summary>
     [Test]
-    public void AFightsField_IsNotOfferedToASimulation()
+    public void ALostCrewsField_IsNotOfferedToASimulation()
     {
         var (engine, trip, _) = Lost();
 
@@ -184,10 +181,10 @@ public class AftermathTests
     {
         static bool Hurt(RunNote note) => note.Kind is RunNoteKind.ArmourLost or RunNoteKind.PartBroken or RunNoteKind.BotDown;
 
-        var engine = Enumerable.Range(0, 12).Select(AtTheShipWreck).FirstOrDefault(e => e.Snapshot.Missions.Single().Run!.Report.Any(Hurt))
+        var engine = Enumerable.Range(0, 12).Select(draws => AtTheShipWreck(draws)).FirstOrDefault(e => e.Snapshot.Missions.Single().Run!.Report.Any(Hurt))
             ?? throw new AssertionException("fixture: nothing broke in twelve fights");
         var trip = engine.Snapshot.Missions.Single();
-        Assert.That(TripLog.CanSimulate(trip, engine.Snapshot, Shipped.Catalog), Is.False);
+        Assert.That(TripLog.CanSimulate(trip, engine.Snapshot, Shipped.Catalog), Is.EqualTo(trip.Phase == MissionPhase.Delivered));
         var model = new MissionMonitorModel(LaunchPads.Of(engine.Snapshot));
         model.Open(trip, Shipped.Catalog, engine.Snapshot);
         var lanes = model.Lanes!;
@@ -205,8 +202,11 @@ public class AftermathTests
         Assert.That(model.Said(0, lanes.WorkStart, true, true).Sentence, Does.StartWith("DRONE 1 · "));
     }
 
-    /// <summary>One shipped fighter that never leaves a fight, sent to the shipped site and its trip over, on the world's field after <paramref name="draws"/> others.</summary>
-    private static SimulationEngine AtTheShipWreck(int draws)
+    /// <summary>
+    /// One shipped fighter sent to the shipped site and its trip over, on the world's field after <paramref name="draws"/> others. It never leaves a fight, or
+    /// keeps the program it was made with.
+    /// </summary>
+    internal static SimulationEngine AtTheShipWreck(int draws, bool toTheEnd = true)
     {
         var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.StockedVessel);
         for (var i = 0; i < draws; i++)
@@ -218,8 +218,12 @@ public class AftermathTests
         state.Vessel.Computer!.Found = new FoundSite(Fights.ShipWreck, state.Clock.Tick);
         Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, Fights.Build);
         var engine = new SimulationEngine(Shipped.Catalog, state);
-        var toTheEnd = (CommandAccepted)engine.Execute(new AddProgram(Fights.ToTheEnd.For, Fights.ToTheEnd.Label, Fights.ToTheEnd.Rules));
-        Assert.That(engine.Execute(new SetBotProgram(state.Bots.Bots[^1].Id, toTheEnd.Program!.Value)), Is.InstanceOf<CommandAccepted>());
+        if (toTheEnd)
+        {
+            var added = (CommandAccepted)engine.Execute(new AddProgram(Fights.ToTheEnd.For, Fights.ToTheEnd.Label, Fights.ToTheEnd.Rules));
+            Assert.That(engine.Execute(new SetBotProgram(state.Bots.Bots[^1].Id, added.Program!.Value)), Is.InstanceOf<CommandAccepted>());
+        }
+
         var sent = Send(engine, Fights.ShipWreck, state.Bots.Bots[^1].Id);
         while (sent.IsUnderWay)
         {

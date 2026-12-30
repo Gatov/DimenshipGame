@@ -18,11 +18,11 @@ public sealed partial class MissionScene
     private FightStage? Fight => _presented is { FieldSeen: true } ? _timeline?.Fight : null;
 
     /// <summary>The lane a viewer is on in a fight, a drone's too when the player picked it, and null in any other trip.</summary>
-    private int? FightLane => Fight?.LaneOn(Picked, _sinceArrival);
+    private int? FightLane => Fight is { } fight && Canvas is { } canvas ? fight.LaneOn(Picked, _sinceArrival, canvas) : null;
 
-    /// <summary>Where the flier a viewer follows is, in canvas units, or null with no fight or with it aboard, when the craft is to be looked at.</summary>
+    /// <summary>Where a viewer of the fight looks (<see cref="FightStage.LookAt"/>), in canvas units, or null with no fight or with it aboard, when the craft is to be looked at.</summary>
     private (int X, int Y)? FightFocus =>
-        Fight is { } fight && fight.PlaceOn(fight.LaneOn(Picked, _sinceArrival), _sinceArrival) is { } at
+        Fight is { } fight && Canvas is { } canvas && fight.LookAt(fight.LaneOn(Picked, _sinceArrival, canvas), _sinceArrival, canvas) is { } at
             ? ((int)(at.X / 1000), (int)(at.Y / 1000))
             : null;
 
@@ -113,7 +113,7 @@ public sealed partial class MissionScene
             }
         }
 
-        /// <summary>How far the drones see, broken into dashes: a border somebody watches and nothing that stands there.</summary>
+        /// <summary>How far the drones see everybody, broken into dashes: a border somebody watches and nothing that stands there.</summary>
         private void DrawRing(Vector2 ship, float radius)
         {
             const float step = Mathf.Tau / RingDashes;

@@ -59,7 +59,7 @@ public sealed record ComputingService(string Label, StageIcon Icon, string Does,
     /// </summary>
     public string? Progress { get; init; }
 
-    /// <summary>What the service last found, <c>SHIP WRECK · COMBAT · 2 TO 4 DRONES</c>, or null before it found anything.</summary>
+    /// <summary>What the service last found, <c>SHIP WRECK · COMBAT · 3 TO 4 DRONES</c>, or null before it found anything.</summary>
     public string? Find { get; init; }
 
     /// <summary>What the <see cref="Find"/> is still worth, <c>EXPIRES IN 2:50:00</c>. Null exactly when that is.</summary>
@@ -123,7 +123,7 @@ public static class ComputingServices
             Installed: false),
     };
 
-    /// <summary>Simulation's hold until a trip has come home from a rock field (trip simulation spec, Decision 11).</summary>
+    /// <summary>Simulation's hold until a trip has come home from a rock field or a fight (trip simulation spec, Decision 11).</summary>
     public static readonly ServiceHold NoFieldYet = new(SimulationWords.NoFieldYet, SimulationWords.NoFieldYetTip);
 
     /// <summary>
@@ -154,7 +154,7 @@ public static class ComputingServices
         ArgumentNullException.ThrowIfNull(computer);
         ArgumentNullException.ThrowIfNull(catalog);
         var service = All[1] with { Needs = NeedsOf(computer.ResearchNeeds) };
-        if (catalog.SiteToFind is null
+        if (!catalog.SitesToFind.Any()
             || catalog.Computer(computer.Model) is not { } model
             || StoryLock.ClosedBy(model.Scan, snapshot.StoryLocks, snapshot.StoryFlags) is not null)
         {

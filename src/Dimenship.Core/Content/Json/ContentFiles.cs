@@ -324,6 +324,9 @@ public sealed record StratumDto
 public sealed record SiteScanDto
 {
     public long? GoodForTicks { get; init; }
+
+    /// <summary>Optional: the site above it in the file whose drones have to be learned from before a scan finds this one.</summary>
+    public string? After { get; init; }
 }
 
 public sealed record StrataFile
@@ -624,6 +627,40 @@ public sealed record WeaponDto
     public long? TurnSpeed { get; init; }
 }
 
+/// <summary><c>catalog/tactics.json</c>: the ways a program may fly a fight (fighter programs spec, Decision 19).</summary>
+public sealed record TacticsFile
+{
+    public IReadOnlyList<TacticDto>? Tactics { get; init; }
+
+    public string? Notes { get; init; }
+}
+
+/// <summary>One tactic: an id, a label, and which of the kernel's <c>maneuver</c>s it is.</summary>
+public sealed record TacticDto
+{
+    public string? Id { get; init; }
+
+    public string? Label { get; init; }
+
+    public string? Maneuver { get; init; }
+
+    /// <summary>Optional: whether a vessel has to find it first (fighter programs spec, Decision 20). Absent, everybody may set it.</summary>
+    public bool? Find { get; init; }
+
+    /// <summary>Optional, for a maneuver that holds a distance: what shares of the best range a program may ask (Decision 11). Absent, it may ask none.</summary>
+    public RangeLimitsDto? Range { get; init; }
+
+    public string? Notes { get; init; }
+}
+
+/// <summary>The least and the most of a tactic's range, in percent of its weapon's best.</summary>
+public sealed record RangeLimitsDto
+{
+    public long? Least { get; init; }
+
+    public long? Most { get; init; }
+}
+
 /// <summary><c>catalog/targets.json</c>: the kinds of thing a bot can target (target picker spec, Decision 2).</summary>
 public sealed record TargetKindsFile
 {
@@ -656,6 +693,9 @@ public sealed record TargetPropertyDto
     public string? Unit { get; init; }
 
     public IReadOnlyList<string>? Values { get; init; }
+
+    /// <summary>Optional: whether a vessel has to find it first (fighter programs spec, Decision 20). Absent, every program may ask for it.</summary>
+    public bool? Find { get; init; }
 }
 
 /// <summary>A bot's frame. Volume and mass are milli-kilograms, and every field is required.</summary>
@@ -818,6 +858,9 @@ public sealed record PurposeDto
     public string? Letter { get; init; }
 
     public IReadOnlyList<string>? Targets { get; init; }
+
+    /// <summary>Optional: the tactics of <c>tactics.json</c> its programs may set. Only work done with a weapon has any.</summary>
+    public IReadOnlyList<string>? Tactics { get; init; }
 
     public IReadOnlyList<BasicSetDto>? BasicSets { get; init; }
 

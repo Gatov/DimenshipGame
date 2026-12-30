@@ -269,7 +269,7 @@ public class ScrapTests
 
     /// <summary>Goes for a drone only while there is no scrap to be had.</summary>
     private static readonly ProgramRule Thief = SwarmVessel.Rule(
-        "Thief", SwarmVessel.IfNoTarget(Nearest), SwarmVessel.IfNoTarget(new SetTarget(SwarmVessel.Enemy, new[] { SwarmVessel.Nearest })));
+        "Thief", SwarmVessel.IfNoTarget(Nearest), SwarmVessel.IfNoTarget(new SetTarget(SwarmVessel.Enemy, new[] { SwarmVessel.Nearest })), SwarmVessel.Circling);
 
     /// <summary>
     /// Whatever the programs. Sixty crews of drawn programs, each on a swarm of its own: the trip ends, its legs tile it, what the heaps and

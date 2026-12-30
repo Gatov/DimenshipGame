@@ -42,11 +42,13 @@ public sealed class SimulationWordsTests
             SimulationWords.Fields(2), SimulationWords.Line(2, 99, 8_000_000, 8_000_000),
             SimulationWords.ProgramPickerTitle(1), SimulationWords.Keeps("HM-K8"), SimulationWords.FlewIt("PAD 1"),
             SimulationWords.RocksAsFound(9), SimulationWords.FieldOf("Shallow Rift", "T+04:31:02"),
+            SimulationWords.Totals(Better, Flown), SimulationWords.OneOf(3, 3, SimulationWords.Won, SimulationWords.CrewLost, Better, Flown),
+            SimulationWords.DronesMet(3), SimulationWords.FightLine(2, Better, Flown),
         };
 
         Assert.That(constants, Is.Not.Empty);
         Assert.That(
-            constants.Concat(made).Where(w => w != SimulationWords.NothingIsSent),
+            constants.Concat(made).Where(w => w != SimulationWords.NothingIsSent && w != SimulationWords.NothingIsSentToFight),
             Has.None.Matches<string>(w => w.Contains("COPY", StringComparison.OrdinalIgnoreCase)));
         Assert.That(SimulationWords.NothingIsSent, Is.EqualTo("Nothing is sent. Virtual copies of your bots fly a field a past trip found."));
     }
@@ -80,5 +82,32 @@ public sealed class SimulationWordsTests
         Assert.That(SimulationWords.Keeps("HM-K8"), Is.EqualTo("HM-K8 KEEPS THIS"));
         Assert.That(SimulationWords.VirtualBotFlies, Is.EqualTo("THE VIRTUAL BOT FLIES THIS"));
         Assert.That(SimulationWords.NoBotForTheField, Is.EqualTo("NO BOT FOR THIS FIELD"));
+    }
+
+    private static readonly FightTotals Better = new(20, 14, 12, 0, 9_600_000);
+    private static readonly FightTotals Flown = new(20, 9, 1, 3, 8_000_000);
+
+    /// <summary>Two numbers and no verdict, as a trip's comparison has it, and nothing said of bots where neither crew lost one.</summary>
+    [Test]
+    public void AFightsTotals_StandBesideTheCrewAsFlowns()
+    {
+        Assert.That(SimulationWords.Totals(Better, Flown), Is.EqualTo(
+            "WON 14 OF 20, AS FLOWN 9 · 12 BOT PARTS BROKEN, AS FLOWN 1 · LOST 0 BOTS, AS FLOWN 3 · LANDED 9,600 KG, AS FLOWN 8,000 KG"));
+        Assert.That(SimulationWords.Totals(Flown with { BotsLost = 1 }, Better), Does.Contain("1 BOT PART BROKEN, AS FLOWN 12 · LOST 1 BOT, AS FLOWN 0"));
+        Assert.That(SimulationWords.Totals(Better, Better), Is.EqualTo("WON 14 OF 20, AS FLOWN 14 · 12 BOT PARTS BROKEN, AS FLOWN 12 · LANDED 9,600 KG, AS FLOWN 9,600 KG"));
+        Assert.That(SimulationWords.FightLine(2, Better, Better), Is.EqualTo("2 VIRTUAL BOTS · 12 BOT PARTS BROKEN, AS FLOWN 12 · LANDED 9,600 KG, AS FLOWN 9,600 KG"));
+        Assert.That(SimulationWords.OneOf(3, 1, SimulationWords.Won, SimulationWords.NotWon, new(1, 1, 2, 0, 800_000), new(1, 0, 5, 0, 0)), Is.EqualTo(
+            "SWARM 4 OF 20 · 1 DRONE · WON, AS FLOWN NOT WON · 2 BOT PARTS BROKEN, AS FLOWN 5 · LANDED 800 KG, AS FLOWN 0 KG"));
+    }
+
+    [Test]
+    public void AFightsSetup_HasWordsOfItsOwn()
+    {
+        Assert.That(SimulationWords.NothingIsSentToFight, Is.EqualTo("Nothing is sent. Virtual copies of your bots, repaired, fight twenty swarms of this site."));
+        Assert.That(SimulationWords.HeadlineOfAFight, Is.EqualTo("Try a crew against twenty swarms"));
+        Assert.That(SimulationWords.FightsWon, Is.EqualTo("FIGHTS WON"));
+        Assert.That(SimulationWords.DronesMet(3), Is.EqualTo("20 SWARMS · 3 DRONES MET"));
+        Assert.That(SimulationWords.DronesMet(1), Is.EqualTo("20 SWARMS · 1 DRONE MET"));
+        Assert.That(SimulatedFights.Count, Is.EqualTo(20), "the sentences say twenty in words");
     }
 }

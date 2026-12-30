@@ -64,6 +64,16 @@ public readonly record struct TripEstimate(
 
     /// <summary>The ticks the crew saves against one bot.</summary>
     public long Saving => OneBotTotal - Total;
+
+    /// <summary>A fight's: the craft's way there and back, and between them <paramref name="limit"/>, the tick it calls its bots back, whoever flies.</summary>
+    public static TripEstimate ToTheLimit(StratumDefinition site, long limit)
+    {
+        ArgumentNullException.ThrowIfNull(site);
+        var length = TripClock.TripLength(site, SiteWork.None) + limit;
+        return new TripEstimate(
+            SimulationEngine.LaunchPreparationTicks, site.TransitTicks, limit, site.TransitTicks, length, new TripRange(length, length, length),
+            Sampled: false, ByLimit: true);
+    }
 }
 
 /// <summary>
@@ -348,10 +358,7 @@ public sealed class LaunchComposer : ILaunchSetup
         {
             if (Limit is { } limit)
             {
-                var length = TripClock.TripLength(Site, SiteWork.None) + limit;
-                return new TripEstimate(
-                    SimulationEngine.LaunchPreparationTicks, Site.TransitTicks, limit, Site.TransitTicks, length, new TripRange(length, length, length),
-                    Sampled: false, ByLimit: true);
+                return TripEstimate.ToTheLimit(Site, limit);
             }
 
             var crew = Flown();
@@ -685,6 +692,7 @@ public sealed class LaunchComposer : ILaunchSetup
 
     /// <summary>A kind's sites, less those for a purpose the story keeps back, whose bots nobody could build or had heard of.</summary>
     private IEnumerable<StratumDefinition> SitesOf(MissionKind kind) => _catalog.Strata.Where(s => s.Kind == kind
+        && (s.Scan is null || _snapshot.SitesToFind.Contains(s.Id))
         && (s.Purpose is not { } purpose || _catalog.Purpose(purpose) is not { } work || StoryLock.ClosedBy(work, _snapshot.StoryLocks, _snapshot.StoryFlags) is null));
 
     /// <summary>The first site of <paramref name="kind"/> that nothing holds back, else its first, and null for a kind with none.</summary>

@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Trips;
 using Dimenship.ShellModel.Computing;
 
 namespace Dimenship.ShellModel.Missions;
@@ -12,7 +13,7 @@ namespace Dimenship.ShellModel.Missions;
 /// <para>
 /// <b>The bot a simulation flies is a virtual bot, in every word the player reads</b> (the owner's choice of
 /// 2026-12-27, <c>docs/art/trip-simulation/notes.md</c>): <see cref="Virtual"/> on a chip beside its name, and after
-/// its name where no chip can stand. "Copy" is left to the one sentence that says "virtual" before it, since two words
+/// its name where no chip can stand. "Copy" is left to the band's sentences, which say "virtual" before it, since two words
 /// for one thing read as two things.
 /// </para>
 /// </summary>
@@ -23,6 +24,12 @@ public static class SimulationWords
 
     /// <summary>The sentence the setup carries in place of what a launch says will leave the hangar.</summary>
     public const string NothingIsSent = "Nothing is sent. Virtual copies of your bots fly a field a past trip found.";
+
+    /// <summary>
+    /// The same over a fight. It says that the copies are repaired, because a bot home from a fight is often not whole, and a player who took its copy for
+    /// a broken one would not believe what the twenty say.
+    /// </summary>
+    public const string NothingIsSentToFight = "Nothing is sent. Virtual copies of your bots, repaired, fight twenty swarms of this site.";
 
     /// <summary>The feed's source line, where a trip's reads <c>RECONSTRUCTED FROM BOT LOGS</c>.</summary>
     public const string Source = "SIMULATED · NO CRAFT WAS SENT";
@@ -36,7 +43,7 @@ public static class SimulationWords
     /// <summary>The door: the computer's service button, and a past trip's link.</summary>
     public const string Simulate = "SIMULATE";
 
-    /// <summary>The service's state while no trip has come home from a rock field, and why its button is off.</summary>
+    /// <summary>The service's state while no trip has come home from a rock field or a fight, and why its button is off.</summary>
     public const string NoFieldYet = "NO FIELD YET";
 
     /// <inheritdoc cref="NoFieldYet"/>
@@ -67,6 +74,21 @@ public static class SimulationWords
 
     /// <summary>The sentence under the setup's title, where a launch reads <c>Send the craft to the Shallow Rift</c>.</summary>
     public const string Headline = "Try a crew on a field you have seen";
+
+    /// <summary>The same over a fight.</summary>
+    public const string HeadlineOfAFight = "Try a crew against twenty swarms";
+
+    /// <summary>The caption over how many of the twenty were won, where a rock field's reads <see cref="ThisField"/>.</summary>
+    public const string FightsWon = "FIGHTS WON";
+
+    /// <summary>How one fight came out, with every drone down.</summary>
+    public const string Won = "WON";
+
+    /// <summary>With somebody home and a drone left flying.</summary>
+    public const string NotWon = "NOT WON";
+
+    /// <summary>With nobody home of those that left.</summary>
+    public const string CrewLost = "CREW LOST";
 
     /// <summary>The caption over the setup's list of bots, where a launch reads <c>IN HANGAR</c>: they are listed wherever they are.</summary>
     public const string YourBots = "YOUR BOTS";
@@ -142,6 +164,52 @@ public static class SimulationWords
     public static string Compared(long simulated, long flown, long landed, long flownLanded) =>
         $"SIMULATED {TripClock.Text(simulated)} · AS FLOWN {TripClock.Text(flown)}"
         + $" · LANDED {ItemQuantity.Digits(landed)} KG · AS FLOWN {ItemQuantity.Digits(flownLanded)} KG";
+
+    /// <summary>How a fight came out, in one of three words.</summary>
+    public static string Outcome(FieldRun run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        return run.Lost ? CrewLost : FightBill.IsWon(run) ? Won : NotWon;
+    }
+
+    /// <summary>How many drones were met: <c>1 DRONE</c>, <c>3 DRONES</c>.</summary>
+    public static string Drones(int drones) => Plural(drones, "DRONE");
+
+    /// <summary>How many of the twenty were won, the setup's reading: <c>14 OF 20</c>, or <c>– OF 20</c> with nobody aboard, when none was fought.</summary>
+    public static string WonOf(int? won) => $"{(won is { } count ? $"{count}" : "–")} OF {SimulatedFights.Count}";
+
+    /// <summary>The same of the crew as flown, beside it: <c>AS FLOWN 9</c>.</summary>
+    public static string WonAsFlown(int won) => $"AS FLOWN {won}";
+
+    /// <summary>
+    /// A crew's twenty fights beside the crew as flown over the same twenty: <c>WON 14 OF 20, AS FLOWN 9 · 12 BOT PARTS BROKEN, AS FLOWN 18 · LANDED 9,600 KG,
+    /// AS FLOWN 8,000 KG</c>. Both numbers and no verdict, as <see cref="Compared"/> has it, since which is worth more is the player's to say.
+    /// </summary>
+    public static string Totals(FightTotals crew, FightTotals flown) =>
+        $"WON {crew.Won} OF {crew.Fights}, AS FLOWN {flown.Won} · {Cost(crew, flown)}";
+
+    /// <summary>The same as the setup's line over the trip bar, whose reading beside it already says how many were won.</summary>
+    public static string FightLine(int bots, FightTotals crew, FightTotals flown) => $"{Crew(bots)} · {Cost(crew, flown)}";
+
+    /// <summary>
+    /// One of the twenty, by its place from 0: <c>SWARM 4 OF 20 · 3 DRONES · WON, AS FLOWN CREW LOST · 2 BOT PARTS BROKEN, AS FLOWN 5 · …</c>.
+    /// </summary>
+    public static string OneOf(int swarm, int drones, string outcome, string asFlown, FightTotals crew, FightTotals flown) =>
+        $"SWARM {swarm + 1} OF {SimulatedFights.Count} · {Drones(drones)} · {outcome}, AS FLOWN {asFlown} · {Cost(crew, flown)}";
+
+    /// <summary>What fights broke, whom they lost and what they landed. Bots are left out where neither crew lost one: a zero beside a zero says nothing.
+    /// The parts are said to be the bots', or a crew that is hurt more reads as one that did more to the drones.</summary>
+    private static string Cost(FightTotals crew, FightTotals flown)
+    {
+        var lost = crew.BotsLost + flown.BotsLost > 0 ? $" · LOST {Plural(crew.BotsLost, "BOT")}, AS FLOWN {flown.BotsLost}" : "";
+        return $"{Plural(crew.Broken, "BOT PART")} BROKEN, AS FLOWN {flown.Broken}{lost}"
+               + $" · LANDED {ItemQuantity.Digits(crew.Landed)} KG, AS FLOWN {ItemQuantity.Digits(flown.Landed)} KG";
+    }
+
+    private static string Plural(int count, string one) => count == 1 ? $"1 {one}" : $"{count} {one}S";
+
+    /// <summary>A fight's second detail line, where a rock field's gives its rocks: <c>20 SWARMS · 3 DRONES MET</c>. The rail cuts what is longer.</summary>
+    public static string DronesMet(int drones) => $"{SimulatedFights.Count} SWARMS · {Drones(drones)} MET";
 
     /// <summary>The one real command a simulation offers: <c>GIVE BIG ROCKS FIRST TO HM-B3</c>.</summary>
     public static string Give(string program, string bot) => $"GIVE {program.ToUpperInvariant()} TO {bot}";

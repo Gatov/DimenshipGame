@@ -467,6 +467,26 @@ public static class ShellTheme
     }
 
     /// <summary>
+    /// One of a row of small numbered buttons (<see cref="SwarmStrip"/>), its number in <paramref name="colour"/> at every state, since the colour says something.
+    /// The one <paramref name="chosen"/> has a border in the same colour over a lit fill, and the others none.
+    /// </summary>
+    public static void ApplyNumber(Button button, Color colour, bool chosen)
+    {
+        button.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+        foreach (var state in new[] { "font_color", "font_focus_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
+        {
+            button.AddThemeColorOverride(state, colour);
+        }
+
+        button.AddThemeStyleboxOverride("normal", Number(chosen ? ShellPalette.BgGlassPressed : Colors.Transparent, chosen ? colour : ShellPalette.Border));
+        button.AddThemeStyleboxOverride("hover", Number(ShellPalette.BgGlassHover, chosen ? colour : ShellPalette.TextDim));
+        button.AddThemeStyleboxOverride("pressed", Number(ShellPalette.BgGlassPressed, colour));
+        button.AddThemeStyleboxOverride("focus", Number(Colors.Transparent, chosen ? colour : ShellPalette.Accent));
+    }
+
+    private static StyleBoxFlat Number(Color fill, Color border) => Inset(Surface(fill, ShellPalette.RadiusSm, border), across: ShellPalette.SpaceXs, down: 0);
+
+    /// <summary>
     /// The one recipe every bordered box here is built from: a flat fill, a corner radius and a 1px border, which is the
     /// <see cref="ShellPalette.Border"/> hairline unless <paramref name="border"/> says otherwise.
     /// <paramref name="borderWidth"/> exists so <see cref="Card"/> can ask for none at all without a

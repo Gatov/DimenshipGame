@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Trips;
 
 namespace Dimenship.Core.Presentation;
@@ -43,9 +44,18 @@ public static class RunNoteText
             RunNoteKind.EveryBotOutDown => "EVERY BOT THAT LEFT IS DOWN: THE CRAFT CAME HOME WITH NO CARGO",
             RunNoteKind.NothingMatched => $"{crew[note.Bay]} WAITED {note.Ticks} S {WaitPlace(note.Rock)}: NOTHING MATCHED ITS TARGET",
             RunNoteKind.NeverMatchedAnything => $"{crew[note.Bay]} NEVER LEFT: NOTHING MATCHED ITS TARGET",
+            RunNoteKind.KeptByRetreat => $"{crew[note.Bay]} NEVER LEFT: RETREAT KEPT IT AT THE CRAFT",
+            RunNoteKind.DroppedEveryTarget => $"{crew[note.Bay]} NEVER LEFT: ITS PROGRAM DROPPED EVERY TARGET IT PICKED",
             _ => throw new ArgumentOutOfRangeException(nameof(note), note.Kind, "A note the report does not word."),
         };
     }
+
+    /// <summary>
+    /// The line that says what a trip found (fighter programs spec, Decision 20): <c>FOUND IN THE DRONES' PROGRAM: CIRCLE</c>. No <see cref="RunNote"/>, since what was
+    /// new to the vessel is the vessel's to know, and the same trip flown again would find nothing.
+    /// </summary>
+    public static string Found(IReadOnlyList<FindId> finds, ContentCatalog catalog) =>
+        $"FOUND IN THE DRONES' PROGRAM: {string.Join(", ", finds.Select(id => ProgramFinds.Label(id, catalog).ToUpperInvariant()))}";
 
     private static string WaitPlace(int rock) => rock switch
     {

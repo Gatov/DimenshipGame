@@ -107,7 +107,7 @@ shows `BarPermille` (the way to the site, `OutPermille`), and `TripClock.Countdo
 newest trip under way at a site with a scene, and `MissionPace.DemoSpeed` (×5) the speed the demo's
 trips are timed for. A `MissionTimeline` is the bots' `TimelineEvent`s over the work
 span in permille, and `StagePose.At` where the craft and the bots stand at a moment.
-`SiteTimelines.For` is every site with a scene: the Rift's mining trip, the ship wreck's fight (`FightStage`, below), and `DayBehind`, the corridor's
+`SiteTimelines.For` is every site with a scene: the Rift's mining trip, every fight (`FightDocks` has its sites, each with where its scene has the dock; `FightStage`, below), and `DayBehind`, the corridor's
 (`2026-12-17-evidence-drone-design.md`). **A trip that must not be seen carries a `CovertTrip`** (`MissionTimeline.Covert`,
 null for every other): when the bot is disguised, when it records, what the recording's clock reads, when the ripple stands
 open, where the eye looks and who walks through. `CovertTrip.At` answers the moment as a `CovertPose` on `StagePose.Covert`,
@@ -183,7 +183,7 @@ individuals spec, Decisions 4 and 5): `BotsFor(bay)` are the free ones with a to
 that gives its bot another of `ProgramsFor(bay)`, sent at once and remembered by the bot and not by the bay. A bay starts on the bot
 that last flew from it to a site of this kind off this pad, when that bot is home, and else on the first free one in roster order;
 the crew's size is the last trip's. **At a fight nothing is flown behind the glass and nothing is promised** (drone swarm spec, Decisions 1 and 17):
-`TripWords` words the work by the site's limit, says `DANGEROUS` and the range the drones are drawn from (`2 TO 4 DRONES`, `ScanWords.Drones`), and names neither
+`TripWords` words the work by the site's limit, says `DANGEROUS` and the range the drones are drawn from (`3 TO 4 DRONES`, `ScanWords.Drones`), and names neither
 how many this trip meets nor an amount of scrap, which is that
 number in kilograms. No crew is measured against another there, since the quicker one is the one that wins. The command names the bays that hold a bot (`Bays`), so a bot left alone in bay 2 flies from bay 2, and the report's names and
 the scene's dock are that bay's. At a field the estimate is the range the bays would make over twenty fixed sample fields (`TripSamples.Fly`, seeds 1
@@ -254,13 +254,16 @@ a change of unit starts at 1 and there is no hint.
 
 **`ProgramBlocks`** is what can be dropped for a type (a `ProgramFor`: a facility type or the purpose of a bot's tool; a bot is offered
 the questions of any bot, and `armour is [n] %` and `this cannot fire` only where its purpose's tools are weapons, `target = [kind]` (the kinds its purpose lists, `SlotUse.Kind`; a fresh one comes with `sort by
-distance low first`), `where [property] [cmp] [n]`, `sort by [property] [low|high] first`, `return to craft` and
+distance low first`), `tactics = [tactic]` where its purpose lists any (`TacticsFor`, `SlotUse.Tactic`; one that holds a range has a list more, `at best range` or `at`, and then the percent, `SlotUse.Range`, once the
+number is found or the line says one; a pick of a tactic that holds none drops it, and one that does keeps it), `where [property] [cmp] [n]`, `sort by [property] [low|high] first`, `return to craft` and
 `exit`, and nothing of a facility's; every type is offered `exit`; a stage's controls ask the kind of the target above it, `ProgramBlocks.Within`, passed to
 `Slots` and `With`: distance and locks, then the kind's own, numbers only for a sort, locks 0 to 8, kg and m in whole
 units, a tag by = and != over its values; a where switched to a tag becomes `= first value`, to a number `>= 0`, which lets everything through). The
 editor puts a stage only in a target's stages and nothing else there, keeps every where above every sort and at most
 six (`CanInsert`, `CanMove`), and `SetKind` changes a target's kind in one edit, dropping the stages the new kind cannot
-answer. The campaign's lesson step is `PublisherDemo.PrefersFreeRocks`: a first sort on locks low first, or a where on
+answer. **An `if any`'s where lines are edited as a target's are** (`2026-12-29-fighter-programs-worth-writing-design.md`, Decision 9): the same paths, moves and `SetKind`, and no
+sort. **What a vessel has yet to find is on no block and in no list** (Decision 20; by `WorldSnapshot.Finds`), and `ProgramBlock.New` marks what no program of the player's says
+yet, worked out from the programs and remembered nowhere. The campaign's lesson step is `PublisherDemo.PrefersFreeRocks`: a first sort on locks low first, or a where on
 locks that keeps only free rocks; the demo's is `LeavesSmallRocks`, a where on load that refuses less than a bot carries.
 A pad's blocks begin with `if this carries cargo`, its own hold's answer (`Fact.CarriesCargo`), since `storage has` reads Resource
 Storage and not the pad. Each block carrying the step it drops, and the controls on a step (`Slots`, changed by `With`, both
@@ -279,7 +282,7 @@ fit leaves no copy, and every bot at home that kept the original keeps the copy,
 `See` with every snapshot. **A fighter's program shows how its fights came out** (`ProgramRecord`, `RecordLines`;
 `2026-12-29-fighter-programs-worth-writing-design.md`, Decision 5): of the program as applied and never of the draft, over every trip the vessel keeps whose
 own copy of the program has the same id **and** the same rules, whatever they are called (`ProgramEditor.SameSteps`), and which flies today as it flew (`MissionReplay.FliesOtherwise`,
-which `UnderNewerRules` asks too). What either leaves out is counted on a line of its own. A crew's two programs have each their own bots' share. **`ProgramTargets`** lists what runs a program: the facilities, then under BOTS each purpose
+which `UnderNewerRules` asks too). What either leaves out is counted on a line of its own. A crew's two programs have each their own bots' share. `TacticsNote` says that a tactic lasts while a rule sets it and how a bot flies with none, since neither stands in a line. **`ProgramTargets`** lists what runs a program: the facilities, then under BOTS each purpose
 some program is for, by its label (`Mining rocks`, `Purpose` set and `Runs` what a new bot of it starts on), then `Story missions` (`Runs`
 null, only to say the mission is uploaded: `Missions/EvidenceMission`); and the programs of a type with who runs
 each, unbuilt slots included, since the kernel refuses to delete a program for those too, and for a bot program
@@ -334,12 +337,16 @@ their tick. `ReplayWords` holds every word of it.
 - **A fight has a lane a drone too, under the bots'** (drone swarm spec, Decision 16): `Bots`, `Drones`, and `All`, which is the order a view draws and a
   picked lane is counted in. A fight's span is with one target, `LaneSpan.Whom`, and ends where the flier turns to another; the tooltip and the sentence
   both name it from there. A drone's fall is a mark on its lane and on the lane of the bot that felled it. A lane ends `Down` in `LaneTone.Fallen`.
+- **A change of tactic, or of its number, does not cut a fight's span**, and a retreat is a span of its own (`LaneKind.Retreating`), with a `Whom` while the bot still has an enemy:
+  one that calls it off goes on with the same fight.
 - **The lanes are not mining's alone** (the owner, 2026-12-27: a combat mode is to use them). A `LaneKind` names a
   `LaneTone` (`LaneLook.ToneOf`) and a word, a view draws tones and knows no kind, and its legend is `Kinds`, the kinds
   the lanes hold. A new mode appends kinds and rows; it opens no view.
 - **A replay's lanes are `MissionMonitorModel.LanesOf`, a simulation's `SimulatedTrip.Lanes`.** A replay's name their bots as
   `ReportOf` does, so the texts of the lanes' report are that report line for line. A simulation's are the only report it has,
   and its comparison leads there as a line about no moment.
+- **What a fight taught stands before its bill** (`MissionMonitorModel.EndOf`; the spec below, Decision 20), off `MissionState.Finds`, in the feed's report and the lanes' alike. A
+  simulation has none.
 - **A fight's report ends with its bill** (`FightBill`; `2026-12-29-fighter-programs-worth-writing-design.md`, Decision 5): what landed, who is lost, and what
   mending what broke takes, as lines about no moment. The price is `JobRecipe`'s, as REPAIR's order is, and is of what this trip broke: a fitting that was
   broken as the bot left is on the bill of the trip that broke it. Only a trip that met a swarm has one, and only while it flies today as it flew.
@@ -351,6 +358,9 @@ does, as one sentence, `{NAME} · {DOING} · {CAUSE}`, and at VERBOSE the rows o
   kernel's `FieldTrace` in force there. Nothing here reads a program but for the line an entry's path points at.
 - **A fighting flier's sentence says its last shot at the target it has now** (`2026-12-29-fighter-programs-worth-writing-design.md`, Decision 4), with what range
   and turning took of it, between the doing and the cause. It is *for* so much and never *did* it, since the target may have fallen first in that tick.
+- **It names the tactic flown and what set it** (Decisions 11 and 15 to 18): `CIRCLE BY DODGE`, `HEAD ON AT 120 % BY FIGHT`, or `HEAD ON, NO RULE SETS ONE`. The rule is the trace's
+  (`TraceEntry.FlownBy`), and never read off the program. A target let go is said after the pick that followed, for as long as that pick stands
+  (`ReasonWords.LetGo`, off the pick's `Dropped`; Decision 22), and a row has a tag of its drone only where the target asks it. A drone's names the tactic alone. A retreat's cause is the action that set it.
 - **A drone's sentence says what it does and never why** (drone swarm spec, Decision 16), and lists no rows: the swarm's program is a find of a later step.
   What a number is of, a rock, a drone or scrap, is `TargetNoun`'s to say, since a rock and a drone may both be 2.
 - **`Of` answers null unless the run flown while tracing is the run handed in**, and for a trip with no lanes, so a
@@ -378,9 +388,13 @@ every flier's place, turn, aim and cargo, the shots, the breaks and falls, and t
 
 - **It reads the run and works nothing out**: places are `FieldRun.Place`'s, a shot is one of `FieldRun.Shots`, and a flash stands on the very note
   the report words, so a picture, a lane's mark and a line are one moment. A stage that asked who was in range would one day draw a hit nobody took.
-- **A flier is turned by its thrust and its gun by its enemy** (`FlierNose`, `FlierPose.Aim`). A push under a tenth of the full is rounding in a flight at top speed, and turns
+- **A flier is turned by its thrust and its gun by its enemy** (`FlierNose`, `FlierPose.Aim`), on a retreat too. A push under a tenth of the full is rounding in a flight at top speed, and turns
   nobody.
-- **It is a function of its moment**, so a pause holds it and a scrub draws it right both ways. `LaneOn` and `PlaceOn` count lanes as `ReplayLanes.All` does.
+- **It is a function of its moment**, so a pause holds it and a scrub draws it right both ways. `LaneOn` and `LookAt` count lanes as `ReplayLanes.All` does.
+- **The Lost Freighter's drawing is three windows high**, because its drones give ground and lead a bot off a strip of one, and a viewer looks only where there is a
+  drawing (`WhoeverFightsAtTheFreighter_IsOnItsDrawing_OnEveryShippedProgram`). A longer chase asks for a taller one.
+- **A flight away from the fight leaves the picture, and a viewer does not go with it**: with nothing picked it is on a bot still in the picture, and
+  looks at the ship where the one it is on has gone.
 
 **`MissionLog`** (`Missions/`) is what happened on one trip, in order: the craft's steps and every bot's legs, each at the
 vessel's tick, for debugging and analysis (#115). It is worked out from the mission's record like a replay, so it is not
@@ -394,8 +408,8 @@ Decisions 1 to 12) flies virtual copies of the player's bots over a field a past
   `FieldRun.Of` with a delivered trip's `FieldSeed` and a `CopyCrew` a bay (the bot, its build and a program). It sends no
   command. That one is open, which keeps the computer busy, is the shell's to tell the kernel (*the computer*, below). Its `Mission` (id -1, launched at tick 0, delivered) is in no snapshot: it is
   made so `MissionReplay` and `TripClock` read it as they read a trip. The report of its `Lanes` opens with `Compared`, the trip as flown.
-- **`PastFields.Of` lists the fields on offer**, the delivered trips to a rock field, newest first, each a `PastField`. A field with a swarm is
-  offered nowhere (drone swarm spec, Decision 17); a replay's reasons ask for the field found and not for one on offer, or a fight would have none.
+- **`PastFields.Of` lists the fields on offer**, those of the trips that are home, newest first, each a `PastField`. A lost trip's is on offer
+  only where a bot of it never left the craft, and so came home. A replay's reasons ask for the field found and not for one on offer.
   `PastFields.Offers` is the one question behind the log's SIMULATE link, a replay's SIMULATE and the computer's hold
   (`TripLog.CanSimulate`, `ComputingReport.For`), so the three cannot disagree about a trip. The computer's SIMULATE
   opens on `ComputingReport.Field`, the latest (`PastFields.Latest`), filled as flown; only CHANGE CREW reopens the
@@ -407,14 +421,21 @@ Decisions 1 to 12) flies virtual copies of the player's bots over a field a past
   bot in each bay, a program picked for a bot). Any roster bot of the site's purpose may be copied, wherever it is, as
   it is fitted now. `ChooseProgram` answers null, because a pick is the copy's alone. The estimate is the trip itself
   and no range, since the field is known.
+- **A simulated fight is twenty** (`SimulatedFights`; `2026-12-29-fighter-programs-worth-writing-design.md`, Decision 6): the trip's own seed, then the first
+  nineteen of 1, 2, 3 … that are not it (`SeedsOf`). One `SimulatedTrip` is handed about as for mining, and knows the `Fights` it is one of and its `Swarm`.
+  - **It is compared with the crew as flown over the same twenty**, never with the one real fight, and says both numbers and no verdict. Won is
+    `FightBill.IsWon`, the program's record's rule too.
+  - **A fighter's copy flies repaired** (`SimulationComposer.BuildOf`), or a program would be blamed for a gun the last trip broke. A miner's is the bot as it is.
+  - **`SimulationComposer.Readout` is what the screen draws**, of a rock field and of a fight, and its `Words` are the chosen field's, asked on every render.
+  - `MissionMonitorModel.WatchFight` plays another of the twenty: no second simulation, so nothing is told to the kernel or remembered for the demo.
 - **`ProgramGift.Of` is the only command a simulation leads to**: one `SetBotProgram` for each bot whose copy flew
   another program than it keeps, read off the vessel as it is now, with the reason the kernel would refuse it. The
   setup and the replay both ask it, so a gift given, one whose program is deleted, or one for a bot since refitted
   for other work is offered by neither.
 - **One word names the thing.** `SimulationWords` holds every word of a simulation; a bot is `VIRTUAL` wherever it is
-  named, and `SimulationWordsTests` fails on a word that says COPY outside the band's one sentence.
+  named, and `SimulationWordsTests` fails on a word that says COPY outside the band's sentences.
 - **`MissionMonitorModel.Simulation` is set and cleared with `Replay` in one place** (`EndReplay`), so a real trip's
-  replay never plays under the word SIMULATION. One simulation is shown and none is listed. **The model remembers that a
+  replay never plays under the word SIMULATION. One simulation is open and none is listed. **The model remembers that a
   crew's replay was asked why and every simulation run** (`AskedACrewWhy`, `Simulated`), for the world and through
   `EndReplay`, because the demo's director asks both and a step must last once it holds; no view shows either.
 

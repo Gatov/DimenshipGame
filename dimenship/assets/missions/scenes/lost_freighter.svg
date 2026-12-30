@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The lost freighter: a long hauler that stopped answering, adrift and dark, half of its containers gone
+       (2026-12-29-fighter-programs-worth-writing-design.md, Decision 12). Line art only: colour and glow are the
+       shader's. Drawn on the ship wreck's plan, in the middle of a taller field: the craft holds station in the dashed ring at the left and its bots
+       leave from the starboard cradle (dock); the ship lies where the site's rules put it (ship); the ring its drones
+       guard, the drones, the bots, the shots and the scrap are the trip's own and the stage draws them. No dust and
+       no stars: they are the trip's backdrop's. Place centres must match lost_freighter.json. -->
+  <!-- The station (landing), as the Rift's. -->
+  <circle cx="150" cy="450" r="78" stroke-width="1" stroke-dasharray="6 8"/>
+  <path d="M150 366 L150 360 M150 534 L150 540 M66 450 L60 450" stroke-width="1"/>
+  <!-- The command section to port, and the spine the containers hang from, level and long. -->
+  <path d="M440 452 L445 440 L458 436 L464 440 L464 461 L456 466 L444 462 Z"/>
+  <path d="M464 447 L528 451 M464 454 L528 458" stroke-width="1.5"/>
+  <!-- The containers left: two above the spine, one below, and one that hangs by a corner. -->
+  <path d="M468 446 L469 431 L486 432 L485 447 Z M507 449 L508 434 L525 435 L524 450 Z"/>
+  <path d="M470 456 L469 471 L486 472 L487 457 Z"/>
+  <path d="M501 457.5 L508 471 L523 463 L516 449.5" stroke-width="1.5"/>
+  <path d="M474.5 432 L473.5 446 M480 432.5 L479 446.5 M513.5 434.5 L512.5 449 M519 435 L518 449.5" stroke-width="1"/>
+  <!-- The empty clamps where the others were. -->
+  <path d="M490 448.5 L490.5 443 M502 449 L502.5 443.5 M491 456 L490.5 461.5" stroke-width="1"/>
+  <!-- The engine block to starboard, one bell torn off. -->
+  <path d="M528 445 L542 446 L541 464 L527 463 Z"/>
+  <path d="M542 448 L549 445.5 L548.5 454.5 L541.5 454"/>
+  <path d="M541.5 457 L545 458 L543.5 461 L541 461" stroke-width="1"/>
+  <!-- The bridge's visor, dark, and a mast bent forward. -->
+  <path d="M446 446 L455 442 L460 443" stroke-width="1"/>
+  <path d="M453 437 L449 424 L441 420 M446 427 L452 425" stroke-width="1"/>
+</svg>

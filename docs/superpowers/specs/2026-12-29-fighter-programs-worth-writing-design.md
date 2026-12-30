@@ -2,7 +2,12 @@
 
 Date: 2026-12-29, revised 2026-12-30
 Status: **Approved by the owner, 2026-12-30. Decisions 4 and 5 are built** (2026-12-30,
-`docs/superpowers/plans/2026-12-30-fight-replay-and-bill.md`, issue #146), **and nothing else of it is.** It was started
+`docs/superpowers/plans/2026-12-30-fight-replay-and-bill.md`, issue #146), **and so are Decisions 2 and 15 to 19, the
+tactics** (2026-12-30, `docs/superpowers/plans/2026-12-30-fighter-tactics.md`, issue #161), **and so is Decision 6, the simulation of a fight** (2026-12-30,
+`docs/superpowers/plans/2026-12-30-fight-simulation.md`, issue #147), **and so are Decisions 8, 9, 12, 13, 20 and 22, the questions, letting a target go, the finds and the second swarm** (2026-12-30,
+`docs/superpowers/plans/2026-12-30-fighter-finds.md`, issue #148), **and so are Decisions 1 and 3, the tuning** (2026-12-30,
+`docs/reviews/2026-12-30-fight-tuning.md`, issue #145), **and so is Decision 11, a number on a tactic** (2026-12-30,
+`docs/superpowers/plans/2026-12-30-tactic-number.md`, issue #149). It was started
 after a brainstorm on 2026-12-28 and 2026-12-29 and the review of it, `docs/reviews/2026-12-29-combat-programs-review.md`.
 On 2026-12-30 the owner answered its seven questions and changed its language part: a fighter's program sets a
 **tactic**, tactics and words are **found**, and the work is built with the tuning last. *The owner's rulings* lists
@@ -41,7 +46,7 @@ would have won every fight alone, and the player could not run an experiment.
 **The order.** Tactics, then the simulation, then the questions, the finds and the second swarm, then the tuning pass,
 then a number on a tactic. Everything before the tuning pass can be built now.
 
-**What waits.** A number on a tactic, tactics of the player's own writing, snipers, roles, formations and words for
+**What waits.** Tactics of the player's own writing, snipers, roles, formations and words for
 friends, each under *Later* with what would bring it back.
 
 **What success looks like.** No single program is best against every swarm that ships, and a program written for a
@@ -207,6 +212,8 @@ pass (step 4) and not before**, since nothing holds them until then.
 *Why:* this is what "interesting and rewarding" means when it is written as something a build can fail. Without it a
 retune can quietly bring back a single answer.
 *What it costs:* these are Medium tests, and they bind the tuning, so a number of a weapon can no longer move alone.
+*As built:* `FightNumbersTests`. They are quick tests and run on every edit. A fifth came with Decision 11: no number on a tactic, added alone to Basic
+Fighter, is best at both sites.
 
 ### The fight
 
@@ -247,6 +254,10 @@ The tuning uses numbers alone: what a plate costs, how hard a drone hits, how ma
 *Why:* a rule that weighs armour against scrap needs both to weigh something. Today a plate is 90 kg of metal and a
 drone leaves 150 kg of scrap, so the rule has one answer.
 *Where it is written:* `docs/design/balance.md` gets the reasons, in the commit that moves the JSON.
+*As built:* all four are reached by numbers, so #158 is not needed for them. The numbers that moved are more than the three named above: the drones' guns
+and acceleration too, one gun of the player's, and the distance Take Turns breaks away at, 80 m to 70 m. A plate costs what it did. *What the numbers do not reach:*
+a crew that circles and never leaves by its armour wins every fight with Pulse Guns, so for a player who has found that program a retreat is never right. #158, or a third swarm, is
+what would change it (`docs/reviews/2026-12-30-fight-tuning.md`, *What it leaves*).
 
 ### The player can find out
 
@@ -287,14 +298,17 @@ the twenty, with any one of them to watch. The drones fly their program. Their r
 where they stand.
 *What was rejected:* one field, as mining has. Against a swarm it would tell the player how that one seed went.
 
+*As built, 2026-12-30*, by calls of the plan's: the crew as flown is flown over the same twenty, and every number stands beside its own. The copies of
+fighters are repaired. The nineteen are the same for every trip to a site, and nothing gates the twenty.
+
 ### What a fighter's program says
 
 #### 7. A fight adds one thing to set, one tag, two questions and one action
 
 Decisions 8, 9, 15 and 22. Every other word of the first brainstorm is under *Later*.
 
-*Revised 2026-12-30:* it was "one tag, one question and one line". The line, a range on the pick, is Decision 11's and
-now waits. The rest are new, and all of them are the owner's of that day but the tag and the first question.
+*Revised 2026-12-30:* it was "one tag, one question and one line". The line, a range on the pick, became Decision 11's
+number on a tactic. The rest are new, and all of them are the owner's of that day but the tag and the first question.
 
 *Why so few:* #129 is to make the language smaller, and comes after this. The simplicity review counted a fighter's
 palette at eleven blocks; this adds five.
@@ -326,12 +340,23 @@ The draft asked a bot its program on every tick of a flight home, so that a retr
 now a tactic, which is said on every tick as every tactic is. A bot sent home by `return to craft`, or bound for scrap,
 is not asked until it arrives, as today.
 
-#### 11. Replaced: a range to hold becomes a number on a tactic, and waits
+#### 11. A range to hold is a number on a tactic
 
 The draft wrote a range as a line of the pick, `at 125 % of best range`. With tactics it is a number on one, such as
 `circle at 125 % of best range`. **The owner ruled on 2026-12-30 that a tactic is a name only for now**, and that the
 number comes later, as a find. It is step 5, after the tuning: the review measured a Rail Gun held 15 m past its best
 range as taking a tenth of the damage, so on untuned numbers one value of it wins every fight alone.
+
+*As built, 2026-12-30; each is **my call**:*
+
+- `tactics = head on at 120 % of best range`. `head on` and `circle` take a number, since they hold a distance, and `break distance` and `retreat` take
+  none. With no number a bot flies at its best range, as it did.
+- **The limits are content**, `range` on the tactic, 50 to 120 percent. The review's warning held on the tuned numbers too: at 125 % a pair with Rail Guns
+  wins two fights in three at the Lost Freighter by that line alone, and at 140 % nearly every one at both sites.
+- A bot told to stay past its gun's reach stays there and hits nothing. Bringing it nearer in silence would be a rule that stands in no line.
+- It is found in the Lost Freighter's drones, with that swarm's other words. Only a drone under half its strength flies by one, `circle at 110 % of best range`: said
+  for every drone, it broke Decision 1's fourth test.
+- A replay says a bot's number, `HEAD ON AT 120 % BY FIGHT`. Of a drone it names the tactic alone.
 
 #### 15. `tactics =` is a second thing a fighter's program sets
 
@@ -505,6 +530,8 @@ turns from a bot that got far enough away to the nearest one. A bot whose progra
 away and takes another, which is what lets the drone come back to be picked as the most damaged.
 *Where it was before:* the review set `drop target` aside, since picking again measured worse against drones that are
 all alike and all stay. A swarm whose drones break distance is what brings it back (Decision 12).
+*As built:* a flier holds one target through a whole run, so a pick below the line in the same run replaces what was dropped, and a run that
+drops and picks the same thing again goes on with the same fight.
 *The fault it invites:* a limit shorter than the weapon's reach drops a target the bot could still hit, and a pick that
 takes the same drone again changes nothing. The replay names the rule that dropped a target, as it names the rule that
 picked it.
@@ -516,7 +543,7 @@ picked it.
 **Replaces Decision 14**, "the new words wait for the story as the fight's do". *The owner's ruling 7.*
 
 - **What can be found:** `circle` and `break distance`, the tag `aims`, the questions `if any` and `target distance`,
-  and the action `drop target`. Everything a fighter can say today stays as it is, opened with the fight, and with it
+  the action `drop target`, and the number on a tactic (Decision 11). Everything a fighter can say today stays as it is, opened with the fight, and with it
   come `tactics =`, `head on` and `retreat`, which Basic Fighter needs.
 - **How one is found.** When a craft comes home from a fight that was not lost, having landed scrap of a downed drone,
   the vessel gains every tactic and word that swarm's program used and the vessel lacks. Until salvaging is designed,
@@ -535,6 +562,9 @@ picked it.
 - **The report says what was found**, as a line of its own, and the Programs view marks what is new.
 - **Where it applies.** In a scenario with story locks. In Sandbox everything is found from the start, as every site is
   open there. ***My call.***
+
+*As built:* the second swarm's site waits for the first one's finds, by `scan.after` in the content. A trip that taught nothing
+new says nothing of it in its report. A block in the Programs view reads `NEW` until a program of the player's says the word.
 
 *Why found and not given:* a new tactic is then a reward of a fight won, and the enemy that used it has already shown
 what it is for.
@@ -580,7 +610,7 @@ HOME
 The text above is a sketch. It is written in the player's language with the player's words and tactics, as `guard` is,
 and its exact rules are the builder's, held to the tests below. **`this is hurt` is no word of the language**: a drone
 has one strength and no armour, so `armour is < N %` reads 0 on it, and what the line asks in its place is the
-builder's to settle. Without it a drone would run from the first shot.
+builder's to settle. *Settled, 2026-12-30:* on a drone `armour` reads the share of its strength that is left, and the line is `armour is < 50 %`. Without it a drone would run from the first shot.
 
 *The owner's ruling 6:* it ships at a second site, which has this one swarm, "just a bit stronger" than the Ship
 Wreck's. How much stronger is a placeholder until the tuning pass.
@@ -592,15 +622,15 @@ focus on one enemy" pay because of how the enemy behaves, and not only because o
 second swarm to be `guard` with stronger drones and nothing more, this decision shrinks to that, and the finds of
 Decision 20 need another swarm to come from.
 *Why a second enemy at all:* only an enemy that behaves differently makes a different program the right one.
-*What it gives when beaten:* `break distance`, `aims`, `if any`, `target distance` and `drop target`, by Decision 20,
-all at once.
+*What it gives when beaten:* `break distance`, `aims`, `if any`, `target distance`, `drop target` and the number on a tactic, by
+Decision 20, all at once.
 *The rule it is held to:* Decision 1's third and fourth tests. If the program best against `guard` is best against this
 too, it does not ship as it is.
 
 #### 13. Each tactic and each word ships in a preset that uses it
 
-Beside Basic Fighter, a preset for a pair that switches places and one that focuses. A preset is listed once everything
-it uses has been found.
+Beside Basic Fighter, a preset for a pair that switches places, one that focuses, and one that stands off (Decision 11). A preset is
+listed once everything it uses has been found.
 
 *Why:* `docs/design/programming.md` §1.2 and §3.3: a player who does not program plays with presets, and a player who
 does learns a word from a program that works.
@@ -635,21 +665,19 @@ was ruled on one by one.
 
 Each step is a ticket with a plan of its own. The owner chose this order on 2026-12-30.
 
-1. **Tactics.** `tactics =`, the four tactics, and who a drone sees (Decisions 2, 15, 16, 17, 18 and 19). Held by
-   tests of what each does, and by none of who wins. All four tactics are open in every scenario until step 3 builds
-   the finds. A new ticket, which takes Decision 2 from #145.
-2. **The simulation of a fight.** Decision 6. Ticket #147.
-3. **The questions, letting a target go, the finds and the second swarm.** Decisions 8, 9, 12, 13, 20 and 22. Ticket
+1. **Tactics.** *Built, 2026-12-30 (issue #161).* `tactics =`, the four tactics, and who a drone sees (Decisions 2, 15, 16, 17, 18 and 19). Held by
+   tests of what each does, and by none of who wins. A new ticket, which takes Decision 2 from #145.
+2. **The simulation of a fight.** *Built, 2026-12-30 (issue #147).* Decision 6.
+3. **The questions, letting a target go, the finds and the second swarm.** *Built, 2026-12-30 (issue #148).* Decisions 8, 9, 12, 13, 20 and 22. Ticket
    #148, rewritten.
-4. **The tuning pass, and its tests.** Decisions 1 and 3, when the owner starts it. Ticket #145.
-5. **A number on a tactic.** Decision 11, as a find. Ticket #149, rewritten.
+4. **The tuning pass, and its tests.** *Built, 2026-12-30 (issue #145).* Decisions 1 and 3. The reasons are in `docs/design/balance.md`, *Fights*.
+5. **A number on a tactic.** *Built, 2026-12-30 (issue #149).* Decision 11, as a find.
 
 **Until mid-January 2027 the Medium tests, the Slow tests and `tools/replay-diff.sh` are parked**, by the owner. Steps 1
 to 3 change the fight's code in the kernel. What each merges without those runs is owed, and its pull request says so.
 
 ## Later, each with what would bring it back
 
-- **A number on a tactic.** Step 5 above. A range in percent of the weapon's best range, found.
 - **Tactics the player writes.** The owner, 2026-12-30: "we could allow adding own tactics, for example in python, and
   this will bring some similarity to 'C-bots'." A tactic would then be a small program that says where the thrusters
   point on each tick, in a text language (#130), flown by the kernel under the rules every tactic is: whole numbers, no
@@ -713,7 +741,6 @@ to 3 change the fight's code in the kernel. What each merges without those runs 
 
 ## Non-goals
 
-- A number on a tactic, before step 5.
 - Tactics the player writes, snipers, roles, formations, friends, or any word under *Later*.
 - A third bot at a fight, a swarm of two makes, a station or a wreck.
 - Damage kept between trips (#158).
@@ -745,8 +772,7 @@ to 3 change the fight's code in the kernel. What each merges without those runs 
 - The second site's place, numbers and name, as placeholders, and how it is opened in the campaign. It must not be
   reachable before the Ship Wreck has been fought, or the first find is not `circle`. Today a site waits for a story
   flag, and only one site may be found by the scan.
-- Which swarm's program uses a number on a tactic, so that step 5's find has somewhere to come from. It is planned with
-  step 5.
+- Which swarm's program uses a number on a tactic, so that step 5's find has somewhere to come from. *Settled: the Lost Freighter's hurt drones (Decision 11).*
 - The wording of the report's line for a find, and of a refusal, in the house style.
 - Whether a load of scrap is asked on every tick, and what that costs a run.
 

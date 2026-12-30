@@ -43,6 +43,7 @@ public sealed partial class JsonContentSource
         "programs.json",
         "strata.json",
         "targets.json",
+        "tactics.json",
         "fittings.json",
         "purposes.json",
         "computers.json",
@@ -111,6 +112,7 @@ public sealed partial class JsonContentSource
         var programs = Parse(files["programs.json"], ContentJsonContext.Default.ProgramsFile);
         var strata = Parse(files["strata.json"], ContentJsonContext.Default.StrataFile);
         var targets = Parse(files["targets.json"], ContentJsonContext.Default.TargetKindsFile);
+        var tactics = Parse(files["tactics.json"], ContentJsonContext.Default.TacticsFile);
         var fittings = Parse(files["fittings.json"], ContentJsonContext.Default.FittingsFile);
         var purposes = Parse(files["purposes.json"], ContentJsonContext.Default.PurposesFile);
         var computers = Parse(files["computers.json"], ContentJsonContext.Default.ComputersFile);
@@ -133,7 +135,7 @@ public sealed partial class JsonContentSource
 
         var catalog = Link(
             version!, items!, schematics!, facilities!, transports!, storages!, sinks!, reactors!,
-            programs!, strata!, targets!, fittings!, purposes!, computers!, patterns!, files);
+            programs!, strata!, targets!, tactics!, fittings!, purposes!, computers!, patterns!, files);
 
         var scenarios = LinkScenarios(catalog, scenarioSources);
 
@@ -212,6 +214,7 @@ public sealed partial class JsonContentSource
         ProgramsFile programs,
         StrataFile strata,
         TargetKindsFile targets,
+        TacticsFile tactics,
         FittingsFile fittings,
         PurposesFile purposes,
         ComputersFile computers,
@@ -219,10 +222,11 @@ public sealed partial class JsonContentSource
         IReadOnlyDictionary<string, ContentFields> read)
     {
         var kindList = LinkTargetKinds(targets, read["targets.json"]);
+        var tacticList = LinkTactics(tactics, read["tactics.json"]);
         var itemList = LinkFrames(items, LinkItems(items, read["items.json"], out var scrap), read["items.json"]);
         var fittingList = LinkFittings(
             fittings, itemList, purposes.Purposes ?? Array.Empty<PurposeDto>(), scrap, read["fittings.json"]);
-        var purposeList = LinkPurposes(purposes, itemList, fittingList, kindList, read["purposes.json"]);
+        var purposeList = LinkPurposes(purposes, itemList, fittingList, kindList, tacticList, read["purposes.json"]);
         var known = itemList.Select(i => i.Id).ToHashSet();
         var schematicList = LinkSchematics(schematics, known, read["schematics.json"]);
         var facilityList = LinkFacilities(facilities, known, read["facilities.json"]);
@@ -238,11 +242,11 @@ public sealed partial class JsonContentSource
         CheckBots(itemList, schematicList, facilityList, stratumList, read);
 
         var (programList, swarmList) = LinkPrograms(
-            programs, itemList, schematicList, facilityList, kindList, purposeList, read["programs.json"]);
+            programs, itemList, schematicList, facilityList, kindList, purposeList, tacticList, read["programs.json"]);
         CheckUnlocks(stratumList, strata, purposeList, purposes, fittingList, fittings, read);
         CheckFields(strata, stratumList, fittings, fittingList, programs, swarmList, read);
 
-        return new ContentCatalog(
+        var catalog = new ContentCatalog(
             version,
             new SchematicCatalog(schematicList),
             itemList,
@@ -256,12 +260,15 @@ public sealed partial class JsonContentSource
         {
             Scrap = scrap,
             TargetKinds = kindList,
+            Tactics = tacticList,
             Fittings = fittingList,
             Purposes = purposeList,
             SwarmPrograms = swarmList,
             Computers = computerList,
             Patterns = patternList,
         };
+        CheckFinds(catalog, tactics, targets, programs, strata, read);
+        return catalog;
     }
 
     /// <summary>
@@ -356,7 +363,7 @@ public sealed partial class JsonContentSource
             }
 
             return read.Faults == before
-                ? new TargetProperty(id!, label!, type!.Value, dto.Unit, dto.Values ?? Array.Empty<string>())
+                ? new TargetProperty(id!, label!, type!.Value, dto.Unit, dto.Values ?? Array.Empty<string>()) { ToFind = dto.Find == true }
                 : null;
         }
     }
@@ -401,7 +408,7 @@ public sealed partial class JsonContentSource
     private static (IReadOnlyList<FacilityProgram> Programs, IReadOnlyList<FacilityProgram> Swarm) LinkPrograms(
         ProgramsFile file, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> schematics,
         IReadOnlyList<FacilityArchetype> facilities, IReadOnlyList<TargetKind> kinds, IReadOnlyList<PurposeDefinition> purposes,
-        ContentFields read)
+        IReadOnlyList<TacticDefinition> tactics, ContentFields read)
     {
         var seen = new HashSet<string>();
         if (file.Programs is not { Count: > 0 })
@@ -421,7 +428,7 @@ public sealed partial class JsonContentSource
                 var rules = ProgramJson.Read(dto.Rules, (where, message) => read.Refuse($"{at}.{where}", message));
                 if (ProgramKindOf(dto.For, purposes, $"{at}.for", read) is { } kind && rules is not null)
                 {
-                    foreach (var fault in ProgramCheck.Faults(kind, rules, items, schematics, kinds, purposes))
+                    foreach (var fault in ProgramCheck.Faults(kind, rules, items, schematics, kinds, purposes, tactics))
                     {
                         read.Refuse($"{at}.{fault.Path}", fault.Message);
                     }
@@ -947,7 +954,7 @@ public sealed partial class JsonContentSource
     {
         var result = new List<StratumDefinition>();
         var seen = new HashSet<string>();
-        string? toFind = null;
+        var toFind = new HashSet<string>();
 
         foreach (var (dto, at) in read.Each(file.Strata, "strata"))
         {
@@ -965,12 +972,17 @@ public sealed partial class JsonContentSource
             if (dto.Scan is { } found)
             {
                 goodFor = read.Positive(found.GoodForTicks, $"{at}.scan.goodForTicks");
-                if (toFind is not null)
+
+                // Above it, so the first waits for none and no two wait for each other: a scan always has something to find.
+                if (found.After is { } after && !toFind.Contains(after))
                 {
-                    read.Refuse($"{at}.scan", $"only one site can be the one a scan finds, and '{toFind}' is.");
+                    read.Refuse($"{at}.scan.after", $"'{after}' is no site above this one that a scan finds.");
                 }
 
-                toFind ??= dto.Id;
+                if (dto.Id is { } named)
+                {
+                    toFind.Add(named);
+                }
             }
 
             var purpose = SitePurpose(dto.Purpose, purposes, $"{at}.purpose", read);
@@ -1057,7 +1069,7 @@ public sealed partial class JsonContentSource
                 new StratumId(id), label, kind.Value, purpose?.Id, yields, transit.Value,
                 work, energy.Value, hazard.Value, botLimit.Value, dto.Unlock, field,
                 dto.Disguise is { } worn ? new PatternId(worn) : null,
-                goodFor is { } lasts ? new SiteScan(lasts) : null));
+                goodFor is { } lasts ? new SiteScan(lasts, dto.Scan?.After is { } waits ? new StratumId(waits) : null) : null));
         }
 
         return result;
@@ -1233,6 +1245,10 @@ public sealed partial class JsonContentSource
         {
             var all = carried.Count == 0 ? "nothing" : string.Join(", ", carried);
             read.Refuse(at, $"'{kind.Id}' declares '{missing.Id}', which a field's {things} do not carry; they carry {all}.");
+        }
+        else if (kind.Properties.FirstOrDefault(p => p.Id == SwarmRules.AimsProperty) is { } aims && !aims.Values.SequenceEqual(SwarmRules.AimsValues))
+        {
+            read.Refuse(at, $"'{kind.Id}' declares '{aims.Id}', which is a tag of {string.Join(", ", SwarmRules.AimsValues)}, in that order.");
         }
 
         return kind;

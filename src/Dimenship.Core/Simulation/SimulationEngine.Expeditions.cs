@@ -154,6 +154,12 @@ public sealed partial class SimulationEngine
             throw new ArgumentException(StoryLock.Refusal(stratum.Label));
         }
 
+        // One a scan cannot find yet is no place anybody has heard of, and telling the player to scan for it would send them to scan for ever.
+        if (!SiteLocation.IsFindable(stratum, State, Catalog))
+        {
+            throw new ArgumentException(StoryLock.Refusal(stratum.Label));
+        }
+
         // Before the pad too: without coordinates no pad can go, and a craft already on its way there is
         // told in the same words to the pad it left and to the other.
         if (SiteLocation.Refusal(stratum, SiteLocation.Of(State, Catalog)) is { } refusal)
@@ -436,7 +442,25 @@ public sealed partial class SimulationEngine
 
         var lost = run is { Lost: true };
         mission.Phase = lost ? MissionPhase.Lost : MissionPhase.Delivered;
+        if (run is { LandedScrap: true })
+        {
+            FindIn(mission);
+        }
+
         Emit(EventCategory.Logistics, lost ? EventCode.ExpeditionLost : EventCode.ExpeditionReturned, mission.Dock.Value,
             new Dictionary<string, long> { ["mission"] = mission.Id.Value });
+    }
+
+    /// <summary>
+    /// What the vessel learns of the swarm a trip beat (fighter programs spec, Decision 20): every tactic and word the drones' program uses that it has not found
+    /// yet. Decided here and told by no screen, since a find opens what the next command may say.
+    /// </summary>
+    private void FindIn(Mission mission)
+    {
+        if (State.StoryLocks)
+        {
+            State.Finds.AddRange(
+                ProgramFinds.TaughtBy(Catalog.Stratum(mission.Target), Catalog).Except(State.MayUse(Catalog)).Select(id => new Find(id, mission.Id)).ToList());
+        }
     }
 }

@@ -392,8 +392,8 @@ public class DemoPlaythroughTests
     }
 
     /// <summary>
-    /// The campaign on the fight's lesson with its first crew lost: two bots without armour, on a program that never turns back. They lose about
-    /// two fights in five, so the launch is tried on one field after another until one is lost.
+    /// The campaign on the fight's lesson with its first crew lost: two bots without armour, on a program that never turns back. They lose most
+    /// fights and not all, so the launch is tried on one field after another until one is lost.
     /// </summary>
     private static (SimulationEngine Engine, DemoDirector Director) ACrewLost()
     {

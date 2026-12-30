@@ -168,7 +168,7 @@ public sealed class SimulatedTripTests
         var field = FieldOf(vessel);
         var trip = Fly(field, SimulatedTrip.AsFlown(field).Select(c => c with { Program = Runs.SpreadOut }));
 
-        var lanes = trip.Lanes(snapshot);
+        var lanes = trip.Lanes(snapshot, Vessel.Catalog);
 
         Assert.That(lanes.Report.Select(line => line.Text), Is.EqualTo(trip.Report(snapshot)));
         Assert.That(lanes.Report[0], Is.EqualTo(new ReportLine(trip.Compared, null)), "the comparison is about no moment");
@@ -186,7 +186,7 @@ public sealed class SimulatedTripTests
         var field = FieldOf(vessel);
         var trip = Fly(field, SimulatedTrip.AsFlown(field).Select(c => c with { Build = Vessel.Bare(Runs.Miner) }));
 
-        var lanes = trip.Lanes(vessel.Engine.Snapshot);
+        var lanes = trip.Lanes(vessel.Engine.Snapshot, Vessel.Catalog);
 
         Assert.That(lanes.Bots, Has.Count.EqualTo(2));
         Assert.That(lanes.WorkEnd, Is.EqualTo(lanes.WorkStart));
@@ -235,7 +235,7 @@ public sealed class SimulatedTripTests
             });
         var crew = SimulatedTrip.AsFlown(field);
         var trip = Fly(field, new[] { crew[1], crew[0] with { Program = own } });
-        var lanes = trip.Lanes(vessel.Engine.Snapshot)!;
+        var lanes = trip.Lanes(vessel.Engine.Snapshot, Vessel.Catalog)!;
 
         var reasons = trip.Reasons(lanes, Vessel.Catalog);
 
@@ -252,6 +252,6 @@ public sealed class SimulatedTripTests
         var alone = Fly(FieldOf(vessel), SimulatedTrip.AsFlown(FieldOf(vessel)));
         var two = Fly(field, SimulatedTrip.AsFlown(field));
 
-        Assert.That(two.Reasons(alone.Lanes(vessel.Engine.Snapshot)!, Vessel.Catalog), Is.Null, "a lane for one bot, and two flew");
+        Assert.That(two.Reasons(alone.Lanes(vessel.Engine.Snapshot, Vessel.Catalog)!, Vessel.Catalog), Is.Null, "a lane for one bot, and two flew");
     }
 }

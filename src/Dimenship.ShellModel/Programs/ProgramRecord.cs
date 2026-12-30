@@ -69,7 +69,7 @@ public sealed record ProgramRecord(int Fights, int Won, FightBill? Bill, int Ear
                 record = record with
                 {
                     Fights = record.Fights + 1,
-                    Won = record.Won + (IsWon(run) ? 1 : 0),
+                    Won = record.Won + (FightBill.IsWon(run) ? 1 : 0),
                     Bill = record.Bill?.And(bill) ?? bill,
                 };
             }
@@ -77,9 +77,6 @@ public sealed record ProgramRecord(int Fights, int Won, FightBill? Bill, int Ear
 
         return record is { Fights: 0, EarlierRules: 0, OlderNumbers: 0 } ? null : record;
     }
-
-    /// <summary>Every drone is down and somebody is left to say so, whatever was gathered after.</summary>
-    private static bool IsWon(FieldRun run) => !run.Lost && Enumerable.Range(0, run.Drones.Count).All(drone => run.DroneDownAt(drone) is not null);
 
     /// <summary>What the Programs screen shows: the fights with their bill, and under it what was left out, when anything was.</summary>
     public IReadOnlyList<string> Lines(ContentCatalog catalog)

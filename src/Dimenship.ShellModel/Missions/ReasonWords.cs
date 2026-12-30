@@ -26,6 +26,9 @@ public static class ReasonWords
     /// <summary>A bot brought down in a fight, from there to the end.</summary>
     public const string Down = "IT IS DOWN";
 
+    /// <summary>A bot aboard after a retreat, whose program nothing runs again (fighter programs spec, Decision 18).</summary>
+    public const string SwitchedOff = "IT RETREATED, AND ITS PROGRAM IS OFF";
+
     private const string AtTheCraft = "AT THE CRAFT";
 
     public static string Sentence(string name, string doing, string cause) => $"{name}{Dot}{doing}{Dot}{cause}";
@@ -40,8 +43,22 @@ public static class ReasonWords
 
     public static string Cutting(int rock) => $"{ReplayWords.Cutting} {One(TargetNoun.Rock, rock)}";
 
-    /// <summary>A fight, by who with: <c>FIGHTING DRONE 3</c>, or our bot by its name for a drone.</summary>
-    public static string Fighting(string whom) => $"{ReplayWords.Fighting} {whom}";
+    /// <summary>A fight, by who with, <c>FIGHTING DRONE 3</c>, or our bot by its name for a drone, and how it is flown: <c>CIRCLE BY FIGHT</c>.</summary>
+    public static string Fighting(string whom, string flown) => $"{ReplayWords.Of(LaneKind.Fighting, whom)}{Dot}{flown}";
+
+    /// <summary>
+    /// A tactic with the rule that set it, or with the plain news that none did. A bot that flies head on because nobody told it otherwise is
+    /// what a player looks for in their program, and a bare HEAD ON would send them to find a line that is not there. <paramref name="percent"/> is the share of
+    /// its best range the line said, null where it said none: <c>HEAD ON AT 120 % BY HOLD</c>.
+    /// </summary>
+    public static string Flown(string tactic, int? percent, string? rule) =>
+        $"{Flown(tactic)}{(percent is { } share ? $" AT {share} %" : "")}{(rule is null ? ", NO RULE SETS ONE" : $" BY {Heading(rule)}")}";
+
+    /// <summary>A tactic alone, which is all that is said of a drone's: its number is a find, and is to be seen in how it flies.</summary>
+    public static string Flown(string tactic) => tactic.ToUpperInvariant();
+
+    /// <summary>A retreat, and from whom while the bot still has an enemy to shoot at on the way: <c>RETREATING FROM DRONE 3</c>.</summary>
+    public static string Retreating(string? whom) => ReplayWords.Of(LaneKind.Retreating, whom);
 
     /// <summary>
     /// What a flier's last shot was worth, and what took the rest: <c>LAST SHOT FOR 20: RANGE TOOK 50 %, TURNING 50 % OF THE REST</c>.
@@ -159,6 +176,17 @@ public static class ReasonWords
         var label = property.Label.ToUpperInvariant();
         return $"{amount} {(value == 1 && label.EndsWith('S') ? label[..^1] : label)}";
     }
+
+    /// <summary>A tag of what a pick weighed: <c>AIMS: FRIEND</c>.</summary>
+    public static string Reading(TargetProperty property, string value)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        ArgumentNullException.ThrowIfNull(value);
+        return $"{property.Label.ToUpperInvariant()}: {value.ToUpperInvariant()}";
+    }
+
+    /// <summary>A target let go, and the rule that did it: <c>DROPPED DRONE 2 BY LET GO</c>.</summary>
+    public static string LetGo(TargetNoun what, int number, string rule) => $"DROPPED {One(what, number)} BY {Heading(rule)}";
 
     /// <summary>What became of a rock a stage left out, by that stage's line.</summary>
     public static string RefusedBy(string stage) => $"REFUSED BY {stage}";

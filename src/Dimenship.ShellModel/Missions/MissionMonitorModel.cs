@@ -121,11 +121,18 @@ public sealed class MissionMonitorModel : IParked
         }
 
         var crew = CrewNames.Of(mission, snapshot);
-        return run.Report.Select(note => RunNoteText.Of(note, crew)).Concat(BillOf(mission, catalog)).ToList();
+        return run.Report.Select(note => RunNoteText.Of(note, crew)).Concat(EndOf(mission, catalog)).ToList();
     }
 
     /// <summary>
-    /// The lines a report ends with, for the pad's feed and the replay alike, so that the two cannot end otherwise. None for a trip that flies otherwise
+    /// The lines a report ends with, for the pad's feed and the replay alike, so that the two cannot end otherwise: what was found, and the bill. What was found is
+    /// the vessel's record of that day, and so is said of a trip that flies otherwise today too. A simulation's report has neither, since nothing is found by one.
+    /// </summary>
+    private static IReadOnlyList<string> EndOf(MissionState mission, ContentCatalog catalog) =>
+        mission.Finds.Count == 0 ? BillOf(mission, catalog) : BillOf(mission, catalog).Prepend(RunNoteText.Found(mission.Finds, catalog)).ToList();
+
+    /// <summary>
+    /// A fight's bill as lines (<see cref="FightBill"/>). None for a trip that flies otherwise
     /// today (<see cref="MissionReplay.FliesOtherwise"/>): the bill is of today's run, and would say the hold got what it did not.
     /// </summary>
     private static IReadOnlyList<string> BillOf(MissionState mission, ContentCatalog catalog) =>
@@ -144,7 +151,7 @@ public sealed class MissionMonitorModel : IParked
     {
         ArgumentNullException.ThrowIfNull(mission);
         ArgumentNullException.ThrowIfNull(snapshot);
-        return ReplayLanes.Of(mission, site, CrewNames.Of(mission, snapshot), trailing: BillOf(mission, catalog));
+        return ReplayLanes.Of(mission, site, CrewNames.Of(mission, snapshot), trailing: EndOf(mission, catalog));
     }
 
     /// <summary>
@@ -374,18 +381,42 @@ public sealed class MissionMonitorModel : IParked
         ArgumentNullException.ThrowIfNull(trip);
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(catalog);
+        _simulated.Add(trip);
+        Play(trip, snapshot, catalog);
+    }
+
+    /// <summary>
+    /// Plays another of the open simulation's twenty fights from its launch, by its place from 0 (fighter programs spec, Decision 6), at the speed the player had.
+    /// The lane picked goes with the last one, whose drones are not this one's. It is no simulation more (<see cref="Simulated"/>), since nothing
+    /// was run. Nothing changes for a place outside the twenty, for the one playing, and while no simulation of a fight is open.
+    /// </summary>
+    public void WatchFight(int swarm, WorldSnapshot snapshot, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (Replay is not { } last || Simulation is not { Fights: { } fights } playing
+            || swarm < 0 || swarm >= fights.Trips.Count || swarm == playing.Swarm)
+        {
+            return;
+        }
+
+        Play(fights.Trips[swarm], snapshot, catalog);
+        Replay.KeepSpeedOf(last);
+    }
+
+    private void Play(SimulatedTrip trip, WorldSnapshot snapshot, ContentCatalog catalog)
+    {
         EndReplay();
         Replay = new MissionReplay(trip.Mission, trip.Field.Site);
         Simulation = trip;
-        _simulated.Add(trip);
-        Lanes = trip.Lanes(snapshot);
+        Lanes = trip.Lanes(snapshot, catalog);
         Reasons = trip.Reasons(Lanes, catalog);
     }
 
     /// <summary>
     /// The reasons of a flown trip, traced from the crew the mission kept: its bots' builds and programs as they left
     /// (<see cref="SimulatedTrip.AsFlown"/>), on the field it found. None for a trip that found none, the corridor's among them, which runs no
-    /// program. Asked of the field found and not of the fields on offer, or a fight, which nobody may simulate, would have no reasons.
+    /// program. Asked of the field found and not of the fields on offer, or a trip that lost everybody, whose field nobody may simulate, would have no reasons.
     /// </summary>
     private static ReplayReasons? ReasonsOf(MissionState mission, ReplayLanes? lanes, WorldSnapshot snapshot, ContentCatalog catalog) =>
         lanes is not null && PastFields.FoundBy(mission, snapshot, catalog) is { } field

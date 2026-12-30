@@ -363,6 +363,10 @@ internal sealed class RoomSums(SimulationEngine engine, BotWitness bots)
 
         public int ArmourPercent => 0;
 
+        public long? TargetDistance => null;
+
+        public bool Any(TargetKindId kind, IReadOnlyList<TargetStage> where) => false;
+
         public bool? StockCovers(ItemId item, int runs) =>
             Job is not { } job ? null
             : sums.TakenBy(room, job, item, runs) is > 0 and var takes && Stock(item) >= takes;

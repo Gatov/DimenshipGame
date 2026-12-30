@@ -30,7 +30,9 @@ public enum LegKind
     /// <summary>At the craft, putting its load into the hold.</summary>
     Unload,
 
-    /// <summary>Flying round a flier of the other crew, in a field with a swarm (drone swarm spec, Decision 11).</summary>
+    /// <summary>
+    /// Fighting a flier of the other crew, in a field with a swarm (drone swarm spec, Decision 11), flown as <see cref="BotLeg.Flown"/> says.
+    /// </summary>
     Engage,
 
     /// <summary>Lying where it fell, to the end of the work (drone swarm spec, Decision 5).</summary>
@@ -41,6 +43,12 @@ public enum LegKind
 
     /// <summary>Flying round the ship it guards, with nobody to fight: a drone's, and never a bot's (drone swarm spec, Decision 10).</summary>
     Patrol,
+
+    /// <summary>
+    /// Flying to the craft because its tactic is retreat: a bot's, and never a drone's (fighter programs spec, Decision 18). Not a
+    /// <see cref="Fly"/>, which is flown to its end: a bot in retreat runs its program on every tick, and may call it off.
+    /// </summary>
+    Retreat,
 }
 
 /// <summary>
@@ -61,9 +69,16 @@ public enum LegKind
 /// <see cref="IsScrap"/> says that <see cref="Rock"/> is a heap of scrap, by the number of the drone that left it, on a flight to
 /// it, at it and loading it. Rocks and heaps are both counted from 1, and a reader that did not ask would take one for the other.
 /// </para>
+/// <para>
+/// <see cref="Flown"/> is how an <see cref="LegKind.Engage"/> was flown, and null on any other: a fight with one enemy is a leg for each
+/// tactic it was fought by, in turn. The <see cref="Rock"/> of a <see cref="LegKind.Retreat"/> is the enemy the bot still had as its target, whom it
+/// shoots at on the way, or 0 with none; where it ends, at its dock or where the retreat was called off, is <see cref="To"/>.
+/// <see cref="RangePercent"/> is the share of its weapon's best range it was flown at, where its program said one.
+/// </para>
 /// </summary>
 public sealed record BotLeg(
-    LegKind Kind, long Start, long End, int Rock, FieldPoint From, FieldPoint To, long CargoBefore, long CargoAfter, bool IsScrap = false)
+    LegKind Kind, long Start, long End, int Rock, FieldPoint From, FieldPoint To, long CargoBefore, long CargoAfter, bool IsScrap = false,
+    Maneuver? Flown = null, int? RangePercent = null)
 {
     /// <summary>The <see cref="Rock"/> of a flier that stands at none. Below any rock's number, and not 0, which is home.</summary>
     public const int OpenSpace = -1;
@@ -295,7 +310,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
         }
 
         var damage = crew.Select(member => BotDamage.Of(catalog, member.Build)).ToList();
-        return new FieldTrip(rules, rocks, hold, crew, bays, readings, damage, drones, swarmProgram, trace).Fly(item);
+        return new FieldTrip(rules, rocks, hold, crew, bays, readings, damage, drones, swarmProgram, catalog.Tactics, trace).Fly(item);
     }
 
     /// <summary>The leg a bot is on. <paramref name="bot"/> is its place in <see cref="Bots"/>, from 0, and not its bay.</summary>
@@ -346,7 +361,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
     public FieldVelocity DroneThrust(int drone, int tick) => ThrustOf(DronePath(drone), DroneLegAt(drone, tick * Units.MilliPerTick), Swarm!.Drone.Acceleration, tick);
 
     private FieldVelocity ThrustOf(IReadOnlyList<Flier> path, BotLeg leg, long acceleration, int tick) =>
-        tick < 0 || tick + 1 >= path.Count || leg.Kind is not (LegKind.Engage or LegKind.Patrol or LegKind.Fly or LegKind.Hover)
+        tick < 0 || tick + 1 >= path.Count || leg.Kind is not (LegKind.Engage or LegKind.Patrol or LegKind.Fly or LegKind.Hover or LegKind.Retreat)
             ? default
             : Steering.Thrust(
                 path[tick], path[tick + 1].At, acceleration, Steering.TopSpeed(acceleration, Swarm!.SprintTicks),
@@ -465,6 +480,25 @@ public sealed class FieldRun : IEquatable<FieldRun>
     /// <see cref="Bots"/>, from 0.
     /// </summary>
     public long LandedBy(int bot) => Lost ? 0 : Bots[bot].Sum(leg => Unloaded(leg, leg.End * Units.MilliPerTick));
+
+    /// <summary>
+    /// Whether any bot brought scrap of a drone home (fighter programs spec, Decision 20): it loaded some, and unloaded after. Asked of the legs
+    /// and not of <see cref="Landed"/>, which at a field with rocks beside its swarm may be all rock.
+    /// </summary>
+    public bool LandedScrap => !Lost && Bots.Any(legs =>
+    {
+        var loaded = false;
+        foreach (var leg in legs)
+        {
+            loaded |= leg is { Kind: LegKind.Load, IsScrap: true } && leg.CargoAfter > leg.CargoBefore;
+            if (loaded && leg.Kind == LegKind.Unload)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    });
 
     public bool Equals(FieldRun? other) =>
         other is not null

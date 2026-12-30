@@ -126,11 +126,12 @@ public sealed partial class FacilityEditor : HSplitContainer
         _away.Visible = away.Count > 0;
 
         var refused = _screen.Refused;
-        _note.Text = refused is not null ? Labels.Refusal(refused)
-            : _screen.BuiltIn ? "Built in. The first change you make goes into a copy of your own."
+        var about = _screen.BuiltIn ? "Built in. The first change you make goes into a copy of your own."
             : _screen.Purpose is not null && _screen.TargetRunsShown ? "New bots start on this one, and every one at home keeps it. A trip under way flies the program it launched with."
             : runBy.Count > 1 ? $"A change here is a change for each {(_screen.Purpose is null ? "facility that runs it" : "bot that keeps it")}."
             : string.Empty;
+        _note.Text = refused is not null ? Labels.Refusal(refused)
+            : string.Join(" ", new[] { about, _screen.TacticsNote }.Where(words => words.Length > 0));
         _note.Visible = _note.Text.Length > 0;
         _note.AddThemeColorOverride("font_color", refused is null ? ShellPalette.TextDim : ShellPalette.StateFault);
 

@@ -9,7 +9,7 @@ namespace Dimenship.ShellModel.Tests;
 
 /// <summary>
 /// Fights at the shipped ship wreck, worked out by the kernel's own rules, as <see cref="Runs"/> has trips to the Rift. The numbers there are
-/// placeholders, so a test looks through <see cref="Trips"/> for the fight that shows what it asks about and fails by name when none does.
+/// tuned and will be again, so a test looks through <see cref="Trips"/> for the fight that shows what it asks about and fails by name when none does.
 /// </summary>
 internal static class Fights
 {
@@ -25,21 +25,83 @@ internal static class Fights
 
     public static BotBuild Build { get; } = Runs.Set(Fighting, Runs.Miner);
 
-    /// <summary>The same bot with a rail gun, which lets the drones come nearer than it likes: of two such one may fall and the other fight on.</summary>
+    /// <summary>The same bot with a rail gun.</summary>
     public static BotBuild Far { get; } = Build with
     {
         Sockets = Build.Sockets.Select(s => s.Socket == "tool" ? s with { Fitting = new FittingId("rail_gun_mk1") } : s).ToArray(),
     };
 
+    /// <summary>That bot sent out with its plate broken: beside a whole one it may fall, and the other fights on.</summary>
+    private static BotBuild Worn { get; } = Far.WithBroken("defense");
+
     public static CrewMember[] Crew(params FacilityProgram[] programs) => programs.Select(p => new CrewMember(Build, p)).ToArray();
 
     public static FieldRun Fly(ulong seed, params CrewMember[] crew) => FieldRun.Of(Site, Runs.Dock, crew, Vessel.Catalog, seed);
 
-    /// <summary>One bot and two, on the shipped program and on the one that never leaves, and two with rail guns, over a dozen fields.</summary>
+    /// <summary>One bot and two, on the shipped program and on the one that never leaves, and two with rail guns of which one has no plate left, over a dozen fields.</summary>
     public static IReadOnlyList<(FieldRun Run, CrewMember[] Crew, ulong Seed)> Trips { get; } =
-        new[] { Crew(Fighter), Crew(Fighter, Fighter), Crew(ToTheEnd), Crew(ToTheEnd, ToTheEnd), new CrewMember[] { new(Far, ToTheEnd), new(Far, ToTheEnd) } }
+        new[] { Crew(Fighter), Crew(Fighter, Fighter), Crew(ToTheEnd), Crew(ToTheEnd, ToTheEnd), new CrewMember[] { new(Worn, ToTheEnd), new(Far, ToTheEnd) } }
             .SelectMany(crew => Enumerable.Range(1, 12).Select(seed => (Fly((ulong)seed, crew), crew, (ulong)seed)))
             .ToList();
+
+    /// <summary>
+    /// A fighter that says each of its tactics: it circles once its armour is under 95 %, and retreats under 70 %. Where neither holds it
+    /// says none.
+    /// </summary>
+    public static FacilityProgram Tactical { get; } = Fighter with
+    {
+        Id = new ProgramId("user:7"),
+        Label = "Tactical",
+        Rules = new[]
+        {
+            Fighter.Rules.Single(r => r.Name == "Fight"),
+            new ProgramRule("Dodge", new RuleStep[] { Under(95, Maneuver.Circle) }),
+            new ProgramRule("Leave", new RuleStep[] { Under(70, Maneuver.Retreat) }),
+        },
+    };
+
+    private static Branch Under(int percent, Maneuver flown) =>
+        new(new ArmourIs(Comparison.LessThan, percent), new RuleStep[] { new SetTactics(Vessel.Catalog.Tactic(flown)!.Id) }, null);
+
+    /// <summary>The first of its trips on which it circles whom it had flown head on to, and then retreats.</summary>
+    public static (FieldRun Run, CrewMember[] Crew, ulong Seed) Changing { get; } = Enumerable.Range(1, 60)
+        .Select(seed => (Run: Fly((ulong)seed, Crew(Tactical)), Crew: Crew(Tactical), Seed: (ulong)seed))
+        .First(t => t.Run.Bots[0].Any(l => l.Kind == LegKind.Retreat && l.Rock > 0)
+            && t.Run.Bots[0].Zip(t.Run.Bots[0].Skip(1)).Any(p => p.First.Flown == Maneuver.HeadOn && p.Second.Flown == Maneuver.Circle && p.First.Rock == p.Second.Rock));
+
+    /// <summary>
+    /// A fighter that says how far off it flies: head on at 120 % of its best range by its rule Hold, and at 60 % once its armour is under 95 %, by its rule Close in.
+    /// </summary>
+    public static FacilityProgram Holding { get; } = Fighter with
+    {
+        Id = new ProgramId("user:9"),
+        Label = "Holding",
+        Rules = new[]
+        {
+            Fighter.Rules.Single(r => r.Name == "Fight"),
+            new ProgramRule("Hold", new RuleStep[] { HeadOnAt(120) }),
+            new ProgramRule("Close in", new RuleStep[] { new Branch(new ArmourIs(Comparison.LessThan, 95), new RuleStep[] { HeadOnAt(60) }, null) }),
+        },
+    };
+
+    private static SetTactics HeadOnAt(int percent) => new(Vessel.Catalog.Tactic(Maneuver.HeadOn)!.Id, percent);
+
+    /// <summary>The first of its trips on which the number alone changes in the middle of a fight with one drone.</summary>
+    public static (FieldRun Run, CrewMember[] Crew, ulong Seed) ClosingIn { get; } = Enumerable.Range(1, 60)
+        .Select(seed => (Run: Fly((ulong)seed, Crew(Holding)), Crew: Crew(Holding), Seed: (ulong)seed))
+        .First(t => t.Run.Bots[0].Zip(t.Run.Bots[0].Skip(1)).Any(p => p.First.RangePercent == 120 && p.Second.RangePercent == 60 && p.First.Rock == p.Second.Rock));
+
+    /// <summary>A trip of a bot that breaks distance for good beside one that fights on, long enough for the first to leave the picture, and one of the first alone.</summary>
+    public static (FieldRun Pair, FieldRun Alone) Leaving { get; } =
+        (Enumerable.Range(1, 60).Select(seed => Fly((ulong)seed, Crew(Away, ToTheEnd))).First(r => r.Bots[1].Any(l => l.Kind == LegKind.Engage && l.End > 60)),
+            Fly(1, Crew(Away)));
+
+    private static FacilityProgram Away => Fighter with
+    {
+        Id = new ProgramId("user:8"),
+        Label = "Away",
+        Rules = new[] { Fighter.Rules.Single(r => r.Name == "Fight"), new ProgramRule("Leave", new RuleStep[] { new SetTactics(Vessel.Catalog.Tactic(Maneuver.BreakDistance)!.Id) }) },
+    };
 
     /// <summary>A trip that is home, or whose crew is lost, as a snapshot carries one, with <paramref name="run"/> for its run.</summary>
     public static MissionState Over(FieldRun run) => new(

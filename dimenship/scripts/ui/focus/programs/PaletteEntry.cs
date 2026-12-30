@@ -12,15 +12,17 @@ public sealed partial class PaletteEntry : PanelContainer
     private readonly BlockKind _kind;
     private readonly string _keyword;
     private readonly string _summary;
+    private readonly string _fresh;
     private readonly Func<BlockDragData> _drag;
 
     private bool _hovered;
 
-    public PaletteEntry(BlockKind kind, string keyword, string summary, Func<BlockDragData> drag)
+    public PaletteEntry(BlockKind kind, string keyword, string summary, string fresh, Func<BlockDragData> drag)
     {
         _kind = kind;
         _keyword = keyword;
         _summary = summary;
+        _fresh = fresh;
         _drag = drag;
         MouseFilter = MouseFilterEnum.Stop;
         FocusMode = FocusModeEnum.All;
@@ -35,7 +37,23 @@ public sealed partial class PaletteEntry : PanelContainer
         // At its own width: a cap across the whole palette would read as a bar and not as a block's keyword.
         var cap = BlockView.Cap(_kind, _keyword);
         cap.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-        column.AddChild(cap);
+        var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        head.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+        head.AddChild(cap);
+
+        // What the vessel found and no program says yet (ProgramBlock.New).
+        if (_fresh.Length > 0)
+        {
+            var fresh = ShellTheme.Text(_fresh, ShellTheme.Caption);
+            fresh.MouseFilter = MouseFilterEnum.Ignore;
+            fresh.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            fresh.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            fresh.TooltipText = _fresh;
+            fresh.AddThemeColorOverride("font_color", ShellPalette.Accent);
+            head.AddChild(fresh);
+        }
+
+        column.AddChild(head);
 
         column.AddChild(new Label
         {

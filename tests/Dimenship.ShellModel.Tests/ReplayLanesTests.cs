@@ -509,7 +509,7 @@ public sealed class ReplayLanesTests
         Assert.That(Enum.GetValues<LaneKind>().Select(ReplayWords.Of), Is.EqualTo(new[]
         {
             "FLYING", "CUTTING", "UNLOADING", "WAITING", "HOLDING CARGO", "IDLE",
-            "FIGHTING", "LOADING SCRAP", "DOWN", "PATROLLING",
+            "FIGHTING", "LOADING SCRAP", "DOWN", "PATROLLING", "RETREATING",
         }));
         Assert.That(ReplayWords.Transit, Is.EqualTo("IN TRANSIT"));
         Assert.That(ReplayWords.Mark, Is.EqualTo("A LINE OF THE REPORT"));
@@ -599,7 +599,7 @@ public sealed class ReplayLanesTests
         Assert.That(Enum.GetValues<LaneKind>().Select(LaneLook.ToneOf), Is.EqualTo(new[]
         {
             LaneTone.Travel, LaneTone.Work, LaneTone.Handover, LaneTone.Lost, LaneTone.Burdened, LaneTone.Quiet,
-            LaneTone.Work, LaneTone.Handover, LaneTone.Fallen, LaneTone.Quiet,
+            LaneTone.Work, LaneTone.Handover, LaneTone.Fallen, LaneTone.Quiet, LaneTone.Travel,
         }));
     }
 
@@ -650,14 +650,14 @@ public sealed class ReplayLanesTests
                 Assert.That(spans.Zip(spans.Skip(1)), Is.All.Matches<(LaneSpan, LaneSpan)>(pair => pair.Item1.End == pair.Item2.Start));
                 kinds.UnionWith(spans.Select(s => s.Kind));
 
-                foreach (var (kind, leg) in new[] { (LaneKind.Fighting, LegKind.Engage), (LaneKind.Loading, LegKind.Load), (LaneKind.Down, LegKind.Down), (LaneKind.Patrolling, LegKind.Patrol) })
+                foreach (var (kind, leg) in new[] { (LaneKind.Fighting, LegKind.Engage), (LaneKind.Loading, LegKind.Load), (LaneKind.Down, LegKind.Down), (LaneKind.Patrolling, LegKind.Patrol), (LaneKind.Retreating, LegKind.Retreat) })
                 {
                     Assert.That(spans.Where(s => s.Kind == kind).Sum(s => s.End - s.Start), Is.EqualTo(TicksOf(legs[i], leg)), $"{kind}");
                 }
             }
         }
 
-        Assert.That(kinds, Is.SupersetOf(new[] { LaneKind.Flying, LaneKind.Fighting, LaneKind.Loading, LaneKind.Unloading, LaneKind.Down }), "fixture");
+        Assert.That(kinds, Is.SupersetOf(new[] { LaneKind.Flying, LaneKind.Fighting, LaneKind.Loading, LaneKind.Unloading, LaneKind.Down, LaneKind.Retreating }), "fixture");
     }
 
     /// <summary>
@@ -699,7 +699,16 @@ public sealed class ReplayLanesTests
                 }
 
                 var spans = lanes.All[i].Spans;
-                Assert.That(spans.Where(s => s.Kind != LaneKind.Fighting).Select(s => s.Whom), Is.All.Null);
+                Assert.That(spans.Where(s => s.Kind is not (LaneKind.Fighting or LaneKind.Retreating)).Select(s => s.Whom), Is.All.Null);
+                foreach (var way in legs[i].Where(l => l.Kind == LegKind.Retreat && l.End > l.Start))
+                {
+                    var span = lanes.SpanAt(i, lanes.WorkStart + way.Start)!;
+                    Assert.That((span.Kind, span.Whom), Is.EqualTo((LaneKind.Retreating, way.Rock > 0 ? Name(way) : null)));
+                    Assert.That(
+                        lanes.Tip(i, lanes.WorkStart + way.Start),
+                        Is.EqualTo(way.Rock > 0 ? $"RETREATING FROM {Name(way)} · {span.End - span.Start} S" : $"RETREATING {span.End - span.Start} S"));
+                }
+
                 var next = spans.Zip(spans.Skip(1)).Where(p => p.First.Kind == LaneKind.Fighting && p.Second.Kind == LaneKind.Fighting).ToList();
                 Assert.That(next.Any(p => p.First.Whom == p.Second.Whom), Is.False, "one target is one span");
                 turned += next.Count;
@@ -707,6 +716,30 @@ public sealed class ReplayLanesTests
         }
 
         Assert.That(turned, Is.Positive, "fixture: nobody turned to another target");
+    }
+
+    /// <summary>It is one fight with one enemy, and a lane cut at every change of tactic would show as many as the program changes its mind.</summary>
+    [Test]
+    public void AFightFlownByTwoTactics_IsOneSpan()
+    {
+        var run = Fights.Changing.Run;
+        var legs = run.Bots[0].Where(l => l.Kind == LegKind.Engage && l.End > l.Start).ToList();
+        var pair = legs.Zip(legs.Skip(1)).First(p => p.First.Rock == p.Second.Rock && p.First.End == p.Second.Start);
+        var lanes = Fights.Lanes(run);
+
+        Assert.That(pair.First.Flown, Is.Not.EqualTo(pair.Second.Flown));
+        Assert.That(lanes.SpanAt(0, lanes.WorkStart + pair.First.Start), Is.EqualTo(lanes.SpanAt(0, lanes.WorkStart + pair.Second.Start)));
+    }
+
+    /// <summary>The number is a word of the same line, and to change it alone is no other fight either.</summary>
+    [Test]
+    public void AFightWhoseNumberChanges_IsOneSpan()
+    {
+        var run = Fights.ClosingIn.Run;
+        var pair = run.Bots[0].Zip(run.Bots[0].Skip(1)).First(p => p.First.RangePercent == 120 && p.Second.RangePercent == 60 && p.First.Rock == p.Second.Rock);
+        var lanes = Fights.Lanes(run);
+
+        Assert.That(lanes.SpanAt(0, lanes.WorkStart + pair.First.Start), Is.SameAs(lanes.SpanAt(0, lanes.WorkStart + pair.Second.Start)));
     }
 
     /// <summary>A drone's fall is in the lane of the bot that felled it and in its own, on one tick and in one line of the report.</summary>

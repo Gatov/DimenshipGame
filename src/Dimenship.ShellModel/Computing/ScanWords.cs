@@ -73,7 +73,7 @@ public static class ScanWords
     /// <summary><c>EXPIRES IN 2:50:00</c>.</summary>
     public static string Expires(long ticks) => $"EXPIRES IN {TimeLeft(ticks)}";
 
-    /// <summary>What was found: <c>SHIP WRECK · COMBAT · 2 TO 4 DRONES</c>, and no drones where none guard it.</summary>
+    /// <summary>What was found: <c>SHIP WRECK · COMBAT · 3 TO 4 DRONES</c>, and no drones where none guard it.</summary>
     public static string Site(StratumDefinition site)
     {
         ArgumentNullException.ThrowIfNull(site);
@@ -82,7 +82,7 @@ public static class ScanWords
     }
 
     /// <summary>
-    /// How many drones may guard a site, <c>2 TO 4 DRONES</c>. The range its rules allow and never the number of a trip, which nobody aboard knows
+    /// How many drones may guard a site, <c>3 TO 4 DRONES</c>. The range its rules allow and never the number of a trip, which nobody aboard knows
     /// before the craft arrives.
     /// </summary>
     public static string Drones(SwarmRules swarm)

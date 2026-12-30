@@ -28,6 +28,9 @@ public enum Sets
 
     /// <summary>Where a bot goes: a target, or home (<c>target =</c>, <c>return to craft</c>).</summary>
     Course,
+
+    /// <summary>How a bot flies a fight: <c>tactics =</c>. Apart from <see cref="Course"/>, so that a pick below leaves the tactic above it standing.</summary>
+    Tactics,
 }
 
 /// <summary>
@@ -114,6 +117,26 @@ public sealed record SetTarget(TargetKindId Kind, IReadOnlyList<TargetStage> Sta
     public override int GetHashCode() =>
         Stages.Aggregate(Kind.GetHashCode(), HashCode.Combine);
 }
+
+/// <summary>
+/// <c>tactics = circle</c>: how the bot flies at the enemy it has as its target (fighter programs spec, Decisions 15 to 18). Beside the
+/// target and never instead of it, and it changes nothing about shooting. The last one a run reaches is flown until the next run, and with
+/// none reached the bot flies <see cref="Maneuver.HeadOn"/>: a tactic kept from an earlier tick would be a reason nobody can read off the
+/// program.
+/// <para>
+/// <paramref name="RangePercent"/> is the distance a tactic that holds one is flown at, in percent of the weapon's best range (Decision 11), or null
+/// for the best range itself. A share and no length, so that one program serves a gun of 25 m and one of 60. Said by the program and by nothing
+/// else: a bot told to stay further off than its gun reaches stays there and hits nothing.
+/// </para>
+/// </summary>
+public sealed record SetTactics(TacticId Tactic, int? RangePercent = null) : RuleStep;
+
+/// <summary>
+/// <c>drop target</c>: from this line on the flier has no target, so a pick below it in the same cycle picks again (fighter programs spec,
+/// Decision 22). An action of its own and not a limit on the pick, because a target is kept until it is gone: without it a bot chases one
+/// that got away while another shoots at it, and no question about distance could change that. With no target it does nothing.
+/// </summary>
+public sealed record DropTarget : RuleStep;
 
 /// <summary><c>return to craft</c>: fly home and unload, dropping the target.</summary>
 public sealed record ReturnToCraft : RuleStep;
@@ -265,6 +288,31 @@ public sealed record CargoFillIs(Comparison Compare, int Percent) : RuleConditio
 public sealed record ArmourIs(Comparison Compare, int Percent) : RuleCondition;
 
 /// <summary>
+/// <c>target distance is &gt; n m</c>: how far the flier's target is from it, in milli-metres (fighter programs spec, Decision 22). False
+/// whatever it compares with while there is no target, which has no distance: read as 0 it would call nothing near.
+/// </summary>
+public sealed record TargetDistanceIs(Comparison Compare, long Amount) : RuleCondition;
+
+/// <summary>
+/// <c>if any kind</c>, then the where lines one thing has to pass, each and all of them (fighter programs spec, Decision 9). It is true of one
+/// thing that passes every line, and never of two that pass one each. With no line it asks whether there is any at all.
+/// <para>
+/// No count, no comparison and no sort: it asks whether, and a target's stages ask which. The lines are a target's own, so one that has
+/// learned to say which enemy to go for can say which to be wary of. Its list may hold a sort all the same, which
+/// <see cref="ProgramCheck"/> refuses, so that a file with one is told so by path. Equality compares the lines by what they say, as
+/// <see cref="SetTarget"/>'s does.
+/// </para>
+/// </summary>
+public sealed record AnyMatches(TargetKindId Kind, IReadOnlyList<TargetStage> Where) : RuleCondition
+{
+    public bool Equals(AnyMatches? other) =>
+        other is not null && Kind == other.Kind && Where.SequenceEqual(other.Where);
+
+    public override int GetHashCode() =>
+        Where.Aggregate(Kind.GetHashCode(), HashCode.Combine);
+}
+
+/// <summary>
 /// What a facility answers when its program asks. An interface and not the engine's state, so the language
 /// is tested on readings alone, and the kernel decides in one place how a facility answers them.
 /// </summary>
@@ -286,6 +334,12 @@ public interface IRuleReadings
 
     /// <summary>What <see cref="ArmourIs"/> compares, rounded down, so only armour with no mark on it reads 100. 0 for any facility.</summary>
     int ArmourPercent { get; }
+
+    /// <summary>What <see cref="TargetDistanceIs"/> compares, in milli-metres, or null with no target. Null for any facility.</summary>
+    long? TargetDistance { get; }
+
+    /// <summary>Whether <see cref="AnyMatches"/> holds: some thing of the kind passes every line. False for any facility.</summary>
+    bool Any(TargetKindId kind, IReadOnlyList<TargetStage> where);
 
     /// <summary>
     /// Whether enough is free for this many full runs of the job made from the item, or for all of it when it is smaller: false for a job it cannot be made from,

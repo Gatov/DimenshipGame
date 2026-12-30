@@ -53,7 +53,7 @@ public class ScanWordsTests
     [Test]
     public void ASite_IsItsNameItsKindAndItsDrones()
     {
-        Assert.That(ScanWords.Site(ShipWreck), Is.EqualTo("SHIP WRECK · COMBAT · 2 TO 4 DRONES"));
+        Assert.That(ScanWords.Site(ShipWreck), Is.EqualTo("SHIP WRECK · COMBAT · 3 TO 4 DRONES"));
         Assert.That(ScanWords.Site(Vessel.Catalog.Stratum(Runs.RiftId)!), Is.EqualTo("SHALLOW RIFT · MINING"));
         Assert.That(ScanWords.NoCoordinates, Is.EqualTo("NO COORDINATES"));
     }

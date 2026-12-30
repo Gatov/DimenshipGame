@@ -32,18 +32,21 @@ internal static class RandomBotPrograms
 
     /// <summary>
     /// One for a field with a swarm. The same draw as a miner's, its target lines each turned to an enemy, scrap or a rock by the
-    /// line's own place, so that the miners' programs and the trips written about them are as they were.
+    /// line's own place, and some of its returns and questions to a fight's own words, so that the miners' programs and the trips written about
+    /// them are as they were.
     /// </summary>
     public static FacilityProgram OfFighter(ulong seed)
     {
         var place = (int)(seed % 3);
+        var word = (int)(seed % 5);
         return Of(seed, SwarmVessel.Combat, Fights, rules => rules.Select(r => r with { Body = Turned(r.Body) }).ToList());
 
         IReadOnlyList<RuleStep> Turned(IReadOnlyList<RuleStep> steps) => steps.Select(Turn).ToList();
 
         RuleStep Turn(RuleStep step) => step switch
         {
-            Branch branch => branch with { Then = Turned(branch.Then), Else = branch.Else is null ? null : Turned(branch.Else) },
+            Branch branch => new Branch(Asked(branch.If), Turned(branch.Then), branch.Else is null ? null : Turned(branch.Else)),
+            ReturnToCraft when word++ % 3 == 0 => new DropTarget(),
             SetTarget target => (place++ % 3) switch
             {
                 0 => new SetTarget(SwarmVessel.Enemy, target.Stages.Select(Worn).ToList()),
@@ -51,6 +54,18 @@ internal static class RandomBotPrograms
                 _ => target,
             },
             _ => step,
+        };
+
+        RuleCondition Asked(RuleCondition condition) => condition is not FactHolds ? condition : (word++ % 5) switch
+        {
+            0 => new TargetDistanceIs(word % 2 == 0 ? Comparison.LessThan : Comparison.GreaterThan, 30_000L * (1 + word % 4)),
+            1 => new AnyMatches(SwarmVessel.Enemy, new TargetStage[]
+            {
+                new WhereTag(SwarmRules.AimsProperty, word % 2 == 0 ? Comparison.Equal : Comparison.NotEqual, SwarmRules.AimsValues[word % 3]),
+                new WhereNumber("distance", Comparison.LessThan, 40_000L * (1 + word % 3)),
+            }),
+            2 => new AnyMatches(SwarmVessel.Scrap, Array.Empty<TargetStage>()),
+            _ => condition,
         };
 
         // An enemy has a strength where a rock has a load.

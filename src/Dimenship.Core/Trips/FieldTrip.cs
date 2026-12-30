@@ -33,6 +33,10 @@ namespace Dimenship.Core.Trips;
 /// every bot that is not home is down, and the crew is recalled on the tick the last of those that left goes down.
 /// </para>
 /// <para>
+/// A bot that retreated is done with the field: it stands at its dock with its program off (<see cref="Bot.IsOff"/>), which is home, empty
+/// and with nothing in hand, so it holds no trip up.
+/// </para>
+/// <para>
 /// Flown for a <see cref="FieldTrace"/>, each branch <see cref="Decide"/> leaves by writes its cause into the recorder
 /// (trip simulation spec, Decision 16), and a pick asks <see cref="TargetPicker.Weigh"/> and takes what it chose. Nothing
 /// else differs: no rule reads the recorder, and with none nothing is written, weighed or told a path.
@@ -60,6 +64,7 @@ internal sealed partial class FieldTrip
     private readonly bool[] _targeted;
 
     private readonly List<(long Tick, RunNote Note)> _notes = new();
+    private readonly IReadOnlyList<TacticDefinition> _tactics;
     private readonly TraceRecorder? _trace;
 
     /// <summary>
@@ -71,8 +76,10 @@ internal sealed partial class FieldTrip
 
     public FieldTrip(
         FieldRules rules, IReadOnlyList<FieldRock> rocks, long hold, IReadOnlyList<CrewMember> crew, IReadOnlyList<int> bays,
-        IReadOnlyList<BotReading> readings, IReadOnlyList<BotDamage> damage, IReadOnlyList<FieldPoint> drones, FacilityProgram? swarmProgram, TraceRecorder? trace)
+        IReadOnlyList<BotReading> readings, IReadOnlyList<BotDamage> damage, IReadOnlyList<FieldPoint> drones, FacilityProgram? swarmProgram,
+        IReadOnlyList<TacticDefinition> tactics, TraceRecorder? trace)
     {
+        _tactics = tactics;
         _trace = trace;
         _trace?.Begin(crew.Count);
         _rules = rules;
@@ -197,6 +204,13 @@ internal sealed partial class FieldTrip
             return;
         }
 
+        if (bot.IsOff)
+        {
+            StayAboard(bot, tick);
+            return;
+        }
+
+        bot.Retreats = false;
         if (bot.Target is { } held && (IsGone(held) || IsRock(held.Kind) && !bot.CanCut))
         {
             bot.Target = null;
@@ -218,29 +232,27 @@ internal sealed partial class FieldTrip
             _targeted[picked.Number] = true;
         }
 
-        if (cycle.GoHome)
+        // Before the return, which it wins over whichever stands first: a bot told both is to stay home (fighter programs spec, Decision 18).
+        if (cycle.Flown == Maneuver.Retreat)
+        {
+            Retreat(bot, tick, cycle);
+        }
+        else if (cycle.GoHome)
         {
             _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.Returned, Action: cycle.SetBy));
+            bot.Dropped = null;
             GoHome(bot, tick);
         }
         else if (bot.Target is { } target)
         {
             var rock = target.Number;
             var isScrap = IsScrap(target.Kind);
-            if (cycle.SetBy is { } action)
-            {
-                _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.Picked, rock, action, cycle.Picked));
-            }
-            else
-            {
-                _trace?.Keep(Index(bot), tick, rock);
-            }
-
+            TraceTarget(bot, tick, target, cycle);
             EndNoMatch(bot, tick);
             if (!isScrap && !IsRock(target.Kind))
             {
                 bot.EverLeft = true;
-                Engage(bot, tick, target);
+                Engage(bot, tick, target, cycle);
             }
             else if (rock != (isScrap ? bot.AtHeap : bot.At))
             {
@@ -258,24 +270,54 @@ internal sealed partial class FieldTrip
         }
         else
         {
-            // No target: no TARGET action was reached, or the one reached found no rock to answer it. The second is a
-            // wait the report names wherever the bot is; the first matters only to a bot that never leaves.
-            bot.Stayed = !cycle.ReachedTarget ? RunNoteKind.NeverLeft
+            // No target: no TARGET action was reached, or the one reached found no rock to answer it, or a drop let go what there was. The
+            // second is a wait the report names wherever the bot is; the others matter only to a bot that never leaves.
+            bot.Stayed = cycle.LetGo ? RunNoteKind.DroppedEveryTarget
+                : !cycle.ReachedTarget ? RunNoteKind.NeverLeft
                 : _rules.Swarm is null ? RunNoteKind.NeverMatched : RunNoteKind.NeverMatchedAnything;
             if (cycle.ReachedTarget)
             {
-                _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.FoundNothing, Action: cycle.NothingBy, Weighed: cycle.Nothing));
+                _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.FoundNothing, Action: cycle.NothingBy, Weighed: cycle.Nothing, Dropped: bot.Dropped));
                 NoMatch(bot, tick);
             }
             else
             {
-                _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.NoTargetLine));
+                _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.NoTargetLine, Dropped: bot.Dropped));
                 EndNoMatch(bot, tick);
             }
 
             Idle(bot, tick);
         }
     }
+
+    /// <summary>
+    /// A bot has this target, picked by this run of its program or kept from an earlier one. A tactic is written only where one is flown, at an
+    /// enemy or in a retreat: on the way to scrap the bot has it and does nothing by it.
+    /// </summary>
+    private void TraceTarget(Bot bot, long tick, Target target, Cycle cycle)
+    {
+        if (_trace is null)
+        {
+            return;
+        }
+
+        var flies = IsEnemy(target.Kind) || cycle.Flown == Maneuver.Retreat;
+        Maneuver? flown = flies ? cycle.Flown : null;
+        var by = flies ? cycle.FlownBy : null;
+        if (cycle.SetBy is { } action)
+        {
+            _trace.Record(Index(bot), new TraceEntry(tick, TraceCause.Picked, target.Number, action, cycle.Picked, Flown: flown, FlownBy: by, Dropped: bot.Dropped));
+            bot.Dropped = null;
+        }
+        else
+        {
+            _trace.Keep(Index(bot), tick, target.Number, flown, by);
+        }
+    }
+
+    /// <summary>The kernel's way of flying a tactic. A program names one of the catalog's, which the loader, the commands and the save hold it to.</summary>
+    private Maneuver ManeuverOf(TacticId tactic) =>
+        _tactics.FirstOrDefault(t => t.Id == tactic)?.Maneuver ?? throw new InvalidOperationException($"There is no tactic '{tactic}'.");
 
     /// <summary>
     /// A bot's place in the crew, which is how the trace names it. Asked only as an entry is recorded: the branches of
@@ -297,8 +339,7 @@ internal sealed partial class FieldTrip
         }
         else if (bot.Cargo > 0)
         {
-            EndHeld(bot);
-            bot.Begin(LegKind.Unload, tick, 0, bot.Motion.At, Math.Max(1, _rules.UnloadTicks));
+            Unload(bot, tick);
         }
         else
         {
@@ -309,6 +350,12 @@ internal sealed partial class FieldTrip
 
             Idle(bot, tick);
         }
+    }
+
+    private void Unload(Bot bot, long tick)
+    {
+        EndHeld(bot);
+        bot.Begin(LegKind.Unload, tick, 0, bot.Motion.At, Math.Max(1, _rules.UnloadTicks));
     }
 
     private void Fly(Bot bot, long tick, int rock, FieldPoint to, bool isScrap = false)
@@ -379,34 +426,15 @@ internal sealed partial class FieldTrip
 
     /// <summary>
     /// What a TARGET action picks, or null when nothing is left to pick (target picker spec, Decision 3): a rock for a bot, or
-    /// where the field has a swarm a flier of the other crew or the scrap of one. <see cref="LoadsLeft"/> and <see cref="Enemies"/>
-    /// say what there is and <see cref="TargetPicker"/> does the rest. A target of a kind the field has none
-    /// of matches nothing, and weighs nothing; nor does a rock or scrap for a bot with no hold, or a rock for one whose tool is broken,
-    /// which would stand at it taking nothing.
-    /// <paramref name="weighed"/> is the pick's working while a trace is asked for, and null otherwise.
+    /// where the field has a swarm a flier of the other crew or the scrap of one. <see cref="Candidates"/> says what there is and
+    /// <see cref="TargetPicker"/> does the rest. <paramref name="weighed"/> is the pick's working while a trace is asked for, and null
+    /// otherwise, as it is for a kind the unit can go for none of, where nothing was weighed.
     /// </summary>
     private Target? Choose(Unit unit, SetTarget target, out Weighing? weighed)
     {
         weighed = null;
-        List<TargetCandidate> candidates;
-        if (unit is Bot { CanCut: true } && IsRock(target.Kind))
-        {
-            candidates = LoadsLeft(unit, target.Kind, _left, rock => _rocks[rock - 1].At);
-        }
-        else if (unit is Bot { CanCarry: true } && IsScrap(target.Kind))
-        {
-            candidates = LoadsLeft(unit, target.Kind, _heaps, heap => _drones[heap - 1].Motion.At);
-        }
-        else if (_rules.Swarm is { } swarm && target.Kind == swarm.Kind)
-        {
-            candidates = Enemies(unit, swarm.Kind);
-        }
-        else
-        {
-            return null;
-        }
-
-        if (_trace is null || unit is Drone)
+        var candidates = Candidates(unit, target.Kind);
+        if (_trace is null || unit is Drone || !CanGoFor(unit, target.Kind))
         {
             return Picked(TargetPicker.Pick(target.Stages, candidates));
         }
@@ -416,6 +444,26 @@ internal sealed partial class FieldTrip
 
         Target? Picked(int? number) => number is { } chosen ? new Target(target.Kind, chosen) : null;
     }
+
+    /// <summary>
+    /// Whether a unit can go for things of a kind at all. The field may have none of the kind; and a rock or scrap is none for a bot with no
+    /// hold, nor a rock for one whose tool is broken, which would stand at it taking nothing.
+    /// </summary>
+    private bool CanGoFor(Unit unit, TargetKindId kind) =>
+        IsRock(kind) ? unit is Bot { CanCut: true } : IsScrap(kind) ? unit is Bot { CanCarry: true } : IsEnemy(kind);
+
+    /// <summary>What a unit could take as its target of a kind, with all that a program may ask of each: the one list a pick and an <c>if any</c> weigh.</summary>
+    private List<TargetCandidate> Candidates(Unit unit, TargetKindId kind) =>
+        !CanGoFor(unit, kind) ? new List<TargetCandidate>()
+        : IsRock(kind) ? LoadsLeft(unit, kind, _left, rock => _rocks[rock - 1].At)
+        : IsScrap(kind) ? LoadsLeft(unit, kind, _heaps, heap => _drones[heap - 1].Motion.At)
+        : Enemies(unit, kind);
+
+    /// <summary>Where a unit's target is: a rock's place, where a drone fell, or where a flier of the other crew was as the tick began.</summary>
+    private FieldPoint PlaceOf(Unit unit, Target target) =>
+        IsRock(target.Kind) ? _rocks[target.Number - 1].At
+        : IsScrap(target.Kind) ? _drones[target.Number - 1].Motion.At
+        : OthersOf(unit)[target.Number - 1].Motion.At;
 
     /// <summary>
     /// Each rock, or each heap of scrap, with anything left, by its number, with its distance in the plane from where the bot is,
@@ -569,6 +617,11 @@ internal sealed partial class FieldTrip
             }
 
             bot.End(tick + 1);
+            if (bot.Retreats && bot.At == 0)
+            {
+                bot.IsOff = true;
+            }
+
             if (bot.At > 0 && _left[bot.At] == 0)
             {
                 NoteFoundGone(bot, tick + 1);

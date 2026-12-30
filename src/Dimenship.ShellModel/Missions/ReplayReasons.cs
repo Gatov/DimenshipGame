@@ -26,7 +26,7 @@ namespace Dimenship.ShellModel.Missions;
 /// </para>
 /// <para>
 /// <b>A drone's sentence says what it does and never why</b> (drone swarm spec, Decision 16): the swarm's program is a find of a later
-/// step, and a line of it printed here would give it away. What its last shot lost to range and to turning is what it did, and is said.
+/// step, and a line of it printed here would give it away. The tactic it flies by is what anybody watching could see, and is named. What its last shot lost to range and to turning is what it did, and is said.
 /// </para>
 /// </summary>
 public sealed class ReplayReasons
@@ -92,16 +92,25 @@ public sealed class ReplayReasons
 
         return IsDrone(lane)
             ? ReasonWords.Told(name, doing)
-            : ReasonWords.Sentence(name, doing, Cause(lane, _trace.At(lane, ticksFromLaunch - _lanes.WorkStart)));
+            : ReasonWords.Sentence(name, doing, Cause(lane, _trace.At(lane, ticksFromLaunch - _lanes.WorkStart)) + LetGo(lane, _trace.At(lane, ticksFromLaunch - _lanes.WorkStart)));
     }
 
     /// <summary>
+    /// The target let go before the one the bot has now, or before it had none, and the rule that let it go (fighter programs spec, Decision 22). It is told as long as
+    /// the pick that followed stands, since in the tick it happened nobody is looking, and the question asked of the replay is why the drone it had is not the drone it has.
+    /// </summary>
+    private string LetGo(int lane, TraceEntry entry) =>
+        PickOf(lane, entry).Dropped is { } dropped
+            ? ReasonWords.Dot + ReasonWords.LetGo(What(dropped.Kind), dropped.Number, RuleOf(_crew[lane].Program.Rules, dropped.By))
+            : "";
+
+    /// <summary>
     /// The last shot the lane's flier had fired by <paramref name="tick"/> at the target it is fighting there, or null: one at an earlier target,
-    /// told beside this one's name, would be taken for a shot at it.
+    /// told beside this one's name, would be taken for a shot at it. One that retreats shoots on the way, and is asked the same.
     /// </summary>
     private Shot? LastShot(int lane, long tick)
     {
-        if (_lanes.SpanAt(lane, tick) is not { Kind: LaneKind.Fighting } span)
+        if (_lanes.SpanAt(lane, tick) is not { Kind: LaneKind.Fighting or LaneKind.Retreating, Whom: not null } span)
         {
             return null;
         }
@@ -146,10 +155,14 @@ public sealed class ReplayReasons
         {
             var kind = _catalog.TargetKind(target.Kind);
             var what = What(target.Kind);
+
+            // A tag only where the target asks it: a row that said how each drone aims would tell of a word the vessel has yet to find.
+            var tags = target.Stages.OfType<WhereTag>().Select(tag => tag.Property).Distinct().Select(tag => TargetProperties.Find(kind, tag)!).ToList();
             rows.AddRange(weighed.Candidates.Select(rock => new ReasonRow(
                 ReasonWords.Row(
                     rock.Number,
-                    TargetProperties.Of(kind).Where(p => rock.Numbers.ContainsKey(p.Id)).Select(p => Reading(kind, p, rock.Numbers[p.Id])),
+                    TargetProperties.Of(kind).Where(p => rock.Numbers.ContainsKey(p.Id)).Select(p => Reading(kind, p, rock.Numbers[p.Id]))
+                        .Concat(tags.Where(p => rock.Tags.ContainsKey(p.Id)).Select(p => ReasonWords.Reading(p, rock.Tags[p.Id]))),
                     rock.RefusedBy is { } stage
                         ? ReasonWords.RefusedBy(RuleText.Words(target.Stages[stage], kind))
                         : ReasonWords.Place(rock.Place!.Value),
@@ -197,7 +210,8 @@ public sealed class ReplayReasons
             LaneKind.Flying => ReasonWords.Flying(leg.Rock, At(leg)),
             LaneKind.Cutting => ReasonWords.Cutting(leg.Rock),
             LaneKind.Unloading => ReasonWords.Unloading,
-            LaneKind.Fighting => ReasonWords.Fighting(span.Whom!),
+            LaneKind.Fighting => ReasonWords.Fighting(span.Whom!, drone ? ReasonWords.Flown(Tactic(leg)) : ReasonWords.Flown(Tactic(leg), leg.RangePercent, SetBy(lane, tick))),
+            LaneKind.Retreating => ReasonWords.Retreating(span.Whom),
             LaneKind.Loading => ReasonWords.Loading(leg.Rock),
             LaneKind.Patrolling => ReasonWords.Patrolling,
             _ => ReasonWords.Standing(kind, leg.Rock, At(leg), atHome: drone),
@@ -206,9 +220,22 @@ public sealed class ReplayReasons
         static TargetNoun At(BotLeg leg) => leg.IsScrap ? TargetNoun.Scrap : TargetNoun.Rock;
     }
 
+    /// <summary>What the content calls the way a fight was flown.</summary>
+    private string Tactic(BotLeg leg) => _catalog.Tactic(leg.Flown!.Value)!.Label;
+
+    /// <summary>The rule whose action set the tactic a bot flies at <paramref name="tick"/>, or null where none did.</summary>
+    private string? SetBy(int lane, long tick) =>
+        _trace.At(lane, tick - _lanes.WorkStart).FlownBy is { } action ? RuleOf(_crew[lane].Program.Rules, action) : null;
+
     private string Cause(int lane, TraceEntry entry)
     {
         var rules = _crew[lane].Program.Rules;
+        if (entry is { Flown: Maneuver.Retreat, Cause: not TraceCause.SwitchedOff })
+        {
+            // Whatever the bot has as its target, what sends it in is the tactic, and the line over that is the reason.
+            return Returned(rules, entry.FlownBy!);
+        }
+
         switch (entry.Cause)
         {
             case TraceCause.Picked or TraceCause.Kept:
@@ -246,12 +273,14 @@ public sealed class ReplayReasons
                 return ReasonWords.CannotWork(BotLackText.Of(entry.Lack, BotReading.Of(_catalog, _crew[lane].Build)));
             case TraceCause.Down:
                 return ReasonWords.Down;
+            case TraceCause.SwitchedOff:
+                return ReasonWords.SwitchedOff;
             default:
                 throw new ArgumentOutOfRangeException(nameof(entry), entry.Cause, "A cause with no words.");
         }
     }
 
-    /// <summary>A return by what stands over it: the <c>if</c> it is under, the <c>else</c> of one, or nothing but its rule.</summary>
+    /// <summary>A return or a retreat by what stands over it: the <c>if</c> it is under, the <c>else</c> of one, or nothing but its rule.</summary>
     private string Returned(IReadOnlyList<ProgramRule> rules, string action)
     {
         var rule = RuleOf(rules, action);

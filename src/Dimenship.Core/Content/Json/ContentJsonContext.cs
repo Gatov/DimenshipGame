@@ -27,6 +27,7 @@ namespace Dimenship.Core.Content.Json;
 [JsonSerializable(typeof(ProgramsFile))]
 [JsonSerializable(typeof(StrataFile))]
 [JsonSerializable(typeof(TargetKindsFile))]
+[JsonSerializable(typeof(TacticsFile))]
 [JsonSerializable(typeof(FittingsFile))]
 [JsonSerializable(typeof(PurposesFile))]
 [JsonSerializable(typeof(ComputersFile))]

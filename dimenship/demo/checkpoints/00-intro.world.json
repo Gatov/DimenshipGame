@@ -1,6 +1,6 @@
 {
-  "saveVersion": 21,
-  "contentVersion": "0.9.0",
+  "saveVersion": 22,
+  "contentVersion": "0.12.0",
   "savedAtTick": 0,
   "state": {
     "scenarioId": "campaign",
@@ -4790,6 +4790,7 @@
     "nextProgramInstanceId": 0,
     "programs": [],
     "newBotPrograms": [],
+    "finds": [],
     "storyLocks": true,
     "storyFlags": []
   }

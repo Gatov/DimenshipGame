@@ -406,7 +406,7 @@ For the team. A writer can skip this section.
 | A craft always returns; crew and cargo can be lost | GDD §5.12 | Bots are lost only in a fight, and only with their whole crew: `FieldRun.Lost`, the mission's `Lost` |
 | A trip is counted in ship seconds (one tick is one ship second) | `TripClock.TripLength`; `strata.json` `transitTicks`, `workTicks` | |
 | The Shallow Rift is 6 to 16 rocks 40 to 300 m out, new each trip, and holds more than one hold | `strata.json`, `shallow_rift`: the rules a field is grown by (`FieldRules`) | |
-| The ship wreck, its swarm and the drones' one program | `strata.json`, `ship_wreck`; `programs.json`, `swarmPrograms` | Every number is a placeholder |
+| The two places to fight, their swarms and the drones' programs | `strata.json`, `ship_wreck` and `lost_freighter`; `programs.json`, `swarmPrograms` | What the numbers were tuned to is in `balance.md`, *Fights* |
 | A place is found by a scan, and its coordinates go stale and are good for one trip | `strata.json` `scan`, `computers.json` `scan`; `SiteLocation` | The danger and the 99.7 are the story's: no code reads them, and the screens show the time left |
 | A trip on screen is redrawn from the bots' logs | `MissionFeedView`: RECONSTRUCTED FROM BOT LOGS | The log and the drawing both read the trip's own run |
 | How many bots a trip carries | `facilities.json` `craftBays`, `strata.json` `botLimit` | |

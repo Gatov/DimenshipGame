@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -34,6 +35,10 @@ public class FacilityProgramTests
         public int CargoPercentFull => 0;
 
         public int ArmourPercent => 0;
+
+        public long? TargetDistance => null;
+
+        public bool Any(TargetKindId kind, IReadOnlyList<TargetStage> where) => false;
 
         public bool Holds(Fact fact) => Facts.Contains(fact);
 
@@ -393,7 +398,9 @@ public class FacilityProgramTests
             SpecPrograms.Basic, SpecPrograms.FullLoad, SpecPrograms.BasicReactor, SpecPrograms.Empty, SpecPrograms.NearestRock, fighter,
             SwarmVessel.GuardProgram(SwarmVessel.GuardRules),
         };
-        var shipped = Shipped.Catalog.Programs.Concat(Shipped.Catalog.SwarmPrograms).ToList();
+        // The presets a fight teaches and the second swarm's are held to what they do in a fight (LostFreighterTests, FightNumbersTests).
+        var taught = new[] { "take_turns", "focus_fire", "stand_off", "skirmisher" };
+        var shipped = Shipped.Catalog.Programs.Concat(Shipped.Catalog.SwarmPrograms).Where(p => !taught.Contains(p.Id.Value)).ToList();
 
         Assert.That(shipped.Select(p => (p.Id, p.Label, p.For)), Is.EqualTo(design.Select(p => (p.Id, p.Label, p.For))));
         foreach (var (program, meant) in shipped.Zip(design))

@@ -84,6 +84,15 @@ public sealed class ProgramScreen : IParked
         ? NewBotProgram(purpose) == shown && !AtHomeWithout(purpose, shown).Any()
         : Facility?.Program == shown);
 
+    /// <summary>
+    /// How a bot flies that no rule tells, for a purpose that has tactics, and empty for any other (fighter programs spec, Decision 17). A default
+    /// that stands in no line of the program has to be said beside it, or a player looks for the rule that made the bot fly straight in. That a tactic
+    /// lasts no longer than its rule is said too: beside the target, under <c>if this has no target</c>, it is flown for one tick and no more.
+    /// </summary>
+    public string TacticsNote => Type is { } type && ProgramBlocks.TacticsFor(type, Catalog).FirstOrDefault(t => t.Maneuver == Maneuver.HeadOn) is { } unsaid
+        ? $"A tactic lasts while a rule sets it. With none set, a bot flies {unsaid.Label.ToLowerInvariant()}."
+        : string.Empty;
+
     /// <summary>Whether somebody runs the program shown or starts on it, and DELETE is off.</summary>
     public bool Held => Shown is { } shown && _snapshot is not null && ProgramTargets.RunBy(_snapshot, shown).Count > 0;
 

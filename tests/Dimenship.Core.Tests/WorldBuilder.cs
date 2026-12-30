@@ -61,6 +61,7 @@ internal sealed class WorldBuilder
     private long _energyCapacity = 1_000_000;
     private int _cell;
     private bool _storyLocks;
+    private readonly HashSet<string> _toFind = new();
     private ComputerDefinition? _computer;
     private ScenarioUnfinished? _unfinished;
 
@@ -79,6 +80,13 @@ internal sealed class WorldBuilder
     public WorldBuilder StoryLocks()
     {
         _storyLocks = true;
+        return this;
+    }
+
+    /// <summary>The tactics and the kinds' properties of these ids have to be found, as a <c>find</c> in content says it.</summary>
+    public WorldBuilder ToFind(params string[] ids)
+    {
+        _toFind.UnionWith(ids);
         return this;
     }
 
@@ -192,8 +200,16 @@ internal sealed class WorldBuilder
         Flier(id, purpose, carries, cutsPerTick, acceleration, turnTicks: 1, weapon: weapon, strength: strength);
         return Purpose(new PurposeDefinition(
             purpose, "Fighting", 'F', new[] { new TargetKindId("enemy"), new TargetKindId("rock"), new TargetKindId("scrap") },
-            new[] { MinerBuild(id) }));
+            new[] { MinerBuild(id) }) { Tactics = Tactics.Select(t => t.Id).ToList() });
     }
+
+    /// <summary>The kernel's four ways of flying a fight, by the ids the shipped catalog has for them. Every built catalog has them.</summary>
+    public static readonly TacticDefinition[] Tactics =
+    {
+        new(new TacticId("head_on"), "head on", Maneuver.HeadOn, Range: new RangeLimits(50, 120)),
+        new(new TacticId("circle"), "circle", Maneuver.Circle, Range: new RangeLimits(50, 120)),
+        new(new TacticId("break_distance"), "break distance", Maneuver.BreakDistance), new(new TacticId("retreat"), "retreat", Maneuver.Retreat),
+    };
 
     /// <summary>A program beside the shipped ones, for a purpose none of those is for: a bot keeps one from the start.</summary>
     public WorldBuilder Program(FacilityProgram program)
@@ -405,10 +421,10 @@ internal sealed class WorldBuilder
     /// <see cref="Stratum(StratumId, MissionKind, PurposeId?, IReadOnlyList{ItemAmount}, long, long, int, string?)"/>, so that every
     /// kind of site may be found and neither of its two forms takes another parameter.
     /// </summary>
-    public WorldBuilder Found(StratumId site, long goodForTicks)
+    public WorldBuilder Found(StratumId site, long goodForTicks, StratumId? after = null)
     {
         var at = _strata.FindIndex(s => s.Id == site);
-        _strata[at] = _strata[at] with { Scan = new SiteScan(goodForTicks) };
+        _strata[at] = _strata[at] with { Scan = new SiteScan(goodForTicks, after) };
         return this;
     }
 
@@ -430,7 +446,9 @@ internal sealed class WorldBuilder
             _strata,
             Programs().Concat(_ownPrograms).ToList())
         {
-            TargetKinds = _targetKinds,
+            TargetKinds = _targetKinds
+                .Select(k => k with { Properties = k.Properties.Select(p => _toFind.Contains(p.Id) ? p with { ToFind = true } : p).ToList() }).ToList(),
+            Tactics = Tactics.Select(t => t with { ToFind = _toFind.Contains(t.Id.Value) }).ToList(),
             Fittings = _fittings,
             Purposes = _purposes,
             SwarmPrograms = _swarmPrograms,

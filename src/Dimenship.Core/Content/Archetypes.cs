@@ -297,8 +297,8 @@ public sealed record ReactorArchetype(
 /// site has one: at a field a bot works in the open. Its bot wears it without being told, so no launch can carry the wrong one.
 /// </para>
 /// <para>
-/// <see cref="Scan"/> is there on a site that has to be found before a launch may go to it, and null on one that is always there. At most
-/// one site of a catalog has one (<see cref="ContentCatalog.SiteToFind"/>).
+/// <see cref="Scan"/> is there on a site that has to be found before a launch may go to it, and null on one that is always there
+/// (<see cref="ContentCatalog.SitesToFind"/>).
 /// </para>
 /// </summary>
 public sealed record StratumDefinition(

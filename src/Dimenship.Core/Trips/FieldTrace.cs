@@ -32,6 +32,15 @@ public enum TraceCause
 
     /// <summary>The bot is down, and no program is run for it again (drone swarm spec, Decision 5).</summary>
     Down,
+
+    /// <summary>
+    /// The tactic is retreat and the bot has no target. One that has a target is <see cref="Picked"/> or <see cref="Kept"/> as ever, with
+    /// <see cref="TraceEntry.Flown"/> to say that it retreats, so that a retreat called off still knows what picked it.
+    /// </summary>
+    Retreated,
+
+    /// <summary>The bot is aboard after a retreat, or said retreat there, and its program is off to the end (fighter programs spec, Decision 18).</summary>
+    SwitchedOff,
 }
 
 /// <summary>Which of the ends of a trip's work recalled the bots. Appended to, never reordered.</summary>
@@ -54,6 +63,12 @@ public enum RecallCause
 }
 
 /// <summary>
+/// A target a <c>drop target</c> let go (fighter programs spec, Decision 22): what it was, by its kind and number, and the
+/// <see cref="ProgramPath"/> of the action.
+/// </summary>
+public sealed record DroppedTarget(TargetKindId Kind, int Number, string By);
+
+/// <summary>
 /// One change in what a bot is told to do, or in why (trip simulation spec, Decision 16). <paramref name="At"/> is the
 /// tick of the work, from 0, on which the decision was first made; it stands until the bot's next entry.
 /// <para>
@@ -67,13 +82,23 @@ public enum RecallCause
 /// <paramref name="Recall"/> is which recall, and <paramref name="Lack"/> what a bot that cannot work lacks.
 /// </para>
 /// <para>
+/// <paramref name="Flown"/> is the tactic in force where one is flown, at an enemy or in a retreat, and null anywhere else.
+/// <paramref name="FlownBy"/> is the action that set it, or null where the run reached none and the bot flies head on. The two stand beside
+/// the cause and are no cause of their own, since one entry has to answer both why this target and why this way.
+/// </para>
+/// <para>
+/// <paramref name="Dropped"/> is the target let go before the pick this entry is, or the last one let go of a bot that has had none since. It
+/// stands beside the cause for the same reason: that a drone was picked says nothing of why the one before it was not kept.
+/// </para>
+/// <para>
 /// A weighing holds lists, so two entries alike in every word are not equal as records; whether a decision is the same
 /// one made again is the recorder's to say, by what was chosen and what refused each rock.
 /// </para>
 /// </summary>
 public sealed record TraceEntry(
     long At, TraceCause Cause, int? Rock = null, string? Action = null, Weighing? Weighed = null,
-    long? PickedAt = null, RecallCause? Recall = null, BotLack Lack = BotLack.None);
+    long? PickedAt = null, RecallCause? Recall = null, BotLack Lack = BotLack.None, Maneuver? Flown = null, string? FlownBy = null,
+    DroppedTarget? Dropped = null);
 
 /// <summary>
 /// One trip with, for every bot, each change in what it was told to do and why (trip simulation spec, Decision 16).
@@ -158,8 +183,8 @@ public sealed class FieldTrace
 /// What <see cref="FieldTrip"/> writes its causes into while a trace is asked for. It keeps a decision only when it
 /// differs from the bot's last, so a bot that waits forty ticks has one entry and not forty.
 /// <para>
-/// Two decisions are the same when they have the same cause, target, action, pick, recall and lack, and their weighings
-/// chose the same target and refused each candidate by the same stage. A candidate's distance and load are not compared: they
+/// Two decisions are the same when they have the same cause, target, action, pick, recall, lack, tactic and action that set
+/// it, and dropped target, and their weighings chose the same target and refused each candidate by the same stage. A candidate's distance and load are not compared: they
 /// move every tick a flier flies or a bot cuts, and comparing them would make every tick of a wait an entry of its own.
 /// </para>
 /// </summary>
@@ -188,7 +213,7 @@ internal sealed class TraceRecorder
     /// entry is that pick or a keeping of it, and the tick named is always an entry that is here. Anything else last
     /// is a target nobody picked, which is refused, since its rows would be another decision's.
     /// </summary>
-    public void Keep(int bot, long tick, int rock)
+    public void Keep(int bot, long tick, int rock, Maneuver? flown, string? flownBy)
     {
         var last = _bots[bot][^1];
         var pickedAt = last.Cause switch
@@ -197,12 +222,12 @@ internal sealed class TraceRecorder
             TraceCause.Kept => last.PickedAt!.Value,
             _ => throw new InvalidOperationException($"A target kept at tick {tick} after {last.Cause}, which chose none."),
         };
-        Record(bot, new TraceEntry(tick, TraceCause.Kept, rock, PickedAt: pickedAt));
+        Record(bot, new TraceEntry(tick, TraceCause.Kept, rock, PickedAt: pickedAt, Flown: flown, FlownBy: flownBy));
     }
 
     private static bool Same(TraceEntry a, TraceEntry b) =>
         a.Cause == b.Cause && a.Rock == b.Rock && a.Action == b.Action && a.PickedAt == b.PickedAt && a.Recall == b.Recall
-        && a.Lack == b.Lack && Same(a.Weighed, b.Weighed);
+        && a.Lack == b.Lack && a.Flown == b.Flown && a.FlownBy == b.FlownBy && a.Dropped == b.Dropped && Same(a.Weighed, b.Weighed);
 
     private static bool Same(Weighing? a, Weighing? b)
     {

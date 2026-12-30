@@ -48,6 +48,11 @@ namespace Dimenship.Ui;
 /// row, where SIMULATION stands, and as the scene's line.
 /// </para>
 /// <para>
+/// <b>Over the picture of a simulated fight stand its twenty swarms</b> (<see cref="SwarmStrip"/>; fighter programs spec, Decision 6), of which the one that
+/// plays is marked. A press raises <see cref="FightPicked"/>, and what plays then is the model's to say. Where the console is short the strip goes after the lanes
+/// (<see cref="ReplayLaneLayout.SwarmLineIn"/>).
+/// </para>
+/// <para>
 /// <b>Under the lanes one line says what a bot is doing and which rule made it so</b> (Decisions 16 and 17; variant A of
 /// <c>docs/art/trip-simulation/</c>, the owner's choice). The bot is the one the player pressed
 /// (<see cref="MissionMonitorModel.PickedLane"/>), and before any press the one the picture follows, so the sentence is
@@ -72,6 +77,9 @@ public sealed partial class MissionReplayView : VBoxContainer
     /// <summary>The picture over the lanes, laid out by <see cref="Place"/> and by no container.</summary>
     private readonly Control _body;
     private readonly ReplayLanesView _lanesView;
+
+    /// <summary>The fights of a simulation, laid out by <see cref="Place"/> over the picture; hidden for every other replay.</summary>
+    private readonly SwarmStrip _swarms;
 
     /// <summary>The model the replay is of: its lanes, its reasons and the lane picked are read from it, and a press on a lane told to it.</summary>
     private MissionMonitorModel? _model;
@@ -141,6 +149,9 @@ public sealed partial class MissionReplayView : VBoxContainer
     /// <summary>The player pressed CLOSE. What stands in the main space next is the panel's to say.</summary>
     public event Action? Closed;
 
+    /// <summary>The player asked for another of the simulation's twenty fights, by its place from 0.</summary>
+    public event Action<int>? FightPicked;
+
     public MissionReplayView(ShellContext context)
     {
         _context = context;
@@ -151,6 +162,10 @@ public sealed partial class MissionReplayView : VBoxContainer
         _feed = new MissionFeedView(context.Catalog);
         _feed.MomentPressed += tick => GoTo(tick, hold: true);
         _body.AddChild(_feed);
+
+        _swarms = new SwarmStrip { Visible = false };
+        _swarms.Picked += swarm => FightPicked?.Invoke(swarm);
+        _body.AddChild(_swarms);
 
         _lanesView = new ReplayLanesView { Visible = false };
         _lanesView.Pressed += (tick, mark) => GoTo(tick, hold: mark);
@@ -254,6 +269,11 @@ public sealed partial class MissionReplayView : VBoxContainer
 
             _lanesView.Show(model.Lanes);
             _newer.Visible = replay.UnderNewerRules;
+            if (_simulation is { } simulation)
+            {
+                _swarms.Show(simulation);
+            }
+
             Place();
             Present(replay, 0);
         }
@@ -264,22 +284,28 @@ public sealed partial class MissionReplayView : VBoxContainer
     /// <summary>
     /// Stands the picture over the lanes and the lanes over their sentence: the lanes at the height their bots need
     /// with the sentence's line under them, or neither where that would leave the picture under its least height.
-    /// Never some of the lanes, and never the lanes without the line.
+    /// Never some of the lanes, and never the lanes without the line. A simulated fight's strip takes its height over the picture before
+    /// the lanes ask for theirs.
     /// </summary>
     private void Place()
     {
         var gap = GetThemeConstant("separation");
-        var high = ReplayLaneLayout.HeightIn((int)_body.Size.Y - gap, _model?.Lanes?.All.Count ?? 0);
+        var over = _simulation?.Fights is null ? 0 : ReplayLaneLayout.SwarmLineIn((int)_body.Size.Y);
+        var high = ReplayLaneLayout.HeightIn((int)_body.Size.Y - over - gap, _model?.Lanes?.All.Count ?? 0);
         var line = high > 0 ? ReplayLaneLayout.SentenceLine : 0;
 
+        _swarms.Visible = over > 0;
+        _swarms.Size = new Vector2(_body.Size.X, Math.Max(0, over - gap));
         _lanesView.Visible = high > 0;
         _lanesView.Position = new Vector2(0, _body.Size.Y - line - high);
         _lanesView.Size = new Vector2(_body.Size.X, high);
         _sentence.Visible = high > 0;
         _sentence.Position = new Vector2(0, _body.Size.Y - line + SentenceLead);
         _sentence.Size = new Vector2(_body.Size.X, Math.Max(0, line - SentenceLead));
-        _feed.Beside = high > 0 ? high + line + gap : 0;
-        _feed.Size = new Vector2(_body.Size.X, _body.Size.Y - _feed.Beside);
+        var under = high > 0 ? high + line + gap : 0;
+        _feed.Beside = over + under;
+        _feed.Position = new Vector2(0, over);
+        _feed.Size = new Vector2(_body.Size.X, _body.Size.Y - over - under);
     }
 
     /// <summary>

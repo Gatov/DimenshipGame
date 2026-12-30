@@ -32,7 +32,7 @@ public sealed class TargetStepTests
         new[] { new ProgramRule("Find", new RuleStep[] { new SetTarget(kind, stages) }) };
 
     private static IReadOnlyList<string> Faults(IReadOnlyList<ProgramRule> rules, IReadOnlyList<PurposeDefinition>? purposes = null) =>
-        ProgramCheck.Faults(Bot, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Kinds, purposes ?? Purposes).Select(f => f.Path).ToList();
+        ProgramCheck.Faults(Bot, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Kinds, purposes ?? Purposes, Shipped.Catalog.Tactics).Select(f => f.Path).ToList();
 
     private static string Words(TargetStage stage) => RuleText.Words(stage, Shipped.Catalog.TargetKind(Rock));
 

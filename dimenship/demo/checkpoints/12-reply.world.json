@@ -1,6 +1,6 @@
 {
-  "saveVersion": 21,
-  "contentVersion": "0.9.0",
+  "saveVersion": 22,
+  "contentVersion": "0.12.0",
   "savedAtTick": 2153,
   "state": {
     "scenarioId": "campaign",
@@ -7882,6 +7882,7 @@
         "program": "user:2"
       }
     ],
+    "finds": [],
     "storyLocks": true,
     "storyFlags": [
       "lawyer_request"

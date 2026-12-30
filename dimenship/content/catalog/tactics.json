@@ -1,0 +1,33 @@
+{
+  "notes": "How a bot may fly a fight (docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md, Decisions 15 to 19). A program says tactics = <tactic>, by its 'label', and the last one a run reaches is flown until the next run; with none reached the bot flies head on. 'maneuver' is the kernel's way of flying it, one of head_on, circle, break_distance and retreat, and no two tactics have the same one. A tactic has no distance of its own: how near and how long is the program's to say, in the question above it. 'range' is optional, for a maneuver that holds a distance (head_on and circle): the 'least' and the 'most' a program may say in tactics = <tactic> at N % of best range, a percent of the weapon's best range (Decision 11); without it the best range is the only one. The most is one of the fights' numbers and not a taste: past it a gun that outreaches the drones' is hardly shot at (docs/design/balance.md). A purpose lists the tactics its programs may set in its 'tactics' (purposes.json), as it lists its targets. 'find' is optional: in a scenario with storyLocks no program of the player's may set the tactic until a crew has beaten drones whose program does and brought their scrap home (Decision 20). Some site's swarm has to use it, and the first program for a purpose may not.",
+  "tactics": [
+    {
+      "id": "head_on",
+      "label": "head on",
+      "maneuver": "head_on",
+      "range": { "least": 50, "most": 120 },
+      "notes": "Closes to the weapon's best range and holds it."
+    },
+    {
+      "id": "circle",
+      "label": "circle",
+      "maneuver": "circle",
+      "range": { "least": 50, "most": 120 },
+      "find": true,
+      "notes": "Flies round the target at the weapon's best range."
+    },
+    {
+      "id": "break_distance",
+      "label": "break distance",
+      "maneuver": "break_distance",
+      "find": true,
+      "notes": "Flies straight away from the target and keeps it, for as long as the program says so."
+    },
+    {
+      "id": "retreat",
+      "label": "retreat",
+      "maneuver": "retreat",
+      "notes": "Flies to the craft and stays there: once aboard, the program is off."
+    }
+  ]
+}

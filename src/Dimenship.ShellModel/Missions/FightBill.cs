@@ -3,6 +3,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 
 namespace Dimenship.ShellModel.Missions;
 
@@ -49,6 +50,12 @@ public sealed record FightBill(IReadOnlyList<ItemAmount> Landed, IReadOnlyList<I
             return JobRecipe.Of(catalog, new Refit(mission.Bots[bot], home, left)).Inputs;
         }
     }
+
+    /// <summary>
+    /// Whether a fight was won: every drone is down and somebody is left to say so, whatever was gathered after. The one meaning of the word, for a
+    /// program's record and a simulation alike, or the two would count one fight differently.
+    /// </summary>
+    internal static bool IsWon(FieldRun run) => !run.Lost && Enumerable.Range(0, run.Drones.Count).All(drone => run.DroneDownAt(drone) is not null);
 
     /// <summary>The two together, each item once and in the order first met.</summary>
     public FightBill And(FightBill other)
