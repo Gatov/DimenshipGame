@@ -21,7 +21,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   vessel**, because the spec asks only that it hold the keys; Space does nothing while it is up, because a focused button
   would take it as a press, and Esc closes the bay picker, then the screen. A key or click during the rise
   finishes it and is spent there, the presenter's keys excepted, and `Revealing` says it is still rising.
-  **Its content is hidden while the glass rises, and a row is then lit or fully transparent, never between**: the craft, the thumbnails and
+  **While the glass rises its content is transparent, never `Visible = false`**: a hidden control is not laid out, so a wrapped sentence with no
+  width yet claims a line a letter, and the glass, which grows to what it holds, shows far too tall for the first lit frame.
+  **A row is lit or fully transparent, never between**: the craft, the thumbnails and
   the site are drawn through the projection shader, which writes its own colour and ignores a modulate, so a fade would show them whole at once;
   at no alpha at all the engine skips the row and its children. **Never wrap the stage in a `ClipChildren`**: the site's `HexWindow` is one, and
   one inside another draws its white mask over the scene.
