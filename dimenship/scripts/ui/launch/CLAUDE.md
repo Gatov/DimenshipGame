@@ -77,7 +77,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   (`ProjectorGlass.Draw(dashed:)`), a lit band under the title says `SIMULATION` and that nothing is sent, and every bot
   wears `ShellTheme.LitChip(SimulationWords.Virtual)` in its bay, its picker row and the rail, where it also says where
   the real bot is. The rail lists the past trips whose field may be flown, the readout is `THIS FIELD` beside
-  `AS FLOWN`, and the bar's dashed stretch is the trip as flown where that was the longer (`TripBar.Show(beside:)`). A
+  `AS FLOWN`, and the bar's dashed stretch is the trip as flown where that was the longer (`TripBar.Show(beside:)`). **What those say is the composer's `Readout`**, which over a fight is `FIGHTS WON`
+  and how many of twenty (fighter programs spec, Decision 6). The band's sentence and the types of mission are the chosen field's, so both are written again
+  as it changes. A
   program pick sends nothing; a GIVE button (`ProgramGift`) is the one command, disabled with its reason while the
   kernel would refuse it; RUN SIMULATION raises `Simulated` and sends none. The site's window shows no rocks, though
   the field is known: the scene draws a field only for a trip at a moment.

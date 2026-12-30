@@ -393,8 +393,8 @@ drones are drawn from, `2 TO 4 DRONES`, and still not how many this trip meets. 
 
 #### 17. A fight cannot be simulated yet
 
-> *Note, 2026-12-30:* still so. `docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decision 6, says what the simulation is to be
-> (issue #147), and not built.
+> *Reversed, 2026-12-30*, by `docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decision 6 (issue #147, built): a fight that came
+> home offers `SIMULATE`, which flies a crew against twenty swarms of the site. The drones' reasons stay withheld.
 
 `SIMULATE` is not offered on a fight's replay. ***My call.*** The enemy's full data is a find (*Later*), and flying a
 changed program against a swarm before risking a bot is what it buys.

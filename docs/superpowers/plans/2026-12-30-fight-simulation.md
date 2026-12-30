@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Draft, 2026-12-30.
+Status: Built, 2026-12-30. *As built* says what differs from the tasks below.
 
 **Goal:** a fight that came home offers `SIMULATE`, and the simulation flies the chosen crew against twenty swarms, says how the twenty came out beside
 the crew as flown, and plays any one of them.
@@ -141,6 +141,12 @@ Tests, each red first:
 
 - [ ] The spec's status and *What is built* 2; the fight spec's Decision 17; the trip simulation spec, a dated note at Decision 4; the GDD (§5.12, §5.13, glossary, revision note); `mission-monitor.md`; the nested notes; this plan's status
 - [ ] Commit `docs: a fight can be simulated, and what is owed`
+
+## As built
+
+- The site's line in the rail is `20 SWARMS · 3 DRONES MET`. The first wording was longer than the rail and was cut in its last word.
+- Checked in the game on a throwaway copy, with fighters added to the scenario: a real fight's SIMULATE, another program, a mining trip's field and back,
+  RUN, another swarm, its report, a console dragged short, and a window of 1280 by 720. Taking the shipped fighter's first rule out moved the twenty.
 
 ## Owed at the end
 

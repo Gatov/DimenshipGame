@@ -400,8 +400,8 @@ Decisions 1 to 12) flies virtual copies of the player's bots over a field a past
   `FieldRun.Of` with a delivered trip's `FieldSeed` and a `CopyCrew` a bay (the bot, its build and a program). It sends no
   command. That one is open, which keeps the computer busy, is the shell's to tell the kernel (*the computer*, below). Its `Mission` (id -1, launched at tick 0, delivered) is in no snapshot: it is
   made so `MissionReplay` and `TripClock` read it as they read a trip. The report of its `Lanes` opens with `Compared`, the trip as flown.
-- **`PastFields.Of` lists the fields on offer**, the delivered trips to a rock field, newest first, each a `PastField`. A field with a swarm is
-  offered nowhere (drone swarm spec, Decision 17); a replay's reasons ask for the field found and not for one on offer, or a fight would have none.
+- **`PastFields.Of` lists the fields on offer**, those of the trips that are home, newest first, each a `PastField`. A lost trip's is on offer
+  only where a bot of it never left the craft, and so came home. A replay's reasons ask for the field found and not for one on offer.
   `PastFields.Offers` is the one question behind the log's SIMULATE link, a replay's SIMULATE and the computer's hold
   (`TripLog.CanSimulate`, `ComputingReport.For`), so the three cannot disagree about a trip. The computer's SIMULATE
   opens on `ComputingReport.Field`, the latest (`PastFields.Latest`), filled as flown; only CHANGE CREW reopens the
@@ -413,14 +413,21 @@ Decisions 1 to 12) flies virtual copies of the player's bots over a field a past
   bot in each bay, a program picked for a bot). Any roster bot of the site's purpose may be copied, wherever it is, as
   it is fitted now. `ChooseProgram` answers null, because a pick is the copy's alone. The estimate is the trip itself
   and no range, since the field is known.
+- **A simulated fight is twenty** (`SimulatedFights`; `2026-12-29-fighter-programs-worth-writing-design.md`, Decision 6): the trip's own seed, then the first
+  nineteen of 1, 2, 3 … that are not it (`SeedsOf`). One `SimulatedTrip` is handed about as for mining, and knows the `Fights` it is one of and its `Swarm`.
+  - **It is compared with the crew as flown over the same twenty**, never with the one real fight, and says both numbers and no verdict. Won is
+    `FightBill.IsWon`, the program's record's rule too.
+  - **A fighter's copy flies repaired** (`SimulationComposer.BuildOf`), or a program would be blamed for a gun the last trip broke. A miner's is the bot as it is.
+  - **`SimulationComposer.Readout` is what the screen draws**, of a rock field and of a fight, and its `Words` are the chosen field's, asked on every render.
+  - `MissionMonitorModel.WatchFight` plays another of the twenty: no second simulation, so nothing is told to the kernel or remembered for the demo.
 - **`ProgramGift.Of` is the only command a simulation leads to**: one `SetBotProgram` for each bot whose copy flew
   another program than it keeps, read off the vessel as it is now, with the reason the kernel would refuse it. The
   setup and the replay both ask it, so a gift given, one whose program is deleted, or one for a bot since refitted
   for other work is offered by neither.
 - **One word names the thing.** `SimulationWords` holds every word of a simulation; a bot is `VIRTUAL` wherever it is
-  named, and `SimulationWordsTests` fails on a word that says COPY outside the band's one sentence.
+  named, and `SimulationWordsTests` fails on a word that says COPY outside the band's sentences.
 - **`MissionMonitorModel.Simulation` is set and cleared with `Replay` in one place** (`EndReplay`), so a real trip's
-  replay never plays under the word SIMULATION. One simulation is shown and none is listed. **The model remembers that a
+  replay never plays under the word SIMULATION. One simulation is open and none is listed. **The model remembers that a
   crew's replay was asked why and every simulation run** (`AskedACrewWhy`, `Simulated`), for the world and through
   `EndReplay`, because the demo's director asks both and a step must last once it holds; no view shows either.
 
