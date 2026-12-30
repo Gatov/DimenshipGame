@@ -921,3 +921,26 @@ No fault of the kernel was met. Paths are under `tests/`, and `Core.Tests` is sh
 - **`RandomPlayer` still draws and tells its session in one class of 893 lines** (`Core.Tests/Orders/RandomPlayer.cs`), and `FinishingPlayer` has 856. What is left in each is one job, an act or a remedy a method, and none of them share a state that a part of its own could hold.
 - **The vessels that tests build are four and not one**: `CoreVessel`, `FieldVessel`, `SwarmVessel` and `ShippedFight` differ in what they are for, and each is a page. One builder would take their differences as arguments.
 - **Five methods advance until something happens** (`OrderEngine.Until`, `CoreVessel.Until`, `ShippedPads.AdvanceUntil`, `FieldVessel.UntilDelivered` and `Missions.AdvanceUntilAllHome`). One has no limit, the others each their own and words of their own for it, and one looks at the roster on every tick.
+
+## 28. What came in behind the passes (L3)
+
+No new fault was met. The code read is what the micro-cores, the scan and the first fight, the camouflage, a fight's replay and the user friendliness work added to components after their pass. Nearly all of it uses the one place that a pass had made for a thing.
+
+### Outside these lines
+
+- **A site's disguise is looked up beside the reader that looks things up.** `JsonContentSource.Disguise` (`Core/Content/JsonContentSource.cs:1070`) writes `no pattern 'x' in patterns.json.` for itself, where a reactor's fuel, a facility's archetype and a vessel's computer go through `ContentFields.Known`. Fix: `read.Known(word, "pattern", at, ..., " in patterns.json")`,
+  three lines fewer. Not done: an empty word would be refused as required and no longer as a pattern that is not there, so what is said of a broken file would change. It can go with issue #167.
+- **A world put down and another taken up is handed to every zone twice** (`ShellRoot.OnWorldReplaced`, `dimenship/scripts/ui/ShellRoot.cs:163`), the second time so that the computer's card drops the old world's chart, which is still parked at the first. Fix: drop that chart by itself before the first. Not done: what is parked is dropped after the
+  focus has changed on purpose, since a view parks what it holds as it goes, and when the zones are drawn again would change.
+
+### Inside them, and left
+
+- **What a shot does, asked by where the two are, is asked by tests alone** (`Gunnery.Hit(shooter, target)`, `Core/Trips/Gunnery.cs:25`). The fight has worked the two shares out by themselves since it writes them on the shot. Fix: `gun.Hit(gun.Shares(shooter, target))` in the seventeen places of `WeaponTests` and
+  `FightTests`, six lines fewer here. Not done: `WeaponTests` would write the same line as a helper of its own, and the rule they hold is that sentence.
+- **"This vessel has no computer." is written for the simulation and for the scan** (`Core/Simulation/SimulationEngine.Cores.cs:45` and `SimulationEngine.Scan.cs:21`). Fix: one method that hands the computer over or refuses. Not done: it is as long as the two, which each want something else of the computer, and each command reads for where it can end (as 11.11).
+- **A reading of the computer is made up to three times to be made once** (`Core/Simulation/CoreUse.cs:161`): without the scan, with it, and with the draw. Each is reckoned from the one before. Fix: the sums as locals and one record. Not done: what is in use and what is spare would be written a second time beside the record's own, and nobody has
+  measured the work.
+- **`ComputingReport.ScanWorks` is always `Researching.Works`** (`ShellModel/Computing/ComputingReport.cs:42`), as `SimulationOpen` is `Simulating.Running` (18.11, declined). Not done: the same reason.
+- **A trip that is home and met a swarm is looked for in two places** (`ShellModel/Missions/FightBill.cs:33`, `ShellModel/Programs/ProgramRecord.cs:46`), **and so is one whose site is gone or that flies otherwise today** (`ProgramRecord.cs:62`, `MissionMonitorModel.cs:132`). Fix: a question of its own for each. Not done: each is one condition, and
+  the first hands on the run that it finds, so it would be a method with an `out` for two lines.
+- **That something lacks micro-cores is worded in three places**: `WaitText.LacksCores` for a room and the scan, `SimulationWords.NoCoresFree` for a button that is off, and the refusal of `OpenSimulation`. Looked at, since they came in with one feature: they are a state, a tip and a sentence, and share two numbers and no words.

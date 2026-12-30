@@ -162,11 +162,7 @@ public sealed partial class FacilityEditor : HSplitContainer
     public void MarkRecord()
     {
         var text = string.Join("\n", _screen.RecordLines);
-        if (_record.Text != text)
-        {
-            _record.Text = text;
-        }
-
+        _record.Text = text;
         _recordRow.Visible = text.Length > 0;
     }
 
@@ -246,14 +242,13 @@ public sealed partial class FacilityEditor : HSplitContainer
         _away.HorizontalAlignment = HorizontalAlignment.Right;
         column.AddChild(_away);
 
-        var record = Line();
-        record.AddChild(ShellTheme.Text("RECORD", ShellTheme.Caption));
+        _recordRow = Line();
+        _recordRow.AddChild(ShellTheme.Text("RECORD", ShellTheme.Caption));
         _record = ShellTheme.Wrapped(string.Empty, ShellTheme.Micro);
         _record.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        record.AddChild(_record);
-        record.Visible = false;
-        _recordRow = record;
-        column.AddChild(record);
+        _recordRow.AddChild(_record);
+        _recordRow.Visible = false;
+        column.AddChild(_recordRow);
         return column;
     }
 

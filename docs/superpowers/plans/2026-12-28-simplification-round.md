@@ -244,12 +244,12 @@ file is followed to its new place.
 4 src/Dimenship.Shell/{Graph*,Svg*,StrokeTrace,BayLayout,FlowBands,SelectionHalo,ArtSidecar,FrameArtSerializer,SceneArtSerializer,RigSerializer,MountedArt}.cs
 5 dimenship/scripts/ui/focus/*.cs dimenship/scripts/ui/widgets/{IconSlot,BusyChartView}.cs
 6 dimenship/scripts/*.cs dimenship/scripts/ui/{AudioBuses,LayoutController,LayoutStore,MusicPlayer,PanelBase,PanelRegistry,Rail,Settings,SettingsApplier,SettingsOverlay,SettingsStore,ShellActions,ShellContext,ShellRoot,SimulationDriver,StatusBar,UserFile,Zone}.cs
-7 src/Dimenship.Core/Content/JsonContentSource*.cs src/Dimenship.Core/Content/Json/{ContentFiles,ContentJsonContext}.cs src/Dimenship.Core/Content/{ContentLoad,DirectoryContentFileSystem}.cs
-8 src/Dimenship.Core/Content/{Archetypes,BotBuild,BotDesignation,BotParts,BotReading,ComputerDefinition,ContentCatalog,ContentIds,ItemAcceptance,ItemQuantity,NodePlacement,Scenario,StoryLock,TargetKinds,WeaponPart}.cs
+7 src/Dimenship.Core/Content/JsonContentSource*.cs src/Dimenship.Core/Content/Json/{ContentFiles,ContentJsonContext}.cs src/Dimenship.Core/Content/{ContentFields,ContentLoad,DirectoryContentFileSystem}.cs
+8 src/Dimenship.Core/Content/{Archetypes,BotBuild,BotDesignation,BotParts,BotReading,ComputerDefinition,ContentCatalog,ContentIds,ItemAcceptance,ItemQuantity,NodePlacement,Scenario,SiteScan,StoryLock,TargetKinds,WeaponPart}.cs
 9 src/Dimenship.Core/Trips/*.cs src/Dimenship.Core/Content/{FieldRules,SwarmRules,SeededSequence}.cs
 10 src/Dimenship.Core/Orders/*.cs src/Dimenship.Core/Simulation/{Bookings,Needs,RoomCall,RoomFit,RoomHelp,HelpReading,RoomWaits,RoomWaitTable,WaitingLoop,EngineOrderWorld}.cs
 11 src/Dimenship.Core/Simulation/{SimulationEngine,SimulationEngine.Commands,SimulationEngine.Orders,SimulationEngine.Rooms,SimulationEngine.Programs,SimulationEngine.Bots,Commands}.cs
-12 src/Dimenship.Core/Simulation/{SimulationEngine.Production,SimulationEngine.Transport,SimulationEngine.Hauls,SimulationEngine.Power,SimulationEngine.Space,SimulationEngine.Expeditions,SimulationEngine.Cores,CoreUse,StorageMath,Resolver,IntMath}.cs
+12 src/Dimenship.Core/Simulation/{SimulationEngine.Production,SimulationEngine.Transport,SimulationEngine.Hauls,SimulationEngine.Power,SimulationEngine.Space,SimulationEngine.Expeditions,SimulationEngine.Cores,SimulationEngine.Scan,CoreUse,SiteLocation,StorageMath,Resolver,IntMath}.cs
 13 src/Dimenship.Core/State/*.cs src/Dimenship.Core/Production/*.cs src/Dimenship.Core/Simulation/{Ids,Quantities,Units,SimEvent}.cs
 14 src/Dimenship.Core/Presentation/*.cs src/Dimenship.Core/Simulation/{WorldSnapshot,SnapshotBuilder}.cs
 15 src/Dimenship.Shell/{BackdropMotion,CleanerGait,CovertActors,CuttingDust,DomeShape,DoorErrand,FieldBackdrop,FieldReveal,FrameClock,Glass*,Hover*,Layout*,MissionGlyphs,ModalStack,Nebula*,Panel*,ParkedState,Plate*,PointOfInterest,ReplayLaneLayout,Rock*,ScreenSizes,Settings*,ShellMath,Stage*,ThrusterPuffs,ZoneKind}.cs
@@ -258,7 +258,7 @@ file is followed to its new place.
 18 src/Dimenship.ShellModel/*.cs src/Dimenship.ShellModel/{Programs,Inspector,Computing,Story}/*.cs
 19 src/Dimenship.ShellModel/Demo/*.cs src/Dimenship.ShellModel/Demo/Rehearsal/*.cs dimenship/scripts/rehearsal/*.cs
 20 dimenship/scripts/ui/{ShellTheme,ShellPalette,Labels,Conditions,ConfirmRow,BoxSection,FrostPane,ProgramButton,ProjectionGlow,ShellBackdrop,SpaceBackdrop}.cs
-21 dimenship/scripts/ui/focus/{programs,robotics}/*.cs dimenship/scripts/ui/widgets/{Ladder,LadderIndent}.cs
+21 dimenship/scripts/ui/focus/{programs,robotics}/*.cs dimenship/scripts/ui/widgets/{EmptyPrompt,Ladder,LadderIndent}.cs
 22 dimenship/scripts/ui/launch/*.cs dimenship/scripts/ui/widgets/{FittingBox,PickerRow,LeaderLayer,LineArtThumb,ArtEntry}.cs
 23 dimenship/scripts/ui/missions/{MissionScene*,CovertStage,FieldBackdropLayer,GhostCraft,MissionArtLibrary,RigView}.cs dimenship/scripts/ui/widgets/SvgRaster.cs
 24 dimenship/scripts/ui/missions/{MissionCard,MissionFeedView,MissionMonitorPanel,MissionReplayView,RecordMark,ReplayLanesView}.cs
