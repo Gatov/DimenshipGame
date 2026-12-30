@@ -210,7 +210,7 @@ public sealed class ReplayReasons
             LaneKind.Flying => ReasonWords.Flying(leg.Rock, At(leg)),
             LaneKind.Cutting => ReasonWords.Cutting(leg.Rock),
             LaneKind.Unloading => ReasonWords.Unloading,
-            LaneKind.Fighting => ReasonWords.Fighting(span.Whom!, drone ? ReasonWords.Flown(Tactic(leg)) : ReasonWords.Flown(Tactic(leg), SetBy(lane, tick))),
+            LaneKind.Fighting => ReasonWords.Fighting(span.Whom!, drone ? ReasonWords.Flown(Tactic(leg)) : ReasonWords.Flown(Tactic(leg), leg.RangePercent, SetBy(lane, tick))),
             LaneKind.Retreating => ReasonWords.Retreating(span.Whom),
             LaneKind.Loading => ReasonWords.Loading(leg.Rock),
             LaneKind.Patrolling => ReasonWords.Patrolling,

@@ -56,11 +56,27 @@ public class FindsOnScreenTests
         Assert.That(Offered(snapshot).Where(b => b.Contains('<')), Is.EqualTo(new[]
         {
             "IF any [kind] <NEW>", "IF target distance is [n] m <NEW>", "WHERE [property] [cmp] [n] <NEW: AIMS>", "DROP target <NEW>",
-            "TACTICS = [tactic] <NEW: CIRCLE, BREAK DISTANCE>",
+            "TACTICS = [tactic] <NEW: CIRCLE, BREAK DISTANCE, AT % OF BEST RANGE>",
         }));
         Assert.That(Listed(snapshot, new SetTactics(new TacticId("head_on")), 0), Is.EqualTo(new[] { "head on", "circle", "break distance", "retreat" }));
         Assert.That(Listed(snapshot, new WhereNumber("distance", Comparison.LessThan, 0), 0, EnemyKind), Does.Contain("aims"));
         Assert.That(ProgramBlocks.For(ProgramFor.OfPurpose(Runs.Mining), snapshot, Catalog).Select(b => b.New), Is.All.Empty, "a miner has no use for any of it");
+    }
+
+    /// <summary>
+    /// No list before it is found, or the player would be shown a word to look for. A step that says a number already keeps its controls whatever was found, as any
+    /// word a program names does.
+    /// </summary>
+    [Test]
+    public void TheNumberOnATactic_IsOfferedOnceItIsFound()
+    {
+        IEnumerable<SlotUse> Controls(WorldSnapshot snapshot, int? percent = null) =>
+            ProgramBlocks.Slots(new SetTactics(new TacticId("head_on"), percent), Fighters, snapshot, Catalog).Select(s => s.Use);
+
+        Assert.That(Controls(Campaign(new[] { Circle })), Is.EqualTo(new[] { SlotUse.Tactic }));
+        Assert.That(Controls(Campaign(new[] { Circle }), 70), Is.EqualTo(new[] { SlotUse.Tactic, SlotUse.Range, SlotUse.Percent }));
+        Assert.That(Controls(Campaign(new[] { ProgramFinds.TacticRange })), Is.EqualTo(new[] { SlotUse.Tactic, SlotUse.Range }));
+        Assert.That(Offered(Campaign(new[] { ProgramFinds.TacticRange })), Does.Contain("TACTICS = [tactic] <NEW: AT % OF BEST RANGE>"));
     }
 
     /// <summary>A shipped preset that says it is no try of the player's own, and Sandbox, where nothing was ever found, marks nothing.</summary>

@@ -70,6 +70,28 @@ internal static class Fights
         .First(t => t.Run.Bots[0].Any(l => l.Kind == LegKind.Retreat && l.Rock > 0)
             && t.Run.Bots[0].Zip(t.Run.Bots[0].Skip(1)).Any(p => p.First.Flown == Maneuver.HeadOn && p.Second.Flown == Maneuver.Circle && p.First.Rock == p.Second.Rock));
 
+    /// <summary>
+    /// A fighter that says how far off it flies: head on at 120 % of its best range by its rule Hold, and at 60 % once its armour is under 95 %, by its rule Close in.
+    /// </summary>
+    public static FacilityProgram Holding { get; } = Fighter with
+    {
+        Id = new ProgramId("user:9"),
+        Label = "Holding",
+        Rules = new[]
+        {
+            Fighter.Rules.Single(r => r.Name == "Fight"),
+            new ProgramRule("Hold", new RuleStep[] { HeadOnAt(120) }),
+            new ProgramRule("Close in", new RuleStep[] { new Branch(new ArmourIs(Comparison.LessThan, 95), new RuleStep[] { HeadOnAt(60) }, null) }),
+        },
+    };
+
+    private static SetTactics HeadOnAt(int percent) => new(Vessel.Catalog.Tactic(Maneuver.HeadOn)!.Id, percent);
+
+    /// <summary>The first of its trips on which the number alone changes in the middle of a fight with one drone.</summary>
+    public static (FieldRun Run, CrewMember[] Crew, ulong Seed) ClosingIn { get; } = Enumerable.Range(1, 60)
+        .Select(seed => (Run: Fly((ulong)seed, Crew(Holding)), Crew: Crew(Holding), Seed: (ulong)seed))
+        .First(t => t.Run.Bots[0].Zip(t.Run.Bots[0].Skip(1)).Any(p => p.First.RangePercent == 120 && p.Second.RangePercent == 60 && p.First.Rock == p.Second.Rock));
+
     /// <summary>A trip of a bot that breaks distance for good beside one that fights on, long enough for the first to leave the picture, and one of the first alone.</summary>
     public static (FieldRun Pair, FieldRun Alone) Leaving { get; } =
         (Enumerable.Range(1, 60).Select(seed => Fly((ulong)seed, Crew(Away, ToTheEnd))).First(r => r.Bots[1].Any(l => l.Kind == LegKind.Engage && l.End > 60)),

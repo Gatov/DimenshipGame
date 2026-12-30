@@ -751,6 +751,53 @@ public sealed class ReplayReasonsTests
         Assert.That(said, Is.EquivalentTo(new[] { "HEAD ON, NO RULE SETS ONE", "CIRCLE BY DODGE", "retreat" }), "fixture");
     }
 
+    /// <summary>How far off it is flown is half of what the line said, and changes with nothing else in the sentence.</summary>
+    [Test]
+    public void AFightersSentence_SaysHowFarOffItsTacticIsFlown()
+    {
+        var (run, crew, seed) = Fights.ClosingIn;
+        var (lanes, reasons) = (Fights.Lanes(run), Fights.Reasons(run, crew, seed));
+        var said = new HashSet<int?>();
+        for (var tick = 0; tick < run.WorkTicks; tick++)
+        {
+            var leg = run.LegAt(0, tick * 1000L);
+            if (leg.Kind == LegKind.Engage)
+            {
+                var flown = leg.RangePercent == 120 ? "HEAD ON AT 120 % BY HOLD" : "HEAD ON AT 60 % BY CLOSE IN";
+                Assert.That(reasons.Sentence(0, lanes.WorkStart + tick), Does.StartWith($"HF-1 · FIGHTING DRONE {leg.Rock} · {flown} · "));
+                said.Add(leg.RangePercent);
+            }
+        }
+
+        Assert.That(said, Is.EquivalentTo(new int?[] { 120, 60 }), "fixture");
+    }
+
+    /// <summary>A drone's number is a find, and is seen in how it flies: its sentence would read it out before the player had won it.</summary>
+    [Test]
+    public void ADronesSentence_KeepsItsNumberToItself()
+    {
+        var site = Vessel.Catalog.Stratum(new StratumId("lost_freighter"))!;
+        var crew = Fights.Crew(Fights.Fighter, Fights.Fighter);
+        var told = 0;
+        for (ulong seed = 1; seed <= 40; seed++)
+        {
+            var run = FieldRun.Of(site, Runs.Dock, crew, Vessel.Catalog, seed);
+            var lanes = ReplayLanes.Of(Fights.Over(run), site, Fights.Names(run))!;
+            var reasons = ReplayReasons.Of(lanes, run, site, Runs.Dock, crew, Vessel.Catalog, seed)!;
+            for (var drone = 0; drone < run.Drones.Count; drone++)
+            {
+                foreach (var leg in run.Drones[drone].Where(l => l.RangePercent is not null && l.End > l.Start))
+                {
+                    var said = reasons.Sentence(run.Bots.Count + drone, lanes.WorkStart + leg.Start);
+                    Assert.That(said, Does.Contain($" · FIGHTING HF-{leg.Rock} · CIRCLE").And.Not.Contain("110"));
+                    told++;
+                }
+            }
+        }
+
+        Assert.That(told, Is.Positive, "fixture: none flew by a number");
+    }
+
     /// <summary>The first is aboard with its program off while the other fights on.</summary>
     [Test]
     public void ABotSwitchedOff_SaysThatItRetreated()

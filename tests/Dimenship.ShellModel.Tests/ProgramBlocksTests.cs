@@ -240,7 +240,7 @@ public class ProgramBlocksTests
         var fighters = ProgramFor.OfPurpose(new PurposeId("combat"));
         var step = ProgramBlocks.For(fighters, snapshot, Vessel.Catalog).Single(b => b.Step is SetTactics).Step;
 
-        var slot = ProgramBlocks.Slots(step, fighters, snapshot, Vessel.Catalog).Single();
+        var slot = ProgramBlocks.Slots(step, fighters, snapshot, Vessel.Catalog)[0];
         Assert.That((slot.Use, slot.Lead, slot.Value), Is.EqualTo((SlotUse.Tactic, "=", "head_on")));
         Assert.That(slot.Options.Select(o => o.Label), Is.EqualTo(new[] { "head on", "circle", "break distance", "retreat" }));
         foreach (var option in slot.Options)
@@ -250,6 +250,53 @@ public class ProgramBlocksTests
             Assert.That(ProgramCheck.Faults(fighters, new[] { new ProgramRule("Fly", new[] { picked }) }, Vessel.Catalog), Is.Empty);
         }
     }
+
+    /// <summary>
+    /// How far off it is flown (fighter programs spec, Decision 11): a list that says none or one, and then the number, held to what the tactic allows. It comes at
+    /// the most there is, since 100 % would change nothing and read as broken.
+    /// </summary>
+    [Test]
+    public void ATacticThatHoldsARange_TakesANumber_WithinItsLimits()
+    {
+        var plain = new SetTactics(new TacticId("circle"));
+
+        var slots = TacticSlots(plain);
+        Assert.That(slots.Select(s => s.Use), Is.EqualTo(new[] { SlotUse.Tactic, SlotUse.Range }));
+        Assert.That(slots[1].Options.Single(o => o.Id == slots[1].Value).Label, Is.EqualTo("at best range"));
+
+        var said = (SetTactics)With(plain, 1, slots[1].Options.Single(o => o.Label == "at").Id, 0, Combat);
+        Assert.That(said, Is.EqualTo(plain with { RangePercent = 120 }));
+        slots = TacticSlots(said);
+        Assert.That(slots.Select(s => s.Use), Is.EqualTo(new[] { SlotUse.Tactic, SlotUse.Range, SlotUse.Percent }));
+        Assert.That(slots[1].Options.Single(o => o.Id == slots[1].Value).Label, Is.EqualTo("at"));
+        Assert.That((slots[2].Number, slots[2].Min, slots[2].Max, slots[2].Trail), Is.EqualTo((120L, 50L, 120L, "% of best range")));
+
+        Assert.That(With(said, 2, null, 70, Combat), Is.EqualTo(plain with { RangePercent = 70 }));
+        Assert.That(With(said, 2, null, 900, Combat), Is.EqualTo(plain with { RangePercent = 120 }));
+        Assert.That(With(said, 2, null, 0, Combat), Is.EqualTo(plain with { RangePercent = 50 }));
+        Assert.That(With(said, 1, slots[1].Value, 0, Combat), Is.EqualTo(said), "the same picked again");
+        Assert.That(With(said, 1, slots[1].Options.Single(o => o.Label == "at best range").Id, 0, Combat), Is.EqualTo(plain));
+    }
+
+    /// <summary>Left on a tactic that holds no range, it would be refused at APPLY for a word no control shows.</summary>
+    [Test]
+    public void TheNumber_StaysBetweenTacticsThatHoldARange_AndGoesWithTheRest()
+    {
+        var said = new SetTactics(new TacticId("circle"), 70);
+
+        Assert.That(With(said, 0, "head_on", 0, Combat), Is.EqualTo(new SetTactics(new TacticId("head_on"), 70)));
+        foreach (var other in new[] { "break_distance", "retreat" })
+        {
+            var picked = (SetTactics)With(said, 0, other, 0, Combat);
+            Assert.That(picked, Is.EqualTo(new SetTactics(new TacticId(other))));
+            Assert.That(TacticSlots(picked).Select(s => s.Use), Is.EqualTo(new[] { SlotUse.Tactic }));
+            Assert.That(ProgramCheck.Faults(Combat, new[] { new ProgramRule("Fly", new RuleStep[] { picked }) }, Vessel.Catalog), Is.Empty);
+        }
+    }
+
+    private static readonly ProgramFor Combat = ProgramFor.OfPurpose(new PurposeId("combat"));
+
+    private static IReadOnlyList<BlockSlot> TacticSlots(SetTactics step) => ProgramBlocks.Slots(step, Combat, new Vessel().Engine.Snapshot, Vessel.Catalog);
 
     /// <summary>Only a fight is flown by one, so nobody else is offered the block, and a program of theirs that has it is refused.</summary>
     [Test]
@@ -270,6 +317,7 @@ public class ProgramBlocksTests
     [TestCase("basic_fighter")]
     [TestCase("take_turns")]
     [TestCase("focus_fire")]
+    [TestCase("stand_off")]
     public void AShippedFighter_CanBeReadAndEditedWhole(string id)
     {
         var snapshot = new Vessel().Engine.Snapshot;

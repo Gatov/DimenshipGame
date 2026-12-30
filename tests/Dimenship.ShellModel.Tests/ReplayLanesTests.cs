@@ -731,6 +731,17 @@ public sealed class ReplayLanesTests
         Assert.That(lanes.SpanAt(0, lanes.WorkStart + pair.First.Start), Is.EqualTo(lanes.SpanAt(0, lanes.WorkStart + pair.Second.Start)));
     }
 
+    /// <summary>The number is a word of the same line, and to change it alone is no other fight either.</summary>
+    [Test]
+    public void AFightWhoseNumberChanges_IsOneSpan()
+    {
+        var run = Fights.ClosingIn.Run;
+        var pair = run.Bots[0].Zip(run.Bots[0].Skip(1)).First(p => p.First.RangePercent == 120 && p.Second.RangePercent == 60 && p.First.Rock == p.Second.Rock);
+        var lanes = Fights.Lanes(run);
+
+        Assert.That(lanes.SpanAt(0, lanes.WorkStart + pair.First.Start), Is.SameAs(lanes.SpanAt(0, lanes.WorkStart + pair.Second.Start)));
+    }
+
     /// <summary>A drone's fall is in the lane of the bot that felled it and in its own, on one tick and in one line of the report.</summary>
     [Test]
     public void EveryBreakAndFall_IsAMarkOnTheLaneOfWhomItIsAbout()

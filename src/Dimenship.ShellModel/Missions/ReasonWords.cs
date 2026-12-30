@@ -48,11 +48,13 @@ public static class ReasonWords
 
     /// <summary>
     /// A tactic with the rule that set it, or with the plain news that none did. A bot that flies head on because nobody told it otherwise is
-    /// what a player looks for in their program, and a bare HEAD ON would send them to find a line that is not there.
+    /// what a player looks for in their program, and a bare HEAD ON would send them to find a line that is not there. <paramref name="percent"/> is the share of
+    /// its best range the line said, null where it said none: <c>HEAD ON AT 120 % BY HOLD</c>.
     /// </summary>
-    public static string Flown(string tactic, string? rule) => $"{Flown(tactic)}{(rule is null ? ", NO RULE SETS ONE" : $" BY {Heading(rule)}")}";
+    public static string Flown(string tactic, int? percent, string? rule) =>
+        $"{Flown(tactic)}{(percent is { } share ? $" AT {share} %" : "")}{(rule is null ? ", NO RULE SETS ONE" : $" BY {Heading(rule)}")}";
 
-    /// <summary>A tactic alone, which is all that is said of a drone's.</summary>
+    /// <summary>A tactic alone, which is all that is said of a drone's: its number is a find, and is to be seen in how it flies.</summary>
     public static string Flown(string tactic) => tactic.ToUpperInvariant();
 
     /// <summary>A retreat, and from whom while the bot still has an enemy to shoot at on the way: <c>RETREATING FROM DRONE 3</c>.</summary>

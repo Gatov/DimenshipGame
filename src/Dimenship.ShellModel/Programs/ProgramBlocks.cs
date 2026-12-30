@@ -54,6 +54,9 @@ public enum SlotUse
 
     /// <summary>What the number of a job's size counts: full runs, or the product's own pieces or kilograms.</summary>
     Unit,
+
+    /// <summary>Whether a tactic says how far off it is flown, or flies at the weapon's best range (fighter programs spec, Decision 11).</summary>
+    Range,
 }
 
 /// <summary>One thing a list offers: what it is stored as, and what the player reads.</summary>
@@ -91,6 +94,11 @@ public static class ProgramBlocks
     /// <summary>A tag has no order, so it is compared by = and != alone.</summary>
     private static readonly IReadOnlyList<SlotOption> TagComparisons =
         new[] { Comparison.Equal, Comparison.NotEqual }.Select(c => new SlotOption(c.ToString(), RuleText.Symbol(c))).ToList();
+
+    private const string AtBestRange = "best";
+    private const string AtAShareOfIt = "share";
+
+    private static readonly IReadOnlyList<SlotOption> Ranges = new[] { new SlotOption(AtBestRange, "at best range"), new SlotOption(AtAShareOfIt, "at") };
 
     private static readonly IReadOnlyList<SlotOption> Orders = new[]
     {
@@ -175,7 +183,8 @@ public static class ProgramBlocks
             var tactics = TacticsFor(program, catalog).Where(t => MaySay(ProgramFinds.Of(t.Id), snapshot, catalog)).ToList();
             if (tactics is [var tactic, ..])
             {
-                Do(new SetTactics(tactic.Id), "= [tactic]", NewIn(tactics.Select(t => ProgramFinds.Of(t.Id))));
+                Do(new SetTactics(tactic.Id), "= [tactic]", NewIn(
+                    tactics.Select(t => ProgramFinds.Of(t.Id)).Concat(tactics.Where(t => t.Range is not null).Select(_ => ProgramFinds.TacticRange))));
             }
 
             Do(new ReturnToCraft());
@@ -350,9 +359,7 @@ public static class ProgramBlocks
                 TakeOrderedWork work => new TakeOrderedWork(Ordered(work.Size)),
                 LoadJob { Item: { } item } => new LoadJob(Item("", item, Inputs(Type, snapshot, catalog), "for job")),
                 SetTarget target => target with { Kind = Kind("=", target.Kind) },
-                SetTactics tactics => new SetTactics(new TacticId(Pick(SlotUse.Tactic, "=", tactics.Tactic.Value,
-                    Offering(tactics.Tactic.Value, TacticsFor(program, catalog)
-                        .Where(t => MaySay(ProgramFinds.Of(t.Id), snapshot, catalog)).Select(t => new SlotOption(t.Id.Value, t.Label.ToLowerInvariant())))))),
+                SetTactics tactics => Tactics(tactics),
                 WhereNumber where => Where(new WhereNumber(Property(where.Property), Compare("", where.Compare), StageAmount(where))),
                 WhereTag tag => Where(new WhereTag(
                     Property(tag.Property),
@@ -381,6 +388,35 @@ public static class ProgramBlocks
             AnyMatches any => any with { Kind = Kind("any", any.Kind) },
             _ => condition,
         };
+
+        // The number is of the weapon's best range and of no tactic, so it goes over to another that holds one and is brought within that one's limits. On one that
+        // holds none it would be refused at APPLY, for a word no control shows.
+        private SetTactics Tactics(SetTactics now)
+        {
+            var tactic = new TacticId(Pick(SlotUse.Tactic, "=", now.Tactic.Value,
+                Offering(now.Tactic.Value, TacticsFor(program, catalog)
+                    .Where(t => MaySay(ProgramFinds.Of(t.Id), snapshot, catalog)).Select(t => new SlotOption(t.Id.Value, t.Label.ToLowerInvariant())))));
+            if (catalog.Tactic(tactic)?.Range is not { } limits)
+            {
+                return new SetTactics(tactic);
+            }
+
+            var percent = now.RangePercent is { } said ? Math.Clamp(said, limits.Least, limits.Most) : (int?)null;
+            if (percent is null && !MaySay(ProgramFinds.TacticRange, snapshot, catalog))
+            {
+                return new SetTactics(tactic);
+            }
+
+            if (Pick(SlotUse.Range, "", percent is null ? AtBestRange : AtAShareOfIt, Ranges) == AtBestRange)
+            {
+                return new SetTactics(tactic);
+            }
+
+            // It comes at the most there is: at 100 % it would change nothing, and read as broken.
+            return new SetTactics(tactic, percent is { } share
+                ? (int)Number(SlotUse.Percent, "", RuleText.OfBestRange, share, limits.Least, limits.Most)
+                : limits.Most);
+        }
 
         // A where asking another property starts over, since the old amount was in another unit: a tag at its first value,
         // a number at >= 0, which lets every thing through until the player sets it. "< 0" would let nothing through, and
