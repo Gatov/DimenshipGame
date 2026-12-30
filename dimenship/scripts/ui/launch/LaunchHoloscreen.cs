@@ -149,6 +149,10 @@ public sealed partial class LaunchHoloscreen : GlassScreen
     private Button _confirm = null!;
 
     private readonly List<(MissionKind Kind, Button Button, DashedPanel Locked)> _kindButtons = new();
+    private VBoxContainer _kindList = null!;
+
+    /// <summary>The words beside SIMULATION in the band, which only a simulation's setup has.</summary>
+    private Label? _bandSentence;
     private readonly List<(StratumId Site, Button Button, Label Detail)> _siteButtons = new();
     private MissionKind? _shownKind;
     private IReadOnlyList<(HangarBot Bot, string? Status)>? _shownStock;
@@ -333,11 +337,12 @@ public sealed partial class LaunchHoloscreen : GlassScreen
         band.AddChild(words);
         words.AddChild(ShellTheme.LitText(SimulationWords.Mark, ShellTheme.Strong));
 
-        var sentence = ShellTheme.LitText(SimulationWords.NothingIsSent, ShellTheme.Prose);
-        sentence.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        sentence.VerticalAlignment = VerticalAlignment.Center;
-        sentence.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        words.AddChild(sentence);
+        // Its words are the chosen field's (RenderFlown): a fight's copies are repaired, and it is flown against twenty swarms.
+        _bandSentence = ShellTheme.LitText("", ShellTheme.Prose);
+        _bandSentence.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _bandSentence.VerticalAlignment = VerticalAlignment.Center;
+        _bandSentence.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        words.AddChild(_bandSentence);
 
         return new Control[] { kickerRow, _headline, rule, band };
     }
@@ -352,21 +357,9 @@ public sealed partial class LaunchHoloscreen : GlassScreen
         _middle.AddChild(rail);
 
         rail.AddChild(RailCaption("MISSION"));
-        var kinds = new VBoxContainer();
-        rail.AddChild(kinds);
-
-        // Each type has its button and its locked card, and a refresh shows whichever is true now.
-        foreach (var kind in _setup.Kinds)
-        {
-            var name = kind.ToString().ToUpperInvariant();
-            var button = RailButton(name);
-            button.Pressed += () => ChooseKind(kind);
-            kinds.AddChild(button);
-
-            var locked = new DashedPanel(name);
-            kinds.AddChild(locked);
-            _kindButtons.Add((kind, button, locked));
-        }
+        _kindList = new VBoxContainer();
+        rail.AddChild(_kindList);
+        RebuildKinds();
 
         rail.AddChild(Spacer());
         _siteCaption = RailCaption("SITE");
@@ -399,6 +392,27 @@ public sealed partial class LaunchHoloscreen : GlassScreen
         _middle.AddChild(_stage);
 
         return _middle;
+    }
+
+    /// <summary>
+    /// Lists the setup's types of mission: each has its button and its locked card, and a refresh shows whichever is true now. Built again when they
+    /// change, which is when a simulation goes from a rock field to a fight or back, since its one type is its field's.
+    /// </summary>
+    private void RebuildKinds()
+    {
+        ShellTheme.Clear(_kindList);
+        _kindButtons.Clear();
+        foreach (var kind in _setup.Kinds)
+        {
+            var name = kind.ToString().ToUpperInvariant();
+            var button = RailButton(name);
+            button.Pressed += () => ChooseKind(kind);
+            _kindList.AddChild(button);
+
+            var locked = new DashedPanel(name);
+            _kindList.AddChild(locked);
+            _kindButtons.Add((kind, button, locked));
+        }
     }
 
     private Control BuildTrip()
@@ -521,6 +535,11 @@ public sealed partial class LaunchHoloscreen : GlassScreen
 
         _headline.Text = _setup.Words.Headline;
 
+        if (!_setup.Kinds.SequenceEqual(_kindButtons.Select(b => b.Kind)))
+        {
+            RebuildKinds();
+        }
+
         foreach (var (kind, button, locked) in _kindButtons)
         {
             var why = _setup.KindLock(kind);
@@ -616,21 +635,22 @@ public sealed partial class LaunchHoloscreen : GlassScreen
 
     /// <summary>
     /// A simulation's trip, and what it leads to. The field is known, so the trip is one length and the trip as flown stands beside it
-    /// (Decision 8). With nobody aboard there is no trip, and no length is given for the craft's own flight there and back.
+    /// (Decision 8), and a fight's place is taken by how many of its twenty were won. Which it is, and what is left out with nobody aboard, are
+    /// <see cref="SimulationComposer.Readout"/>'s.
     /// </summary>
     private void RenderFlown(SimulationComposer simulation, TripEstimate estimate)
     {
-        var trip = simulation.Trip;
-        var asFlown = SimulationWords.AsFlown(simulation.Field.FlownTicks);
-        _tripCaption.Text = SimulationWords.ThisField;
-        _tripTotal.Text = trip is null ? "–:––" : TripClock.Text(trip.Ticks);
-        _tripSaving.Visible = true;
-        _tripSaving.Text = asFlown;
-        _tripFast.Visible = trip is not null;
-        _tripLine.Text = simulation.Line ?? _setup.Words.NothingAboard;
-        _tripBar.Show(estimate, trip is null ? null : (simulation.Field.FlownTicks, asFlown));
+        var readout = simulation.Readout;
+        _tripCaption.Text = readout.Caption;
+        _tripTotal.Text = readout.Total;
+        _tripSaving.Visible = readout.Beside is not null;
+        _tripSaving.Text = readout.Beside ?? "";
+        _tripFast.Visible = readout.Timed;
+        _tripLine.Text = readout.Line;
+        _tripBar.Show(estimate, readout is { BesideTicks: { } ticks, Beside: { } beside } ? (ticks, beside) : null);
 
         // The band says what the consequence line would, so the line is left to a refusal.
+        _bandSentence!.Text = _setup.Words.Consequence(_setup.Crew);
         _note.Text = "";
         RenderGifts(simulation);
     }
@@ -911,6 +931,11 @@ public sealed partial class LaunchHoloscreen : GlassScreen
     /// <summary>What a site gives and how it is worked, under its button.</summary>
     private string SiteDetail(StratumDefinition site)
     {
+        if (site.Field is { Swarm: not null } && _simulation is { } fought)
+        {
+            return $"HAULS {Labels.Item(site.Yields[0].Item)}\n{fought.SiteRocks}";
+        }
+
         if (site.Field?.Swarm is { } swarm)
         {
             return TripWords.FightDetail(swarm, Labels.Item(site.Yields[0].Item), _setup.ExpiresIn(site.Id));

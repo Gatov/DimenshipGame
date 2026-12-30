@@ -137,6 +137,11 @@ public sealed partial class MissionMonitorPanel : PanelBase
             Model.CloseReplay();
             Redraw();
         };
+        _replay.FightPicked += swarm =>
+        {
+            Model.WatchFight(swarm, _last ?? _context.Snapshot(), _context.Catalog);
+            Redraw();
+        };
         _main.AddChild(_replay);
     }
 

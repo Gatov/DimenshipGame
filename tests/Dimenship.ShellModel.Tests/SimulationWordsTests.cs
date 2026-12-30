@@ -106,8 +106,8 @@ public sealed class SimulationWordsTests
         Assert.That(SimulationWords.NothingIsSentToFight, Is.EqualTo("Nothing is sent. Virtual copies of your bots, repaired, fight twenty swarms of this site."));
         Assert.That(SimulationWords.HeadlineOfAFight, Is.EqualTo("Try a crew against twenty swarms"));
         Assert.That(SimulationWords.FightsWon, Is.EqualTo("FIGHTS WON"));
-        Assert.That(SimulationWords.DronesMet(3), Is.EqualTo("3 DRONES MET, 19 MORE SWARMS"));
-        Assert.That(SimulationWords.DronesMet(1), Is.EqualTo("1 DRONE MET, 19 MORE SWARMS"));
+        Assert.That(SimulationWords.DronesMet(3), Is.EqualTo("20 SWARMS · 3 DRONES MET"));
+        Assert.That(SimulationWords.DronesMet(1), Is.EqualTo("20 SWARMS · 1 DRONE MET"));
         Assert.That(SimulatedFights.Count, Is.EqualTo(20), "the sentences say twenty in words");
     }
 }

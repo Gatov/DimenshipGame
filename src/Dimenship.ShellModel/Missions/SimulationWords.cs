@@ -207,8 +207,8 @@ public static class SimulationWords
 
     private static string Plural(int count, string one) => count == 1 ? $"1 {one}" : $"{count} {one}S";
 
-    /// <summary>A fight's second detail line, where a rock field's gives its rocks: <c>3 DRONES MET, 19 MORE SWARMS</c>.</summary>
-    public static string DronesMet(int drones) => $"{Drones(drones)} MET, {SimulatedFights.Count - 1} MORE SWARMS";
+    /// <summary>A fight's second detail line, where a rock field's gives its rocks: <c>20 SWARMS · 3 DRONES MET</c>. The rail cuts what is longer.</summary>
+    public static string DronesMet(int drones) => $"{SimulatedFights.Count} SWARMS · {Drones(drones)} MET";
 
     /// <summary>The one real command a simulation offers: <c>GIVE BIG ROCKS FIRST TO HM-B3</c>.</summary>
     public static string Give(string program, string bot) => $"GIVE {program.ToUpperInvariant()} TO {bot}";
