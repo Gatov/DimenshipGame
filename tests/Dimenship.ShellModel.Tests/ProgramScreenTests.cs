@@ -451,4 +451,16 @@ public class ProgramScreenTests
         Assert.That((_screen.OnBot, _screen.Draft, _screen.Type), Is.EqualTo((true, (ProgramEditor?)null, (ProgramFor?)null)));
         Assert.That((_screen.Run(), _screen.Clone(), _screen.Apply()), Is.EqualTo((false, false, false)));
     }
+
+    /// <summary>What a bot does with no rule for it stands in no line, so the screen says it, and to nobody whose bots fly at no enemy.</summary>
+    [Test]
+    public void AFightersProgram_SaysHowABotFliesWithNoTactic_AndNoOtherDoes()
+    {
+        _screen.PickPurpose(new PurposeId("combat"));
+        Assert.That(_screen.TacticsNote, Is.EqualTo("With no tactic set, a bot flies head on."));
+        _screen.PickPurpose(Mining);
+        Assert.That(_screen.TacticsNote, Is.Empty);
+        _screen.Pick(Alpha);
+        Assert.That(_screen.TacticsNote, Is.Empty);
+    }
 }

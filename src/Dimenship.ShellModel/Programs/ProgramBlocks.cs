@@ -33,6 +33,9 @@ public enum SlotUse
     /// <summary>The kind of thing a target takes, of those the program's purpose lists (target picker spec, Decision 2).</summary>
     Kind,
 
+    /// <summary>How a bot flies at its enemy, of the tactics the program's purpose lists (fighter programs spec, Decision 19).</summary>
+    Tactic,
+
     /// <summary>What a stage asks of the thing: the engine's distance and locks, then the kind's own.</summary>
     Property,
 
@@ -93,6 +96,15 @@ public static class ProgramBlocks
             ? work.Targets.Select(catalog.TargetKind).OfType<TargetKind>().ToList()
             : Array.Empty<TargetKind>();
 
+    /// <summary>The tactics a program's purpose lists, in its order; none for a miner or a facility, which are offered no such block.</summary>
+    public static IReadOnlyList<TacticDefinition> TacticsFor(ProgramFor program, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        return program.Purpose is { } purpose && catalog.Purpose(purpose) is { } work
+            ? work.Tactics.Select(catalog.Tactic).OfType<TacticDefinition>().ToList()
+            : Array.Empty<TacticDefinition>();
+    }
+
     /// <summary>
     /// The blocks for a type of facility or bot, questions first, each filled in with values that can run, and none the kernel would
     /// refuse. What a fight asks (<see cref="ArmourIs"/>, <see cref="Fact.CannotFire"/>) is offered to bots whose tool is a weapon and to no other: the kernel takes both in any
@@ -129,6 +141,11 @@ public static class ProgramBlocks
                 // that prefers a free one, each a block of its own dropped into a target's stages.
                 Do(new WhereNumber(TargetProperties.Locks.Id, Comparison.LessThan, 1), "[property] [cmp] [n]");
                 Do(new SortBy(TargetProperties.Locks.Id, SortOrder.Low), "[property] [low|high] first");
+            }
+
+            if (TacticsFor(program, catalog) is [var tactic, ..])
+            {
+                Do(new SetTactics(tactic.Id), "= [tactic]");
             }
 
             Do(new ReturnToCraft());
@@ -286,6 +303,8 @@ public static class ProgramBlocks
                 LoadJob { Item: { } item } => new LoadJob(Item("", item, Inputs(Type, snapshot, catalog), "for job")),
                 SetTarget target => target with { Kind = new TargetKindId(Pick(SlotUse.Kind, "=", target.Kind.Value,
                     Offering(target.Kind.Value, KindsFor(program, catalog).Select(k => new SlotOption(k.Id.Value, k.Label.ToLowerInvariant()))))) },
+                SetTactics tactics => new SetTactics(new TacticId(Pick(SlotUse.Tactic, "=", tactics.Tactic.Value,
+                    Offering(tactics.Tactic.Value, TacticsFor(program, catalog).Select(t => new SlotOption(t.Id.Value, t.Label.ToLowerInvariant())))))),
                 WhereNumber where => Where(new WhereNumber(Property(where.Property), Compare("", where.Compare), StageAmount(where))),
                 WhereTag tag => Where(new WhereTag(
                     Property(tag.Property),
