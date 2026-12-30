@@ -894,3 +894,30 @@ Each was in the starting commit (`411f832`). All but the tooltip of a cut name w
 
 - *Done with component 26:* `dimenship/scripts/ui/panels/OverviewFocus.cs.uid`, which belonged to no script, is gone.
 - *Done with step L2:* some tests imported a namespace that they did not use. The two of the kernel, `SimulationEngine.Expeditions.cs` and `.Space.cs`, went with component 12.
+
+## 27. The tests' own helpers (L2)
+
+No fault of the kernel was met. Paths are under `tests/`, and `Core.Tests` is short for `Dimenship.Core.Tests`.
+
+### What a witness still takes from the kernel
+
+- **Random play's sums ask the kernel what is free in the main hold** (`Core.Tests/Orders/RoomSums.cs:55`): `FreeInHold` takes off what `StorageMath.SetAside` says, and the bookings, the need and every program's `storage has` of the sums are reckoned from it. A kernel that sets aside too much or too little
+  is therefore wrong on both sides, and only what follows from it can be caught, by the ledger or by a call made for too much. Fix: add up from the transfers what the calls and deliveries out of the hold have still to load, some eight lines. Not done: it is a new check and not a shorter one, and
+  a session of `RandomPlayTests` at its `Medium` seeds is what would say whether it agrees everywhere, which is parked.
+- **They ask it for room as well**: how full a storage is (`RoomSums.cs:360`), whether a good has room at home (`480`), what a slot is still owed (`Core.Tests/Orders/FinishingPlayer.cs:845`) and what a storage can hold (`Core.Tests/Orders/WatchedVessel.cs:108`). Each
+  has tests of its own, and random play takes the answer as it is. Fix: as above, one sum at a time. Not done: the same reason, and room is the longest of the kernel's sums, so a second one is as much to read again.
+
+### Written more than once, in the tests
+
+- **A command that has to be accepted is still run and asked about by hand in 68 places of 33 test files**, `LaunchComposerTests` (eight) and `WorldSaveTests` (eight) first. `Commands.Accept` (`Core.Tests/Simulation/Commands.cs`) is that line, and has replaced the helpers and each class's own copy. Not done: these stand in
+  the tests' own bodies, and this step changes a test only where its helper moved. Nor do all of them say the same: some take any answer that is no refusal.
+- **Stock is still changed by hand in seven places**: `KnownStallTests.cs:282`, `478` and `517`, `OrderProjectionsTests.cs:433`, `RoomTests.cs:1083` and `1101`, and `RandomPlayTests.cs:700`, all in `Core.Tests`. `Stocks.Add` is each of them in one line, some forty lines fewer. Not done: the same reason.
+- **Two draws of a bot's program from a seed**: `RandomBotPrograms` (`Core.Tests/Simulation/RandomBotPrograms.cs`) and `ReplayReasonsTests.Drawn` (`Dimenship.ShellModel.Tests/ReplayReasonsTests.cs:320`), which has the same stages and rules, asks nothing about armour, and draws an `else if`. Fix: link the first and give it the `else if`,
+  some fifty lines fewer. Not done: every seed of the replays' test would be another program, and the `else if` would change the trips of `RandomBotPrograms`, on whose seeds other tests are written.
+- **`bulkhead` is written as an id in thirteen files**, where `SpecPrograms.Bulkhead`, `OrderEngine.Bulkhead` and most other goods of the vessel have a name (`DefaultVessel`). Fix: one `DefaultVessel.Bulkhead`. Not done: the two names beside it would go with it, and with them a line of every file that uses one.
+
+### Looked at, and left
+
+- **`RandomPlayer` still draws and tells its session in one class of 893 lines** (`Core.Tests/Orders/RandomPlayer.cs`), and `FinishingPlayer` has 856. What is left in each is one job, an act or a remedy a method, and none of them share a state that a part of its own could hold.
+- **The vessels that tests build are four and not one**: `CoreVessel`, `FieldVessel`, `SwarmVessel` and `ShippedFight` differ in what they are for, and each is a page. One builder would take their differences as arguments.
+- **Five methods advance until something happens** (`OrderEngine.Until`, `CoreVessel.Until`, `ShippedPads.AdvanceUntil`, `FieldVessel.UntilDelivered` and `Missions.AdvanceUntilAllHome`). One has no limit, the others each their own and words of their own for it, and one looks at the roster on every tick.
