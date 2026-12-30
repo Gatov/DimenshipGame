@@ -190,24 +190,32 @@ speed decides whether circling is worth anything, and the metal of a plate wheth
 
 - **A fight is judged by metal.** What landed counts as the metal a recycler makes of it, less what REPAIR takes, less what a lost bot takes to build again.
   A plate is 90 kg of metal, a drone's Scrap comes to 108 kg, and a Hauler on the basic set is 390 kg.
-- **The two sites are opposites, so one program is not the best at both.** The wreck's drones hit hard only from near and turn their guns fast, so what
+- **The two sites are opposites, so with Pulse Guns the best preset of one is not the best of the other.** The wreck's drones hit hard only from near and turn their guns fast, so what
   helps is to be out of their reach while the partner fights: Take Turns. The freighter's hit hard from afar and turn slowly, so distance is no cover, and
   what helps is to put them down one at a time while circling: Focus Fire.
-- **A drone's shot is heavy and rare**, 45 or 55 where it was 20, so a crew that stays breaks parts and sometimes loses a bot. With light shots nobody was ever lost
+- **A drone's shot is heavy and rare**, 45 or 55 where it was 20, so a crew that stays breaks parts, and one that never leaves is
+  sometimes lost. With light shots nobody was ever lost
   and leaving was never right.
 - **Drones are slow**, gaining 4 m a tick every tick where they gained 7, so a bot that breaks distance gets away and a wounded drone can be caught.
-- **Basic Fighter goes home under 30 % of armour, and that line is right at the freighter's five drones and wrong at the wreck's four.** Leaving five saves about 110 kg over
-  staying until the gun breaks and about 400 kg over never leaving. Leaving four at the wreck gives away about 240 kg. This is by the
+- **Basic Fighter goes home under 30 % of armour, and that line is right at the freighter's five drones and wrong at the wreck's four.** Leaving five saves about 70 kg over
+  staying until the gun breaks and about 330 kg over never leaving. Leaving four at the wreck gives away about 230 kg. **It is a gamble**, since nobody aboard counts the
+  drones: over every size of swarm the line costs about 110 kg a trip at the wreck and 80 kg at the freighter. Take Turns' own, at 20 %, is worth its place at the freighter. This is by the
   bill, which does not count the Scrap a replaced part comes back as; with it counted, leaving only once the gun breaks is the better line against the five.
 - **The first fight asks for nothing.** Two bots on Basic Fighter win against the wreck's three drones. It grows no fewer than three, because two were beaten
-  without a scratch even by a crew that never left, and such a trip is a gift and not a fight.
+  without a scratch even by a crew that never left. Three still cost a preset nothing, and a crew that stays a part in one fight of ten.
 - **A drone of either site leaves the same Scrap.** The freighter pays with more drones and with what they teach. The more each holds, the
   less a broken plate matters: at 150 kg, leaving the freighter's five hardly paid.
 - **The Pulse Gun does 35 at up to 25 m, and nothing from 70 m**, where it did 25 and nothing from 50 m, because the drones are stronger and it should still reach one that gives ground.
-- **The Rail Gun is as it was, and is the better gun**, by a sixth to a fifth with the best program that ships. It costs 80 kg where the Pulse Gun costs 60. With Basic Fighter it is good at the wreck and worse than useless at
-  the freighter, so it has to be programmed for. Two of them that spread their fire on Take Turns win nearly every fight at either site. No
-  preset does that: it is there for the player to find.
-- **The plate, the presets and the drones' programs are as they were.** They were placeholders until this pass, and it found no reason to move them.
+- **The Rail Gun is as it was, and is the gun for a player who writes.** It costs 80 kg where the Pulse Gun costs 60. With the best preset it lands a tenth more at the wreck and a
+  quarter as much at the freighter, and with Basic Fighter it loses metal there. A program written for it wins nearly every fight at either site.
+- **Take Turns breaks away from a drone nearer than 70 m**, which is as far as the wreck's drones and the Pulse Gun reach. At 80 m one bot alone with a Rail Gun, which reaches 110 m, won 98 % of its
+  fights or more at both sites and landed more than two: it was never where a drone could hit it. A crew has to be two. A player may still write that line with 80 m in it, and
+  only another swarm, or faster drones, would answer it.
+- **What a player can write beats every preset.** Basic Fighter that circles and has no armour line wins every fight with Pulse Guns, and lands within a tenth of the best program found at the
+  wreck and the most of any at the freighter. No number tried stops it without making the five drones hopeless for the presets. One line alone does not do it: circling, or
+  leaving out the armour line, is behind a preset at one site at least.
+- **A broken plate has to be repaired before the next fight.** A pair on any preset, with one bot sent out with its plate broken, wins next to nothing at either site: that bot turns for home at once.
+- **The plate, the other presets and the drones' programs are as they were.** They were placeholders until this pass, and it found no reason to move them.
 
 ## Upgrades (planned, not built)
 

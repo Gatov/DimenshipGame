@@ -27,7 +27,7 @@ public readonly record struct FightTotals(int Fights, int Won, int Broken, int B
 /// <summary>
 /// One crew flown against twenty swarms of the site a past trip fought at (<c>2026-12-29-fighter-programs-worth-writing-design.md</c>, Decision 6).
 /// <para>
-/// <b>A fight is never flown alone.</b> A site grows two, three or four drones and stands them anywhere, so one result credits no changed line of a program.
+/// <b>A fight is never flown alone.</b> A site grows few drones or many and stands them anywhere, so one result credits no changed line of a program.
 /// </para>
 /// <para>
 /// <b>Every crew meets the same twenty</b> (<see cref="SeedsOf"/>), or two programs would be told apart by their luck. They are worked out outside

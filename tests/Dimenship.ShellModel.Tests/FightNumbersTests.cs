@@ -13,9 +13,10 @@ namespace Dimenship.ShellModel.Tests;
 /// <summary>
 /// What the shipped numbers of a fight were tuned to (<c>2026-12-29-fighter-programs-worth-writing-design.md</c>, Decisions 1 and 3; the reasons are in
 /// <c>docs/design/balance.md</c>). A fight's numbers have no meaning one by one: a drone that turns a little quicker makes circling worthless, and nothing else
-/// would say so. So a retune of a weapon, a plate, a drone or a preset is held to these, and one that fails here has brought back a single best program.
+/// would say so. So a retune of a weapon, a plate, a drone or a preset is held to these.
 /// <para>
-/// Each is of a pair of Haulers on the basic set, over <see cref="Seeds"/> swarms of every site. Two crews are measured by <see cref="Metal"/>, one number for
+/// Each is of Haulers on the basic set, a pair unless it says one, over <see cref="Seeds"/> swarms of every site. What they do not say: a program a player
+/// writes may well be the best at both sites, and one that circles and never leaves nearly is. Two crews are measured by <see cref="Metal"/>, one number for
 /// the bill the player reads: the metal that landed as Scrap, less the metal REPAIR takes, less what building the lost bots anew would take. The bill has no
 /// price for a lost bot, and two crews of which one is lost cannot be compared without one.
 /// </para>
@@ -25,8 +26,11 @@ namespace Dimenship.ShellModel.Tests;
 /// </summary>
 public class FightNumbersTests
 {
-    /// <summary>Enough that the closest of these holds by several times its own error, and few enough to fly in seconds.</summary>
+    /// <summary>Few enough to fly in seconds, and enough for every bound but those that say <see cref="Many"/>.</summary>
     private const int Seeds = 400;
+
+    /// <summary>For two crews that are close, whose lead over fewer swarms is as much the draw's as the numbers'.</summary>
+    private const int Many = 2_000;
 
     private static readonly ContentCatalog Catalog = Vessel.Catalog;
     private static readonly StratumDefinition Wreck = Site("ship_wreck");
@@ -48,29 +52,31 @@ public class FightNumbersTests
     /// <summary>Basic Fighter without a line that leaves at all.</summary>
     private static readonly FacilityProgram NeverLeaves = Fights.ToTheEnd;
 
-    private static readonly ConcurrentDictionary<(StratumId, FittingId, FacilityProgram), IReadOnlyList<Fight>> Flown = new();
+    private static readonly ConcurrentDictionary<(StratumId, FittingId, FacilityProgram, int, int), IReadOnlyList<Fight>> Flown = new();
 
-    /// <summary>One fight's outcome: how many drones it met, whether they all fell, what the pair is left with, and whether anything broke or anybody is gone.</summary>
+    /// <summary>One fight's outcome: how many drones it met, whether they all fell, what the crew is left with, and whether anything broke or anybody is gone.</summary>
     private sealed record Fight(int Drones, bool Won, long Metal, bool Unhurt, int BotsLost);
 
     private static StratumDefinition Site(string id) => Catalog.Stratum(new StratumId(id))!;
 
     private static IReadOnlyList<StratumDefinition> SitesWithASwarm => Catalog.Strata.Where(s => s.Field?.Swarm is not null).ToList();
 
-    private static IReadOnlyList<Fight> Fly(StratumDefinition site, FacilityProgram program, FittingId? gun = null) =>
-        Flown.GetOrAdd((site.Id, gun ?? PulseGun, program), _ =>
+    private static IReadOnlyList<Fight> Fly(StratumDefinition site, FacilityProgram program, FittingId? gun = null, int bots = 2, int seeds = Seeds) =>
+        Flown.GetOrAdd((site.Id, gun ?? PulseGun, program, bots, seeds), _ =>
         {
             var member = new CrewMember(With(gun ?? PulseGun), program);
-            return Enumerable.Range(1, Seeds).AsParallel().AsOrdered()
-                .Select(seed => Outcome(FieldRun.Of(site, Runs.Dock, new[] { member, member }, Catalog, (ulong)seed), member.Build)).ToList();
+            var crew = Enumerable.Repeat(member, bots).ToArray();
+            return Enumerable.Range(1, seeds).AsParallel().AsOrdered()
+                .Select(seed => Outcome(FieldRun.Of(site, Runs.Dock, crew, Catalog, (ulong)seed), member.Build, bots)).ToList();
         });
 
     private static BotBuild With(FittingId gun) =>
         Fights.Build with { Sockets = Fights.Build.Sockets.Select(s => s.Socket == "tool" ? s with { Fitting = gun } : s).ToArray() };
 
-    private static Fight Outcome(FieldRun run, BotBuild build)
+    private static Fight Outcome(FieldRun run, BotBuild build, int bots)
     {
-        var bill = FightBill.Of(Fights.Over(run) with { Bots = new[] { new BotId(1), new BotId(2) }, Builds = new[] { build, build } }, Catalog)!;
+        var trip = Fights.Over(run) with { Bots = Enumerable.Range(1, bots).Select(n => new BotId(n)).ToArray(), Builds = Enumerable.Repeat(build, bots).ToArray() };
+        var bill = FightBill.Of(trip, Catalog)!;
         return new Fight(
             run.Drones.Count, !run.Lost && Enumerable.Range(0, run.Drones.Count).All(d => run.DroneDownAt(d) is not null),
             MetalIn(bill.Landed) - MetalIn(bill.Repair) - (bill.BotsLost * ANewBot(build)), bill.Repair.Count == 0 && bill.BotsLost == 0, bill.BotsLost);
@@ -118,22 +124,61 @@ public class FightNumbersTests
         }
     }
 
-    /// <summary>Only an enemy that behaves otherwise makes another program the right one, so a swarm the same preset is best against has no reason to be.</summary>
+    /// <summary>
+    /// Only an enemy that behaves otherwise makes another program the right one, so a swarm the same preset is best against has no reason to be. It is of
+    /// Pulse Guns: with Rail Guns Take Turns is the best at both.
+    /// </summary>
     [Test]
-    public void ThePresetThatIsBestAtOneSite_IsNotTheBestAtTheOther()
+    public void WithPulseGuns_ThePresetThatIsBestAtOneSite_IsNotTheBestAtTheOther()
     {
         string Best(StratumDefinition site) => Presets.MaxBy(p => Metal(Fly(site, p)))!.Label;
 
         Assert.That((Best(Wreck), Best(Freighter)), Is.EqualTo(("Take Turns", "Focus Fire")));
     }
 
+    /// <summary>The spec's first anti-goal: a tactic, or a line taken out, that wins alone would leave nothing to write after it.</summary>
+    [Test]
+    public void NoOneLineChangedInBasicFighter_IsBestAtBothSites()
+    {
+        var changed = new[] { Flying("circle"), Flying("break_distance"), Stays, NeverLeaves };
+
+        foreach (var (gun, program) in new[] { PulseGun, RailGun }.SelectMany(gun => changed.Select(p => (gun, p))))
+        {
+            Assert.That(
+                SitesWithASwarm.Max(site => Presets.Max(p => Metal(Fly(site, p, gun))) - Metal(Fly(site, program, gun))), Is.GreaterThan(10),
+                $"{gun}: {program.Rules.Count} rules, {program.Id}");
+        }
+    }
+
+    /// <summary>
+    /// A crew is two, and the second bot has to be worth building. A lone bot whose gun reaches further than the drones' wins every fight on a program that
+    /// backs off before they reach it, so this is what holds the distance Take Turns breaks away at.
+    /// </summary>
+    [Test]
+    public void OneBotAlone_IsBehindAPair_AndWinsHardlyAFightAtTheFreighter()
+    {
+        foreach (var (gun, site) in new[] { PulseGun, RailGun }.SelectMany(gun => SitesWithASwarm.Select(site => (gun, site))))
+        {
+            Assert.That(
+                Presets.Max(p => Metal(Fly(site, p, gun, bots: 1))), Is.LessThan(Presets.Max(p => Metal(Fly(site, p, gun))) - 40), $"{gun} at {site.Label}");
+        }
+
+        Assert.That(Presets.Max(p => Won(Fly(Freighter, p, RailGun, bots: 1))), Is.LessThan(20));
+    }
+
+    private static FacilityProgram Flying(string tactic) => Basic with
+    {
+        Rules = Basic.Rules.Select(r => r.Name == "Fight" ? r with { Body = r.Body.Append(new SetTactics(new TacticId(tactic))).ToArray() } : r).ToArray(),
+    };
+
     /// <summary>
     /// Two bots with rail guns that hold their ground, and one line between the two pairs: whether a bot picks the drone its partner has, or one it has not.
+    /// Both pairs lose metal at the freighter, and the one that spreads loses less.
     /// </summary>
     [Test]
     public void TwoBotsOnOneDrone_AreAheadAtOneSite_AndBehindAtTheOther()
     {
-        long Pair(StratumDefinition site, SortOrder locks) => Metal(Fly(site, locks == SortOrder.High ? Focuses : Spreads, RailGun));
+        long Pair(StratumDefinition site, SortOrder locks) => Metal(Fly(site, locks == SortOrder.High ? Focuses : Spreads, RailGun, seeds: Many));
 
         Assert.That(Pair(Wreck, SortOrder.High), Is.GreaterThan(Pair(Wreck, SortOrder.Low) + 10), Wreck.Label);
         Assert.That(Pair(Freighter, SortOrder.High), Is.LessThan(Pair(Freighter, SortOrder.Low) - 10), Freighter.Label);
@@ -155,12 +200,13 @@ public class FightNumbersTests
 
     /// <summary>
     /// Basic Fighter's armour line is the one retreat every player meets first. Against the freighter's most drones it saves more than the fight would bring,
-    /// and against the wreck's most it gives a won fight away.
+    /// and against the wreck's most it gives a won fight away. It is a gamble and no rule: nobody aboard counts the drones, and over every size a swarm has,
+    /// the line costs more than it saves at both sites.
     /// </summary>
     [Test]
     public void LeavingInTime_IsRightAgainstOneSwarm_AndWrongAgainstAnother()
     {
-        long Most(StratumDefinition site, FacilityProgram program) => Metal(BySize(site, Fly(site, program)).Most);
+        long Most(StratumDefinition site, FacilityProgram program) => Metal(BySize(site, Fly(site, program, seeds: Many)).Most);
 
         foreach (var stays in new[] { Stays, NeverLeaves })
         {
@@ -169,9 +215,12 @@ public class FightNumbersTests
         }
     }
 
-    /// <summary>How many drones a seed grows is luck, and luck alone neither gives a fight away nor takes it.</summary>
+    /// <summary>
+    /// How many drones a seed grows is luck, and luck alone neither gives every crew the fight nor takes it. The fewest cost a crew that stays a plate now
+    /// and then; a preset beats them unhurt.
+    /// </summary>
     [Test]
-    public void TheFewestDrones_AreNotFree_AndTheMost_AreNotHopeless()
+    public void TheFewestDrones_AreNotFreeToACrewThatStays_AndTheMost_AreNotHopeless()
     {
         foreach (var site in SitesWithASwarm)
         {

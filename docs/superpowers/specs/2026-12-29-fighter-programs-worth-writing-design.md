@@ -253,7 +253,9 @@ The tuning uses numbers alone: what a plate costs, how hard a drone hits, how ma
 drone leaves 150 kg of scrap, so the rule has one answer.
 *Where it is written:* `docs/design/balance.md` gets the reasons, in the commit that moves the JSON.
 *As built:* all four are reached by numbers, so #158 is not needed for them. The numbers that moved are more than the three named above: the drones' guns
-and acceleration too, and one gun of the player's. No program moved, and a plate costs what it did.
+and acceleration too, one gun of the player's, and the distance Take Turns breaks away at, 80 m to 70 m. A plate costs what it did. *What the numbers do not reach:*
+a crew that circles and never leaves by its armour wins every fight with Pulse Guns, so for a player who has found that program a retreat is never right. #158, or a third swarm, is
+what would change it (`docs/reviews/2026-12-30-fight-tuning.md`, *What it leaves*).
 
 ### The player can find out
 

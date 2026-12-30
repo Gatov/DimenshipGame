@@ -55,7 +55,7 @@
         { "if": "cargo_fill", "compare": ">=", "percent": 100, "then": [ { "return": "craft" } ] } ] },
       { "name": "Swap out", "body": [
         { "if": "armour", "compare": "<", "percent": 50, "then": [
-          { "if": "any", "kind": "enemy", "stages": [ { "where": "aims", "compare": "=", "tag": "this" }, { "where": "distance", "compare": "<", "amount": 80000 } ], "then": [
+          { "if": "any", "kind": "enemy", "stages": [ { "where": "aims", "compare": "=", "tag": "this" }, { "where": "distance", "compare": "<", "amount": 70000 } ], "then": [
             { "tactics": "break_distance" } ] } ] } ] },
       { "name": "Go home", "body": [
         { "if": "armour", "compare": "<", "percent": 20, "then": [ { "tactics": "retreat" } ] },

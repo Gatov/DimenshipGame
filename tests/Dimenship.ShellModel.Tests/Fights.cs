@@ -32,7 +32,7 @@ internal static class Fights
         Sockets = Build.Sockets.Select(s => s.Socket == "tool" ? s with { Fitting = new FittingId("rail_gun_mk1") } : s).ToArray(),
     };
 
-    /// <summary>That bot sent out with its plate broken: beside a whole one it falls, and the other fights on.</summary>
+    /// <summary>That bot sent out with its plate broken: beside a whole one it may fall, and the other fights on.</summary>
     private static BotBuild Worn { get; } = Far.WithBroken("defense");
 
     public static CrewMember[] Crew(params FacilityProgram[] programs) => programs.Select(p => new CrewMember(Build, p)).ToArray();
