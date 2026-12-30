@@ -463,13 +463,13 @@ public class MissionMonitorModelTests
     [TestCase(MissionPhase.Unloading)]
     public void TheReport_IsEmpty_WhileTheCraftIsAway(MissionPhase phase)
     {
-        Assert.That(MissionMonitorModel.ReportOf(RiftTrip(phase, 2), Crewed(2)), Is.Empty);
+        Assert.That(MissionMonitorModel.ReportOf(RiftTrip(phase, 2), Crewed(2), Vessel.Catalog), Is.Empty);
     }
 
     [Test]
     public void AReportLine_NamesTheBot_WhereItSaidItsBay()
     {
-        Assert.That(MissionMonitorModel.ReportOf(RiftTrip(MissionPhase.Delivered, 2), Crewed(2)), Is.EqualTo(new[]
+        Assert.That(MissionMonitorModel.ReportOf(RiftTrip(MissionPhase.Delivered, 2), Crewed(2), Vessel.Catalog), Is.EqualTo(new[]
         {
             "HM-K8 FOUND ROCK 1 GONE: HM-B3 HAD CUT IT",
             "HM-B3 FOUND ROCK 3 GONE: HM-K8 HAD CUT IT",
@@ -505,7 +505,7 @@ public class MissionMonitorModelTests
     [Test]
     public void ATripWithNoRun_HasNoReport()
     {
-        Assert.That(MissionMonitorModel.ReportOf(RiftTrip(MissionPhase.Delivered, 1) with { Run = null }, Crewed(1)), Is.Empty);
+        Assert.That(MissionMonitorModel.ReportOf(RiftTrip(MissionPhase.Delivered, 1) with { Run = null }, Crewed(1), Vessel.Catalog), Is.Empty);
     }
 
     /// <summary>A vessel whose first Rift trip is home, that trip, and a monitor on its log.</summary>
@@ -722,7 +722,7 @@ public class MissionMonitorModelTests
         var lanes = model.Lanes;
 
         Assert.That(lanes, Is.Not.Null);
-        Assert.That(lanes!.Report.Select(line => line.Text), Is.EqualTo(MissionMonitorModel.ReportOf(home, snapshot)));
+        Assert.That(lanes!.Report.Select(line => line.Text), Is.EqualTo(MissionMonitorModel.ReportOf(home, snapshot, Vessel.Catalog)));
         Assert.That(lanes.Length, Is.EqualTo(replay.Length));
 
         replay.Seek(500);
@@ -745,7 +745,7 @@ public class MissionMonitorModelTests
         Assert.That(model.Lanes.Report[0], Is.EqualTo(new ReportLine(trip.Compared, null)), "the comparison leads, about no moment");
 
         OpenReplay(model, home, vessel);
-        Assert.That(model.Lanes!.Report.Select(line => line.Text), Is.EqualTo(MissionMonitorModel.ReportOf(home, vessel.Engine.Snapshot)));
+        Assert.That(model.Lanes!.Report.Select(line => line.Text), Is.EqualTo(MissionMonitorModel.ReportOf(home, vessel.Engine.Snapshot, Vessel.Catalog)));
 
         model.Choose(FeedKey.Events);
         Assert.That(model.Lanes, Is.Null, "the lanes go with the replay");
@@ -758,10 +758,10 @@ public class MissionMonitorModelTests
         var home = Missions.HomeFromTheRift(vessel);
         var snapshot = vessel.Engine.Snapshot;
 
-        var lanes = MissionMonitorModel.LanesOf(home, Runs.Rift, snapshot)!;
+        var lanes = MissionMonitorModel.LanesOf(home, Runs.Rift, snapshot, Vessel.Catalog)!;
 
-        Assert.That(MissionMonitorModel.ReportOf(home, snapshot), Is.Not.Empty, "fixture: the trip has a report");
-        Assert.That(lanes.Report.Select(line => line.Text), Is.EqualTo(MissionMonitorModel.ReportOf(home, snapshot)));
+        Assert.That(MissionMonitorModel.ReportOf(home, snapshot, Vessel.Catalog), Is.Not.Empty, "fixture: the trip has a report");
+        Assert.That(lanes.Report.Select(line => line.Text), Is.EqualTo(MissionMonitorModel.ReportOf(home, snapshot, Vessel.Catalog)));
         Assert.That(lanes.Bots.Select(lane => lane.Name), Is.EqualTo(home.Bots.Select(id => snapshot.Bots.Single(b => b.Id == id).Name)),
             "a lane is named as the report names its bot");
         Assert.That(lanes.Length, Is.EqualTo(new MissionReplay(home, Runs.Rift).Length));
@@ -779,16 +779,16 @@ public class MissionMonitorModelTests
 
         var away = vessel.Engine.Snapshot.Missions.Single();
         Assert.That(away.Run, Is.Not.Null, "fixture: the craft has arrived, so the snapshot carries the run");
-        Assert.That(MissionMonitorModel.LanesOf(away, Runs.Rift, vessel.Engine.Snapshot), Is.Null, "the pad's live feed has no lanes");
+        Assert.That(MissionMonitorModel.LanesOf(away, Runs.Rift, vessel.Engine.Snapshot, Vessel.Catalog), Is.Null, "the pad's live feed has no lanes");
 
         Missions.AdvanceUntilAllHome(vessel.Engine);
         var home = vessel.Engine.Snapshot.Missions.Single();
         var replay = new MissionReplay(home, Runs.Rift);
         replay.Seek(500);
 
-        Assert.That(MissionMonitorModel.LanesOf(replay.Mission, Runs.Rift, vessel.Engine.Snapshot), Is.Null,
+        Assert.That(MissionMonitorModel.LanesOf(replay.Mission, Runs.Rift, vessel.Engine.Snapshot, Vessel.Catalog), Is.Null,
             "nor the moment a replay shows: the lanes are the whole trip's");
-        Assert.That(MissionMonitorModel.LanesOf(home, Runs.Rift, vessel.Engine.Snapshot), Is.Not.Null);
+        Assert.That(MissionMonitorModel.LanesOf(home, Runs.Rift, vessel.Engine.Snapshot, Vessel.Catalog), Is.Not.Null);
     }
 
     /// <summary>

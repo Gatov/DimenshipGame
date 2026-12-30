@@ -337,6 +337,9 @@ their tick. `ReplayWords` holds every word of it.
 - **A replay's lanes are `MissionMonitorModel.LanesOf`, a simulation's `SimulatedTrip.Lanes`**, each naming its bots as
   its report does (`ReportOf`, `Report`), so the texts of a lanes' report are that report line for line; a simulation's
   comparison leads as a line about no moment.
+- **A fight's report ends with its bill** (`FightBill`; `2026-12-29-fighter-programs-worth-writing-design.md`, Decision 5): what landed, who is lost, and what
+  mending what broke takes, as lines about no moment. The price is `JobRecipe`'s, as REPAIR's order is, and is of what this trip broke: a fitting that was
+  broken as the bot left is on the bill of the trip that broke it. Only a trip that met a swarm has one.
 
 **`ReplayReasons`** (`Missions/`; trip simulation spec, Decisions 16 and 17) is why each bot of a replay does what it
 does, as one sentence, `{NAME} · {DOING} · {CAUSE}`, and at VERBOSE the rows of the rocks its pick weighed.

@@ -238,9 +238,9 @@ public class MissionReplayTests
         Assert.That(replay.Playing, Is.False);
         Assert.That(replay.Permille, Is.EqualTo(1000));
         Assert.That(replay.Mission.Phase, Is.EqualTo(MissionPhase.Delivered));
-        Assert.That(MissionMonitorModel.ReportOf(replay.Mission, vessel.Engine.Snapshot), Is.Not.Empty, "the report shows as after a landing");
-        Assert.That(MissionMonitorModel.ReportOf(replay.Mission, vessel.Engine.Snapshot),
-            Is.EqualTo(MissionMonitorModel.ReportOf(home, vessel.Engine.Snapshot)), "and names the same bots");
+        Assert.That(MissionMonitorModel.ReportOf(replay.Mission, vessel.Engine.Snapshot, Vessel.Catalog), Is.Not.Empty, "the report shows as after a landing");
+        Assert.That(MissionMonitorModel.ReportOf(replay.Mission, vessel.Engine.Snapshot, Vessel.Catalog),
+            Is.EqualTo(MissionMonitorModel.ReportOf(home, vessel.Engine.Snapshot, Vessel.Catalog)), "and names the same bots");
 
         replay.TogglePlay();
 

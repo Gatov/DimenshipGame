@@ -236,7 +236,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
             _log.Visible = false;
             _feed.Visible = true;
             var news = LatestNaming(snapshot, pad);
-            var report = MissionMonitorModel.ReportOf(mission, snapshot);
+            var report = MissionMonitorModel.ReportOf(mission, snapshot, _context.Catalog);
 
             // How it did against the trip before stands first. A replay has no such line, since the pad's later trips are not
             // what it was flown against.

@@ -497,7 +497,7 @@ public sealed class ReplayLanesTests
         var lanes = ReplayLanes.Of(home, Runs.Rift, CrewNames.Of(home, snapshot))!;
 
         Assert.That(lanes.Bots.Select(lane => lane.Name), Is.EqualTo(home.Bots.Select(id => snapshot.Bots.Single(b => b.Id == id).Name)));
-        Assert.That(lanes.Report.Select(line => line.Text), Is.EqualTo(MissionMonitorModel.ReportOf(home, snapshot)));
+        Assert.That(lanes.Report.Select(line => line.Text), Is.EqualTo(MissionMonitorModel.ReportOf(home, snapshot, Vessel.Catalog)));
         Assert.That(lanes.Length, Is.EqualTo(home.DockedAtTick - home.DepartedAtTick), "launch to landing, as it flew");
     }
 

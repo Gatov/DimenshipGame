@@ -1,0 +1,120 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+using Dimenship.Core.Tests.Simulation;
+using Dimenship.ShellModel.Missions;
+using NUnit.Framework;
+using static Dimenship.Core.Tests.Content.DefaultVessel;
+using static Dimenship.Core.Tests.Simulation.ShippedFight;
+
+namespace Dimenship.ShellModel.Tests;
+
+/// <summary>What a fight is said to have brought and cost, against the hold it unloaded into and the order that mends its bots.</summary>
+public class FightBillTests
+{
+    /// <summary>The engine with the trip these bots flew, all of them, home from it.</summary>
+    private static (SimulationEngine Engine, MissionState Trip) Flown(SimulationEngine engine, StratumId site)
+    {
+        Send(engine, site, engine.Snapshot.Bots.Select(b => b.Id).ToArray());
+        Missions.AdvanceUntilAllHome(engine);
+        return (engine, engine.Snapshot.Missions.Single());
+    }
+
+    private static long Metals(IEnumerable<ItemAmount> amounts) => amounts.Where(a => a.Item == BasicMetals).Sum(a => a.Quantity);
+
+    /// <summary>The bill, the pad's hold and the order REPAIR places are three sums of one fight, and the player sees all three.</summary>
+    [Test]
+    public void TheBill_AgreesWithThePadsHold_AndWithWhatRepairPlans()
+    {
+        var (engine, trip) = Flown(WithABadDayAhead(Fighter, Fighter), Skirmish);
+        var bill = FightBill.Of(trip, Catalog)!;
+
+        var hold = engine.Snapshot.Storage(trip.Destination)!.Items;
+        Assert.That(trip.Run!.Landed, Is.Positive, "fixture: nothing landed");
+        Assert.That(bill.Landed, Is.EqualTo(new[] { new ItemAmount(trip.Run.Item, trip.Run.Landed) }));
+        Assert.That(hold.Single(i => i.Id == trip.Run.Item).Amount, Is.EqualTo(trip.Run.Landed));
+
+        var planned = trip.Bots.Select(bot => BotOrder.Repair(engine.Snapshot, bot)).OfType<OrderRequest>()
+            .SelectMany(request => engine.PlanOrder(request).Takes).GroupBy(t => t.Item).ToDictionary(g => g.Key, g => g.Sum(t => t.Asked));
+        Assert.That(planned, Is.Not.Empty, "fixture: nothing broke");
+        Assert.That(bill.Repair.ToDictionary(a => a.Item, a => a.Quantity), Is.EquivalentTo(planned));
+        Assert.That(bill.BotsLost, Is.Zero);
+    }
+
+    /// <summary>REPAIR mends all that is broken, and the trip that broke a part is the one that has it on its bill.</summary>
+    [Test]
+    public void WhatABotLeftWithBroken_IsNotOnTheBill()
+    {
+        var (engine, trip) = Flown(WithABadDayAhead(Fighter, Fighter.WithBroken("defense")), Skirmish);
+        Assert.That(trip.Run!.Outcomes[1].Broken, Is.Not.Empty, "fixture: nothing more broke");
+
+        var repair = engine.PlanOrder(BotOrder.Repair(engine.Snapshot, trip.Bots[1])!).Takes.Where(t => t.Item == BasicMetals).Sum(t => t.Asked);
+        Assert.That(Metals(FightBill.Of(trip, Catalog, bot => bot == 1)!.Repair), Is.EqualTo(repair - Metals(Catalog.Fitting(Plate)!.Cost)));
+    }
+
+    [Test]
+    public void ALostCrew_LandedNothing_AndIsCountedAsGone()
+    {
+        var (_, trip) = Flown(Engine(Fighter, Fighter), Nest);
+        Assert.That(FightBill.Of(trip, Catalog)!.Lines(Catalog), Is.EqualTo(new[] { "LANDED NOTHING", "LOST 2 BOTS" }));
+    }
+
+    [Test]
+    public void ABotThatNeverLeft_IsNotCountedAsLost()
+    {
+        var (_, trip) = Flown(Engine(Fighter, Fighter.WithBroken("thruster")), Nest);
+        Assert.That(FightBill.Of(trip, Catalog)!.Lines(Catalog), Is.EqualTo(new[] { "LANDED NOTHING", "LOST 1 BOT" }));
+    }
+
+    [Test]
+    public void AMiningTrip_HasNoBill()
+    {
+        var (_, trip) = Flown(Engine(Miner), ShallowRift);
+        Assert.That(trip.Run, Is.Not.Null, "fixture");
+        Assert.That(FightBill.Of(trip, Catalog), Is.Null);
+    }
+
+    /// <summary>Until the cargo is in the hold a bill would say what the hold does not.</summary>
+    [Test]
+    public void AFightNotYetUnloaded_HasNoBill()
+    {
+        var engine = WithABadDayAhead(Fighter, Fighter);
+        Send(engine, Skirmish, engine.Snapshot.Bots.Select(b => b.Id).ToArray());
+        while (engine.Snapshot.Missions.Single() is var trip && trip.Phase != MissionPhase.Delivered)
+        {
+            Assert.That(FightBill.Of(trip, Catalog), Is.Null, $"{trip.Phase}");
+            engine.Advance(1);
+        }
+
+        Assert.That(FightBill.Of(engine.Snapshot.Missions.Single(), Catalog), Is.Not.Null);
+    }
+
+    [Test]
+    public void TheLines_NameEachItem_ByItsUnit_AndSayWhenThereIsNothing()
+    {
+        IReadOnlyList<string> Lines(ItemAmount[] landed, ItemAmount[] repair, int lost) => new FightBill(landed, repair, lost).Lines(Catalog);
+        var none = Array.Empty<ItemAmount>();
+        var scrap = new ItemAmount(Catalog.Scrap!.Value, 2_150_000);
+        var metals = new ItemAmount(BasicMetals, 90_000);
+        var parts = new ItemAmount(new ItemId("component"), 2_000);
+
+        Assert.That(Lines(new[] { scrap }, new[] { metals }, 0), Is.EqualTo(new[] { "LANDED 2,150 KG OF SCRAP", "REPAIRING WHAT BROKE TAKES 90 KG OF BASIC METALS" }));
+        Assert.That(Lines(none, none, 0), Is.EqualTo(new[] { "LANDED NOTHING", "NOTHING TO REPAIR" }));
+        Assert.That(Lines(none, new[] { metals, parts }, 1), Is.EqualTo(
+            new[] { "LANDED NOTHING", "LOST 1 BOT", "REPAIRING WHAT BROKE TAKES 90 KG OF BASIC METALS AND ×2 COMPONENT" }));
+    }
+
+    [Test]
+    public void TwoBills_AddUp_WithEachItemOnce()
+    {
+        var metals = new ItemAmount(BasicMetals, 90_000);
+        var scrap = new ItemAmount(Catalog.Scrap!.Value, 1_000);
+        var sum = new FightBill(new[] { scrap }, new[] { metals }, 1).And(new FightBill(new[] { scrap }, new[] { scrap, metals }, 2));
+
+        Assert.That(sum.Landed, Is.EqualTo(new[] { scrap with { Quantity = 2_000 } }));
+        Assert.That(sum.Repair, Is.EqualTo(new[] { metals with { Quantity = 180_000 }, scrap }));
+        Assert.That(sum.BotsLost, Is.EqualTo(3));
+    }
+}

@@ -98,7 +98,7 @@ public static class RunNoteText
         return rocks.Count == 1 ? $"ROCK {List(runs)}" : $"ROCKS {List(runs)}";
     }
 
-    /// <summary><c>HM-K8</c>, <c>HM-K8 AND HM-B3</c>, <c>1, 2 AND 3</c>.</summary>
-    private static string List(IReadOnlyList<string> words) =>
+    /// <summary><c>HM-K8</c>, <c>HM-K8 AND HM-B3</c>, <c>1, 2 AND 3</c>. Every list of a report is joined here, whoever words its line.</summary>
+    public static string List(IReadOnlyList<string> words) =>
         words.Count == 1 ? words[0] : $"{string.Join(", ", words.Take(words.Count - 1))} AND {words[^1]}";
 }

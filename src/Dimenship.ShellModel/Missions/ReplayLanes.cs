@@ -185,7 +185,7 @@ public sealed class ReplayLanes
     /// </summary>
     public IReadOnlyList<BotLane> All { get; }
 
-    /// <summary>The leading lines, then one line a note of the run's report, in the report's order.</summary>
+    /// <summary>The leading lines, then one line a note of the run's report, in the report's order, then the trailing lines.</summary>
     public IReadOnlyList<ReportLine> Report { get; }
 
     /// <summary>
@@ -202,8 +202,10 @@ public sealed class ReplayLanes
     /// </summary>
     /// <param name="names">A bay's bot as the report names it (<c>CrewNames</c>, or a simulation's copies).</param>
     /// <param name="leading">Lines the caller puts before the run's, such as a simulation's comparison. They are about no moment.</param>
+    /// <param name="trailing">Lines the caller puts after the run's, a fight's bill. They are about no moment either.</param>
     public static ReplayLanes? Of(
-        MissionState mission, StratumDefinition site, IReadOnlyDictionary<int, string> names, IReadOnlyList<string>? leading = null)
+        MissionState mission, StratumDefinition site, IReadOnlyDictionary<int, string> names, IReadOnlyList<string>? leading = null,
+        IReadOnlyList<string>? trailing = null)
     {
         ArgumentNullException.ThrowIfNull(mission);
         ArgumentNullException.ThrowIfNull(site);
@@ -220,6 +222,7 @@ public sealed class ReplayLanes
 
         var report = ReportLine.Plain(leading ?? Array.Empty<string>())
             .Concat(run.Report.Select(note => new ReportLine(RunNoteText.Of(note, names), workStart + note.At)))
+            .Concat(ReportLine.Plain(trailing ?? Array.Empty<string>()))
             .ToList();
 
         IReadOnlyList<LaneMark> MarksOf(Func<RunNote, bool> isAbout)
