@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Simulation;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Content;
@@ -21,5 +22,23 @@ public class ShippedCatalogTests
                 $"'{facility.Id}' would show a blank PURPOSE row in the inspector and a blank " +
                 "capability-gained line in the construction preview");
         }
+    }
+
+    /// <summary>MAKE offers no construction unit and a slot refuses a second one, both by this question.</summary>
+    [Test]
+    public void AConstructionUnit_IsWhatSomeFacilityIsCommissionedBy_AndNoOtherGood()
+    {
+        Assert.That(
+            Shipped.Catalog.Items.Where(item => Shipped.Catalog.IsConstructionUnit(item.Id)).Select(item => item.Id),
+            Is.EquivalentTo(Shipped.Catalog.Facilities.Select(f => f.ConstructionUnit).OfType<ItemId>().Distinct()));
+        Assert.That(Shipped.Catalog.IsConstructionUnit(DefaultVessel.FactoryConstructionUnit), Is.True);
+        Assert.That(Shipped.Catalog.IsConstructionUnit(DefaultVessel.BasicMetals), Is.False);
+    }
+
+    [Test]
+    public void AnItemTheCatalogHasLost_IsNamedByItsId()
+    {
+        Assert.That(Shipped.Catalog.LabelOf(DefaultVessel.BasicMetals), Is.EqualTo("Basic Metals"));
+        Assert.That(Shipped.Catalog.LabelOf(new ItemId("unobtanium")), Is.EqualTo("unobtanium"));
     }
 }

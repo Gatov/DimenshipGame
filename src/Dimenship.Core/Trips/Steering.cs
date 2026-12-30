@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Simulation;
 
 namespace Dimenship.Core.Trips;
 
@@ -54,8 +55,6 @@ public static class Steering
 {
     /// <summary>The fastest any flier goes, a kilometre a tick, which keeps the sums inside a <see cref="long"/>.</summary>
     public const long FastestSpeed = 1_000_000;
-
-    private const long MilliTick = 1000;
 
     /// <summary>
     /// The top speed of a flier: so many ticks of its acceleration, and never over <see cref="FastestSpeed"/>.
@@ -309,10 +308,10 @@ public static class Steering
     /// </summary>
     public static FieldPoint Between(Flier before, Flier after, long milliTick)
     {
-        var moment = Math.Clamp(milliTick, 0, MilliTick);
+        var moment = Math.Clamp(milliTick, 0, Units.MilliPerTick);
         return checked(new FieldPoint(
-            before.At.X + (after.At.X - before.At.X) * moment / MilliTick,
-            before.At.Y + (after.At.Y - before.At.Y) * moment / MilliTick));
+            before.At.X + (after.At.X - before.At.X) * moment / Units.MilliPerTick,
+            before.At.Y + (after.At.Y - before.At.Y) * moment / Units.MilliPerTick));
     }
 
     /// <summary>

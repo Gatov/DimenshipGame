@@ -164,7 +164,7 @@ public sealed record ExecutorCondition(
         {
             if (task.Executor == executor.Id
                 && task is { State: TaskState.Postponed, LastReason: { } taskReason }
-                && Category(taskReason) == UtilizationCategory.StorageFull)
+                && UtilizationWindow.CategoryOf(taskReason) == UtilizationCategory.StorageFull)
             {
                 return (ExecutorStanding.Blocked, taskReason);
             }
@@ -175,7 +175,7 @@ public sealed record ExecutorCondition(
             return (ExecutorStanding.Held, null);
         }
 
-        return Category(reason) switch
+        return UtilizationWindow.CategoryOf(reason) switch
         {
             UtilizationCategory.MissingMaterial => (ExecutorStanding.Waiting, reason),
             UtilizationCategory.StorageFull => (ExecutorStanding.Blocked, reason),
@@ -183,7 +183,4 @@ public sealed record ExecutorCondition(
             _ => (ExecutorStanding.Held, reason),
         };
     }
-
-    private static UtilizationCategory Category(PostponeReason reason) =>
-        UtilizationWindow.CategoryOf(ExecutorStatus.AllQueuedTasksBlocked, reason);
 }

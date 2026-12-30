@@ -19,7 +19,6 @@ public sealed partial class UploadedMission : CenterContainer
         SizeFlagsVertical = SizeFlags.ExpandFill;
 
         var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         AddChild(column);
 
         var name = ShellTheme.Text(Purpose, ShellTheme.Caption);

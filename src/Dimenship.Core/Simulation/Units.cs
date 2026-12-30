@@ -20,6 +20,9 @@ public static class Units
     /// </summary>
     public const long MilliPerUnit = 1000;
 
+    /// <summary>One tick in milli-ticks, which is as fine as a trip's work is counted: a bot arrives, cuts and fires within a tick.</summary>
+    public const long MilliPerTick = 1000;
+
     /// <summary>
     /// A milli-unit quantity as whole units with three decimals, worked out as a quotient and a
     /// remainder. It once divided as a <c>decimal</c>, which passed the no-float guard and was the

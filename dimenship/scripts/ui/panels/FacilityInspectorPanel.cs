@@ -28,8 +28,6 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
     public override PanelId Id => ShellRoot.FacilityInspectorId;
 
-    public override string Title => "Facility Inspector";
-
     /// <summary>
     /// The sections are made here and not in <see cref="_Ready"/>, because their controls send commands and the context
     /// they send through arrives after it (<c>Zone.Show</c> adds the panel, then mounts it).

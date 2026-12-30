@@ -41,8 +41,6 @@ public sealed partial class ProgramsFocus : PanelBase
 
     public override PanelId Id => ShellRoot.DoctrineId;
 
-    public override string Title => "Programs";
-
     public override void _Ready()
     {
         // A splitter, so the player can trade the lists' width for the editor's. Its offset is session-local:

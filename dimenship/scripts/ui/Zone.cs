@@ -60,7 +60,6 @@ public sealed partial class Zone : VBoxContainer
         // tab already names it a few pixels above: a heading here said BASE GRAPH twice and spent a
         // row of the graph's height doing it. Hidden rather than not built, so _title still exists.
         var header = new HBoxContainer { Visible = _showPicker };
-        header.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         AddChild(header);
 
         // A heading, not a state: amber here put the warning colour on every panel on screen.

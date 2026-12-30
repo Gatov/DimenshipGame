@@ -151,7 +151,6 @@ public sealed partial class SettingsOverlay : Control
     private Control BuildFooter()
     {
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
 
         var restore = new Button { Text = "RESTORE DEFAULTS" };
         ShellTheme.ApplySecondary(restore);
@@ -343,10 +342,9 @@ public sealed partial class SettingsOverlay : Control
         // Said plainly rather than left for the player to discover by turning everything up.
         // Music is real and audible; the effects bus is still waiting for something to play into
         // it, and a slider that moves nothing is worth admitting to.
-        var note = ShellTheme.Text(
+        var note = ShellTheme.Wrapped(
             "Music plays. Sound effects have nothing to play yet; that slider sets the mixer for when they do.",
             ShellTheme.Note);
-        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _body.AddChild(note);
     }
 
@@ -372,7 +370,6 @@ public sealed partial class SettingsOverlay : Control
     private void AddRow(string label, Control control, string? note = null)
     {
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
 
         var name = ShellTheme.Text(label, ShellTheme.Caption);
         name.CustomMinimumSize = new Vector2(RowLabelWidth, 0);

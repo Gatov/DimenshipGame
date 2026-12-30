@@ -87,8 +87,6 @@ public sealed partial class BaseGraphFocus : PanelBase
 
     public override PanelId Id => ShellRoot.OverviewId;
 
-    public override string Title => "Base Graph";
-
     /// <summary>
     /// Whether there is something to look at and something to look at it through. The cards are built by the first
     /// snapshot and the viewport is measured by its first resize, in either order, and no camera can be worked out before both.

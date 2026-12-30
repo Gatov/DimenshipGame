@@ -337,12 +337,13 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
     }
 
     /// <summary>
-    /// Lane <paramref name="lane"/>'s bot, where nothing at all is a bot aboard. Read from <see cref="FurtherCrew"/> and not
-    /// from <see cref="Crew"/>, which makes a list, since a camera asks every frame.
+    /// Lane <paramref name="lane"/>'s bot, where nothing at all is a bot aboard, or a lane this pose has not: a field that is
+    /// revealed brings its lanes before the first moment they are posed at. Read from <see cref="FurtherCrew"/> and not
+    /// from <see cref="Crew"/>, which makes a list, since a scene and its camera ask every frame.
     /// </summary>
-    private (Leg? Where, TimelineEventKind? Doing, Facing? Facing) Lane(int lane) =>
+    public (Leg? Where, TimelineEventKind? Doing, Facing? Facing) Lane(int lane) =>
         lane == 0 ? (Bot, Doing, BotFacing)
-        : FurtherCrew![lane - 1] is { } member ? (member.Where, member.Doing, member.Facing)
+        : lane > 0 && lane <= FurtherCrew?.Count && FurtherCrew[lane - 1] is { } member ? (member.Where, member.Doing, member.Facing)
         : default;
 
     /// <summary>

@@ -16,7 +16,6 @@ public sealed partial class GraphLegend : PanelContainer
         AddThemeStyleboxOverride("panel", ShellTheme.Box());
 
         var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         AddChild(column);
 
         var heading = ShellTheme.Text("FLOW", ShellTheme.Caption);
@@ -33,7 +32,6 @@ public sealed partial class GraphLegend : PanelContainer
     private static void Entry(VBoxContainer column, FlowBand band)
     {
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         column.AddChild(row);
 
         row.AddChild(new ColorRect

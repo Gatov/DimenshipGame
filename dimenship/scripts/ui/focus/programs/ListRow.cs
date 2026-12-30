@@ -45,7 +45,6 @@ public sealed partial class ListRow : PanelContainer
         AddChild(column);
 
         var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        top.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         column.AddChild(top);
 
         var name = Text(_name, ShellTheme.Strong);

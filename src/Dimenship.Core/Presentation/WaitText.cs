@@ -380,8 +380,7 @@ public static class WaitText
         item.Unit == ItemUnit.Kilogram || milliUnits <= Units.MilliPerUnit ? "IT" : "THEM";
 
     /// <summary>An item's name in capitals by its id, or the id itself for one the catalog has lost.</summary>
-    internal static string Name(ContentCatalog catalog, ItemId item) =>
-        catalog.Item(item) is { } definition ? Upper(definition) : item.Value.ToUpperInvariant();
+    internal static string Name(ContentCatalog catalog, ItemId item) => catalog.LabelOf(item).ToUpperInvariant();
 
     private static string Names(ContentCatalog catalog, IEnumerable<ItemId> items, string last = "AND") =>
         Join(items.Select(i => Name(catalog, i)).ToList(), last);

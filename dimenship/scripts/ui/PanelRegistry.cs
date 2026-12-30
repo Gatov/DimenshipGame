@@ -26,7 +26,19 @@ public sealed class PanelRegistry
     public IEnumerable<PanelDescriptor> OfKind(ZoneKind kind) =>
         _descriptors.Values.Where(d => d.Zone == kind).OrderBy(d => d.Title);
 
-    /// <summary>Null when the identifier is unknown. Callers render a fault surface rather than crashing.</summary>
-    public PanelBase? Create(PanelId id) =>
-        _factories.TryGetValue(id, out var factory) ? factory() : null;
+    /// <summary>
+    /// The panel, under the title it is registered by, or null when the identifier is unknown. Callers render a fault surface rather
+    /// than crashing.
+    /// </summary>
+    public PanelBase? Create(PanelId id)
+    {
+        if (!_factories.TryGetValue(id, out var factory))
+        {
+            return null;
+        }
+
+        var panel = factory();
+        panel.Title = _descriptors[id].Title;
+        return panel;
+    }
 }

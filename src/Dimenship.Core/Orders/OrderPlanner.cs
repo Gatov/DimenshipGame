@@ -118,11 +118,13 @@ public static class OrderPlanner
     }
 
     /// <summary>
-    /// Why a new bot may not be built so, in the player's words, or null when it may. Asked by planning and placing alike, for the
-    /// reason <see cref="RefitFault"/> is.
+    /// Why a new bot may not be ordered so, whichever factory builds it, in the player's words, or null when it may. Asked by planning
+    /// and placing alike, for the reason <see cref="RefitFault"/> is.
     /// </summary>
-    internal static string? DesignFault(IOrderWorld world, BotDesign design) =>
-        world.FaultOf(design.Build) ?? BrokenFault(null, design.Build);
+    internal static string? DesignFault(IOrderWorld world, OrderRequest request, BotDesign design) =>
+        request.Goal != new ItemAmount(design.Build.Frame, Units.MilliPerUnit) ? OneBotOnly
+        : SentElsewhere(world, request) ? ToHangarOnly
+        : world.FaultOf(design.Build) ?? BrokenFault(null, design.Build);
 
     /// <summary>Why a factory may not make <paramref name="to"/> of <paramref name="from"/> for a broken part in it (<see cref="BotBuilds.BreaksAt"/>), or null.</summary>
     private static string? BrokenFault(BotBuild? from, BotBuild to) => BotBuilds.BreaksAt(from, to) is null ? null : NothingBrokenIsMade;
@@ -222,17 +224,7 @@ public static class OrderPlanner
         /// <summary>The one job that builds a new bot, or why it may not be built.</summary>
         private OrderPlan ForDesign(BotDesign design)
         {
-            if (request.Goal != new ItemAmount(design.Build.Frame, Units.MilliPerUnit))
-            {
-                return Refused(OneBotOnly);
-            }
-
-            if (SentElsewhere(world, request))
-            {
-                return Refused(ToHangarOnly);
-            }
-
-            if (DesignFault(world, design) is { } fault)
+            if (DesignFault(world, request, design) is { } fault)
             {
                 return Refused(fault);
             }

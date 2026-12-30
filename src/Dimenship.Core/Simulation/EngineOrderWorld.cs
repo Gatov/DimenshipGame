@@ -197,10 +197,10 @@ internal sealed class EngineOrderWorld(
     public BotView? BotOf(BotId id) =>
         state.Bots.Find(id) is { } bot ? new BotView(bot.Name, bot.Build, bot.Hangar, bot.Hangar is not null && state.RefitOf(bot) is not null) : null;
 
-    public string LabelOf(ItemId item) => catalog.Item(item)?.Label ?? item.Value;
+    public string LabelOf(ItemId item) => catalog.LabelOf(item);
 
     public string NameOf(ExecutorId room) =>
-        state.Vessel.Facilities.FirstOrDefault(f => f.Id == room) is { } facility
+        resolve.Facility(room) is { } facility
             ? WorldState.NameOf(catalog, facility)
             : room.Value;
 

@@ -364,10 +364,9 @@ internal sealed class SnapshotBuilder
                 }
             }
 
-            var place = order.IsFinished ? -1 : IndexIn(_state.Orders.Ranked, order);
             var delivery = deliveries.GetValueOrDefault(order.Id);
             readings.Add(new OrderReading(
-                order.Id, order.Goal, order.Destination, order.AssemblyTarget, place, order.State, order.Held,
+                order.Id, order.Goal, order.Destination, order.AssemblyTarget, _state.Orders.PlaceOf(order), order.State, order.Held,
                 order.Delivered, jobs)
             {
                 Delivering = delivery.Delivering,
@@ -377,19 +376,6 @@ internal sealed class SnapshotBuilder
         }
 
         return readings;
-
-        static int IndexIn(IReadOnlyList<Order> ranked, Order order)
-        {
-            for (var i = 0; i < ranked.Count; i++)
-            {
-                if (ranked[i] == order)
-                {
-                    return i;
-                }
-            }
-
-            return -1;
-        }
     }
 
     /// <summary>

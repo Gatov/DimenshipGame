@@ -125,7 +125,7 @@ public sealed partial class SimulationEngine
     private (FacilityInstance Pad, StorageId Hangar, StratumDefinition Site, IReadOnlyList<ItemAmount> Crew, IReadOnlyList<Bot> Bots)
         RequireLaunchable(ExecutorId dock, StratumId site, IReadOnlyList<BotId> bots)
     {
-        if (!_facilitiesById.TryGetValue(dock, out var pad))
+        if (_resolve.Facility(dock) is not { } pad)
         {
             throw new ArgumentException($"No facility '{dock}' aboard.");
         }
@@ -311,7 +311,7 @@ public sealed partial class SimulationEngine
         // the net under that, and under the room the hangar held for the bots since the launch.
         if (_storage.HangarOf(mission) is not { } hangar || !_storage.Fits(hangar, mission.Manifest))
         {
-            var pad = _facilitiesById[mission.Dock];
+            var pad = _resolve.Facility(mission.Dock)!;
             throw new ArgumentException($"'{WorldState.NameOf(Catalog, pad)}' has no room to take the bots back.");
         }
 

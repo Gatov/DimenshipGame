@@ -78,12 +78,10 @@ public static class JobRecipe
     {
         if (FrameOf(id) is { } frame)
         {
-            return ItemLabel(frame);
+            return catalog.LabelOf(frame);
         }
 
-        return catalog.Schematics.TryGet(id, out var schematic) ? RecipeWords.Of(schematic, ItemLabel) : id.Value;
-
-        string ItemLabel(ItemId item) => catalog.Item(item)?.Label ?? item.Value;
+        return catalog.Schematics.TryGet(id, out var schematic) ? RecipeWords.Of(schematic, catalog.LabelOf) : id.Value;
     }
 
     /// <summary>

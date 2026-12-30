@@ -94,6 +94,12 @@ public sealed record ContentCatalog(
 
     public PurposeDefinition? Purpose(PurposeId id) => Find(Purposes, id, static p => p.Id);
 
+    /// <summary>
+    /// An item's label, or its id for one the catalog has lost. The loader reports that as drift, so the id is a last resort and
+    /// no error in a screen's render.
+    /// </summary>
+    public string LabelOf(ItemId id) => Item(id)?.Label ?? id.Value;
+
     public FacilityArchetype? Facility(FacilityArchetypeId id) => Find(Facilities, id, static a => a.Id);
 
     /// <summary>

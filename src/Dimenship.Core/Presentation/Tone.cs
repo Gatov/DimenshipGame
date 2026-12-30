@@ -35,14 +35,14 @@ public enum Tone
 public static class Tones
 {
     /// <summary>
-    /// Read through <see cref="UtilizationWindow.CategoryOf(ExecutorStatus, PostponeReason?)"/> as
+    /// Read through <see cref="UtilizationWindow.CategoryOf(PostponeReason?)"/> as
     /// <see cref="ExecutorCondition"/> reads it, so a task and the facility it stops have one tone. No reason is
     /// <see cref="Tone.Routine"/>: there is nothing to point at.
     /// </summary>
     public static Tone Of(PostponeReason? reason) =>
         reason is null
             ? Tone.Routine
-            : UtilizationWindow.CategoryOf(ExecutorStatus.AllQueuedTasksBlocked, reason) switch
+            : UtilizationWindow.CategoryOf(reason) switch
             {
                 UtilizationCategory.StorageFull => Tone.Fault,
                 UtilizationCategory.MissingMaterial or UtilizationCategory.Throttled => Tone.Attention,

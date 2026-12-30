@@ -23,7 +23,6 @@ namespace Dimenship.Core.Simulation;
 /// </summary>
 public sealed partial class SimulationEngine
 {
-    private readonly Dictionary<ExecutorId, FacilityInstance> _facilitiesById = new();
     private readonly Dictionary<ExecutorId, TransportInstance> _linesById = new();
 
     // The stateless collaborators (R2.2). Each is handed the catalog, the state and the ones before
@@ -60,11 +59,6 @@ public sealed partial class SimulationEngine
     {
         Catalog = catalog;
         State = state;
-
-        foreach (var facility in state.Vessel.Facilities)
-        {
-            _facilitiesById[facility.Id] = facility;
-        }
 
         foreach (var line in state.Vessel.Transports)
         {

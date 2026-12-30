@@ -30,7 +30,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     internal void PrepareSpace(ExecutorId facility)
     {
-        var slot = _facilitiesById.GetValueOrDefault(facility)
+        var slot = _resolve.Facility(facility)
             ?? throw new ArgumentException($"No facility '{facility}'.");
 
         if (State.Vessel.Preparation is not { } preparation)
@@ -73,7 +73,7 @@ public sealed partial class SimulationEngine
 
     /// <inheritdoc cref="StorageMath.Owed"/>
     public long Owed(ExecutorId facility) =>
-        _facilitiesById.TryGetValue(facility, out var slot) ? _storage.Owed(slot) : 0;
+        _resolve.Facility(facility) is { } slot ? _storage.Owed(slot) : 0;
 
     /// <summary>
     /// A quantity of the preparation material in its own unit, for the surplus refusals. The catalog

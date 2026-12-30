@@ -15,7 +15,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   with `Executor(id)`, `Storage(id)`, `Transport(id)`, `Order(id)`, `Bot(id)` or `Mission(id)`, each null for an id it does not carry.
 - **A view that must remember something across a view change parks it** (`ShellContext.Parked`, a `ParkedState` keyed by
   type), because `Zone.Show` frees the view. A parked kind is an `IParked` beside the view that parks it and has to state
-  its lifetime: the **world's**, which `ShellRoot.ClearParkedSession` drops (`ParkedState.DropWorld`) when another world is put in play, or the
+  its lifetime: the **world's**, which `ShellRoot.ClearParkedWorld` drops (`ParkedState.DropWorld`) when another world is put in play, or the
   **session's**. Never add a property to `ShellContext` for it: a world's ids kept past their world name other things.
 - **Panel ids are persisted in `user://layout.json`** and must not be renamed casually. Two carry
   historical names on purpose: the centre view is `"overview"` although it draws the base graph, and the

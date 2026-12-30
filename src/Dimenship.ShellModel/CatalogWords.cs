@@ -14,8 +14,7 @@ namespace Dimenship.ShellModel;
 /// </summary>
 public readonly record struct CatalogWords(ContentCatalog Catalog)
 {
-    public string Item(ItemId id) =>
-        (Catalog.Item(id)?.Label ?? id.Value).ToUpperInvariant();
+    public string Item(ItemId id) => Catalog.LabelOf(id).ToUpperInvariant();
 
     /// <summary>
     /// An item's catalog label made plural, in the catalog's own case (<c>Bulkheads</c>), for a
@@ -28,7 +27,7 @@ public readonly record struct CatalogWords(ContentCatalog Catalog)
     /// </summary>
     public string Plural(ItemId id)
     {
-        var label = Catalog.Item(id)?.Label ?? id.Value;
+        var label = Catalog.LabelOf(id);
         return label.EndsWith('s') || label.EndsWith('S') ? label : $"{label}s";
     }
 

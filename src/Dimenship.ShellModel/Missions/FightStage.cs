@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Simulation;
 using Dimenship.Core.Trips;
 using Dimenship.Shell;
 
@@ -89,8 +90,6 @@ public sealed class FightStage
     /// <summary>How long a break or a fall is marked for, in ticks from its line's own.</summary>
     public const int FlashTicks = 3;
 
-    private const long MilliTick = 1000;
-
     private readonly FieldRun _run;
     private readonly (int X, int Y) _dock;
     private readonly IReadOnlyList<(long At, FlashKind Kind, FieldPoint Where)> _flashes;
@@ -154,19 +153,19 @@ public sealed class FightStage
 
     private FightPose PoseAt(long milliTick)
     {
-        var tick = milliTick / MilliTick;
+        var tick = milliTick / Units.MilliPerTick;
         var shots = IsOver(milliTick)
             ? Array.Empty<ShotPose>()
             : _shots[tick].Select(shot => new ShotPose(
                 On(PlaceOf(shot.ByDrone, shot.Shooter - 1, milliTick)),
                 On(PlaceOf(!shot.ByDrone, shot.Target - 1, milliTick)),
-                shot.ByDrone, shot.Damage > 0, (int)(milliTick % MilliTick))).ToArray();
+                shot.ByDrone, shot.Damage > 0, (int)(milliTick % Units.MilliPerTick))).ToArray();
         return new FightPose(
             Enumerable.Range(0, _run.Bots.Count).Select(bot => Bot(bot, milliTick)).ToArray(),
             Enumerable.Range(0, _run.Drones.Count).Select(drone => Drone(drone, milliTick)).ToArray(),
             shots,
-            _flashes.Where(flash => milliTick >= flash.At * MilliTick && milliTick < (flash.At + FlashTicks) * MilliTick)
-                .Select(flash => new FlashPose(On(flash.Where), flash.Kind, (int)((milliTick - (flash.At * MilliTick)) / FlashTicks)))
+            _flashes.Where(flash => milliTick >= flash.At * Units.MilliPerTick && milliTick < (flash.At + FlashTicks) * Units.MilliPerTick)
+                .Select(flash => new FlashPose(On(flash.Where), flash.Kind, (int)((milliTick - (flash.At * Units.MilliPerTick)) / FlashTicks)))
                 .ToArray());
     }
 
@@ -199,7 +198,7 @@ public sealed class FightStage
     }
 
     /// <summary>Whether the work has ended and the craft is on its way home, or never had a tick of it.</summary>
-    private bool IsOver(long milliTick) => milliTick >= _run.WorkTicks * MilliTick;
+    private bool IsOver(long milliTick) => milliTick >= _run.WorkTicks * Units.MilliPerTick;
 
     private FlierPose Bot(int bot, long milliTick)
     {
@@ -216,7 +215,7 @@ public sealed class FightStage
 
     private FlierPose Drone(int drone, long milliTick)
     {
-        var down = _run.DroneDownAt(drone) is { } fell && milliTick >= fell * MilliTick;
+        var down = _run.DroneDownAt(drone) is { } fell && milliTick >= fell * Units.MilliPerTick;
         var aimed = LastOf(_run.DroneDownAt(drone), milliTick);
         return new FlierPose(
             On(_run.DronePlace(drone, milliTick)),
@@ -244,8 +243,8 @@ public sealed class FightStage
     private FlierNose Nose(int flier, long moment)
     {
         var noses = _noses[flier];
-        var tick = (int)Math.Min(moment / MilliTick, noses.Length - 1);
-        return new FlierNose(noses[tick], noses[Math.Min(tick + 1, noses.Length - 1)], (int)(moment % MilliTick));
+        var tick = (int)Math.Min(moment / Units.MilliPerTick, noses.Length - 1);
+        return new FlierNose(noses[tick], noses[Math.Min(tick + 1, noses.Length - 1)], (int)(moment % Units.MilliPerTick));
     }
 
     /// <summary>Which way a flier's gun points: at whoever it is after, or null. That of one that fell stays where it was (<see cref="LastOf"/>).</summary>
@@ -270,7 +269,7 @@ public sealed class FightStage
     /// thrust to turn it.
     /// </summary>
     private long LastOf(long? downAt, long milliTick) =>
-        Math.Clamp(milliTick, 0, Math.Max(0, (Math.Min(downAt ?? long.MaxValue / MilliTick, _run.WorkTicks) * MilliTick) - 1));
+        Math.Clamp(milliTick, 0, Math.Max(0, (Math.Min(downAt ?? long.MaxValue / Units.MilliPerTick, _run.WorkTicks) * Units.MilliPerTick) - 1));
 
     /// <summary>For each of <paramref name="ticks"/> the way a flier is pushed on it, or was last, or before its first push the way of that one.</summary>
     private static StagePoint[] NosesOf(int ticks, Func<int, FieldVelocity> thrust, long acceleration, StagePoint unpushed)
@@ -301,7 +300,7 @@ public sealed class FightStage
             return null;
         }
 
-        var moment = at * MilliTick;
+        var moment = at * Units.MilliPerTick;
         return (at, flash, flash == FlashKind.DroneDown ? _run.DronePlace(note.Drone - 1, moment) : _run.Place(BotOf(note.Bay), moment));
     }
 

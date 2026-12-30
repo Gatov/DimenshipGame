@@ -137,7 +137,7 @@ public static class DemoPlaythrough
 
         // The Missions panel's model, one for the run as the shell parks one for the world, over the vessel's pads as
         // the panel makes it. It is asked what the overlay asks it: whether a crew was asked why, and what was simulated.
-        var missions = new MissionMonitorModel(MissionMonitorModel.PadsOf(engine.Snapshot));
+        var missions = new MissionMonitorModel(LaunchPads.Of(engine.Snapshot));
         ShellFacts Facts() => PublisherDemo.Facts(catalog, engine.Snapshot, draft, missions);
 
         void Pressed(string step) => pressed?.Invoke(director.Current.Id, step);

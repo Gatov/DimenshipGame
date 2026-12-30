@@ -164,7 +164,7 @@ public sealed partial class ShellRoot : Control
     {
         DeliverToZones(_driver.Snapshot);
         _actions.FocusRequested(OverviewId);
-        ClearParkedSession();
+        ClearParkedWorld();
 
         // Once more, now that the old world's chart is gone: the graph's card was handed the new world while that chart was still
         // parked, and a jump lands paused, so no tick would come to correct it.
@@ -198,7 +198,7 @@ public sealed partial class ShellRoot : Control
     /// from its own. Remounting is the one way back to nothing drawn, for any panel.
     /// </para>
     /// </summary>
-    private void ClearParkedSession()
+    private void ClearParkedWorld()
     {
         _context.Parked.DropWorld();
         _actions.SelectionChanged(null);
@@ -393,7 +393,7 @@ public sealed partial class ShellRoot : Control
         GoToLaunchPadRequested = () =>
         {
             if (_lastSnapshot is not { } snapshot
-                || LaunchPadChoice.For(snapshot, MissionMonitorModel.PadsOf(snapshot)) is not { } pad)
+                || LaunchPadChoice.For(snapshot, LaunchPads.Of(snapshot)) is not { } pad)
             {
                 return;
             }

@@ -19,7 +19,7 @@ namespace Dimenship.ShellModel.Launch;
 /// </para>
 /// <para>
 /// Only a pad whose space is ready stands on the ladder at all
-/// (<see cref="MissionMonitorModel.ReadyPads"/>; unfinished vessel spec, Decision 8). An unbuilt pad
+/// (<see cref="LaunchPads.Ready"/>; unfinished vessel spec, Decision 8). An unbuilt pad
 /// is still where its unit is ordered, but a pad that is bare hull is a plate with nothing to select
 /// for, and the command pointing at it would show the player the one slot they can do least with.
 /// So the answer is null when every pad is bare, as when there is none.
@@ -29,7 +29,7 @@ public static class LaunchPadChoice
 {
     public static ExecutorId? For(WorldSnapshot snapshot, IReadOnlyList<ExecutorId> pads)
     {
-        var ready = MissionMonitorModel.ReadyPads(pads, snapshot);
+        var ready = LaunchPads.Ready(pads, snapshot);
         var built = ready.Where(pad => snapshot.Executor(pad) is { Built: true }).ToList();
         return built.Where(pad => PadMissions.For(snapshot, pad).UnderWay is null)
             .Concat(built)

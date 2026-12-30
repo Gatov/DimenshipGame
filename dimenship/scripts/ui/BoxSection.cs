@@ -22,7 +22,6 @@ public static class BoxSection
         column.AddChild(title);
 
         body = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-        body.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         column.AddChild(body);
 
         return box;

@@ -136,6 +136,6 @@ public static class PastFields
             mission,
             site,
             pad is null ? null : catalog.Facility(pad.Archetype),
-            pad is null ? PadGone : MissionMonitorModel.PadName(snapshot, mission.Dock));
+            pad is null ? PadGone : LaunchPads.NameOf(snapshot, mission.Dock));
     }
 }

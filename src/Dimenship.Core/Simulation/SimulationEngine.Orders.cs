@@ -60,11 +60,9 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"There is no storage {destination}.");
         }
 
-        FacilityInstance? slot = null;
-        if (request.AssemblyTarget is { } target && !_facilitiesById.TryGetValue(target, out slot))
-        {
-            throw new ArgumentException($"There is no facility {target}.");
-        }
+        var slot = request.AssemblyTarget is { } target
+            ? _resolve.Facility(target) ?? throw new ArgumentException($"There is no facility {target}.")
+            : null;
 
         if ((request.Destination ?? slot?.LocalStorage) is { } to && to != State.Vessel.Hold && _orders.HangarFor(request.Goal.Item) is null)
         {
@@ -181,17 +179,12 @@ public sealed partial class SimulationEngine
     /// </summary>
     private void RequireBuildable(BotDesign design, OrderRequest request, PlannedJob? job)
     {
-        if (job is null || job.Lots != 1 || request.Goal != new ItemAmount(design.Build.Frame, Units.MilliPerUnit))
+        if (job is not { Lots: 1 })
         {
             throw new ArgumentException(OrderPlanner.OneBotOnly);
         }
 
-        if (OrderPlanner.SentElsewhere(_orders, request))
-        {
-            throw new ArgumentException(OrderPlanner.ToHangarOnly);
-        }
-
-        if (OrderPlanner.DesignFault(_orders, design) is { } fault)
+        if (OrderPlanner.DesignFault(_orders, request, design) is { } fault)
         {
             throw new ArgumentException(fault);
         }
@@ -262,7 +255,7 @@ public sealed partial class SimulationEngine
     /// <summary>The room a job was planned in: built, taking commands, and of the type that can <paramref name="what"/>.</summary>
     private void RequireRoom(ExecutorId id, FacilityType type, string what)
     {
-        var room = _facilitiesById.GetValueOrDefault(id) ?? throw new ArgumentException($"There is no room {id}.");
+        var room = _resolve.Facility(id) ?? throw new ArgumentException($"There is no room {id}.");
         var name = WorldState.NameOf(Catalog, room);
         if (!room.Built)
         {
@@ -306,7 +299,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     internal void SetRoomProgram(ExecutorId room, ProgramId program)
     {
-        var facility = _facilitiesById.GetValueOrDefault(room) ?? throw new ArgumentException($"No facility '{room}'.");
+        var facility = _resolve.Facility(room) ?? throw new ArgumentException($"No facility '{room}'.");
         if (facility.Program is null)
         {
             throw new ArgumentException($"'{room}' runs no program.");

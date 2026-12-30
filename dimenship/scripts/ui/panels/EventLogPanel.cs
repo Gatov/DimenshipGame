@@ -76,8 +76,6 @@ public sealed partial class EventLogPanel : PanelBase
 
     public override PanelId Id => ShellRoot.EventLogId;
 
-    public override string Title => "Event Log";
-
     public EventLogPanel()
         : this(embedded: false)
     {

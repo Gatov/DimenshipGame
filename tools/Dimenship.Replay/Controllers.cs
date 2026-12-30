@@ -46,10 +46,9 @@ public sealed class ControllerContext
 {
     private readonly Replay.Accumulators _run;
 
-    internal ControllerContext(Replay.Accumulators run, Scenario scenario, IReadOnlyList<ExecutorId> buildOrder)
+    internal ControllerContext(Replay.Accumulators run, IReadOnlyList<ExecutorId> buildOrder)
     {
         _run = run;
-        Scenario = scenario;
         BuildOrder = buildOrder;
     }
 
@@ -61,9 +60,6 @@ public sealed class ControllerContext
     /// so a renamed item or a second site changes what it reads, not whether it compiles.
     /// </summary>
     public ContentCatalog Catalog => _run.Engine.Catalog;
-
-    /// <summary>The scenario the run opened: a policy finds the first dock in declaration order here.</summary>
-    public Scenario Scenario { get; }
 
     /// <summary>The script's <see cref="ReplayScript.BuildOrder"/>: empty when it names none.</summary>
     public IReadOnlyList<ExecutorId> BuildOrder { get; }
