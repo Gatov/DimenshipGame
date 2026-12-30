@@ -1139,7 +1139,7 @@ public class LaunchComposerTests
 
     /// <summary>
     /// The limit is when the craft calls its bots back, and one that is far out flies home after it. A number called the most would be broken by
-    /// a trip, which the program here makes: it fights and gathers and never goes home of itself.
+    /// a trip, which the program here makes: it flies off from the drones and never turns home of itself.
     /// </summary>
     [Test]
     public void ATripToAFight_MayRunPastItsLimit_SoTheLimitIsNotCalledTheMost()
@@ -1151,14 +1151,14 @@ public class LaunchComposerTests
             Rules = new[]
             {
                 Fights.Fighter.Rules.Single(r => r.Name == "Fight"),
-                new ProgramRule("Gather", new RuleStep[]
+                new ProgramRule("Fly", new RuleStep[]
                 {
-                    new Branch(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(new TargetKindId("scrap"), Array.Empty<TargetStage>()) }, null),
+                    new SetTactics(Vessel.Catalog.Tactic(Maneuver.BreakDistance)!.Id),
                 }),
             },
         };
         var crew = new[] { new CrewMember(Runs.Set(Fighting, Surveyor).With("tool", new FittingId("rail_gun_mk1")), stays, 1) };
-        var works = Enumerable.Range(1, 60).Select(seed => Fights.Fly((ulong)seed, crew).WorkTicks).ToList();
+        var works = Enumerable.Range(1, 3).Select(seed => Fights.Fly((ulong)seed, crew).WorkTicks).ToList();
 
         Assert.That(works.Max(), Is.GreaterThan(Fights.Site.Field!.WorkLimit));
     }

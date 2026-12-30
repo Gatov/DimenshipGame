@@ -130,7 +130,7 @@ public class FightReportTests
         // It leaves the craft for the nearest drone and after that asks for scrap alone.
         var once = SwarmVessel.Program(
             SwarmVessel.Rule("Out", Tests.Programs.SpecPrograms.If(new FactHolds(Fact.AtCraft), new RuleStep[] { new SetTarget(SwarmVessel.Enemy, new[] { SwarmVessel.Nearest }) })),
-            SwarmVessel.Gather);
+            SwarmVessel.Gather, SwarmVessel.Rule("Round", SwarmVessel.Circling));
         FieldRun Fly(long scrap, params (BotBuild, FacilityProgram)[] crew) => new Fights { Carries = 200_000, Scrap = scrap, BotStrength = 500, Armour = 1_000, Drones = Fights.TwoNear, DroneGun = Fights.Gun(20, 40_000, 100_000) }
             .Fly(crew);
 

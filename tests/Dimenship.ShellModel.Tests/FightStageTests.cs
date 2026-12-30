@@ -143,7 +143,7 @@ public sealed class FightStageTests
     [Test]
     public void AFlierIsTurnedByItsThrust_AndItsGunByItsEnemy()
     {
-        var (aimed, sideways) = (0, 0);
+        var (aimed, sideways, retreating) = (0, 0, 0);
         foreach (var (run, _, _) in Fights.Trips)
         {
             var stage = Stage(run);
@@ -154,8 +154,10 @@ public sealed class FightStageTests
                 for (var bot = 0; bot < run.Bots.Count; bot++)
                 {
                     var (flier, leg, thrust) = (pose.Bots[bot], run.LegAt(bot, at), run.BotThrust(bot, tick));
-                    Assert.That(flier.Aim is not null, Is.EqualTo(leg.Kind == LegKind.Engage || leg.Kind == LegKind.Down && LastBefore(run, bot) == LegKind.Engage));
-                    if (leg.Kind != LegKind.Engage)
+                    var last = leg.Kind == LegKind.Down ? LastBefore(run, bot) : leg;
+                    Assert.That(flier.Aim is not null, Is.EqualTo(last.Kind is LegKind.Engage or LegKind.Retreat && last.Rock > 0));
+                    retreating += leg.Kind == LegKind.Retreat && leg.Rock > 0 ? 1 : 0;
+                    if (leg.Kind is not (LegKind.Engage or LegKind.Retreat) || leg.Rock == 0)
                     {
                         continue;
                     }
@@ -163,6 +165,11 @@ public sealed class FightStageTests
                     var enemy = pose.Drones[leg.Rock - 1].At;
                     aimed++;
                     Assert.That(flier.Aim, Is.EqualTo(new StagePoint(enemy.X - flier.At.X, enemy.Y - flier.At.Y)));
+                    if (thrust.Speed * 10 < run.Accelerates(bot))
+                    {
+                        continue;
+                    }
+
                     Assert.That((flier.Nose.From, flier.Nose.Permille), Is.EqualTo((new StagePoint(thrust.X, thrust.Y), 250)));
                     var (x, y) = (enemy.X - flier.At.X, enemy.Y - flier.At.Y);
                     sideways += Math.Abs((thrust.X * y) - (thrust.Y * x)) > Math.Abs((thrust.X * x) + (thrust.Y * y)) ? 1 : 0;
@@ -180,9 +187,10 @@ public sealed class FightStageTests
         }
 
         Assert.That(aimed, Is.GreaterThan(0));
+        Assert.That(retreating, Is.GreaterThan(0), "fixture: nobody retreated from an enemy");
         Assert.That(sideways, Is.GreaterThan(0), "fixture: nobody ever pushed more across the line to its enemy than along it");
 
-        static LegKind LastBefore(FieldRun run, int bot) => run.LegAt(bot, (run.Outcomes[bot].DownAt!.Value * 1000) - 1).Kind;
+        static BotLeg LastBefore(FieldRun run, int bot) => run.LegAt(bot, (run.Outcomes[bot].DownAt!.Value * 1000) - 1);
     }
 
     [Test]

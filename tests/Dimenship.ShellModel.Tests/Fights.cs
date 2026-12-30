@@ -42,6 +42,31 @@ internal static class Fights
             .SelectMany(crew => Enumerable.Range(1, 12).Select(seed => (Fly((ulong)seed, crew), crew, (ulong)seed)))
             .ToList();
 
+    /// <summary>
+    /// A fighter that says each of its tactics: it circles once its armour is under 95 %, and retreats under 70 %. Where neither holds it
+    /// says none.
+    /// </summary>
+    public static FacilityProgram Tactical { get; } = Fighter with
+    {
+        Id = new ProgramId("user:7"),
+        Label = "Tactical",
+        Rules = new[]
+        {
+            Fighter.Rules.Single(r => r.Name == "Fight"),
+            new ProgramRule("Dodge", new RuleStep[] { Under(95, Maneuver.Circle) }),
+            new ProgramRule("Leave", new RuleStep[] { Under(70, Maneuver.Retreat) }),
+        },
+    };
+
+    private static Branch Under(int percent, Maneuver flown) =>
+        new(new ArmourIs(Comparison.LessThan, percent), new RuleStep[] { new SetTactics(Vessel.Catalog.Tactic(flown)!.Id) }, null);
+
+    /// <summary>The first of its trips on which it circles whom it had flown head on to, and then retreats.</summary>
+    public static (FieldRun Run, CrewMember[] Crew, ulong Seed) Changing { get; } = Enumerable.Range(1, 60)
+        .Select(seed => (Run: Fly((ulong)seed, Crew(Tactical)), Crew: Crew(Tactical), Seed: (ulong)seed))
+        .First(t => t.Run.Bots[0].Any(l => l.Kind == LegKind.Retreat && l.Rock > 0)
+            && t.Run.Bots[0].Zip(t.Run.Bots[0].Skip(1)).Any(p => p.First.Flown == Maneuver.HeadOn && p.Second.Flown == Maneuver.Circle && p.First.Rock == p.Second.Rock));
+
     /// <summary>A trip that is home, or whose crew is lost, as a snapshot carries one, with <paramref name="run"/> for its run.</summary>
     public static MissionState Over(FieldRun run) => new(
         new MissionId(7), ShipWreck, new ExecutorId("dock_a"), MissionKind.Combat, run.Lost ? MissionPhase.Lost : MissionPhase.Delivered,

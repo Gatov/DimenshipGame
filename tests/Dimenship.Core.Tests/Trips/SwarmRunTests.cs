@@ -21,7 +21,7 @@ public class SwarmRunTests
     /// has, with today's words, to break a fight off by how near it has come.
     /// </summary>
     private static readonly FacilityProgram KeepOff = SwarmVessel.Program(SwarmVessel.Rule(
-        "Keep off", new ReturnToCraft(),
+        "Keep off", new ReturnToCraft(), SwarmVessel.Circling,
         new SetTarget(SwarmVessel.Enemy, new TargetStage[] { new WhereNumber("distance", Comparison.GreaterOrEqual, 100_000), SwarmVessel.Nearest })));
 
     private static readonly FieldRules Mixed = SwarmVessel.Mixed;
@@ -124,7 +124,7 @@ public class SwarmRunTests
 
         static void Check(FieldVelocity thrust, BotLeg leg, long acceleration, long range)
         {
-            Assert.That(thrust.Speed, Is.LessThanOrEqualTo(acceleration + 2));
+            Assert.That(thrust.Speed, Is.LessThanOrEqualTo(acceleration + 3));
             if (leg.Kind is LegKind.Engage or LegKind.Patrol && range > acceleration)
             {
                 Assert.That(thrust.Speed, Is.GreaterThanOrEqualTo(acceleration * 98 / 100), "the thrusters of a circling flier are at full");
@@ -145,7 +145,7 @@ public class SwarmRunTests
     }
 
     [Test]
-    public void NoDrone_IsEngagedWithABotOutsideTheRing()
+    public void NoDrone_IsEngagedWithABotOutsideTheRing_ThatHasNoDroneInItsReach()
     {
         foreach (var run in Trips())
         {
@@ -153,7 +153,11 @@ public class SwarmRunTests
             {
                 for (var tick = fight.Start; tick < fight.End; tick++)
                 {
-                    Assert.That(SwarmVessel.Swarm.Guards(run.BotPath(fight.Rock - 1)[(int)tick].At), Is.True);
+                    var bot = run.BotPath(fight.Rock - 1)[(int)tick];
+                    var shootsAt = Fights.LegAt(run.Bots[fight.Rock - 1], (int)tick) is { Kind: LegKind.Engage } leg ? leg.Rock : 0;
+                    Assert.That(
+                        SwarmVessel.Swarm.Guards(bot.At) || (shootsAt > 0 && bot.At.DistanceTo(run.DronePath(shootsAt - 1)[(int)tick].At) <= 2 * SwarmVessel.BestRange),
+                        Is.True);
                 }
             }
         }

@@ -39,8 +39,8 @@
         { "if": "no_target", "then": [ { "target": "rock", "stages": [ { "sort": "distance", "order": "low" } ] } ] } ] } ] },
     { "id": "basic_fighter", "label": "Basic Fighter", "for": "combat", "rules": [
       { "name": "Go home", "body": [
-        { "if": "armour", "compare": "<", "percent": 30, "then": [ { "return": "craft" }, { "exit": "here" } ] },
-        { "if": "cannot_fire", "then": [ { "return": "craft" }, { "exit": "here" } ] } ] },
+        { "if": "armour", "compare": "<", "percent": 30, "then": [ { "tactics": "retreat" }, { "exit": "here" } ] },
+        { "if": "cannot_fire", "then": [ { "tactics": "retreat" }, { "exit": "here" } ] } ] },
       { "name": "Fight", "body": [
         { "if": "no_target", "then": [ { "target": "enemy", "stages": [ { "sort": "distance", "order": "low" } ] } ] } ] },
       { "name": "Gather", "body": [
@@ -51,6 +51,7 @@
     { "id": "guard", "label": "Guard", "for": "combat", "rules": [
       { "name": "Guard", "body": [
         { "if": "no_target", "then": [ { "target": "enemy", "stages": [ { "sort": "strength", "order": "low" }, { "sort": "distance", "order": "low" } ] } ] } ] },
+      { "name": "Fly", "body": [ { "tactics": "circle" } ] },
       { "name": "Home", "body": [
         { "if": "no_target", "then": [ { "return": "craft" } ] } ] } ] }
   ]

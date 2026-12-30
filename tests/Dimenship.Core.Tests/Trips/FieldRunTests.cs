@@ -846,7 +846,7 @@ public class FieldRunTests
             new RunNote(RunNoteKind.ArmourLost, 1), new RunNote(RunNoteKind.PartBroken, 1, Parts: new[] { PartKind.Tool }), new RunNote(RunNoteKind.BotDown, 1, Parts: new[] { PartKind.Power }),
             new RunNote(RunNoteKind.DroneDown, 2, Drone: 3), new RunNote(RunNoteKind.CameHomeBroken, 1, Parts: new[] { PartKind.Armour, PartKind.Tool }),
             new RunNote(RunNoteKind.EveryBotDown), new RunNote(RunNoteKind.EveryBotOutDown), new RunNote(RunNoteKind.NothingMatched, 1, BotLeg.OpenSpace, Ticks: 9),
-            new RunNote(RunNoteKind.NeverMatchedAnything, 1),
+            new RunNote(RunNoteKind.NeverMatchedAnything, 1), new RunNote(RunNoteKind.KeptByRetreat, 1),
             Run(Rift.Grow(7), Hold, new CrewMember(FieldVessel.MinerBuild.With("thruster", null), Nearest)).Report[0],
         };
 

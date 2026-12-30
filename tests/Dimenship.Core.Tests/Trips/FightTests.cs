@@ -172,11 +172,11 @@ public class FightTests
     {
         var run = new Fights { DroneStrength = SwarmVessel.Tough, Armour = 1_000 }.Fly((Fights.Plated, Fights.Fighter));
 
-        var turn = run.Bots[0].First(l => l.Kind == LegKind.Fly).Start;
+        var turn = run.Bots[0].First(l => l.Kind == LegKind.Retreat).Start;
         Assert.That(1_000 - Fights.Hurt(run, 0, turn), Is.LessThan(300));
         Assert.That(1_000 - Fights.Hurt(run, 0, turn - 1), Is.GreaterThanOrEqualTo(300));
         Assert.That(run.Outcomes[0].DownAt, Is.Null);
-        Assert.That(run.WorkTicks, Is.LessThan(SwarmVessel.Field.WorkLimit), "at the craft its armour is as low, so it goes out no more");
+        Assert.That(run.WorkTicks, Is.LessThan(SwarmVessel.Field.WorkLimit), "aboard, its program is off, and nobody else is out");
     }
 
     [Test]
@@ -186,7 +186,7 @@ public class FightTests
         var run = new Fights { DroneStrength = SwarmVessel.Tough, BotStrength = SwarmVessel.Tough }.Fly((Fights.Bare.With("tool", Fights.FragileGun), asks));
 
         var hit = run.Shots.First(s => s.ByDrone && s.Damage > 0).At;
-        Assert.That(run.Bots[0].First(l => l.Kind == LegKind.Fly).Start, Is.EqualTo(hit + 1));
+        Assert.That(run.Bots[0].First(l => l.Kind == LegKind.Retreat).Start, Is.EqualTo(hit + 1));
     }
 
     /// <summary>

@@ -19,7 +19,9 @@ public class TacticLoaderTests
 
     /// <summary>The tree with fighters, whose purpose lists <paramref name="listed"/>.</summary>
     private static MemoryContentFileSystem Tree(string listed = "\"ram\", \"home\"", string tactics = Four) =>
-        Listing(ContentTree.WithFighters(), "\"targets\": [ \"enemy\", \"scrap\" ],", listed).Write(ContentTree.Tactics, tactics);
+        Listing(Untold(), "\"targets\": [ \"enemy\", \"scrap\" ],", listed).Write(ContentTree.Tactics, tactics);
+
+    private static MemoryContentFileSystem Untold() => ContentTree.WithoutTactics(ContentTree.WithFighters());
 
     private static MemoryContentFileSystem Listing(MemoryContentFileSystem tree, string after, string listed) =>
         tree.Edit(ContentTree.Purposes, after, $"{after} \"tactics\": [ {listed} ],");
@@ -55,7 +57,7 @@ public class TacticLoaderTests
 
     [Test]
     public void APurpose_ThatSaysNothingOfTactics_HasNone() =>
-        Assert.That(ContentTree.WithFighters().Load().Catalog!.Purpose(new PurposeId("combat"))!.Tactics, Is.Empty);
+        Assert.That(Untold().Load().Catalog!.Purpose(new PurposeId("combat"))!.Tactics, Is.Empty);
 
     [TestCase("\"head_on\"", "\"zigzag\"", TestName = "AManeuver_TheKernelHasNot_IsRefused")]
     [TestCase("\"circle\"", "\"head_on\"", TestName = "ASecondTactic_OfOneManeuver_IsRefused")]

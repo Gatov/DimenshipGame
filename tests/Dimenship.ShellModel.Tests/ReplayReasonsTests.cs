@@ -625,7 +625,7 @@ public sealed class ReplayReasonsTests
         foreach (var (run, lane, leg, said) in SaidOf((run, lane, leg) => lane < run.Bots.Count && leg.Kind == LegKind.Engage && leg.Start == 0))
         {
             var pick = run.Drones.Count == 1 ? "the only drone" : $"first of {run.Drones.Count}";
-            Assert.That(said, Does.StartWith($"HF-{lane + 1} · FIGHTING DRONE {leg.Rock} · FIGHT: "));
+            Assert.That(said, Does.StartWith($"HF-{lane + 1} · FIGHTING DRONE {leg.Rock} · HEAD ON, NO RULE SETS ONE · FIGHT: "));
             Assert.That(said, run.Drones.Count == 1 ? Does.Not.Contain("ROCK") : Does.EndWith(pick));
         }
     }
@@ -661,15 +661,16 @@ public sealed class ReplayReasonsTests
         {
             var doing = leg.Kind switch
             {
-                LegKind.Engage => $"FIGHTING HF-{leg.Rock}",
+                LegKind.Engage => $"FIGHTING HF-{leg.Rock} · {Vessel.Catalog.Tactic(leg.Flown!.Value)!.Label.ToUpperInvariant()}",
                 LegKind.Down => "DOWN IN OPEN SPACE",
                 _ => "PATROLLING THE SHIP",
             };
             var parts = said.Split(" · ");
-            Assert.That(parts.Take(2), Is.EqualTo(new[] { $"DRONE {lane - run.Bots.Count + 1}", doing }));
+            var told = $"DRONE {lane - run.Bots.Count + 1} · {doing}".Split(" · ");
+            Assert.That(parts.Take(told.Length), Is.EqualTo(told));
 
             // It may have fired on the very tick it turned to this one, and what a shot did is no reason.
-            Assert.That(parts.Skip(2).ToArray(), Has.Length.LessThanOrEqualTo(leg.Kind == LegKind.Engage ? 1 : 0).And.All.StartWith("LAST SHOT FOR "));
+            Assert.That(parts.Skip(told.Length).ToArray(), Has.Length.LessThanOrEqualTo(leg.Kind == LegKind.Engage ? 1 : 0).And.All.StartWith("LAST SHOT FOR "));
         }
 
         var (first, crew, seed) = Fights.Trips[0];
@@ -703,9 +704,9 @@ public sealed class ReplayReasonsTests
                     var span = lanes.SpanAt(lane, tick)!;
                     var shots = own.Where(s => lanes.WorkStart + s.At >= span.Start && lanes.WorkStart + s.At <= tick).ToList();
                     var said = reasons.Sentence(lane, tick);
-                    if (span.Kind == LaneKind.Fighting && shots.Count > 0)
+                    if (span.Whom is not null && shots.Count > 0)
                     {
-                        Assert.That(said, Does.StartWith($"{lanes.All[lane].Name} · FIGHTING {span.Whom} · {ReasonWords.LastShot(shots[^1])}"));
+                        Assert.That(said, Does.StartWith($"{lanes.All[lane].Name} · {ReplayWords.Of(span.Kind, span.Whom)} · ").And.Contain($" · {ReasonWords.LastShot(shots[^1])}"));
                         told++;
                     }
                     else
@@ -718,6 +719,50 @@ public sealed class ReplayReasonsTests
         }
 
         Assert.That((told > 0, silent > 0), Is.EqualTo((true, true)), "fixture: nobody fired, or everybody always had");
+    }
+
+    /// <summary>
+    /// The bot's own sentence, at every tick of a trip that flies all three: how it flies and by which rule, or that none says, and why it left.
+    /// </summary>
+    [Test]
+    public void AFightersSentence_NamesItsTactic_AndTheRuleBehindIt()
+    {
+        var (run, crew, seed) = Fights.Changing;
+        var (lanes, reasons) = (Fights.Lanes(run), Fights.Reasons(run, crew, seed));
+        var said = new HashSet<string>();
+        for (var tick = 0; tick < run.WorkTicks; tick++)
+        {
+            var leg = run.LegAt(0, tick * 1000L);
+            var sentence = reasons.Sentence(0, lanes.WorkStart + tick);
+            switch (leg.Kind)
+            {
+                case LegKind.Engage:
+                    var flown = leg.Flown == Maneuver.HeadOn ? "HEAD ON, NO RULE SETS ONE" : "CIRCLE BY DODGE";
+                    Assert.That(sentence, Does.StartWith($"HF-1 · FIGHTING DRONE {leg.Rock} · {flown} · ").And.EndWith($"FIGHT: sort by distance low first, first of {sentence.Split(' ')[^1]}"));
+                    said.Add(flown);
+                    break;
+                case LegKind.Retreat:
+                    Assert.That(sentence, Does.StartWith(leg.Rock > 0 ? $"HF-1 · RETREATING FROM DRONE {leg.Rock} · " : "HF-1 · RETREATING · ").And.EndWith(" · LEAVE: if armour is < 70 %"));
+                    said.Add("retreat");
+                    break;
+            }
+        }
+
+        Assert.That(said, Is.EquivalentTo(new[] { "HEAD ON, NO RULE SETS ONE", "CIRCLE BY DODGE", "retreat" }), "fixture");
+    }
+
+    /// <summary>The first is aboard with its program off while the other fights on.</summary>
+    [Test]
+    public void ABotSwitchedOff_SaysThatItRetreated()
+    {
+        var crew = Fights.Crew(Fights.Tactical, Fights.ToTheEnd);
+        var (run, seed) = Enumerable.Range(1, 60).Select(s => (Fights.Fly((ulong)s, crew), (ulong)s))
+            .First(t => t.Item1.Bots[0].Any(l => l.Kind == LegKind.Docked && l.Start > 0 && l.End > l.Start));
+        var docked = run.Bots[0].Last(l => l.Kind == LegKind.Docked);
+
+        Assert.That(
+            Fights.Reasons(run, crew, seed).Sentence(0, Fights.Lanes(run).WorkStart + docked.Start),
+            Is.EqualTo("HF-1 · IDLE AT THE CRAFT · IT RETREATED, AND ITS PROGRAM IS OFF"));
     }
 
     /// <summary>The fight the player most wants explained: every shot of it that did less than half says what took the rest.</summary>

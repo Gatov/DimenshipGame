@@ -33,6 +33,10 @@ namespace Dimenship.Core.Trips;
 /// every bot that is not home is down, and the crew is recalled on the tick the last of those that left goes down.
 /// </para>
 /// <para>
+/// A bot that retreated is done with the field: it stands at its dock with its program off (<see cref="Bot.IsOff"/>), which is home, empty
+/// and with nothing in hand, so it holds no trip up.
+/// </para>
+/// <para>
 /// Flown for a <see cref="FieldTrace"/>, each branch <see cref="Decide"/> leaves by writes its cause into the recorder
 /// (trip simulation spec, Decision 16), and a pick asks <see cref="TargetPicker.Weigh"/> and takes what it chose. Nothing
 /// else differs: no rule reads the recorder, and with none nothing is written, weighed or told a path.
@@ -60,6 +64,7 @@ internal sealed partial class FieldTrip
     private readonly bool[] _targeted;
 
     private readonly List<(long Tick, RunNote Note)> _notes = new();
+    private readonly IReadOnlyList<TacticDefinition> _tactics;
     private readonly TraceRecorder? _trace;
 
     /// <summary>
@@ -71,8 +76,10 @@ internal sealed partial class FieldTrip
 
     public FieldTrip(
         FieldRules rules, IReadOnlyList<FieldRock> rocks, long hold, IReadOnlyList<CrewMember> crew, IReadOnlyList<int> bays,
-        IReadOnlyList<BotReading> readings, IReadOnlyList<BotDamage> damage, IReadOnlyList<FieldPoint> drones, FacilityProgram? swarmProgram, TraceRecorder? trace)
+        IReadOnlyList<BotReading> readings, IReadOnlyList<BotDamage> damage, IReadOnlyList<FieldPoint> drones, FacilityProgram? swarmProgram,
+        IReadOnlyList<TacticDefinition> tactics, TraceRecorder? trace)
     {
+        _tactics = tactics;
         _trace = trace;
         _trace?.Begin(crew.Count);
         _rules = rules;
@@ -197,6 +204,13 @@ internal sealed partial class FieldTrip
             return;
         }
 
+        if (bot.IsOff)
+        {
+            StayAboard(bot, tick);
+            return;
+        }
+
+        bot.Retreats = false;
         if (bot.Target is { } held && (IsGone(held) || IsRock(held.Kind) && !bot.CanCut))
         {
             bot.Target = null;
@@ -218,7 +232,12 @@ internal sealed partial class FieldTrip
             _targeted[picked.Number] = true;
         }
 
-        if (cycle.GoHome)
+        // Before the return, which it wins over whichever stands first: a bot told both is to stay home (fighter programs spec, Decision 18).
+        if (cycle.Flown == Maneuver.Retreat)
+        {
+            Retreat(bot, tick, cycle);
+        }
+        else if (cycle.GoHome)
         {
             _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.Returned, Action: cycle.SetBy));
             GoHome(bot, tick);
@@ -227,20 +246,12 @@ internal sealed partial class FieldTrip
         {
             var rock = target.Number;
             var isScrap = IsScrap(target.Kind);
-            if (cycle.SetBy is { } action)
-            {
-                _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.Picked, rock, action, cycle.Picked));
-            }
-            else
-            {
-                _trace?.Keep(Index(bot), tick, rock);
-            }
-
+            TraceTarget(bot, tick, target, cycle);
             EndNoMatch(bot, tick);
             if (!isScrap && !IsRock(target.Kind))
             {
                 bot.EverLeft = true;
-                Engage(bot, tick, target);
+                Engage(bot, tick, target, cycle.Flown);
             }
             else if (rock != (isScrap ? bot.AtHeap : bot.At))
             {
@@ -278,6 +289,34 @@ internal sealed partial class FieldTrip
     }
 
     /// <summary>
+    /// A bot has this target, picked by this run of its program or kept from an earlier one. A tactic is written only where one is flown, at an
+    /// enemy or in a retreat: on the way to scrap the bot has it and does nothing by it.
+    /// </summary>
+    private void TraceTarget(Bot bot, long tick, Target target, Cycle cycle)
+    {
+        if (_trace is null)
+        {
+            return;
+        }
+
+        var flies = IsEnemy(target.Kind) || cycle.Flown == Maneuver.Retreat;
+        Maneuver? flown = flies ? cycle.Flown : null;
+        var by = flies ? cycle.FlownBy : null;
+        if (cycle.SetBy is { } action)
+        {
+            _trace.Record(Index(bot), new TraceEntry(tick, TraceCause.Picked, target.Number, action, cycle.Picked, Flown: flown, FlownBy: by));
+        }
+        else
+        {
+            _trace.Keep(Index(bot), tick, target.Number, flown, by);
+        }
+    }
+
+    /// <summary>The kernel's way of flying a tactic. A program names one of the catalog's, which the loader, the commands and the save hold it to.</summary>
+    private Maneuver ManeuverOf(TacticId tactic) =>
+        _tactics.FirstOrDefault(t => t.Id == tactic)?.Maneuver ?? throw new InvalidOperationException($"There is no tactic '{tactic}'.");
+
+    /// <summary>
     /// A bot's place in the crew, which is how the trace names it. Asked only as an entry is recorded: the branches of
     /// <see cref="Decide"/> record through <c>_trace?.Record</c>, and nothing else does, so a cause is what the trip did
     /// and never what a second reading of the program says it must have done, and a trip nobody traces builds no entry
@@ -297,8 +336,7 @@ internal sealed partial class FieldTrip
         }
         else if (bot.Cargo > 0)
         {
-            EndHeld(bot);
-            bot.Begin(LegKind.Unload, tick, 0, bot.Motion.At, Math.Max(1, _rules.UnloadTicks));
+            Unload(bot, tick);
         }
         else
         {
@@ -309,6 +347,12 @@ internal sealed partial class FieldTrip
 
             Idle(bot, tick);
         }
+    }
+
+    private void Unload(Bot bot, long tick)
+    {
+        EndHeld(bot);
+        bot.Begin(LegKind.Unload, tick, 0, bot.Motion.At, Math.Max(1, _rules.UnloadTicks));
     }
 
     private void Fly(Bot bot, long tick, int rock, FieldPoint to, bool isScrap = false)
@@ -569,6 +613,11 @@ internal sealed partial class FieldTrip
             }
 
             bot.End(tick + 1);
+            if (bot.Retreats && bot.At == 0)
+            {
+                bot.IsOff = true;
+            }
+
             if (bot.At > 0 && _left[bot.At] == 0)
             {
                 NoteFoundGone(bot, tick + 1);

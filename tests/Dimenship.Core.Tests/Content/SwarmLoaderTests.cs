@@ -92,13 +92,13 @@ public class SwarmLoaderTests
         var guard = catalog.SwarmProgram(SwarmVessel.Guard)!;
 
         Assert.That((guard.Label, guard.For), Is.EqualTo(("Guard", ProgramFor.OfPurpose(new PurposeId("combat")))));
-        Assert.That(guard.Rules, Has.Count.EqualTo(2));
+        Assert.That(guard.Rules, Has.Count.EqualTo(3));
         Assert.That(catalog.Program(SwarmVessel.Guard), Is.Null);
         Assert.That(catalog.Programs.Select(p => p.Id), Has.None.EqualTo(SwarmVessel.Guard));
         Assert.That(catalog.FirstProgramFor(guard.For)!.Id, Is.EqualTo(new ProgramId("fighter")), "no new bot starts on it");
     }
 
-    /// <summary>The spec's two programs, as a player would read them (Decisions 10 and 13).</summary>
+    /// <summary>The spec's two programs, as a player would read them (Decisions 10 and 13, with the tactics of fighter programs spec, Decisions 18 and 19).</summary>
     [Test]
     public void TheWordsOfAFight_ReadAsTheSpecWritesThem()
     {
@@ -107,11 +107,11 @@ public class SwarmLoaderTests
         Assert.That(RuleText.Lines(catalog.SwarmProgram(SwarmVessel.Guard)!, catalog).Select(l => l.Text), Is.EqualTo(new[]
         {
             "GUARD", "if this has no target", "  target = enemy", "    sort by strength low first", "    sort by distance low first",
-            "HOME", "if this has no target", "  return to craft",
+            "FLY", "tactics = circle", "HOME", "if this has no target", "  return to craft",
         }));
         Assert.That(RuleText.Lines(catalog.Program(new ProgramId("fighter"))!, catalog).Select(l => l.Text), Is.EqualTo(new[]
         {
-            "GO HOME", "if armour is < 30 %", "  return to craft", "  exit", "if this cannot fire", "  return to craft", "  exit",
+            "GO HOME", "if armour is < 30 %", "  tactics = retreat", "  exit", "if this cannot fire", "  tactics = retreat", "  exit",
             "FIGHT", "if this has no target", "  target = enemy", "    sort by distance low first",
             "GATHER", "if this has no target", "  target = scrap", "    sort by distance low first", "if cargo is >= 100 % full", "  return to craft",
         }));
@@ -263,7 +263,7 @@ public class SwarmLoaderTests
 
     [Test]
     public void ASwarmsProgram_ForOtherWorkThanTheSites_IsRefused() => AssertOnlyError(
-        Valid().Edit(ContentTree.Programs, "\"label\": \"Guard\", \"for\": \"combat\"", "\"label\": \"Guard\", \"for\": \"mining\"")
+        ContentTree.WithoutTactics(Valid()).Edit(ContentTree.Programs, "\"label\": \"Guard\", \"for\": \"combat\"", "\"label\": \"Guard\", \"for\": \"mining\"")
             .Edit(ContentTree.Programs, "\"target\": \"enemy\", \"stages\": [\n", "\"target\": \"rock\", \"stages\": [\n")
             .Edit(ContentTree.Programs, "\"sort\": \"strength\"", "\"sort\": \"load\""),
         $"{Swarm}.program");
@@ -282,7 +282,7 @@ public class SwarmLoaderTests
     /// <summary>With no range to circle at, its bot could not be flown at all.</summary>
     [Test]
     public void ASwarmSite_WhoseToolIsNoWeapon_IsRefused() => AssertOnlyError(
-        WithRocks().Edit(ContentTree.Fittings, GunText, ""), "strata[0].purpose");
+        ContentTree.WithoutTactics(WithRocks()).Edit(ContentTree.Fittings, GunText, ""), "strata[0].purpose");
 
     /// <summary>It would stand at a rock to the work limit and take nothing, whether or not there are drones about.</summary>
     [Test]

@@ -37,6 +37,9 @@ public enum LaneKind
 
     /// <summary>A drone circling the ship it guards, with nobody to fight.</summary>
     Patrolling,
+
+    /// <summary>A bot on its way in because its tactic is retreat (fighter programs spec, Decision 18). Apart from flying, since it may yet turn back.</summary>
+    Retreating,
 }
 
 /// <summary>
@@ -87,14 +90,16 @@ public static class LaneLook
         LaneKind.Loading => LaneTone.Handover,
         LaneKind.Down => LaneTone.Fallen,
         LaneKind.Patrolling => LaneTone.Quiet,
+        LaneKind.Retreating => LaneTone.Travel,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A kind of span with no tone."),
     };
 }
 
 /// <summary>
 /// One stretch of one bot's work, in ticks from the launch, <paramref name="End"/> exclusive. <paramref name="Whom"/> is who a
-/// <see cref="LaneKind.Fighting"/> span is a fight with, by the name on that one's own lane, and null on any other: a flier that turns to another
-/// target starts another span, or a lane would show one long fight and never say that it had turned.
+/// <see cref="LaneKind.Fighting"/> span is a fight with, by the name on that one's own lane, or whom a <see cref="LaneKind.Retreating"/> one still
+/// shoots at, and null on any other: a flier that turns to another target starts another span, or a lane would show one long fight and never say
+/// that it had turned. A change of tactic starts none, since it is the same fight, and the sentence under the lanes says how it is flown.
 /// </summary>
 public sealed record LaneSpan(LaneKind Kind, long Start, long End, string? Whom = null);
 
@@ -367,11 +372,12 @@ public sealed class ReplayLanes
                 LegKind.Load => LaneKind.Loading,
                 LegKind.Down => LaneKind.Down,
                 LegKind.Patrol => LaneKind.Patrolling,
+                LegKind.Retreat => LaneKind.Retreating,
                 _ => null,
             };
             if (doing is { } kind)
             {
-                Add(kind, leg.Start, end, whom: kind == LaneKind.Fighting ? enemy(leg.Rock) : null);
+                Add(kind, leg.Start, end, whom: kind is LaneKind.Fighting or LaneKind.Retreating && leg.Rock > 0 ? enemy(leg.Rock) : null);
                 continue;
             }
 

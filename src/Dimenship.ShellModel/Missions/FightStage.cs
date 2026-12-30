@@ -247,11 +247,11 @@ public sealed class FightStage
         return new FlierNose(noses[tick], noses[Math.Min(tick + 1, noses.Length - 1)], (int)(moment % Units.MilliPerTick));
     }
 
-    /// <summary>Which way a flier's gun points: at whoever it is after, or null. That of one that fell stays where it was (<see cref="LastOf"/>).</summary>
+    /// <summary>Which way a flier's gun points: at whoever it is after, or still shoots at in a retreat, or null. That of one that fell stays where it was (<see cref="LastOf"/>).</summary>
     private StagePoint? Aim(bool isDrone, int flier, long moment)
     {
         var leg = isDrone ? _run.DroneLegAt(flier, moment) : _run.LegAt(flier, moment);
-        if (leg.Kind != LegKind.Engage)
+        if (leg.Kind is not (LegKind.Engage or LegKind.Retreat) || leg.Rock == 0)
         {
             return null;
         }

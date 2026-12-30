@@ -57,6 +57,9 @@ public enum RunNoteKind
 
     /// <summary><see cref="NeverMatched"/> where a swarm flies.</summary>
     NeverMatchedAnything,
+
+    /// <summary>A bot aboard whose tactic was retreat before it ever left, so that its program is off for the trip (fighter programs spec, Decision 18).</summary>
+    KeptByRetreat,
 }
 
 /// <summary>What the bot of one bay took of a rock it split with others, in milli-units, in the cut that ended it.</summary>

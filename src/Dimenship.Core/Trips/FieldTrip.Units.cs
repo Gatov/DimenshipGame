@@ -40,7 +40,7 @@ internal sealed partial class FieldTrip
         /// <summary>What it fires, or null for a bot whose tool is none.</summary>
         public abstract WeaponPart? Weapon { get; }
 
-        /// <summary>The range it circles a target at.</summary>
+        /// <summary>The range it circles a target at, or flies head on to.</summary>
         public long Range => Weapon?.BestRange ?? 0;
 
         /// <summary>The first tick its weapon may fire again.</summary>
@@ -52,8 +52,8 @@ internal sealed partial class FieldTrip
         public bool IsDown => DownAt is not null;
 
         /// <summary>
-        /// The rock it is at, gone or not, 0 at its home, or <see cref="BotLeg.OpenSpace"/> from the moment it engages or patrols. In
-        /// flight, the one it left.
+        /// The rock it is at, gone or not, 0 at its home, or <see cref="BotLeg.OpenSpace"/> from the moment it engages, retreats or
+        /// patrols. In flight, the one it left.
         /// </summary>
         public int At { get; private set; }
 
@@ -67,17 +67,21 @@ internal sealed partial class FieldTrip
         public Flier Motion { get; private set; } = Flier.AtRest(home);
 
         /// <summary>Where it is, or in flight where it is to stand.</summary>
-        public FieldPoint Heading => _open is { Kind: LegKind.Fly } flight ? flight.To : Motion.At;
+        public FieldPoint Heading => _open is { Kind: LegKind.Fly or LegKind.Retreat } flight ? flight.To : Motion.At;
 
         public LegKind? Doing => _open?.Kind;
 
-        /// <summary>
-        /// Whether it decides this tick: it has nothing in hand, is engaged, or patrols. What a flier is engaged with changes every
-        /// tick, and a program that ran when the fight began and not again could never break off.
-        /// </summary>
-        public bool IsFree => Doing is null or LegKind.Docked or LegKind.Hover or LegKind.Engage or LegKind.Patrol;
+        /// <summary>How it flies the fight it is in, or null outside one.</summary>
+        public Maneuver? Flown => _open?.Flown;
 
-        public bool IsEngaging(int enemy) => _open is { Kind: LegKind.Engage } leg && leg.Rock == enemy;
+        /// <summary>
+        /// Whether it decides this tick: it has nothing in hand, is engaged, patrols or retreats. What a flier is engaged with changes every
+        /// tick, and a program that ran when the fight began and not again could never break off, nor one that ran as a retreat began call it off.
+        /// </summary>
+        public bool IsFree => Doing is null or LegKind.Docked or LegKind.Hover or LegKind.Engage or LegKind.Patrol or LegKind.Retreat;
+
+        /// <summary>Whether it has this in hand already: an engagement of this enemy flown this way, or a retreat with this enemy, 0 for none.</summary>
+        public bool IsAt(LegKind kind, int enemy, Maneuver? flown) => _open is { } leg && leg.Kind == kind && leg.Rock == enemy && leg.Flown == flown;
 
         public long Cargo { get; set; }
 
@@ -102,11 +106,11 @@ internal sealed partial class FieldTrip
         /// Takes something in hand. A cut, a fight and a steered flight are given no ticks, since what ends them is not known
         /// as they begin.
         /// </summary>
-        public void Begin(LegKind kind, long tick, int rock, FieldPoint to, long ticks = 0, bool isScrap = false)
+        public void Begin(LegKind kind, long tick, int rock, FieldPoint to, long ticks = 0, bool isScrap = false, Maneuver? flown = null)
         {
             End(tick);
-            _open = new BotLeg(kind, tick, tick + ticks, rock, Motion.At, to, Cargo, Cargo, isScrap);
-            if (kind is LegKind.Engage or LegKind.Patrol or LegKind.Down)
+            _open = new BotLeg(kind, tick, tick + ticks, rock, Motion.At, to, Cargo, Cargo, isScrap, flown);
+            if (kind is LegKind.Engage or LegKind.Patrol or LegKind.Down or LegKind.Retreat)
             {
                 At = BotLeg.OpenSpace;
                 AtHeap = 0;
@@ -116,7 +120,7 @@ internal sealed partial class FieldTrip
         /// <summary>One tick more with nothing in hand.</summary>
         public void Stand(long tick)
         {
-            if (Doing is LegKind.Engage or LegKind.Patrol)
+            if (Doing is LegKind.Engage or LegKind.Patrol or LegKind.Retreat)
             {
                 End(tick);
             }
@@ -130,7 +134,7 @@ internal sealed partial class FieldTrip
         /// <summary>Whether a flight or an unload ends with the tick before this one: a steered flight, once it is there and at rest.</summary>
         public bool IsDoneAt(long tick) => _open switch
         {
-            { Kind: LegKind.Fly } leg when steered => Motion.IsAtRestAt(leg.To),
+            { Kind: LegKind.Fly or LegKind.Retreat } leg when steered => Motion.IsAtRestAt(leg.To),
             { Kind: LegKind.Fly or LegKind.Unload } leg => leg.End == tick,
             _ => false,
         };
@@ -178,7 +182,12 @@ internal sealed partial class FieldTrip
                 _legs.Add(leg with { End = tick, To = Motion.At, CargoAfter = Cargo });
             }
 
-            At = leg.Kind is LegKind.Engage or LegKind.Patrol or LegKind.Down || leg.IsScrap ? BotLeg.OpenSpace : leg.Rock;
+            At = leg.Kind switch
+            {
+                LegKind.Retreat when Motion.IsAtRestAt(leg.To) => 0,
+                LegKind.Engage or LegKind.Patrol or LegKind.Down or LegKind.Retreat => BotLeg.OpenSpace,
+                _ => leg.IsScrap ? BotLeg.OpenSpace : leg.Rock,
+            };
             AtHeap = leg.IsScrap ? leg.Rock : 0;
             _open = null;
         }
@@ -208,8 +217,8 @@ internal sealed partial class FieldTrip
         /// <summary>What it cuts in a tick: nothing once its tool is broken.</summary>
         public long CutsPerTick => Damage.ToolIsBroken ? 0 : Reading.CutsPerTick;
 
-        /// <summary>Whether it still flies, can do its work and has room to bring anything home in.</summary>
-        public bool CanCarry => !IsDown && Lack == BotLack.None && Reading.Hold > 0;
+        /// <summary>Whether it still flies, with its program on, can do its work and has room to bring anything home in.</summary>
+        public bool CanCarry => !IsDown && !IsOff && Lack == BotLack.None && Reading.Hold > 0;
 
         /// <summary>The same with a whole tool to take it with. A rock is no target for one that cannot, which would stand at it taking nothing.</summary>
         public bool CanCut => CanCarry && CutsPerTick > 0;
@@ -224,6 +233,21 @@ internal sealed partial class FieldTrip
         public bool HasCut => Doing == LegKind.Cut && Cargo > CargoBefore;
 
         public bool EverLeft { get; set; }
+
+        /// <summary>
+        /// Whether the last run of its program said retreat, so that its program is off once it is aboard (fighter programs spec, Decision 18). Kept
+        /// from the deciding to the docking, since only then is it known to have got there.
+        /// </summary>
+        public bool Retreats { get; set; }
+
+        /// <summary>The action that said so, while the trip is traced.</summary>
+        public string? RetreatsBy { get; set; }
+
+        /// <summary>
+        /// Whether it is aboard for good: it retreated, and nothing runs its program again. Apart from <see cref="Retreats"/>, which a later run
+        /// may take back, because this one nothing does.
+        /// </summary>
+        public bool IsOff { get; set; }
 
         /// <summary>
         /// Why it stood still with no target, the last time it did before the recall: what the report says of a bot that
@@ -258,6 +282,10 @@ internal sealed partial class FieldTrip
     /// one that sets another takes the place of: a return that of the pick above it, and a pick that of the return above it. So
     /// what is left at the end of the cycle is the action that decided, not the last one reached.
     /// </para>
+    /// <para>
+    /// A tactic is set apart from the course, so neither a pick nor a return takes it away, and a cycle begins with none: one kept from
+    /// the tick before would be a reason that is nowhere in the program (fighter programs spec, Decision 17).
+    /// </para>
     /// </summary>
     private sealed class Cycle(FieldTrip trip, Unit unit) : IProgramCycle, IRunWatch
     {
@@ -273,6 +301,12 @@ internal sealed partial class FieldTrip
         /// chose the target it has, with its working. Null for a target held from before.
         /// </summary>
         public string? SetBy { get; private set; }
+
+        /// <summary>How the unit flies at an enemy until its next cycle: by the last tactic set, or head on.</summary>
+        public Maneuver Flown { get; private set; } = Maneuver.HeadOn;
+
+        /// <summary>The action that set it, or null while none has.</summary>
+        public string? FlownBy { get; private set; }
 
         public Weighing? Picked { get; private set; }
 
@@ -319,6 +353,10 @@ internal sealed partial class FieldTrip
                         Nothing = weighed;
                     }
 
+                    break;
+                case SetTactics tactics:
+                    Flown = trip.ManeuverOf(tactics.Tactic);
+                    FlownBy = _reaching;
                     break;
                 default:
                     throw new InvalidOperationException($"A {action.GetType().Name} is no action of a bot.");

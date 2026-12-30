@@ -91,9 +91,9 @@ internal static class ShippedFight
             Fittings = shipped.Fittings.Append(gun).Append(plate).Select(f => f with { Strength = Strength }).ToList(),
             TargetKinds = shipped.TargetKinds.Concat(SwarmVessel.Kinds).ToList(),
             Purposes = shipped.Purposes
-                .Append(new PurposeDefinition(Fighting, "Fighting", 'F', new[] { SwarmVessel.Enemy, SwarmVessel.Scrap }, new[] { fighter, small })).ToList(),
+                .Append(new PurposeDefinition(Fighting, "Fighting", 'F', new[] { SwarmVessel.Enemy, SwarmVessel.Scrap }, new[] { fighter, small }) { Tactics = shipped.Tactics.Select(t => t.Id).ToList() }).ToList(),
             Programs = shipped.Programs
-                .Append(new FacilityProgram(Fight, "Fight", SwarmVessel.Combat, SwarmVessel.Gatherers)).ToList(),
+                .Append(new FacilityProgram(Fight, "Fight", SwarmVessel.Combat, SwarmVessel.Gatherers.Append(SwarmVessel.Rule("Fly", SwarmVessel.Circling)).ToArray())).ToList(),
             SwarmPrograms = new[] { SwarmVessel.GuardProgram(SwarmVessel.GuardRules) },
             Strata = shipped.Strata
                 .Append(Site(Skirmish, Swarm(1, 2, damage: 80, strength: 300)))

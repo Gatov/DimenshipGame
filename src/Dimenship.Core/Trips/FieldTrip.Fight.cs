@@ -22,7 +22,7 @@ internal sealed partial class FieldTrip
     private bool IsLost => _drones.Length > 0 && Array.Exists(_bots, b => b.EverLeft) && Array.TrueForAll(_bots, b => b.IsDown || !b.EverLeft);
 
     /// <summary>
-    /// A shot of everyone who is engaged, has a gun that works, has reloaded, and has its target in reach. A gun reloads whatever
+    /// A shot of everyone who is engaged, or retreats with an enemy still its target, has a gun that works, has reloaded, and has its target in reach. A gun reloads whatever
     /// its flier does meanwhile. A shot is fired though it will do nothing, at a target too far or too fast to follow: a
     /// flier that waited for a better one would be choosing, and choosing is its program's.
     /// </summary>
@@ -30,13 +30,12 @@ internal sealed partial class FieldTrip
     {
         foreach (var unit in _units)
         {
-            if (unit.Doing != LegKind.Engage || unit.CannotFire || unit.ReloadedAt > tick)
+            if (unit.Doing is not (LegKind.Engage or LegKind.Retreat) || EnemyOf(unit) is not { } enemy || unit.CannotFire || unit.ReloadedAt > tick)
             {
                 continue;
             }
 
             var weapon = unit.Weapon!;
-            var enemy = unit.Target!.Value.Number;
             var target = OthersOf(unit)[enemy - 1];
             if (weapon.Reaches(unit.Motion, target.Motion))
             {

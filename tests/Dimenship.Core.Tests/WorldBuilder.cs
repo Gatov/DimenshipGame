@@ -196,8 +196,15 @@ internal sealed class WorldBuilder
         Flier(id, purpose, carries, cutsPerTick, acceleration, turnTicks: 1, weapon: weapon, strength: strength);
         return Purpose(new PurposeDefinition(
             purpose, "Fighting", 'F', new[] { new TargetKindId("enemy"), new TargetKindId("rock"), new TargetKindId("scrap") },
-            new[] { MinerBuild(id) }));
+            new[] { MinerBuild(id) }) { Tactics = Tactics.Select(t => t.Id).ToList() });
     }
+
+    /// <summary>The kernel's four ways of flying a fight, by the ids the shipped catalog has for them. Every built catalog has them.</summary>
+    public static readonly TacticDefinition[] Tactics =
+    {
+        new(new TacticId("head_on"), "head on", Maneuver.HeadOn), new(new TacticId("circle"), "circle", Maneuver.Circle),
+        new(new TacticId("break_distance"), "break distance", Maneuver.BreakDistance), new(new TacticId("retreat"), "retreat", Maneuver.Retreat),
+    };
 
     /// <summary>A program beside the shipped ones, for a purpose none of those is for: a bot keeps one from the start.</summary>
     public WorldBuilder Program(FacilityProgram program)
@@ -459,6 +466,7 @@ internal sealed class WorldBuilder
             Programs().Concat(_ownPrograms).ToList())
         {
             TargetKinds = _targetKinds,
+            Tactics = Tactics,
             Fittings = _fittings,
             Purposes = _purposes,
             SwarmPrograms = _swarmPrograms,

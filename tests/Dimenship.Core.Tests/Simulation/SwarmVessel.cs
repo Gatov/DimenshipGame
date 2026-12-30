@@ -45,8 +45,13 @@ internal static class SwarmVessel
 
     public static readonly TargetStage Nearest = new SortBy("distance", SortOrder.Low);
 
-    /// <summary>With no target, take one, and hold it: a crew on this alone fights to the work limit.</summary>
-    public static readonly ProgramRule Attack = Rule("Attack", IfNoTarget(new SetTarget(Enemy, new[] { Nearest })));
+    /// <summary>The tactic most of these tests are flown by, the guard's own: two that circle are the hardest pair to steer.</summary>
+    public static readonly RuleStep Circling = new SetTactics(new TacticId("circle"));
+
+    public static readonly RuleStep Retreating = new SetTactics(new TacticId("retreat"));
+
+    /// <summary>With no target, take one, and hold it, going round it: a crew on this alone fights to the work limit.</summary>
+    public static readonly ProgramRule Attack = Rule("Attack", IfNoTarget(new SetTarget(Enemy, new[] { Nearest })), Circling);
 
     /// <summary>With no target, go for the nearest scrap.</summary>
     public static readonly ProgramRule Gather = Rule("Gather", IfNoTarget(new SetTarget(Scrap, new[] { Nearest })));
@@ -55,18 +60,25 @@ internal static class SwarmVessel
     public static readonly ProgramRule Full = Rule("Full",
         SpecPrograms.If(new CargoFillIs(Comparison.GreaterOrEqual, 100), new RuleStep[] { new ReturnToCraft() }));
 
-    /// <summary>The spec's program for a swarm (Decision 10), which the drones run unless a test says otherwise: the weakest it sees, and home when it sees none.</summary>
+    /// <summary>
+    /// The spec's program for a swarm (Decision 10), which the drones run unless a test says otherwise: the weakest it sees, circled, and home when it
+    /// sees none.
+    /// </summary>
     public static readonly ProgramRule[] GuardRules =
     {
         Rule("Guard", IfNoTarget(new SetTarget(Enemy, new[] { new SortBy("strength", SortOrder.Low), Nearest }))),
+        Rule("Fly", Circling),
         Rule("Home", IfNoTarget(new ReturnToCraft())),
     };
 
-    /// <summary>The spec's program for a fighter (Decision 13).</summary>
+    /// <summary>
+    /// The program a fighter starts on (drone swarm spec, Decision 13, with the retreat of fighter programs spec, Decision 18). It sets no tactic
+    /// for its fight, so it flies head on.
+    /// </summary>
     public static readonly ProgramRule[] FighterRules =
     {
-        Rule("Go home", HomeIf(new ArmourIs(Comparison.LessThan, 30)), HomeIf(new FactHolds(Fact.CannotFire))),
-        Attack with { Name = "Fight" },
+        Rule("Go home", RetreatIf(new ArmourIs(Comparison.LessThan, 30)), RetreatIf(new FactHolds(Fact.CannotFire))),
+        Rule("Fight", IfNoTarget(new SetTarget(Enemy, new[] { Nearest }))),
         Rule("Gather", Gather.Body.Concat(Full.Body).ToArray()),
     };
 
@@ -88,7 +100,7 @@ internal static class SwarmVessel
 
     public static RuleStep IfNoTarget(RuleStep step) => SpecPrograms.If(new FactHolds(Fact.HasNoTarget), new[] { step });
 
-    private static RuleStep HomeIf(RuleCondition condition) => SpecPrograms.If(condition, new RuleStep[] { new ReturnToCraft(), new ExitProgram() });
+    private static RuleStep RetreatIf(RuleCondition condition) => SpecPrograms.If(condition, new[] { Retreating, new ExitProgram() });
 
     public static FacilityProgram Program(params ProgramRule[] rules) => new(new ProgramId("test"), "Test", Combat, rules);
 

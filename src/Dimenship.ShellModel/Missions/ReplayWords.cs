@@ -17,6 +17,7 @@ public static class ReplayWords
     public const string Loading = "LOADING SCRAP";
     public const string Down = "DOWN";
     public const string Patrolling = "PATROLLING";
+    public const string Retreating = "RETREATING";
 
     /// <summary>The preparation and the flights out and home, drawn once across every lane.</summary>
     public const string Transit = "IN TRANSIT";
@@ -49,9 +50,14 @@ public static class ReplayWords
         LaneKind.Loading => Loading,
         LaneKind.Down => Down,
         LaneKind.Patrolling => Patrolling,
+        LaneKind.Retreating => Retreating,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A kind of span with no word."),
     };
 
+    /// <summary>A kind of span with whom it is about: <c>FIGHTING DRONE 2</c>, <c>RETREATING FROM DRONE 2</c>, or the kind alone for nobody.</summary>
+    public static string Of(LaneKind kind, string? whom) =>
+        whom is null ? Of(kind) : kind == LaneKind.Retreating ? $"{Retreating} FROM {whom}" : $"{Of(kind)} {whom}";
+
     /// <summary>A span's tooltip: its kind and its length in the report's own unit, <c>WAITING 12 S</c>, and of a fight who with, <c>FIGHTING DRONE 2 · 12 S</c>, whose dot keeps the two numbers apart.</summary>
-    public static string Span(LaneKind kind, long ticks, string? whom = null) => $"{Of(kind)}{(whom is null ? "" : $" {whom} ·")} {ticks} S";
+    public static string Span(LaneKind kind, long ticks, string? whom = null) => $"{Of(kind, whom)}{(whom is null ? "" : " ·")} {ticks} S";
 }
