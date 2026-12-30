@@ -104,7 +104,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   id, a label and the `maneuver` the kernel has for it, at most one a maneuver. A purpose lists its programs' in an optional `tactics`, and a program
   that sets one its purpose does not list is refused by path, so a miner's and a facility's have none. **`range`** (`least` and `most`, percent of the weapon's best
   range; Decision 11) is what a program may say with it, `"percent"` on the step. Only a maneuver that holds a distance may have one, and a percent past it, or on a tactic
-  without, is refused by path. `most` is one of the fights' numbers: past it a Rail Gun is never shot at (`docs/design/balance.md`, *Fights*).
+  without, is refused by path. `most` is one of the fights' numbers: past it a Rail Gun is hardly shot at (`docs/design/balance.md`, *Fights*).
 - **`"find": true` on a tactic, or on a property of a target kind, says that a vessel has to find it** (the same spec, Decision 20). `if any`, `target distance`,
   `drop target` and the number on a tactic are the kernel's own to mark (`ProgramFinds`). What no site's swarm uses could never be found: marked in content it is refused, and one of the four is then open. What a site teaches is what its swarm's program uses and is authored nowhere
   else. A preset that uses a find ships like any other and is listed once the vessel has it all.

@@ -21,7 +21,7 @@ namespace Dimenship.ShellModel.Tests;
 /// price for a lost bot, and two crews of which one is lost cannot be compared without one.
 /// </para>
 /// <para>
-/// They take a second or two together, so they are quick tests and not the Medium ones the spec foresaw: a retune is held on every edit.
+/// They take some ten seconds together, so they are quick tests and not the Medium ones the spec foresaw: a retune is held on every edit.
 /// </para>
 /// </summary>
 public class FightNumbersTests
@@ -126,7 +126,7 @@ public class FightNumbersTests
 
     /// <summary>
     /// Only an enemy that behaves otherwise makes another program the right one, so a swarm the same preset is best against has no reason to be. It is of
-    /// Pulse Guns: with Rail Guns Take Turns is the best at both.
+    /// Pulse Guns: with Rail Guns Take Turns and Stand Off are level at the wreck.
     /// </summary>
     [Test]
     public void WithPulseGuns_ThePresetThatIsBestAtOneSite_IsNotTheBestAtTheOther()
@@ -160,7 +160,9 @@ public class FightNumbersTests
     {
         foreach (var tactic in Catalog.Tactics.Where(t => t.Range is not null))
         {
-            for (var percent = tactic.Range!.Least; percent <= tactic.Range.Most; percent += 10)
+            // The most is flown whatever it is: a step of ten from the least could pass over the one number the test is about.
+            var (least, most) = (tactic.Range!.Least, tactic.Range.Most);
+            foreach (var percent in Enumerable.Range(least, most - least + 1).Where(p => (p - least) % 10 == 0 || p == most))
             {
                 foreach (var gun in new[] { PulseGun, RailGun })
                 {

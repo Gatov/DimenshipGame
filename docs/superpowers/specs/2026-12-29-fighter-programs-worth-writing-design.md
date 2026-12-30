@@ -352,7 +352,7 @@ range as taking a tenth of the damage, so on untuned numbers one value of it win
 - `tactics = head on at 120 % of best range`. `head on` and `circle` take a number, since they hold a distance, and `break distance` and `retreat` take
   none. With no number a bot flies at its best range, as it did.
 - **The limits are content**, `range` on the tactic, 50 to 120 percent. The review's warning held on the tuned numbers too: at 125 % a pair with Rail Guns
-  wins seven fights in ten at the Lost Freighter by that line alone, and at 140 % all of them at both sites.
+  wins two fights in three at the Lost Freighter by that line alone, and at 140 % nearly every one at both sites.
 - A bot told to stay past its gun's reach stays there and hits nothing. Bringing it nearer in silence would be a rule that stands in no line.
 - It is found in the Lost Freighter's drones, with that swarm's other words. Only a drone under half its strength flies by one, `circle at 110 % of best range`: said
   for every drone, it broke Decision 1's fourth test.

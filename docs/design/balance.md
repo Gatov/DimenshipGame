@@ -209,7 +209,7 @@ speed decides whether circling is worth anything, and the metal of a plate wheth
 - **The Rail Gun is as it was, and is the gun for a player who writes.** It costs 80 kg where the Pulse Gun costs 60. With the best preset it earns a tenth more at the wreck and
   a quarter less at the freighter, and with Basic Fighter it loses metal there. A program written for it wins nearly every fight at either site.
 - **A tactic is flown at 50 to 120 % of the weapon's best range, and the 120 is the tightest number here.** The freighter's guns end at 75 m, and 125 % of a Rail Gun's 60 m
-  is exactly that: by that line alone a pair wins 71 % of its fights there, and at 140 % it wins 99 % at both sites, unhurt. At 120 % it wins 50 % and earns 165 kg, where
+  is exactly that: by that line alone a pair wins two fights in three there, and at 140 % nearly every one at both sites. At 120 % it wins 50 % and earns 165 kg, where
   Stand Off earns 219. A swarm that reached further would allow more. Stand Off is for the Rail Gun alone:
 
   | A pair, metal a fight | Lost Freighter | Ship Wreck |
@@ -228,6 +228,10 @@ speed decides whether circling is worth anything, and the metal of a plate wheth
   wreck and the most of any at the freighter. No number tried stops it without making the five drones hopeless for the presets. One line alone does not do it: circling, or
   leaving out the armour line, is behind a preset at one site at least. The number adds one more such pair of changes: with Rail Guns, head on at 120 % and no armour line wins 94 % at
   the freighter and all at the wreck.
+- **The number on Take Turns is the strongest single edit for the Rail Gun.** With `circle at 120 %` a pair wins 92 % at the freighter and earns 390 kg, where Stand Off earns 219, and at
+  the wreck one bot does as well as two. It is of a kind with breaking away at 80 m, which is one number in the same preset too and wins 94 % with one bot at the freighter. A lower limit
+  does not close it: at 110 % the pair still earns 204 kg, and `head on at 120 %` in the same place 268. With Pulse Guns it earns less than the preset does at the freighter. Only a swarm that
+  reaches further, or drones that are faster, would answer it.
 - **A broken plate has to be repaired before the next fight.** A pair on any preset, with one bot sent out with its plate broken, wins next to nothing at either site: that bot turns for home at once.
 - **The plate, the other presets and the wreck's drones' program are as they were.** They were placeholders until this pass, and it found no reason to move them.
 

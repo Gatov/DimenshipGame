@@ -33,8 +33,8 @@ when to break away, by metres, but not where to stay.
 
 1. **`head on` and `circle` take the number, between 50 and 120 percent.** They are the two that hold a distance; `break distance` and `retreat` hold none.
    The limits are content (`tactics.json`, `range`), because the upper one is a number of the fights and not of the language. Measured, 600 swarms a
-   number: a pair with Rail Guns that holds 125 % of 60 m stands at the end of the freighter's guns (75 m) and wins 71 % of its fights by that line
-   alone, and one that holds 140 % wins 99 % at both sites unhurt. At 120 % it wins 50 %, and a program that says more beats it.
+   number: a pair with Rail Guns that holds 125 % of 60 m stands at the end of the freighter's guns (75 m) and wins two fights in three by that line
+   alone, and one that holds 140 % wins nearly every fight at both sites. At 120 % it wins 50 %, and a program that says more beats it.
 2. **A bot told to hold a range past its weapon's far range stays there and hits nothing.** No gun that ships has one inside 120 %. The alternative, holding it to the
    far range in silence, would be a rule that stands in no line of the program.
 3. **The Lost Freighter's swarm uses it, and only its hurt drones do**: under half its strength a drone circles `at 110 % of best range`, 55 m of a gun that is

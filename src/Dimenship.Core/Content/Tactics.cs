@@ -37,7 +37,7 @@ public sealed record TacticDefinition(TacticId Id, string Label, Maneuver Maneuv
 
 /// <summary>
 /// The least and the most a program may say of a tactic's range, in percent of the weapon's best (<c>range</c> in the file). Content and no limit of
-/// the language, because the most is a number of the fights: a gun that outreaches the drones', held far enough past its best range, is never shot at,
+/// the language, because the most is a number of the fights: a gun that outreaches the drones', held far enough past its best range, is hardly shot at,
 /// and that one line would win every fight there is.
 /// </summary>
 public sealed record RangeLimits(int Least, int Most)
