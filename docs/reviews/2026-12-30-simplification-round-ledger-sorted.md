@@ -109,6 +109,7 @@ In the order they are best fixed.
 8. #170: **A damaged save is refused in words** (1.1 to 1.7, 1.12, 2.1, 10.2, 12.1). No game writes such a save. It would wait with #87, saving and loading from the shell, which is parked. Finding a facility, a storage or a line by its id (1.7, 10.2) comes free with it.
 
 **Before the London meeting** three of these faults are worth doing, and no more: 6.1, 18.1 and 5.1. That is a step of its own, for the owner to ask for. They are small, and a presenter can meet each: the drag comes up in the demo's first program lesson as soon as UNLOAD is put down before the IF, and a pad's card is on the base graph whenever no craft is out.
+Done on 2026-12-30: 6.1 in `5ca2b3e4`, 18.1 in `0e017c2d` and 5.1 in `06e4a62c`. The other faults of issues #163, #164 and #165 stand.
 
 ## Already placed
 
