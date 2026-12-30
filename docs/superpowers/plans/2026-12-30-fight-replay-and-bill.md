@@ -585,6 +585,9 @@ Where it differs from the tasks above:
   height. A crew of two in armour, lost to four drones, can write 14, which were 12 before the bill, so its report would have gone whole.
 - **`REPLAYED UNDER NEWER RULES` also shows where the crew was lost then and is not today**, or the other way round, since the record asks the same question.
 
+- **After the review**: a renamed rule keeps a program's record, a program whose bot never left the craft is credited with no fight, and a fight that flies
+  otherwise today has no bill on its report.
+
 Looked at on 2026-12-30 in the running game, at 1536 by 864, with bots put in the hangar by hand and their fights flown by the kernel: the report at the console's
 usual height and dragged tall, for fights won and lost; the sentence for a bot and for a drone; the seams on the lanes of two bots and four drones; the
 record on Basic Fighter and none on Nearest Rock. The shortened report was seen on lines repeated by hand, 19 of them, since no fight flown there wrote more than 11.

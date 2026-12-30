@@ -13,7 +13,8 @@ namespace Dimenship.ShellModel.Programs;
 /// how many it flew and won, and their bills in one. It is added up from the trips and stored nowhere, as a bot's record is.
 /// <para>
 /// <b>A fight counts when the program that flew it has this one's id and this one's rules.</b> By the id alone a program just rewritten would be
-/// credited with what its old rules won, and a player who changes a line to see what it does would never see it. A trip keeps its own copy of the rules, so
+/// credited with what its old rules won, and a player who changes a line to see what it does would never see it. What a rule is called is no part of
+/// that, since a renamed one flies as it did. A trip keeps its own copy of the rules, so
 /// both can be asked.
 /// </para>
 /// <para>
@@ -42,12 +43,19 @@ public sealed record ProgramRecord(int Fights, int Won, FightBill? Bill, int Ear
         var record = new ProgramRecord(0, 0, null, 0, 0);
         foreach (var trip in snapshot.Missions)
         {
-            if (!MissionPhases.IsHome(trip.Phase) || trip.Run is not { Swarm: not null } run || trip.Crew?.FirstOrDefault(p => p.Id == program.Id) is not { } flown)
+            if (!MissionPhases.IsHome(trip.Phase) || trip.Run is not { Swarm: not null } run || trip.Crew is not { } crew)
             {
                 continue;
             }
 
-            if (!ProgramEditor.SameRules(flown.Rules, program.Rules))
+            // Only a bot that left the craft flew its program: one kept aboard has fought nothing, whatever its crewmate won.
+            var flown = crew.Where((p, bot) => p.Id == program.Id && run.Outcomes[bot].Left).FirstOrDefault();
+            if (flown is null)
+            {
+                continue;
+            }
+
+            if (!ProgramEditor.SameSteps(flown.Rules, program.Rules))
             {
                 record = record with { EarlierRules = record.EarlierRules + 1 };
             }
@@ -57,7 +65,7 @@ public sealed record ProgramRecord(int Fights, int Won, FightBill? Bill, int Ear
             }
             else
             {
-                var bill = FightBill.Of(trip, catalog, bot => trip.Crew[bot].Id == program.Id)!;
+                var bill = FightBill.Of(trip, catalog, bot => crew[bot].Id == program.Id)!;
                 record = record with
                 {
                     Fights = record.Fights + 1,

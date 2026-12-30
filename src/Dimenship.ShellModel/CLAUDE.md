@@ -278,7 +278,7 @@ fit leaves no copy, and every bot at home that kept the original keeps the copy,
 (`ProgramEditor.Applied`); `JobStep` is null on a changed draft, whose lines the facility has not read. The view calls
 `See` with every snapshot. **A fighter's program shows how its fights came out** (`ProgramRecord`, `RecordLines`;
 `2026-12-29-fighter-programs-worth-writing-design.md`, Decision 5): of the program as applied and never of the draft, over every trip the vessel keeps whose
-own copy of the program has the same id **and** the same rules (`ProgramEditor.SameRules`) and which flies today as it flew (`MissionReplay.FliesOtherwise`,
+own copy of the program has the same id **and** the same rules, whatever they are called (`ProgramEditor.SameSteps`), and which flies today as it flew (`MissionReplay.FliesOtherwise`,
 which `UnderNewerRules` asks too). What either leaves out is counted on a line of its own. A crew's two programs have each their own bots' share. **`ProgramTargets`** lists what runs a program: the facilities, then under BOTS each purpose
 some program is for, by its label (`Mining rocks`, `Purpose` set and `Runs` what a new bot of it starts on), then `Story missions` (`Runs`
 null, only to say the mission is uploaded: `Missions/EvidenceMission`); and the programs of a type with who runs
@@ -342,7 +342,7 @@ their tick. `ReplayWords` holds every word of it.
   comparison leads as a line about no moment.
 - **A fight's report ends with its bill** (`FightBill`; `2026-12-29-fighter-programs-worth-writing-design.md`, Decision 5): what landed, who is lost, and what
   mending what broke takes, as lines about no moment. The price is `JobRecipe`'s, as REPAIR's order is, and is of what this trip broke: a fitting that was
-  broken as the bot left is on the bill of the trip that broke it. Only a trip that met a swarm has one.
+  broken as the bot left is on the bill of the trip that broke it. Only a trip that met a swarm has one, and only while it flies today as it flew.
 
 **`ReplayReasons`** (`Missions/`; trip simulation spec, Decisions 16 and 17) is why each bot of a replay does what it
 does, as one sentence, `{NAME} · {DOING} · {CAUSE}`, and at VERBOSE the rows of the rocks its pick weighed.

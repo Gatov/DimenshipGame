@@ -54,6 +54,18 @@ public class FightBillTests
         Assert.That(Metals(FightBill.Of(trip, Catalog, bot => bot == 1)!.Repair), Is.EqualTo(repair - Metals(Catalog.Fitting(Plate)!.Cost)));
     }
 
+    /// <summary>The run is today's, so of a trip that flew otherwise it would price a repair of bots that are gone and land what no hold got.</summary>
+    [Test]
+    public void AReportOfAFightThatFliesOtherwiseToday_HasNoBill()
+    {
+        var (engine, trip) = Flown(WithABadDayAhead(Fighter, Fighter), Skirmish);
+        var bill = FightBill.Of(trip, Catalog)!.Lines(Catalog);
+        Assert.That(MissionMonitorModel.ReportOf(trip, engine.Snapshot, Catalog).TakeLast(bill.Count), Is.EqualTo(bill), "fixture: as it flew, it has one");
+
+        var lostThen = trip with { Phase = MissionPhase.Lost };
+        Assert.That(MissionMonitorModel.ReportOf(lostThen, engine.Snapshot, Catalog), Has.None.StartsWith("LANDED").And.None.StartsWith("REPAIRING"));
+    }
+
     [Test]
     public void ALostCrew_LandedNothing_AndIsCountedAsGone()
     {

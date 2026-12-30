@@ -128,9 +128,14 @@ public sealed class MissionMonitorModel : IParked
         return run.Report.Select(note => RunNoteText.Of(note, crew)).Concat(BillOf(mission, catalog)).ToList();
     }
 
-    /// <summary>The lines a report ends with, for the pad's feed and the replay alike, so that the two cannot end otherwise.</summary>
+    /// <summary>
+    /// The lines a report ends with, for the pad's feed and the replay alike, so that the two cannot end otherwise. None for a trip that flies otherwise
+    /// today (<see cref="MissionReplay.FliesOtherwise"/>): the bill is of today's run, and would say the hold got what it did not.
+    /// </summary>
     private static IReadOnlyList<string> BillOf(MissionState mission, ContentCatalog catalog) =>
-        FightBill.Of(mission, catalog)?.Lines(catalog) ?? Array.Empty<string>();
+        FightBill.Of(mission, catalog) is { } bill && catalog.Stratum(mission.Site) is { } site && !MissionReplay.FliesOtherwise(mission, site)
+            ? bill.Lines(catalog)
+            : Array.Empty<string>();
 
     /// <summary>
     /// A trip that is home as a lane for each bot under its replay (<see cref="ReplayLanes"/>), its bots named as

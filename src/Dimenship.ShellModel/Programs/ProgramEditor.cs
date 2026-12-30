@@ -369,10 +369,12 @@ public sealed class ProgramEditor
     /// Whether two programs' rules are the same. Not the records' own equality, which compares the lists in them by
     /// reference: a draft edited and edited back would then read as changed.
     /// </summary>
-    public static bool SameRules(IReadOnlyList<ProgramRule> one, IReadOnlyList<ProgramRule> other) =>
-        ReferenceEquals(one, other)
-        || (one.Select(r => r.Name).SequenceEqual(other.Select(r => r.Name))
-            && ProgramPath.All(one).Select(Own).SequenceEqual(ProgramPath.All(other).Select(Own)));
+    private static bool SameRules(IReadOnlyList<ProgramRule> one, IReadOnlyList<ProgramRule> other) =>
+        one.Select(r => r.Name).SequenceEqual(other.Select(r => r.Name)) && SameSteps(one, other);
+
+    /// <summary>Whether two programs do the same, whatever their rules are called: a renamed rule is a change to apply, and flies as it did.</summary>
+    public static bool SameSteps(IReadOnlyList<ProgramRule> one, IReadOnlyList<ProgramRule> other) =>
+        ReferenceEquals(one, other) || ProgramPath.All(one).Select(Own).SequenceEqual(ProgramPath.All(other).Select(Own));
 
     /// <summary>A step without what stands under it, which <see cref="ProgramPath.All"/> lists by its own path.</summary>
     private static (string Path, object Step, bool Else) Own((string Path, RuleStep Step) at) =>

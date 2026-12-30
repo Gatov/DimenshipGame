@@ -81,6 +81,33 @@ public class ProgramRecordTests
         Assert.That(ProgramRecord.Of(snapshot, Catalog, retold)!.Fights, Is.EqualTo(1), "the same rules in other lists are the same rules");
     }
 
+    /// <summary>The heading of a rule is a note to its reader: renamed, it flies as it did.</summary>
+    [Test]
+    public void AProgramWhoseRuleIsRenamed_KeepsItsRecord()
+    {
+        var (snapshot, _) = Flown(Skirmish, false);
+        var program = snapshot.Program(Fight)!;
+        var renamed = program with { Rules = program.Rules.Select(r => r with { Name = $"{r.Name} NOW" }).ToList() };
+        Assert.That(ProgramRecord.Of(snapshot, Catalog, renamed)!.Lines(Catalog), Is.EqualTo(RecordOf(snapshot, Fight)!.Lines(Catalog)));
+    }
+
+    /// <summary>A bot with no whole thruster stays aboard, and its program has then fought nothing, whatever its crewmate won.</summary>
+    [Test]
+    public void AProgramWhoseBotNeverLeft_HasNoFight()
+    {
+        var engine = WithABadDayAhead(Fighter, Fighter.WithBroken("thruster"));
+        var fight = engine.Snapshot.Program(Fight)!;
+        var other = ((CommandAccepted)engine.Execute(new AddProgram(fight.For, "Other", fight.Rules))).Program!.Value;
+        var bots = engine.Snapshot.Bots.Select(b => b.Id).ToArray();
+        Assert.That(engine.Execute(new SetBotProgram(bots[1], other)), Is.InstanceOf<CommandAccepted>());
+        Send(engine, Skirmish, bots);
+        Missions.AdvanceUntilAllHome(engine);
+
+        Assert.That(engine.Snapshot.Missions.Single().Run!.Outcomes.Select(o => o.Left), Is.EqualTo(new[] { true, false }), "fixture");
+        Assert.That(RecordOf(engine.Snapshot, Fight)!.Fights, Is.EqualTo(1));
+        Assert.That(RecordOf(engine.Snapshot, other), Is.Null);
+    }
+
     /// <summary>What a run says is worked out under today's numbers, so of a trip that flew otherwise it would say what never happened.</summary>
     [Test]
     public void AFightThatFliesOtherwiseToday_IsLeftOut()

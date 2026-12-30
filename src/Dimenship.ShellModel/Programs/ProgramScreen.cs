@@ -125,7 +125,7 @@ public sealed class ProgramScreen : IParked
             }
 
             var home = snapshot.Missions.Count(m => MissionPhases.IsHome(m.Phase));
-            if (_record is not { } kept || kept.Home != home || kept.Program.Id != program.Id || !ProgramEditor.SameRules(kept.Program.Rules, program.Rules))
+            if (_record is not { } kept || kept.Home != home || kept.Program.Id != program.Id || !ProgramEditor.SameSteps(kept.Program.Rules, program.Rules))
             {
                 _record = kept = (program, home, ProgramRecord.Of(snapshot, Catalog, program)?.Lines(Catalog) ?? Array.Empty<string>());
             }
