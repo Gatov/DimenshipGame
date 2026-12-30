@@ -25,7 +25,7 @@ namespace Dimenship.ShellModel.Missions;
 /// </para>
 /// <para>
 /// <b>A drone's sentence says what it does and never why</b> (drone swarm spec, Decision 16): the swarm's program is a find of a later
-/// step, and a line of it printed here would give it away.
+/// step, and a line of it printed here would give it away. What its last shot lost to range and to turning is what it did, and is said.
 /// </para>
 /// </summary>
 public sealed class ReplayReasons
@@ -73,7 +73,8 @@ public sealed class ReplayReasons
     }
 
     /// <summary>
-    /// What the bot of <paramref name="lane"/> is doing at <paramref name="ticksFromLaunch"/> and why. Empty outside the
+    /// What the bot of <paramref name="lane"/> is doing at <paramref name="ticksFromLaunch"/> and why, and in a fight what its last shot was
+    /// worth (fighter programs spec, Decision 4), which is how a player asks about a shot: a lane, and a moment. Empty outside the
     /// work, where the craft is in transit and no program runs, and for a lane the trip has not.
     /// </summary>
     public string Sentence(int lane, long ticksFromLaunch)
@@ -84,12 +85,41 @@ public sealed class ReplayReasons
         }
 
         var work = ticksFromLaunch - _lanes.WorkStart;
-        if (IsDrone(lane))
+        var doing = Doing(lane, ticksFromLaunch, work);
+
+        // Before the cause: a narrow view cuts the line at its end, and the cause is one for the whole span.
+        if (LastShot(lane, ticksFromLaunch) is { } shot)
         {
-            return ReasonWords.Told(_lanes.All[lane].Name, Doing(lane, ticksFromLaunch, work));
+            doing += ReasonWords.Dot + ReasonWords.LastShot(shot);
         }
 
-        return ReasonWords.Sentence(_lanes.Bots[lane].Name, Doing(lane, ticksFromLaunch, work), Cause(lane, _trace.At(lane, work)));
+        return IsDrone(lane)
+            ? ReasonWords.Told(_lanes.All[lane].Name, doing)
+            : ReasonWords.Sentence(_lanes.Bots[lane].Name, doing, Cause(lane, _trace.At(lane, work)));
+    }
+
+    /// <summary>
+    /// The last shot the lane's flier had fired by <paramref name="tick"/> at the target it is fighting there, or null: one at an earlier target,
+    /// told beside this one's name, would be taken for a shot at it.
+    /// </summary>
+    private Shot? LastShot(int lane, long tick)
+    {
+        if (_lanes.SpanAt(lane, tick) is not { Kind: LaneKind.Fighting } span)
+        {
+            return null;
+        }
+
+        var (byDrone, number) = IsDrone(lane) ? (true, lane - _lanes.Bots.Count + 1) : (false, lane + 1);
+        var shots = _trace.Run.Shots;
+        for (var i = shots.Count - 1; i >= 0 && _lanes.WorkStart + shots[i].At >= span.Start; i--)
+        {
+            if (shots[i].ByDrone == byDrone && shots[i].Shooter == number && _lanes.WorkStart + shots[i].At <= tick)
+            {
+                return shots[i];
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

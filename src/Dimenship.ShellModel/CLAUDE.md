@@ -343,6 +343,8 @@ does, as one sentence, `{NAME} · {DOING} · {CAUSE}`, and at VERBOSE the rows o
 
 - **It works no cause out.** The doing is the lane's span and the run's leg under the tick; the cause is the entry of the
   kernel's `FieldTrace` in force there. Nothing here reads a program but for the line an entry's path points at.
+- **A fighting flier's sentence says its last shot at the target it has now** (`2026-12-29-fighter-programs-worth-writing-design.md`, Decision 4), with what range
+  and turning took of it, between the doing and the cause. It is *for* so much and never *did* it, since the target may have fallen first in that tick.
 - **A drone's sentence says what it does and never why** (drone swarm spec, Decision 16), and lists no rows: the swarm's program is a find of a later step.
   What a number is of, a rock, a drone or scrap, is `TargetNoun`'s to say, since a rock and a drone may both be 2.
 - **`Of` answers null unless the run flown while tracing is the run handed in**, and for a trip with no lanes, so a

@@ -43,6 +43,33 @@ public static class ReasonWords
     /// <summary>A fight, by who with: <c>FIGHTING DRONE 3</c>, or our bot by its name for a drone.</summary>
     public static string Fighting(string whom) => $"{ReplayWords.Fighting} {whom}";
 
+    /// <summary>
+    /// What a flier's last shot was worth, and what took the rest: <c>LAST SHOT FOR 20: RANGE TOOK 50 %, TURNING 50 % OF THE REST</c>.
+    /// <para>
+    /// It is <i>for</i> 20 and never <i>did</i> 20: another shot of the same tick may have felled the target first, and this one then did nothing to it.
+    /// Turning comes second because the gun follows what range has left it, so the two are no sum; and where range took everything there is
+    /// nothing left to say it of.
+    /// </para>
+    /// </summary>
+    public static string LastShot(Shot shot)
+    {
+        var (range, turning) = (Whole - shot.Shares.Range, Whole - shot.Shares.Following);
+        var took = (range, turning) switch
+        {
+            (0, 0) => "NOTHING LOST",
+            (0, _) => $"TURNING TOOK {Percent(turning)}",
+            (_, 0) or (Whole, _) => $"RANGE TOOK {Percent(range)}",
+            _ => $"RANGE TOOK {Percent(range)}, TURNING {Percent(turning)} OF THE REST",
+        };
+        return $"LAST SHOT FOR {Number(shot.Damage)}: {took}";
+    }
+
+    /// <summary>All of a shot, in the permille its shares are in.</summary>
+    private const long Whole = 1000;
+
+    /// <summary>A permille in percent, with its tenth only where it has one: <c>40 %</c>, <c>74.5 %</c>.</summary>
+    private static string Percent(long permille) => $"{Number(permille / 10)}{(permille % 10 == 0 ? "" : $".{Number(permille % 10)}")} %";
+
     /// <summary>Scrap going aboard, by the drone it was: <c>LOADING SCRAP 3</c>.</summary>
     public static string Loading(int drone) => $"{ReplayWords.Loading} {Number(drone)}";
 
