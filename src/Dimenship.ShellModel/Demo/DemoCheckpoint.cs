@@ -32,22 +32,13 @@ public sealed record DemoCheckpoint(string BeatId, DirectorMemory Director)
     public IReadOnlyList<string> Check(IReadOnlyList<Beat> beats)
     {
         var index = Director.Index;
-        if (index < 0 || index >= beats.Count)
-        {
-            return new[]
-            {
-                $"checkpoint {Stem} names beat '{BeatId}' at index {index}, outside the beat list of {beats.Count}; re-record the checkpoints",
-            };
-        }
+        var wrong =
+            index < 0 || index >= beats.Count ? $"outside the beat list of {beats.Count}"
+            : beats[index].Id != BeatId ? $"where the beat list now has '{beats[index].Id}'"
+            : null;
 
-        if (beats[index].Id != BeatId)
-        {
-            return new[]
-            {
-                $"checkpoint {Stem} names beat '{BeatId}' at index {index}, where the beat list now has '{beats[index].Id}'; re-record the checkpoints",
-            };
-        }
-
-        return Array.Empty<string>();
+        return wrong is null
+            ? Array.Empty<string>()
+            : new[] { $"checkpoint {Stem} names beat '{BeatId}' at index {index}, {wrong}; re-record the checkpoints" };
     }
 }

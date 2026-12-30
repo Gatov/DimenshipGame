@@ -102,18 +102,6 @@ public sealed class DemoDirector
         Stage == DirectorStage.Tracking && LeadSubmittedAt is not null
         && _ticks.Where((ticked, i) => !ticked && Current.Objectives[i].Awaited).Any();
 
-    /// <summary>Whether an objective of the current beat that is not suggested is still unticked.</summary>
-    private bool RequiredOpen()
-    {
-        for (var i = 0; i < _ticks.Length; i++)
-        {
-            if (!_ticks[i] && !Current.Objectives[i].Suggested)
-                return true;
-        }
-
-        return false;
-    }
-
     /// <summary>
     /// The player has read the beat. A beat with nothing to track moves on, and one with
     /// objectives starts tracking them. Nothing happens once tracking or finished.
@@ -162,7 +150,7 @@ public sealed class DemoDirector
                 _ticks[i] = true;
         }
 
-        if (Stage != DirectorStage.Tracking || RequiredOpen())
+        if (Stage != DirectorStage.Tracking || Current.NextRequired(_ticks) is not null)
             return false;
 
         MoveOn();

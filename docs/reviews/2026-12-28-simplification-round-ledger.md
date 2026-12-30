@@ -789,7 +789,8 @@ None of these is beside a line the pass changed.
 ### Outside these files
 
 - **The shell's facts are worked out on every frame of every beat.** `DemoOverlay._Process` compares `DemoHost.Facts` with the last it handed over, and `PublisherDemo.Facts` (`PublisherDemo.cs:344`) reads every bot's build twice, for a camera and for camouflage. Only DIRECTIVES 5 and 8 ask for a fact. Fix: a beat says
-  whether it reads them. Not done: `PublisherDemo.cs` is being changed on another branch, and nobody has measured the work.
+  whether it reads them. Not done: `PublisherDemo.cs` is being changed on another branch, and nobody has measured the work. **Looked at with component 19 and left**: a fact
+  that turns in any beat has the overlay deliver the snapshot again (`DemoOverlay.cs:339`), and a beat that did not read the facts would end that. Nobody has measured the work yet.
 - **The faint line under a glass's title is made by hand in three places**: `demo/BriefingPanel.cs:143`, `StartScreen.cs:203` and `launch/LaunchHoloscreen.cs:315`. Fix: `ShellTheme.Divider` takes the colour, five lines fewer at each. Not done: with component 22, which has the third.
 
 ### Inside them, and left
@@ -822,6 +823,34 @@ No fault was found in these files. The lines named here are those of the code as
 - **That a fight's lanes are the bots first and the drones after is counted in three places**: `FightStage`, `ReplayLanes.All` and `ReplayReasons.IsDrone`. Fix: one type for a lane's number. Not done: each needs it in a line or two, and the type would be longer than the three.
 - **The Rift's first dock and the ship wreck's are the same two numbers** (`Missions/SiteTimelines.cs:34` and `46`). They are read off two drawings, and either may be drawn again without the other. Not done.
 - **The long methods were each looked at for a part that reads alone.** `MissionMonitorModel.Observe` and `ReplayLanes.SpansOf` came out shorter where they stand. `ReplayReasons.Cause`, `SiteTimelines.Legs` and `ReplayLanes.Of` are one list each, in the order of what they tell, and cut up they would hand all their locals on.
+
+## 19. The demo and its autopilot
+
+No fault in what these files do was found. The lines named here are those of the code as this component leaves it. The files of `rehearsal/` were changed by reading alone: no test reaches them, and the rehearsal waits for the owner.
+
+### Comments
+
+- **The beats are said to run "only from the DEMO entry (D10), never in a new campaign"** (`Demo/PublisherDemo.cs:15`), so that a player who starts a real game is not walked through a script. There is no such entry: the start screen's Campaign opens the
+  director for a player and a presenter alike (`StartScreen.cs:113`), as `dimenship/scripts/ui/demo/CLAUDE.md` says. The pass changed nothing beside it.
+
+### Outside these files
+
+- **An `unload this` under a list of steps is looked for in a rule made up for it.** `PublisherDemo.Unloads` (`Demo/PublisherDemo.cs:517`) wraps the steps in a nameless `ProgramRule`, since `ProgramPath.Any` takes rules (`Core/Programs/ProgramPath.cs:152`). Fix: a `ProgramPath.Any` over steps.
+  Not done: the kernel's file, and one line here.
+
+### Inside them, and left
+
+- **`DemoPlaythrough.Run` is still one method of some 270 lines** (`Demo/DemoPlaythrough.cs:113`), which is what this component was listed for. As a private class it would be the same functions, with a constructor and a dozen fields more, and the switch over the beats, which is the part to be read, would
+  not be shorter. The two functions called once now stand in their beat, the two that built a Hauler are one, and where a run stopped is said in one place.
+- **A key's press and release are written three times** (`rehearsal/PresenterHands.cs:160`, `173` and `181`). Fix: one method that is handed the event to send, eight lines fewer. By .NET's rule for a finished task it would take no frame more, as `Click` through `ClickAt` takes none. Not done: it is one `await` more
+  under every key of the rehearsal, and nobody could run it here.
+- **`WaitForOverlay` reads like `Hands.Until` and is not it** (`rehearsal/Autopilot.cs:1106`): `Until` adds up the frames' own lengths, and the wait reads the autopilot's clock, which rounds each to a millisecond. `WaitForChange` (`1039`) is not `WaitOnTheGame` either, since it has the run's cap to look at and stops
+  the log itself. Not done.
+- **`DemoBeatCount` makes a list of the beats' ids each time it is read** (`Demo/PublisherDemo.cs:133`), and a rehearsal reads it with every glance. Fix: keep the number, under `Beats`, which it counts and has to come after. Not done: no line fewer, and a game that is not rehearsed never takes a glance.
+- **`TripsOn` works out the miners' programs again for every bot of every trip** (`Demo/PublisherDemo.cs:484`). Fix: once, before the trips. Not done: a line more, as `MinersTaught` would have to be written out in it, and nobody has measured the work.
+- **`DemoState.CameraFitted` hands on `Facts.CameraFitted`** (`Demo/Beat.cs:37`), where the camouflage's line beside it reads `Facts` itself. Not done: it was kept on purpose when the facts became one value (`docs/superpowers/plans/2026-12-27-demo-shows-why-and-tries-it.md`).
+- **`RehearsalLog.EndMs` is read by two tests and nothing else** (`Demo/Rehearsal/RehearsalLog.cs:78`). Not done: two lines, and both assertions would have to ask the last span instead.
+- **The hint behind five briefings is its steps' hints joined by hand** (`Demo/PublisherDemo.cs:196`, `256`, `270`, `281` and `291`). Not done: `TheBriefingsHint_IsEveryStepsHint_InOrder` holds all five, and a hint made from the steps would leave it nothing to hold.
 
 ## The moves X1 to X3
 

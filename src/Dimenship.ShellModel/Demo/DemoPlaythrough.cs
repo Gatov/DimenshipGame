@@ -1,5 +1,4 @@
 using Dimenship.Core.Content;
-using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
@@ -143,8 +142,11 @@ public static class DemoPlaythrough
 
         void Pressed(string step) => pressed?.Invoke(director.Current.Id, step);
 
+        // What stops the run, with where it stood.
+        InvalidOperationException Stopped(string why) => new($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, {why}");
+
         InvalidOperationException NotTaken(string screen, string step, string? why) =>
-            new($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the {screen} screen would not {step}: {why ?? "it changed nothing"}");
+            Stopped($"the {screen} screen would not {step}: {why ?? "it changed nothing"}");
 
         // One director call, and the record of whatever it moved.
         void Step(Action call)
@@ -178,7 +180,7 @@ public static class DemoPlaythrough
                     // the lawyer's plate opens the day-behind site before the evidence bot's beat is entered.
                     if (director.Current.FlagToRecord(engine.Snapshot) is { } flag
                         && engine.Execute(new RecordStoryFlag(flag)) is CommandRefused refused)
-                        throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the kernel refused the story flag '{flag}': {refused.Reason}");
+                        throw Stopped($"the kernel refused the story flag '{flag}': {refused.Reason}");
                     Step(director.Acknowledge);
                 }
 
@@ -189,23 +191,9 @@ public static class DemoPlaythrough
 
         void Press(Command command)
         {
-            var result = engine.Execute(command);
-            if (result is CommandRefused refused)
-                throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the kernel refused {command.GetType().Name}: {refused.Reason}");
+            if (engine.Execute(command) is CommandRefused refused)
+                throw Stopped($"the kernel refused {command.GetType().Name}: {refused.Reason}");
             Settle();
-        }
-
-        // BUILD and MAKE HERE, as the room programs place them (Task 10): the
-        // request planned against storage as it stands, and the plan placed as a new order. A plan the
-        // planner refused is placed anyway, so the kernel's refusal names the beat and the tick.
-        void Order(OrderRequest request) => Press(new PlaceOrder(engine.PlanOrder(request)));
-
-        // UNLOAD: one press, which moves every item of the pad hold's free cargo home, and nothing
-        // while an unloading from it is still under way (PadCargo.UnloadCommand answers null then).
-        void Unload(WorldSnapshot snapshot)
-        {
-            if (PadCargo.UnloadCommand(snapshot, Pad) is { } unload)
-                Press(unload);
         }
 
         // Launching the pad, shared by the rift and the corridor, the way the presenter
@@ -227,9 +215,9 @@ public static class DemoPlaythrough
             // ignored the answer would launch whatever the composer was left on: on a scenario whose
             // locks the demo's path never opens, the wrong trip, silently. It fails by name instead.
             if (!composer.ChooseKind(site.Kind))
-                throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the launch screen would not take the {site.Kind} kind for '{site.Id}': {composer.KindLock(site.Kind)?.Reason ?? "it is not offered"}.");
+                throw Stopped($"the launch screen would not take the {site.Kind} kind for '{site.Id}': {composer.KindLock(site.Kind)?.Reason ?? "it is not offered"}.");
             if (!composer.ChooseSite(site.Id))
-                throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the launch screen would not take the site '{site.Id}': {composer.SiteLock(site.Id)?.Reason ?? "it is not offered"}.");
+                throw Stopped($"the launch screen would not take the site '{site.Id}': {composer.SiteLock(site.Id)?.Reason ?? "it is not offered"}.");
             for (var bay = 2; bay <= bots; bay++)
             {
                 if (composer.BotsFor(bay).FirstOrDefault(b => !b.Refused) is not { } bot || !composer.Fill(bay, bot.Id))
@@ -289,13 +277,10 @@ public static class DemoPlaythrough
         static (string, Func<RoboticsScreen, bool>) OnFrame(string step, ItemId frame) =>
             (step, s => { s.UseFrame(frame); return s.Draft?.Build.Frame == frame; });
 
-        void AssembleMiner() => Assemble(
+        // A Hauler fitted for a purpose; the words are the ones AUTO FIT lists it by.
+        void AssembleHauler(PurposeId purpose, string words) => Assemble(
             OnFrame("take HAULER", Hauler),
-            ("take AUTO FIT, Mining rocks", s => s.AutoFit(Mining)));
-
-        void AssembleFighter() => Assemble(
-            OnFrame("take HAULER", Hauler),
-            ("take AUTO FIT, Fighting drones", s => s.AutoFit(Combat)));
+            ($"take AUTO FIT, {words}", s => s.AutoFit(purpose)));
 
         // Whether the hold is short of what one more fighter takes: something it lacks that nobody aboard would make, by the
         // plan ASSEMBLE shows. More of it then comes only from the Rift.
@@ -380,7 +365,7 @@ public static class DemoPlaythrough
         // The pad is free for a crew: nothing of its own is under way, and its program has emptied its hold, which a launch
         // needs for what the next trip brings.
         bool PadIdle(WorldSnapshot snapshot) =>
-            !snapshot.Missions.Any(m => m.Dock == Pad && MissionPhases.IsUnderWay(m.Phase))
+            PadMissions.For(snapshot, Pad).UnderWay is null
             && snapshot.Storage(PadHold)?.Items.All(i => i.Amount == 0) != false;
 
         // While Mara checks: the crew's Rift trip, by the objective's own rule.
@@ -398,13 +383,15 @@ public static class DemoPlaythrough
             {
                 switch (director.Current.Id)
                 {
+                    // BUILD: planned against storage as it stands. A plan the planner refused is placed anyway, so the
+                    // kernel's refusal names the beat and the tick.
                     case "build_pad" when snapshot.Executor(Pad) is { Built: false } pad
                                           && ConstructionProgress.ActiveOrder(snapshot, Pad) is null:
-                        Order(ConstructionOrder.For(catalog, pad)!.Request);
+                        Press(new PlaceOrder(engine.PlanOrder(ConstructionOrder.For(catalog, pad)!.Request)));
                         break;
 
                     case "extraction_bot" when !director.Ticks[0] && !BotOrder.UnderWay(snapshot, catalog, Mining):
-                        AssembleMiner();
+                        AssembleHauler(Mining, "Mining rocks");
                         break;
 
                     case "evidence_bot" when !director.Ticks[2] && !BotOrder.UnderWay(snapshot, catalog, Evidence):
@@ -415,9 +402,11 @@ public static class DemoPlaythrough
                         Launch(rift);
                         break;
 
-                    // The craft is home: the bot is back in the hangar, and what it brought goes to the hold.
-                    case "rift" when snapshot.Missions.Any(m => m.Site == Rift && m.Phase == MissionPhase.Delivered):
-                        Unload(snapshot);
+                    // The craft is home: the bot is back in the hangar, and what it brought goes to the hold by one UNLOAD,
+                    // which is not offered while an unloading is under way.
+                    case "rift" when snapshot.Missions.Any(m => m.Site == Rift && m.Phase == MissionPhase.Delivered)
+                                     && PadCargo.UnloadCommand(snapshot, Pad) is { } unload:
+                        Press(unload);
                         break;
 
                     case "automate_pad" when !PublisherDemo.UnloadsItself(snapshot, Pad.Value):
@@ -481,7 +470,7 @@ public static class DemoPlaythrough
 
                     case "ship_wreck" when PublisherDemo.Fighters(snapshot) < PublisherDemo.CrewOfTwo:
                         if (!BotOrder.UnderWay(snapshot, catalog, Combat))
-                            AssembleFighter();
+                            AssembleHauler(Combat, "Fighting drones");
                         break;
 
                     case "ship_wreck" when snapshot.Location?.Standing == LocationStanding.Good && PadIdle(snapshot):

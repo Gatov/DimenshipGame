@@ -45,31 +45,10 @@ public sealed record RehearsalArguments(string OutDir)
             return null;
         }
 
-        var at = -1;
-        for (var i = 0; i < userArgs.Count; i++)
-        {
-            if (userArgs[i] == OutSwitch)
-            {
-                at = i;
-                break;
-            }
-        }
+        // The word after the first of a switch, or null where it is not given or stands last.
+        string? After(string name) => userArgs.SkipWhile(arg => arg != name).Skip(1).FirstOrDefault();
 
-        var outDir = at >= 0 && at + 1 < userArgs.Count && !userArgs[at + 1].StartsWith("--", StringComparison.Ordinal)
-            ? userArgs[at + 1]
-            : DefaultOut;
-
-        var paceAt = -1;
-        for (var i = 0; i < userArgs.Count; i++)
-        {
-            if (userArgs[i] == PaceSwitch)
-            {
-                paceAt = i;
-                break;
-            }
-        }
-
-        var video = paceAt >= 0 && paceAt + 1 < userArgs.Count && userArgs[paceAt + 1] == VideoPace;
-        return new RehearsalArguments(outDir) { Pace = video ? PresenterPace.Video : PresenterPace.Calm };
+        var outDir = After(OutSwitch) is { } given && !given.StartsWith("--", StringComparison.Ordinal) ? given : DefaultOut;
+        return new RehearsalArguments(outDir) { Pace = After(PaceSwitch) == VideoPace ? PresenterPace.Video : PresenterPace.Calm };
     }
 }
