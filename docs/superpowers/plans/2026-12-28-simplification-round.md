@@ -1,7 +1,7 @@
 # A Round of Simplification: Implementation Plan
 
-Status: In progress, 2026-12-30. The preparation, the 26 components and the moves X1 to X5 are done, and so is the ledger (L1). The tests' own
-helpers are next (L2, *After the components*).
+Status: In progress, 2026-12-30. The preparation, the 26 components and the moves X1 to X5 are done, and so are the ledger (L1) and the tests' own
+helpers (L2). What came in behind the passes is next (L3, *After the components*).
 The long tests are parked until mid-January 2027 (*The net's commands*).
 Review: `docs/reviews/2026-12-28-architecture-review.md` (findings B1 to B8).
 
@@ -219,9 +219,12 @@ are `master`'s byte for byte. The exported game loads every checkpoint. Of its t
 - [x] **L1: the ledger.** Sort it into: done as one more commit, a GitHub issue, or declined with a line saying why. The owner
       sees the sorting before anything is built from it. Done on 2026-12-30: 67 entries in three commits, 51 in issues #163 to #170, and 102
       declined, each in `docs/reviews/2026-12-30-simplification-round-ledger-sorted.md`.
-- [ ] **L2: the tests' own helpers.** `RandomPlayer` (3,099 lines), `WorldBuilder` and the ledgers beside them, by the same brief. The
+- [x] **L2: the tests' own helpers.** `RandomPlayer` (3,099 lines), `WorldBuilder` and the ledgers beside them, by the same brief. The
       other tests are left out on purpose: 60,000 lines of them guard this round, and a guard is not rewritten while it is on
-      duty.
+      duty. Done on 2026-12-30: 3,111 lines in and 3,459 out, of which 22 fewer are the kernel's, and the player is five classes with a state each.
+      A guard was held to what it caught before. 96 sessions of random play say the same as they did, action for action and save for save, and of 23
+      worlds broken on purpose, 21 by a fault in the kernel and two by a hold too small for its stock, it catches the 20 it caught, in the same words, and the three it was blind to. The recorded seeds of the `Medium` and
+      `Slow` tests have not been played with it, since those are parked.
 - [ ] **L3: what came in behind the passes.** A component is read once, and `master` goes on. The micro-cores added about 310 lines to components 1, 2, 5
       and 6 after their pass, `BusyChartView.cs` whole among them. Read what every later merge added to a component that was done, by the same brief, in one go.
 - [ ] **L4: the map again.** Measure what the review measured, and write what changed at the end of this plan. The program that
