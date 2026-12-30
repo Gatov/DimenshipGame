@@ -63,7 +63,7 @@ public class BotNameTests
         }
 
         Assert.That(Names(engine), Is.EqualTo(new[] { "HM-K8", "HE-K8", "HM-B3", "SM-K8", "H-K8", "H-B3" }));
-        Assert.That(engine.Snapshot.Bots.Select(b => b.Serial), Is.EqualTo(new long[] { 1, 1, 2, 1, 1, 2 }));
+        Assert.That(engine.State.Bots.Bots.Select(b => b.Serial), Is.EqualTo(new long[] { 1, 1, 2, 1, 1, 2 }));
         Assert.That(engine.State.Bots.NextSerial, Is.EquivalentTo(new Dictionary<string, long> { ["HM"] = 2, ["HE"] = 1, ["SM"] = 1, ["H"] = 2 }));
     }
 

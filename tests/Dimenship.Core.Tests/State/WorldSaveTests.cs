@@ -47,13 +47,11 @@ public class WorldSaveTests
             new OrderRequest(new ItemAmount(DefaultVessel.Component, 40_000)))));
         Assert.That(placed.Accepted, (placed as CommandRefused)?.Reason);
 
-        // Until a run is under way and no stock moved this tick: a tick's net rate is scratch the save
-        // does not carry, so a save made on a tick when stock moved reloads reading zero.
+        // Until a run is under way.
         for (var i = 0; i < 500; i++)
         {
             engine.Advance(1);
-            if (engine.State.Tasks.All.Any(t => t.IsJob && t.RunActive)
-                && engine.Snapshot.Resources.All(r => r.NetRatePerTick == 0))
+            if (engine.State.Tasks.All.Any(t => t.IsJob && t.RunActive))
             {
                 break;
             }
@@ -84,8 +82,7 @@ public class WorldSaveTests
     {
         var lines = new List<string> { $"tick={snapshot.Tick}", $"events={snapshot.TotalEventsEmitted}" };
 
-        lines.AddRange(snapshot.Resources.Select(r =>
-            $"resource {r.Id} {r.Amount}/{r.Capacity} {r.NetRatePerTick}"));
+        lines.AddRange(snapshot.Resources.Select(r => $"resource {r.Id} {r.Amount}"));
 
         lines.AddRange(snapshot.Storages.Select(s =>
             $"storage {s.Id} '{s.Label}' {s.FillPermille} "
@@ -115,12 +112,10 @@ public class WorldSaveTests
         {
             Produce p =>
                 $"task {t.Id} produce {p.Schematic} {t.Executor} {t.LotsDone}/{p.Lots} "
-                + $"{t.State} {t.LastReason} {t.PostponedAtTick} "
-                + $"{t.EnqueuedAtTick}/{t.FirstStartedAtTick}/{t.CompletedAtTick} {t.Purpose}",
+                + $"{t.State} {t.LastReason} {t.Purpose}",
             Transfer x =>
                 $"task {t.Id} transfer {x.Item} {t.Executor} {x.From}->{x.To} "
-                + $"{t.MovedQuantity}/{x.Quantity} {t.State} {t.LastReason} {t.PostponedAtTick} "
-                + $"{t.EnqueuedAtTick}/{t.FirstStartedAtTick}/{t.CompletedAtTick} {t.Purpose}",
+                + $"{t.MovedQuantity}/{x.Quantity} {t.State} {t.LastReason} {t.Purpose}",
             _ => $"task {t.Id} unknown {t.Executor} {t.State}",
         }));
 
@@ -130,7 +125,7 @@ public class WorldSaveTests
             $"mission {m.Id} {m.Site} {m.Dock} {m.Kind} {m.Phase} {m.DepartedAtTick}->{m.PhaseEndsAtTick} docked={m.DockedAtTick} "
             + $"{m.Destination} [{string.Join(",", m.Manifest.Select(a => $"{a.Item}={a.Quantity}"))}] "
             + $"bots=[{string.Join(",", m.Bots)}]"));
-        lines.AddRange(snapshot.Bots.Select(b => $"bot {b.Id} {b.Kind} {b.Serial} {b.Name} {b.Program} {b.Hangar} {b.Mission}"));
+        lines.AddRange(snapshot.Bots.Select(b => $"bot {b.Id} {b.Kind} {b.Name} {b.Program} {b.Hangar} {b.Mission}"));
 
         lines.Add($"story locks={snapshot.StoryLocks} flags=[{string.Join(",", snapshot.StoryFlags)}]");
 
@@ -1957,19 +1952,14 @@ public class WorldSaveTests
     }
 
     [Test]
-    public void TimeFlowIsNotSaved_AndTheAutoPausePreferenceIs()
+    public void TheAutoPausePreference_IsSaved()
     {
-        // A load resumes at 0×, which is the one state where every action is available. A save that
-        // resumed at 4× would resume a vessel moving before its owner had looked at it. Auto-pause
-        // is the other way round: a preference the player set, not a speed they left running.
         var catalog = Shipped.Catalog;
         var state = Shipped.ReadyState();
-        state.Clock.Flow = TimeFlow.X4;
         state.Clock.AutoPauseOnCriticalAlert = true;
 
         var reloaded = Load(WorldSave.Write(catalog, state), catalog);
 
-        Assert.That(reloaded.Clock.Flow, Is.EqualTo(TimeFlow.Paused));
         Assert.That(reloaded.Clock.AutoPauseOnCriticalAlert, Is.True);
     }
 

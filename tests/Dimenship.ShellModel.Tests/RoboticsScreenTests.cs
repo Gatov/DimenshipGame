@@ -449,7 +449,7 @@ public class RoboticsScreenTests
     {
         Open(Fighter);
         Break(First, "defense", "tool");
-        var kernels = Engine.PlanOrder(BotOrder.Repair(Engine.Snapshot, First)!);
+        var kernels = Engine.PlanOrder(Roster.Repair(Engine.Snapshot, First)!);
 
         Assert.That(_screen.Repair(), Is.True);
 

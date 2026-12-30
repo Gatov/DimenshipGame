@@ -169,7 +169,7 @@ public class TelemetryTests
             engine.Advance(1);
         }
 
-        var job = engine.Snapshot.Tasks.Single(t => t.Id == order.Jobs.Single());
+        var job = engine.State.Tasks.Task(order.Jobs.Single())!;
         var started = engine.State.Journal.Events.Single(e => e.Code == EventCode.JobStarted);
         var finished = engine.State.Journal.Events.Single(e => e.Code == EventCode.JobFinished);
         // Pinned exactly, as the test it replaced pinned them (fix round 2, item 4): placed on tick 3;
@@ -258,7 +258,7 @@ public class TelemetryTests
 
         engine.Advance(2);
 
-        var task = engine.Snapshot.Tasks.Single();
+        var task = engine.State.Tasks.All.Single();
         Assert.That(task.EnqueuedAtTick, Is.EqualTo(0), "a standing order is seeded before the first tick");
         Assert.That(task.FirstStartedAtTick, Is.EqualTo(1));
         Assert.That(task.CompletedAtTick, Is.Null, "a standing order never finishes");
@@ -279,7 +279,7 @@ public class TelemetryTests
 
         engine.Advance(10);
 
-        var task = engine.Snapshot.Tasks.Single();
+        var task = engine.State.Tasks.All.Single();
         var completed = engine.Snapshot.RecentEvents.Single(e => e.Code == EventCode.TransferCompleted);
         Assert.That(task.EnqueuedAtTick, Is.EqualTo(0));
         Assert.That(task.FirstStartedAtTick, Is.EqualTo(1));

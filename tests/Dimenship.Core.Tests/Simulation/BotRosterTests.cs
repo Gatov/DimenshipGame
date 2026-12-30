@@ -246,8 +246,8 @@ public class BotRosterTests
 
         Assert.That(engine.Snapshot.Bots, Is.EqualTo(new[]
         {
-            new BotState(new BotId(1), FieldVessel.MinerBuild, 1, "HM-K8", Nearest, null, engine.State.Missions.Missions.Single().Id, FieldVessel.Mining),
-            new BotState(new BotId(2), FieldVessel.MinerBuild, 2, "HM-B3", Nearest, Hangar, null, FieldVessel.Mining),
+            new BotState(new BotId(1), FieldVessel.MinerBuild, "HM-K8", Nearest, null, engine.State.Missions.Missions.Single().Id, FieldVessel.Mining),
+            new BotState(new BotId(2), FieldVessel.MinerBuild, "HM-B3", Nearest, Hangar, null, FieldVessel.Mining),
         }));
     }
 }

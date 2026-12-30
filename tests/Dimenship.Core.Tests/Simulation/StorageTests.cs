@@ -103,7 +103,6 @@ public class StorageTests
 
         var ore = engine.Snapshot.Resources.Single(r => r.Id == Ore);
         Assert.That(ore.Amount, Is.EqualTo(407));
-        Assert.That(ore.Capacity, Is.EqualTo(1_010), "1,000 in the hold plus 10 in the buffer");
     }
 
     [Test]

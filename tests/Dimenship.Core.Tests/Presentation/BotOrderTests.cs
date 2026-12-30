@@ -60,12 +60,64 @@ public class BotOrderTests
         var second = Order(engine, Design("mining", DefaultVessel.Hauler));
         engine.Advance(1);
 
-        Assert.That(BotOrder.Progress(engine.Snapshot, first.Id), Is.EqualTo(new AssemblyProgress(true, 1)));
-        Assert.That(BotOrder.Progress(engine.Snapshot, second.Id), Is.EqualTo(new AssemblyProgress(false, 1)), "one of the same frame, and another order");
+        Assert.That(BotOrder.Progress(engine.Snapshot, first.Id), Is.EqualTo("ASSEMBLING"));
+        Assert.That(BotOrder.Progress(engine.Snapshot, second.Id), Is.EqualTo("ORDERED · WAITING"), "one of the same frame, and another order");
 
         RunUntilComplete(engine, first.Id, 5_000);
         Assert.That(BotOrder.Progress(engine.Snapshot, first.Id), Is.Null);
         Assert.That(BotOrder.Progress(engine.Snapshot, new OrderId(99)), Is.Null);
+    }
+
+    [Test]
+    public void Progress_IsAssembling_FromTheFactorysCall_UntilTheBotIsInItsHangar()
+    {
+        // The opening's metal pays for a miner, so its factory calls for it at once.
+        var engine = Shipped.Engine();
+        var order = Order(engine, Design("mining", DefaultVessel.Hauler));
+        Assert.That(BotOrder.Progress(engine.Snapshot, order.Id), Is.EqualTo("ORDERED · WAITING"), "no factory has called for it yet");
+
+        engine.Advance(1);
+        for (var i = 0; i < 3_000 && engine.Snapshot.Order(order.Id)!.State == OrderState.Active; i++)
+        {
+            Assert.That(BotOrder.Progress(engine.Snapshot, order.Id), Is.EqualTo("ASSEMBLING"), "its load, its run and its way to the hangar are all assembling");
+            engine.Advance(1);
+        }
+
+        Assert.That(engine.Snapshot.Order(order.Id)!.State, Is.EqualTo(OrderState.Complete), "fixture: the bot was made");
+    }
+
+    /// <summary>A bot whose material nobody makes stands still, and must not say otherwise.</summary>
+    [Test]
+    public void Progress_OfABotWhoseMaterialNobodyMakes_IsWaiting()
+    {
+        var engine = WithHold(new ItemAmount(DefaultVessel.BasicMetals, 1_000));
+        var order = Order(engine, Design("mining", DefaultVessel.Hauler));
+
+        engine.Advance(200);
+
+        Assert.That(BotOrder.Progress(engine.Snapshot, order.Id), Is.EqualTo("ORDERED · WAITING"));
+    }
+
+    [Test]
+    public void AFullHangar_RefusesTheSeventhBot_AtTheOrder_AndNoBeltFreezes()
+    {
+        // Six bots fill the hangar, and a bot leaves it only on a launch that holds its room. A seventh, made anyway, would wait
+        // in the factory for good and hold every later bot behind it (Ruling F-1). Refused at the order, it is a state the
+        // player can recover from.
+        var engine = Shipped.Engine();
+        Roster.Put(engine.State, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.Hauler, 6);
+
+        var plan = engine.PlanOrder(BotOrder.New(engine.Snapshot, Design("mining", DefaultVessel.Hauler)));
+        var result = engine.Execute(new PlaceOrder(plan));
+
+        Assert.That(plan.Refusal, Is.EqualTo(OrderPlanner.NoHangarPlace));
+        Assert.That(result, Is.InstanceOf<CommandRefused>());
+        Assert.That(engine.Snapshot.Orders, Is.Empty, "no order is placed");
+
+        engine.Advance(500);
+        Assert.That(
+            engine.Snapshot.Transports.Single(t => t.Id == DefaultVessel.FactoryAHangar).Status,
+            Is.Not.EqualTo(ExecutorStatus.AllQueuedTasksBlocked));
     }
 
     [Test]

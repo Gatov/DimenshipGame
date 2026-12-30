@@ -1892,7 +1892,7 @@ internal sealed class RandomPlayer
     /// </summary>
     private string? RepairOne(Bot bot)
     {
-        if (BotOrder.Repair(_engine.Snapshot, bot.Id) is not { Refit: { } repair } request
+        if (Roster.Repair(_engine.Snapshot, bot.Id) is not { Refit: { } repair } request
             || repair.Bot != bot.Id || !repair.To.Sockets.SequenceEqual(bot.Build.Sockets.Select(s => new SocketFitting(s.Socket, s.Fitting))))
         {
             return $"the repair of bot {bot.Id} is not its own parts whole";

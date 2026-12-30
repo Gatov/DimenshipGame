@@ -135,7 +135,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     private void RefuseSurplusUnits(ItemAmount goods, FacilityInstance slot)
     {
-        if (!IsConstructionUnit(goods.Item))
+        if (!Catalog.IsConstructionUnit(goods.Item))
         {
             return;
         }
@@ -163,10 +163,6 @@ public sealed partial class SimulationEngine
             ? (milliUnits / Units.MilliPerUnit).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
             : Units.Format(milliUnits);
     }
-
-    /// <summary>Whether some facility archetype is commissioned by <paramref name="item"/>.</summary>
-    private bool IsConstructionUnit(ItemId item) =>
-        Catalog.Facilities.Any(f => f.ConstructionUnit == item);
 
     /// <summary>
     /// The first unbuilt facility, in declaration order, working out of a storage: the slot whose

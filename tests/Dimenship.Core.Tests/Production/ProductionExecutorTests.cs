@@ -166,7 +166,7 @@ public class ProductionExecutorTests
         Assert.That(task.LotsDone, Is.EqualTo(6), "six runs' worth of ore was all there was");
         Assert.That(task.State, Is.EqualTo(TaskState.Postponed));
         Assert.That(task.LastReason, Is.EqualTo(PostponeReason.InsufficientInputMaterial));
-        Assert.That(task.PostponedAtTick, Is.EqualTo(20), "and it is still trying");
+        Assert.That(engine.State.Tasks.Task(task.Id)!.PostponedAtTick, Is.EqualTo(20), "and it is still trying");
         Assert.That(engine.Snapshot.Executors[0].Status, Is.EqualTo(ExecutorStatus.AllQueuedTasksBlocked));
     }
 

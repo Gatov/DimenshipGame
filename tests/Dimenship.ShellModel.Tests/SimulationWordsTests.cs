@@ -37,7 +37,7 @@ public sealed class SimulationWordsTests
         var made = new[]
         {
             SimulationWords.Title("Shallow Rift"), SimulationWords.Copy("HM-K8"), SimulationWords.Crew(2),
-            SimulationWords.Readout(149, 217), SimulationWords.Compared(149, 217, 8_000_000, 8_000_000),
+            SimulationWords.AsFlown(217), SimulationWords.Compared(149, 217, 8_000_000, 8_000_000),
             SimulationWords.Give("Big Rocks First", "HM-K8"), SimulationWords.IsAway("HM-K8", "PAD 1"),
             SimulationWords.Fields(2), SimulationWords.Line(2, 99, 8_000_000, 8_000_000),
             SimulationWords.ProgramPickerTitle(1), SimulationWords.Keeps("HM-K8"), SimulationWords.FlewIt("PAD 1"),
@@ -52,11 +52,10 @@ public sealed class SimulationWordsTests
     }
 
     [Test]
-    public void TheReadout_IsItsCaptionItsLengthAndTheTripAsFlown()
+    public void TheReadout_IsItsCaptionAndTheTripAsFlown()
     {
         Assert.That(SimulationWords.ThisField, Is.EqualTo("THIS FIELD"));
         Assert.That(SimulationWords.AsFlown(217), Is.EqualTo("AS FLOWN 3:37"));
-        Assert.That(SimulationWords.Readout(149, 217), Is.EqualTo("THIS FIELD 2:29 · AS FLOWN 3:37"));
     }
 
     [Test]

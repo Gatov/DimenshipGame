@@ -93,23 +93,23 @@ public static class GlassMotion
     /// The four corners (top-left, top-right, bottom-right, bottom-left, in that order) of the panel as it
     /// rises, in screen coordinates where Y grows downward and the rect is (X, Y, W, H). It is a pane
     /// tilted back and rising: eased out, so it is quick off the bottom edge and settles gently, with the
-    /// bottom edge starting <paramref name="drop"/> below its place, the height foreshortened and grown up
-    /// from the bottom edge, and each top corner pulled in by the tilt. At 1000 the corners are the target
+    /// bottom edge in its place throughout, the height foreshortened and grown up from the bottom edge,
+    /// and each top corner pulled in by the tilt. At 1000 the corners are the target
     /// rect exactly, so the settled panel is the panel and not an approximation of it.
     /// </summary>
     public static (float X, float Y)[] Slab(
-        (float X, float Y, float W, float H) target, float drop, int risePermille)
+        (float X, float Y, float W, float H) target, int risePermille)
     {
         var t = Math.Clamp(risePermille, 0, 1000) / 1000f;
         var left = (1f - t) * (1f - t) * (1f - t); // 1 - p, with p = 1 - (1 - t)^3 the eased rise
 
-        var bottom = target.Y + target.H + (drop * left);
+        var bottom = target.Y + target.H;
 
         // Height is H * (1 - 0.45 * (1 - p)) grown up from the bottom edge, so the top sits at the
         // bottom minus it. Written as the target's top plus what was lost, so that at 1000 it is the
         // target's own Y with no float rounding of Y + H - H.
         var foreshortened = target.H * ((ForeshortenPermille / 1000f) * left);
-        var top = target.Y + foreshortened + (drop * left);
+        var top = target.Y + foreshortened;
         var inset = target.W * (TiltInsetPermille / 1000f) * left;
 
         return new[]

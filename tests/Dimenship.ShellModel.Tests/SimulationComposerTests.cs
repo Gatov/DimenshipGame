@@ -94,7 +94,6 @@ public sealed class SimulationComposerTests
         Assert.That(composer.Bays.Select(b => (b.Number, b.Open, b.Bot)), Is.EqualTo(new[] { (1, true, (BotId?)First), (2, true, (BotId?)Second) }));
         Assert.That(composer.Crew, Is.EqualTo(2));
         Assert.That(composer.Trip!.Run, Is.EqualTo(composer.Field.Flown), "nothing has changed since: the simulation and the world agree");
-        Assert.That(composer.Readout, Is.EqualTo(SimulationWords.Readout(composer.Field.FlownTicks, composer.Field.FlownTicks)));
         Assert.That(
             composer.Line,
             Is.EqualTo(SimulationWords.Line(2, composer.Estimate.Work, composer.Field.Flown.Landed, composer.Field.Flown.Landed)),
@@ -259,7 +258,7 @@ public sealed class SimulationComposerTests
     }
 
     [Test]
-    public void AnotherProgram_ChangesTheReadout()
+    public void AnotherProgram_ChangesTheTrip()
     {
         var vessel = Home();
         var spread = WriteSpreadOut(vessel);
@@ -269,8 +268,7 @@ public sealed class SimulationComposerTests
         composer.ChooseProgram(2, spread);
 
         Assert.That(composer.Trip!.Run, Is.Not.EqualTo(composer.Field.Flown));
-        Assert.That(composer.Trip.Ticks, Is.Not.EqualTo(composer.Field.FlownTicks), "fixture: on this field the two programs differ in length");
-        Assert.That(composer.Readout, Is.EqualTo(SimulationWords.Readout(composer.Trip.Ticks, composer.Field.FlownTicks)));
+        Assert.That(composer.Trip.Ticks, Is.Not.EqualTo(composer.Field.FlownTicks), "on this field the two programs differ in length");
     }
 
     /// <summary>The estimate is the trip itself (Decision 8): the field is known, so nothing is a range or a sample.</summary>
@@ -464,7 +462,6 @@ public sealed class SimulationComposerTests
         Assert.That(composer.Crew, Is.Zero);
         Assert.That(composer.Ready, Is.False);
         Assert.That(composer.Trip, Is.Null);
-        Assert.That(composer.Readout, Is.Null);
         Assert.That(composer.Line, Is.Null);
         Assert.That(composer.Gifts, Is.Empty);
         Assert.That(composer.Estimate.Work, Is.Zero, "the craft's own flight, which the trip bar still draws");

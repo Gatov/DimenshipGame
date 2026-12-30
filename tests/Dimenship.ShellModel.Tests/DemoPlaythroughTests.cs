@@ -503,7 +503,7 @@ public class DemoPlaythroughTests
 
         Assert.That(setup.Trip!.Crew.Select(c => c.Program), Is.All.Matches<FacilityProgram>(PublisherDemo.LeavesSmallRocks), "fixture: the copies fly what the bots keep");
         Assert.That(setup.Trip.Compared, Is.EqualTo("SIMULATED 2:50 · AS FLOWN 3:37 · LANDED 8,000 KG · AS FLOWN 8,000 KG"));
-        Assert.That(setup.Readout, Is.EqualTo("THIS FIELD 2:50 · AS FLOWN 3:37"), "what the presenter reads on the setup");
+        Assert.That((TripClock.Text(setup.Trip.Ticks), SimulationWords.AsFlown(setup.Field.FlownTicks)), Is.EqualTo(("2:50", "AS FLOWN 3:37")), "what the presenter reads on the setup");
         Assert.That(lanes.Bots[0].Marks[0].Text, Is.EqualTo("HM-K8 AND HM-B3 SPLIT ROCK 1: 500 AND 200 KG"), "the mark the presenter presses");
         Assert.That(lanes.Bots.SelectMany(lane => lane.Marks).Min(mark => mark.At), Is.EqualTo(lanes.Bots[0].Marks[0].At), "and it is the trip's first");
     }

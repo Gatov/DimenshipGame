@@ -45,7 +45,6 @@ public class SimulationEngineTests
 
         Assert.That(engine.Snapshot.Tick, Is.EqualTo(3));
         Assert.That(engine.Snapshot.Resources[0].Amount, Is.EqualTo(300));
-        Assert.That(engine.Snapshot.Resources[0].NetRatePerTick, Is.EqualTo(100));
     }
 
     [Test]
@@ -309,42 +308,5 @@ public class SimulationEngineTests
             engine.Snapshot.Resources.Single(r => r.Id == DefaultVessel.BasicMetals).Amount,
             Is.GreaterThan(6_200_000),
             "once ordered, a reactor's call and its return home complete a run");
-    }
-
-    [Test]
-    public void NetRatePerTick_CanBeNegativeWhenTwoExecutorsTouchTheSameItemInOneTick()
-    {
-        // +2,400 on a single unblocked extractor is the one number every plausible-but-wrong
-        // implementation still gets right. Here an extractor and a refinery touch ore on the same
-        // tick — one run each, both a single tick long — so ore is produced (+2,400 into the hold)
-        // and consumed (-40,000 out of the buffer) at once: net -37,600. The roll-up spans
-        // storages, so hauling between them nets to zero and only production and consumption move
-        // this number.
-        //
-        // Built here rather than taken from the default vessel: this asserts on the roll-up, and
-        // pinning it to whichever tick of a nine-facility world happens to align two runs would be
-        // asserting on that world's tuning instead.
-        var buffer = new StorageId("buffer");
-        var smelt = new SchematicId("smelt");
-        var extract = new SchematicId("extract");
-
-        var engine = new WorldBuilder()
-            .Item(Ore, holdCapacity: 2_000_000)
-            .Item(Alloy)
-            .Storage(Hold)
-            .Storage(buffer, initial: new ItemAmount(Ore, 40_000))
-            .Schematic(extract, new ItemAmount(Ore, 2_400), FacilityType.Extractor)
-            .Schematic(
-                smelt, new ItemAmount(Alloy, 8_000), FacilityType.MatterReactor,
-                inputs: new ItemAmount(Ore, 40_000))
-            .Producer(new ExecutorId("extractor"), FacilityType.Extractor, extract, commandable: false)
-            .Producer(
-                new ExecutorId("smelter"), FacilityType.MatterReactor, smelt, storage: buffer, commandable: false)
-            .Engine();
-
-        engine.Advance(1);
-
-        var ore = engine.Snapshot.Resources.Single(r => r.Id == Ore);
-        Assert.That(ore.NetRatePerTick, Is.EqualTo(-37_600));
     }
 }

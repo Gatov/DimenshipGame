@@ -13,7 +13,7 @@ namespace Dimenship.Core.Tests.Presentation;
 public class BuildVerdictTests
 {
     private static BuildQuote Quote(params Ingredient[] takes) =>
-        new(DefaultVessel.FactoryB, DefaultVessel.FactoryConstructionUnit, DefaultVessel.FactoryA, takes, EstimatedTicks: 0);
+        new(DefaultVessel.FactoryA, takes, EstimatedTicks: 0);
 
     [Test]
     public void ARefusedQuote_IsRefused_EvenWhenItIsAlsoShort()

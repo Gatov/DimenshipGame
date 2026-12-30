@@ -485,12 +485,12 @@ public class TripAftermathTests
         var damaged = Miner.WithBroken("tool").WithBroken("power");
         var engine = Engine(damaged, Miner);
 
-        var repair = BotOrder.Repair(engine.Snapshot, Bot(engine, 0).Id)!;
+        var repair = Roster.Repair(engine.Snapshot, Bot(engine, 0).Id)!;
 
         Assert.That(repair, Is.EqualTo(BotOrder.Refit(engine.Snapshot, Bot(engine, 0).Id, Miner)));
         Assert.That(engine.PlanOrder(repair).Takes.Single().Asked, Is.EqualTo(90_000), "a laser and a core");
-        Assert.That(BotOrder.Repair(engine.Snapshot, Bot(engine, 1).Id), Is.Null);
-        Assert.That(BotOrder.Repair(engine.Snapshot, new BotId(99)), Is.Null);
+        Assert.That(Roster.Repair(engine.Snapshot, Bot(engine, 1).Id), Is.Null);
+        Assert.That(Roster.Repair(engine.Snapshot, new BotId(99)), Is.Null);
         Finish(engine, Ordered(engine, repair));
         Assert.That(engine.State.Bots.Bots.Select(b => b.Build), Is.All.EqualTo(Miner));
     }
@@ -501,7 +501,7 @@ public class TripAftermathTests
     {
         var engine = WithABadDayAhead(Fighter, Fighter.WithBroken("defense"));
         var bot = Bot(engine, 1);
-        var plan = engine.PlanOrder(BotOrder.Repair(engine.Snapshot, bot.Id)!);
+        var plan = engine.PlanOrder(Roster.Repair(engine.Snapshot, bot.Id)!);
         UntilOver(engine, Send(engine, Skirmish, Bot(engine, 0).Id, bot.Id));
         Assert.That(bot.Build.Sockets.Count(s => s.Broken), Is.GreaterThan(1), "fixture: nothing more broke");
 
@@ -512,7 +512,7 @@ public class TripAftermathTests
     public void ARepairSaved_AtEveryStage_GoesOnTheSame()
     {
         var engine = Engine(Fighter.WithBroken("tool"));
-        var order = Ordered(engine, BotOrder.Repair(engine.Snapshot, Bot(engine, 0).Id)!);
+        var order = Ordered(engine, Roster.Repair(engine.Snapshot, Bot(engine, 0).Id)!);
         var saves = new List<string> { Written(engine) };
         OrderEngine.Until(engine, () => order.IsFinished, () =>
         {
@@ -537,7 +537,7 @@ public class TripAftermathTests
     {
         var engine = Engine(Fighter.WithBroken("defense"));
         var id = Bot(engine, 0).Id;
-        var order = Ordered(engine, BotOrder.Repair(engine.Snapshot, id)!);
+        var order = Ordered(engine, Roster.Repair(engine.Snapshot, id)!);
         Finish(engine, order);
         UntilOver(engine, Send(engine, Nest, id));
         Assert.That(engine.State.Bots.Bots, Is.Empty, "fixture: it got away");

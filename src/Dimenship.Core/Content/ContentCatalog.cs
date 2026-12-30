@@ -96,6 +96,12 @@ public sealed record ContentCatalog(
 
     public FacilityArchetype? Facility(FacilityArchetypeId id) => Find(Facilities, id, static a => a.Id);
 
+    /// <summary>
+    /// Whether some facility is commissioned by <paramref name="item"/>. Asked of what the facilities name, and never of the item, since
+    /// an item that said it of itself would be one more field that can disagree with them.
+    /// </summary>
+    public bool IsConstructionUnit(ItemId item) => Facilities.Any(facility => facility.ConstructionUnit == item);
+
     public TransportArchetype? Transport(TransportArchetypeId id) => Find(Transports, id, static a => a.Id);
 
     public StorageArchetype? Storage(StorageArchetypeId id) => Find(Storages, id, static a => a.Id);

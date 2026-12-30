@@ -29,12 +29,6 @@ internal sealed class SnapshotBuilder
     private readonly Bookings _bookings;
     private readonly CoreUse _cores;
 
-    /// <summary>
-    /// Each item's capacity summed over every storage aboard. Computed once: capacity is the
-    /// catalog's item ceiling through each storage's archetype, and neither changes during a run.
-    /// </summary>
-    private readonly Dictionary<ItemId, long> _holdCapacity = new();
-
     public SnapshotBuilder(ContentCatalog catalog, WorldState state, Resolver resolve, StorageMath storage, Needs needs, Bookings bookings, CoreUse cores)
     {
         _catalog = catalog;
@@ -44,33 +38,16 @@ internal sealed class SnapshotBuilder
         _needs = needs;
         _bookings = bookings;
         _cores = cores;
-
-        foreach (var item in catalog.Items)
-        {
-            _holdCapacity[item.Id] = 0;
-        }
-
-        foreach (var storageInstance in state.Vessel.Storages)
-        {
-            foreach (var item in catalog.Items)
-            {
-                _holdCapacity[item.Id] += storage.CapacityOf(storageInstance, item);
-            }
-        }
     }
 
     /// <summary>
-    /// The world as it stands, with <paramref name="lastDelta"/> as each item's change over the last
-    /// tick. The delta is passed in rather than read because it is the one figure here that is not
-    /// in the state: the engine measures it across a tick, and a builder that could read the
-    /// engine's fields to find it could read the rest of its scratch as well. <paramref name="deliveries"/>
-    /// is passed in too: what an order sending goods to a slot reads (<c>SimulationEngine.DeliveryReadings</c>)
-    /// is the engine's own next call, decided and not made, and what help it can expect, which this builder cannot work out. So are
+    /// The world as it stands. <paramref name="deliveries"/> is passed in rather than worked out: what an order sending goods
+    /// to a slot reads (<c>SimulationEngine.DeliveryReadings</c>) is the engine's own next call, decided and not made, and what
+    /// help it can expect, and a builder that could reach the engine to find it could read its scratch as well. So are
     /// <paramref name="rooms"/>, what each empty room's program comes to in that call, and <paramref name="help"/>, what
     /// each room that lacks material can expect (<see cref="RoomHelp.OfRooms"/>).
     /// </summary>
     public WorldSnapshot Build(
-        IReadOnlyDictionary<ItemId, long> lastDelta,
         IReadOnlyDictionary<OrderId, (bool Delivering, HelpReading? Help)> deliveries,
         IReadOnlyDictionary<ExecutorId, RoomReading> rooms,
         IReadOnlyDictionary<ExecutorId, HelpReading> help)
@@ -80,8 +57,7 @@ internal sealed class SnapshotBuilder
         var resources = new List<ResourceStock>(_catalog.Items.Count);
         foreach (var item in _catalog.Items)
         {
-            resources.Add(new ResourceStock(
-                item.Id, _storage.TotalOf(item.Id), _holdCapacity[item.Id], lastDelta[item.Id]));
+            resources.Add(new ResourceStock(item.Id, _storage.TotalOf(item.Id)));
         }
 
         var handout = _bookings.Walk();
@@ -184,13 +160,9 @@ internal sealed class SnapshotBuilder
                 task.Script.Action,
                 task.State,
                 task.LastReason,
-                task.PostponedAtTick,
                 task.LotsDone,
                 task.MovedQuantity,
-                task.LoadedQuantity,
-                task.EnqueuedAtTick,
-                task.FirstStartedAtTick,
-                task.CompletedAtTick)
+                task.LoadedQuantity)
             {
                 Purpose = task.Purpose,
                 ForOrder = task.ForOrder,
@@ -272,7 +244,7 @@ internal sealed class SnapshotBuilder
     }
 
     private BotState Reading(Bot bot) => new(
-        bot.Id, bot.Build, bot.Serial, bot.Name, bot.Program, bot.Hangar, bot.Mission, BotReading.PurposeOf(_catalog, bot.Build))
+        bot.Id, bot.Build, bot.Name, bot.Program, bot.Hangar, bot.Mission, BotReading.PurposeOf(_catalog, bot.Build))
     {
         Factory = bot.Factory,
         RefitOrder = _state.RefitOf(bot)?.Id,

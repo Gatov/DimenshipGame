@@ -174,7 +174,7 @@ public class FastForwardTests
 
         var ticks = FastForward.Run(() => engine.Snapshot, () => engine.Advance(1), _ => false);
 
-        Assert.That(RecipeOrder.UnderWay(engine.Snapshot, Hauler), Is.False);
+        Assert.That(BotOrder.UnderWay(engine.Snapshot, build => build.Frame == Hauler), Is.False);
         Assert.That(ticks, Is.GreaterThan(0).And.LessThan(FastForward.Cap));
         Assert.That(engine.Snapshot.Tick, Is.EqualTo(ticks));
 
@@ -182,7 +182,7 @@ public class FastForwardTests
         var replay = new Vessel().Engine;
         replay.Execute(AssembleABot(replay));
         replay.Advance(ticks - 1);
-        Assert.That(RecipeOrder.UnderWay(replay.Snapshot, Hauler), Is.True);
+        Assert.That(BotOrder.UnderWay(replay.Snapshot, build => build.Frame == Hauler), Is.True);
     }
 
     [Test]

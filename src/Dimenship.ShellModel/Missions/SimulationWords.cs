@@ -136,13 +136,6 @@ public static class SimulationWords
     public static string Keeps(string bot) => $"{bot} KEEPS THIS";
 
     /// <summary>
-    /// The setup's reading, exact where a launch's is a range: this field is known, so its trip's length is.
-    /// <c>THIS FIELD 2:29 · AS FLOWN 3:37</c>, both launch to landing in ticks.
-    /// </summary>
-    public static string Readout(long simulated, long flown) =>
-        $"{ThisField} {TripClock.Text(simulated)} · {AsFlown(flown)}";
-
-    /// <summary>
     /// The report's first line: <c>SIMULATED 2:29 · AS FLOWN 3:37 · LANDED 8,000 KG · AS FLOWN 8,000 KG</c>. Both numbers
     /// of each pair and no verdict, as a trip's own comparison passes none (<see cref="MissionMonitorModel.Compared"/>).
     /// </summary>

@@ -7,9 +7,9 @@ using Dimenship.Core.State;
 namespace Dimenship.Core.Presentation;
 
 /// <summary>
-/// The order for a new bot, and how the ones under way stand (bot equipment spec, Decision 8). What <see cref="RecipeOrder"/>
-/// is to a recipe, apart from it because a bot has none: its order names a design, and two designs on one frame are two
-/// different things to wait for.
+/// The order for a new bot, and how the ones under way stand (bot equipment spec, Decision 8). As
+/// <see cref="ConstructionOrder"/> serves BUILD, so the cost a button shows and the order it places are one object. The
+/// order names a design and no recipe, and two designs on one frame are two different things to wait for.
 /// </summary>
 public static class BotOrder
 {
@@ -49,16 +49,6 @@ public static class BotOrder
     public static BotId? Refitted(WorldSnapshot snapshot, OrderId id) =>
         snapshot.Order(id)?.Jobs.Select(job => job.Work).OfType<Refit>().FirstOrDefault()?.Bot;
 
-    /// <summary>
-    /// The order that makes every broken fitting of <paramref name="bot"/> whole at once (drone swarm spec, Decision 7), or null where
-    /// nothing is broken, or there is no such bot. It is a refit like any other, planned, refused and paid for as one: a repair with rules of
-    /// its own would be a second way to change a bot.
-    /// </summary>
-    public static OrderRequest? Repair(WorldSnapshot snapshot, BotId bot) =>
-        snapshot.Bot(bot) is { } broken && broken.Build.IsBroken()
-            ? Refit(snapshot, bot, broken.Build.Repaired())
-            : null;
-
     /// <summary>What a refit is called where an order's goods would be named, on its card and on its job's line.</summary>
     public const string RefitWord = "REFIT";
 
@@ -84,11 +74,17 @@ public static class BotOrder
             && order.Jobs.Any(job => job.Work is Assemble { Design.Build: var build } && wanted(build)));
 
     /// <summary>
-    /// How one bot's order stands, in the words the recipe's order has (<see cref="AssemblyProgress.Words"/>), or null once it
-    /// is finished, and for an order that is not for a new bot.
+    /// How one bot's order stands: <c>ASSEMBLING</c> once its factory has made it or has called for all it takes, which it
+    /// keeps while the bot is on its way to the hangar, and <c>ORDERED · WAITING</c> until then. Null once it is finished, and
+    /// for an order that is not for a new bot. It is no time left, because a changeover or a shortage ahead of the run
+    /// would make any estimate wrong.
     /// </summary>
-    public static AssemblyProgress? Progress(WorldSnapshot snapshot, OrderId id) =>
-        snapshot.Order(id) is { State: OrderState.Active } order && order.Jobs.Any(job => job.Work is Assemble)
-            ? new AssemblyProgress(RecipeOrder.Begun(snapshot, order), 1)
+    public static string? Progress(WorldSnapshot snapshot, OrderId id) =>
+        snapshot.Order(id) is { State: OrderState.Active } order && order.Jobs.FirstOrDefault(job => job.Work is Assemble) is { } job
+            ? HasBegun(snapshot, job) ? "ASSEMBLING" : "ORDERED · WAITING"
             : null;
+
+    private static bool HasBegun(WorldSnapshot snapshot, JobState job) =>
+        job.Made > 0
+        || (snapshot.Executor(job.Room)?.Room is { Wait: not RoomWait.MissingMaterial, Lots: > 0 } room && room.Job == job.Id);
 }
