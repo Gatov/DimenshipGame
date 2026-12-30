@@ -49,6 +49,6 @@ public static class ReplayWords
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A kind of span with no word."),
     };
 
-    /// <summary>A span's tooltip: its kind and its length in the report's own unit, <c>WAITING 12 S</c>.</summary>
-    public static string Span(LaneKind kind, long ticks) => $"{Of(kind)} {ticks} S";
+    /// <summary>A span's tooltip: its kind and its length in the report's own unit, <c>WAITING 12 S</c>, and of a fight who with, <c>FIGHTING DRONE 2 · 12 S</c>, whose dot keeps the two numbers apart.</summary>
+    public static string Span(LaneKind kind, long ticks, string? whom = null) => $"{Of(kind)}{(whom is null ? "" : $" {whom} ·")} {ticks} S";
 }

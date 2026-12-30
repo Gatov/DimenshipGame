@@ -329,7 +329,8 @@ their tick. `ReplayWords` holds every word of it.
   in; `MarkTip`: every line that stands on a mark). A mark carries its tick, its line's number and its words, and
   nothing of the kernel's note.
 - **A fight has a lane a drone too, under the bots'** (drone swarm spec, Decision 16): `Bots`, `Drones`, and `All`, which is the order a view draws and a
-  picked lane is counted in. A drone's fall is a mark on its lane and on the lane of the bot that felled it. A lane ends `Down` in `LaneTone.Fallen`.
+  picked lane is counted in. A fight's span is with one target, `LaneSpan.Whom`, and ends where the flier turns to another; the tooltip and the sentence
+  both name it from there. A drone's fall is a mark on its lane and on the lane of the bot that felled it. A lane ends `Down` in `LaneTone.Fallen`.
 - **The lanes are not mining's alone** (the owner, 2026-12-27: a combat mode is to use them). A `LaneKind` names a
   `LaneTone` (`LaneLook.ToneOf`) and a word, a view draws tones and knows no kind, and its legend is `Kinds`, the kinds
   the lanes hold. A new mode appends kinds and rows; it opens no view.

@@ -91,8 +91,12 @@ public static class LaneLook
     };
 }
 
-/// <summary>One stretch of one bot's work, in ticks from the launch, <paramref name="End"/> exclusive.</summary>
-public sealed record LaneSpan(LaneKind Kind, long Start, long End);
+/// <summary>
+/// One stretch of one bot's work, in ticks from the launch, <paramref name="End"/> exclusive. <paramref name="Whom"/> is who a
+/// <see cref="LaneKind.Fighting"/> span is a fight with, by the name on that one's own lane, and null on any other: a flier that turns to another
+/// target starts another span, or a lane would show one long fight and never say that it had turned.
+/// </summary>
+public sealed record LaneSpan(LaneKind Kind, long Start, long End, string? Whom = null);
 
 /// <summary>
 /// A line of the report about a moment, on the lane of a bot it speaks of. <paramref name="At"/> is in ticks from the
@@ -235,11 +239,12 @@ public sealed class ReplayLanes
         var bots = run.Bots
             .Select((legs, bot) => (Legs: legs, Bay: run.Bays[bot]))
             .Select(bot => new BotLane(
-                bot.Bay, names[bot.Bay], SpansOf(bot.Legs, WaitsOf(run, bot.Bay, workTicks), workStart, workTicks), MarksOf(note => IsAbout(note, bot.Bay))))
+                bot.Bay, names[bot.Bay], SpansOf(bot.Legs, WaitsOf(run, bot.Bay, workTicks), ReplayWords.Drone, workStart, workTicks),
+                MarksOf(note => IsAbout(note, bot.Bay))))
             .ToList();
         var drones = run.Drones
             .Select((legs, drone) => new BotLane(
-                0, ReplayWords.Drone(drone + 1), SpansOf(legs, Array.Empty<(long, long)>(), workStart, workTicks),
+                0, ReplayWords.Drone(drone + 1), SpansOf(legs, Array.Empty<(long, long)>(), bot => names[run.Bays[bot - 1]], workStart, workTicks),
                 MarksOf(note => note.Kind == RunNoteKind.DroneDown && note.Drone == drone + 1)))
             .ToList();
         return new ReplayLanes(TripClock.TripLength(site, work), workStart, workStart + workTicks, bots, drones, report);
@@ -263,7 +268,7 @@ public sealed class ReplayLanes
             return ReplayWords.Transit;
         }
 
-        return SpanAt(lane, tick) is { } under ? ReplayWords.Span(under.Kind, under.End - under.Start) : "";
+        return SpanAt(lane, tick) is { } under ? ReplayWords.Span(under.Kind, under.End - under.Start, under.Whom) : "";
     }
 
     /// <summary>
@@ -314,25 +319,27 @@ public sealed class ReplayLanes
                 .OrderBy(wait => wait.Start)
                 .ToList();
 
-    private static IReadOnlyList<LaneSpan> SpansOf(IReadOnlyList<BotLeg> legs, IReadOnlyList<(long Start, long End)> waits, long workStart, long workTicks)
+    /// <param name="enemy">The name of one of the other crew, by the number an engaged leg has for it.</param>
+    private static IReadOnlyList<LaneSpan> SpansOf(
+        IReadOnlyList<BotLeg> legs, IReadOnlyList<(long Start, long End)> waits, Func<int, string> enemy, long workStart, long workTicks)
     {
-        // Each piece keeps the wait it belongs to, or -1, so that two waits that touch stay two spans.
-        var pieces = new List<(LaneKind Kind, long Start, long End, int Wait)>();
+        // Each piece keeps the wait it belongs to, or -1, so that two waits that touch stay two spans, and whom it is a fight with.
+        var pieces = new List<(LaneKind Kind, long Start, long End, int Wait, string? Whom)>();
 
-        void Add(LaneKind kind, long start, long end, int wait = -1)
+        void Add(LaneKind kind, long start, long end, int wait = -1, string? whom = null)
         {
             if (end <= start)
             {
                 return;
             }
 
-            if (pieces.Count > 0 && pieces[^1] is var last && last.Kind == kind && last.Wait == wait && last.End == start)
+            if (pieces.Count > 0 && pieces[^1] is var last && last.Kind == kind && last.Wait == wait && last.Whom == whom && last.End == start)
             {
-                pieces[^1] = (kind, last.Start, end, wait);
+                pieces[^1] = (kind, last.Start, end, wait, whom);
             }
             else
             {
-                pieces.Add((kind, start, end, wait));
+                pieces.Add((kind, start, end, wait, whom));
             }
         }
 
@@ -351,7 +358,7 @@ public sealed class ReplayLanes
                     Add(LaneKind.Unloading, leg.Start, end);
                     continue;
                 case LegKind.Engage:
-                    Add(LaneKind.Fighting, leg.Start, end);
+                    Add(LaneKind.Fighting, leg.Start, end, whom: enemy(leg.Rock));
                     continue;
                 case LegKind.Load:
                     Add(LaneKind.Loading, leg.Start, end);
@@ -383,6 +390,6 @@ public sealed class ReplayLanes
         // Nobody left the craft, so the work has no tick and the run no legs. The bot still has a lane, of no length.
         return pieces.Count == 0
             ? new[] { new LaneSpan(waits.Count > 0 ? LaneKind.Waiting : LaneKind.Idle, workStart, workStart + workTicks) }
-            : pieces.Select(piece => new LaneSpan(piece.Kind, workStart + piece.Start, workStart + piece.End)).ToList();
+            : pieces.Select(piece => new LaneSpan(piece.Kind, workStart + piece.Start, workStart + piece.End, piece.Whom)).ToList();
     }
 }

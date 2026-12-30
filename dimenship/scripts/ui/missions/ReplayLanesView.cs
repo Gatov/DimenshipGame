@@ -45,6 +45,9 @@ public sealed partial class ReplayLanesView : Control
     /// <summary>The room a transit's words keep to each side, under which the box is drawn without them.</summary>
     private const float TransitInset = 6f;
 
+    /// <summary>The narrowest span that gives up a unit for the seam before it.</summary>
+    private const float SeamLeast = 3f;
+
     /// <summary>The room the legend keeps from the scrub's end, and from the view's right edge.</summary>
     private const float LegendLead = ShellPalette.SpaceLg;
     private const float LegendTrail = ShellPalette.SpaceSm;
@@ -295,12 +298,17 @@ public sealed partial class ReplayLanesView : Control
                 HorizontalAlignment.Left, Mathf.Max(1f, _left - ShellPalette.SpaceMd - nameAt), nameSize,
                 marked ? ShellPalette.TextTitle : ShellPalette.TextDim);
 
+            string? before = null;
             foreach (var span in bot.Spans)
             {
                 // A span of no length (a work of none) is still a hairline, so the lane says what its bot did.
                 var from = X(span.Start);
-                var bar = new Rect2(from, top, Mathf.Max(1f, X(span.End) - from), high);
-                DrawSwatch(bar, LaneLook.ToneOf(span.Kind));
+                var wide = Mathf.Max(1f, X(span.End) - from);
+
+                // Two that touch and differ only in whom they are with would be one bar without a seam between them.
+                var seam = before is not null && span.Whom is not null && wide >= SeamLeast ? 1f : 0f;
+                DrawSwatch(new Rect2(from + seam, top, wide - seam, high), LaneLook.ToneOf(span.Kind));
+                before = span.Whom;
             }
         }
 

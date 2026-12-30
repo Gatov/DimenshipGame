@@ -170,17 +170,17 @@ public sealed class ReplayReasons
     /// <summary>The lane's span under the tick, worded with where the run's leg there leads or stands.</summary>
     private string Doing(int lane, long tick, long work)
     {
-        var kind = _lanes.SpanAt(lane, tick)!.Kind;
+        var span = _lanes.SpanAt(lane, tick)!;
+        var kind = span.Kind;
         var drone = IsDrone(lane);
         var leg = drone ? _trace.Run.DroneLegAt(lane - _lanes.Bots.Count, work * MilliTick) : _trace.Run.LegAt(lane, work * MilliTick);
 
-        // The number of an engaged flier's leg is the enemy's, which for a drone is a bot's place in the crew.
         return kind switch
         {
             LaneKind.Flying => ReasonWords.Flying(leg.Rock, At(leg)),
             LaneKind.Cutting => ReasonWords.Cutting(leg.Rock),
             LaneKind.Unloading => ReasonWords.Unloading,
-            LaneKind.Fighting => ReasonWords.Fighting(drone ? _lanes.Bots[leg.Rock - 1].Name : ReasonWords.One(TargetNoun.Drone, leg.Rock)),
+            LaneKind.Fighting => ReasonWords.Fighting(span.Whom!),
             LaneKind.Loading => ReasonWords.Loading(leg.Rock),
             LaneKind.Patrolling => ReasonWords.Patrolling,
             _ => ReasonWords.Standing(kind, leg.Rock, At(leg), atHome: drone),

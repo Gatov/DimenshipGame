@@ -660,6 +660,36 @@ public sealed class ReplayLanesTests
         Assert.That(kinds, Is.SupersetOf(new[] { LaneKind.Flying, LaneKind.Fighting, LaneKind.Loading, LaneKind.Unloading, LaneKind.Down }), "fixture");
     }
 
+    /// <summary>A drone that turned to the other bot would read as one long fight, and its lane never say that it had turned.</summary>
+    [Test]
+    public void AFightsSpans_EndWhereTheTargetChanges_AndNameIt()
+    {
+        var turned = 0;
+        foreach (var (run, _, _) in Fights.Trips)
+        {
+            var lanes = Fights.Lanes(run);
+            var legs = run.Bots.Concat(run.Drones).ToList();
+            for (var i = 0; i < legs.Count; i++)
+            {
+                string Name(BotLeg leg) => i < run.Bots.Count ? $"DRONE {leg.Rock}" : $"HF-{run.Bays[leg.Rock - 1]}";
+                foreach (var leg in legs[i].Where(l => l.Kind == LegKind.Engage && l.End > l.Start))
+                {
+                    var span = lanes.SpanAt(i, lanes.WorkStart + leg.Start)!;
+                    Assert.That((span.Kind, span.Whom), Is.EqualTo((LaneKind.Fighting, Name(leg))));
+                    Assert.That(lanes.Tip(i, lanes.WorkStart + leg.Start), Is.EqualTo($"FIGHTING {Name(leg)} · {span.End - span.Start} S"));
+                }
+
+                var spans = lanes.All[i].Spans;
+                Assert.That(spans.Where(s => s.Kind != LaneKind.Fighting).Select(s => s.Whom), Is.All.Null);
+                var next = spans.Zip(spans.Skip(1)).Where(p => p.First.Kind == LaneKind.Fighting && p.Second.Kind == LaneKind.Fighting).ToList();
+                Assert.That(next.Any(p => p.First.Whom == p.Second.Whom), Is.False, "one target is one span");
+                turned += next.Count;
+            }
+        }
+
+        Assert.That(turned, Is.Positive, "fixture: nobody turned to another target");
+    }
+
     /// <summary>A drone's fall is in the lane of the bot that felled it and in its own, on one tick and in one line of the report.</summary>
     [Test]
     public void EveryBreakAndFall_IsAMarkOnTheLaneOfWhomItIsAbout()
