@@ -182,7 +182,7 @@ public class AftermathTests
     {
         static bool Hurt(RunNote note) => note.Kind is RunNoteKind.ArmourLost or RunNoteKind.PartBroken or RunNoteKind.BotDown;
 
-        var engine = Enumerable.Range(0, 12).Select(AtTheShipWreck).FirstOrDefault(e => e.Snapshot.Missions.Single().Run!.Report.Any(Hurt))
+        var engine = Enumerable.Range(0, 12).Select(draws => AtTheShipWreck(draws)).FirstOrDefault(e => e.Snapshot.Missions.Single().Run!.Report.Any(Hurt))
             ?? throw new AssertionException("fixture: nothing broke in twelve fights");
         var trip = engine.Snapshot.Missions.Single();
         Assert.That(TripLog.CanSimulate(trip, engine.Snapshot, Shipped.Catalog), Is.EqualTo(trip.Phase == MissionPhase.Delivered));
@@ -203,8 +203,11 @@ public class AftermathTests
         Assert.That(model.Said(0, lanes.WorkStart, true, true).Sentence, Does.StartWith("DRONE 1 · "));
     }
 
-    /// <summary>One shipped fighter that never leaves a fight, sent to the shipped site and its trip over, on the world's field after <paramref name="draws"/> others.</summary>
-    private static SimulationEngine AtTheShipWreck(int draws)
+    /// <summary>
+    /// One shipped fighter sent to the shipped site and its trip over, on the world's field after <paramref name="draws"/> others. It never leaves a fight, or
+    /// keeps the program it was made with.
+    /// </summary>
+    internal static SimulationEngine AtTheShipWreck(int draws, bool toTheEnd = true)
     {
         var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.StockedVessel);
         for (var i = 0; i < draws; i++)
@@ -216,8 +219,12 @@ public class AftermathTests
         state.Vessel.Computer!.Found = new FoundSite(Fights.ShipWreck, state.Clock.Tick);
         Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, Fights.Build);
         var engine = new SimulationEngine(Shipped.Catalog, state);
-        var toTheEnd = (CommandAccepted)engine.Execute(new AddProgram(Fights.ToTheEnd.For, Fights.ToTheEnd.Label, Fights.ToTheEnd.Rules));
-        Assert.That(engine.Execute(new SetBotProgram(state.Bots.Bots[^1].Id, toTheEnd.Program!.Value)), Is.InstanceOf<CommandAccepted>());
+        if (toTheEnd)
+        {
+            var added = (CommandAccepted)engine.Execute(new AddProgram(Fights.ToTheEnd.For, Fights.ToTheEnd.Label, Fights.ToTheEnd.Rules));
+            Assert.That(engine.Execute(new SetBotProgram(state.Bots.Bots[^1].Id, added.Program!.Value)), Is.InstanceOf<CommandAccepted>());
+        }
+
         var sent = Send(engine, Fights.ShipWreck, state.Bots.Bots[^1].Id);
         while (sent.IsUnderWay)
         {

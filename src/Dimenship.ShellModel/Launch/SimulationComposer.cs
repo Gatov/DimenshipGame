@@ -78,8 +78,19 @@ public sealed record ProgramGift(int Bay, string Label, SetBotProgram Command, s
 }
 
 /// <summary>
+/// What a simulation's setup reads out in the trip's place: a trip's length beside the flown trip's, or how many of the twenty fights were won beside the crew
+/// as flown (<paramref name="Beside"/> is null while there is nothing to compare).
+/// <para>
+/// <paramref name="BesideTicks"/> is the flown trip's length for the trip bar, null for a fight, whose twenty have twenty lengths. <paramref name="Timed"/> says
+/// whether <paramref name="Total"/> is a length of time, and may be given at another speed too.
+/// </para>
+/// </summary>
+public sealed record SimulationReadout(string Caption, string Total, string? Beside, string Line, long? BesideTicks, bool Timed);
+
+/// <summary>
 /// The launch holoscreen's model for a simulation (trip simulation spec, Decisions 5 to 8, 10 and 11): a field a past trip
-/// found, a copy of a roster bot in each bay, and the trip those copies fly on it.
+/// found, a copy of a roster bot in each bay, and the trip those copies fly on it, which over a fight is twenty
+/// (<see cref="SimulatedFights"/>).
 /// <para>
 /// <b>Nothing here changes the world.</b> It sends no command, and <see cref="ChooseProgram"/> answers none: a pick is
 /// recorded in the <see cref="SimulationSetup"/>. The only command it forms is a <see cref="ProgramGift"/>'s, which the
@@ -124,7 +135,7 @@ public sealed class SimulationComposer : ILaunchSetup
         Fields = PastFields.Of(snapshot, catalog);
         if (Fields.Count == 0)
         {
-            throw new InvalidOperationException("No trip has come home from a rock field, so there is no field to simulate on.");
+            throw new InvalidOperationException("No trip has brought a field home, so there is no field to simulate on.");
         }
 
         if (field is { } asked)
@@ -184,7 +195,8 @@ public sealed class SimulationComposer : ILaunchSetup
 
     /// <summary>
     /// Flies the field of the trip <paramref name="trip"/> instead. The crew and its picks stay, clipped to the bays that
-    /// field's craft has open; false, and no change, for a trip that offers no field.
+    /// field's craft has open, unless the field is for other work: nobody of the crew has a tool for it, so it opens as its
+    /// own trip flew it. False, and no change, for a trip that offers no field.
     /// </summary>
     public bool ChooseField(MissionId trip)
     {
@@ -193,8 +205,14 @@ public sealed class SimulationComposer : ILaunchSetup
             return false;
         }
 
+        var sameWork = chosen.Site.Purpose == Site.Purpose;
         Field = chosen;
         _setup.Field = trip;
+        if (!sameWork)
+        {
+            FillAsFlown();
+        }
+
         Settle();
         return true;
     }
@@ -297,7 +315,7 @@ public sealed class SimulationComposer : ILaunchSetup
     }
 
     /// <summary>
-    /// The crew in the bays flown on the field, or null with nobody aboard. Flown again only when what decides the flight
+    /// The crew in the bays flown on the field, a fight's as the first of its twenty, or null with nobody aboard. Flown again only when what decides the flight
     /// changes (the field, each bay's bot, its build and its program's text), since the screen reads it on every
     /// snapshot; a kept trip is the same object.
     /// </summary>
@@ -326,16 +344,38 @@ public sealed class SimulationComposer : ILaunchSetup
 
     /// <summary>
     /// The line over the trip bar: the crew, its work and what it lands beside what the flown trip landed
-    /// (<see cref="SimulationWords.Line"/>), or null with nobody aboard, when there is no trip to speak of.
+    /// (<see cref="SimulationWords.Line"/>), a fight's what the twenty cost (<see cref="SimulationWords.FightLine"/>), or null with
+    /// nobody aboard, when there is no trip to speak of.
     /// </summary>
-    public string? Line =>
-        Trip is { } trip ? SimulationWords.Line(trip.Crew.Count, trip.Run.WorkTicks, trip.Run.Landed, Field.Flown.Landed) : null;
+    public string? Line => Trip is not { } trip ? null
+        : trip.Fights is { } fights ? SimulationWords.FightLine(trip.Crew.Count, fights.Totals, fights.Flown)
+        : SimulationWords.Line(trip.Crew.Count, trip.Run.WorkTicks, trip.Run.Landed, Field.Flown.Landed);
+
+    /// <summary>What stands in the trip's place, whole, so the screen asks nothing about whether this is a fight.</summary>
+    public SimulationReadout Readout
+    {
+        get
+        {
+            var line = Line ?? SimulationWords.NoBotAboard;
+            if (Field.IsFight)
+            {
+                var fights = Trip?.Fights;
+                return new SimulationReadout(
+                    SimulationWords.FightsWon, SimulationWords.WonOf(fights?.Totals.Won), fights is null ? null : SimulationWords.WonAsFlown(fights.Flown.Won),
+                    line, BesideTicks: null, Timed: false);
+            }
+
+            return new SimulationReadout(
+                SimulationWords.ThisField, Trip is { } trip ? TripClock.Text(trip.Ticks) : "–:––", SimulationWords.AsFlown(Field.FlownTicks),
+                line, Trip is null ? null : Field.FlownTicks, Timed: Trip is not null);
+        }
+    }
 
     /// <summary>
-    /// The rocks line of the site's entry, <c>9 ROCKS, AS FOUND</c>: the chosen field's count, so the screen writes it
+    /// The rocks line of the site's entry, <c>9 ROCKS, AS FOUND</c>, or a fight's drones and the swarms more it is fought against: the chosen field's count, so the screen writes it
     /// again on every refresh. A count kept from the opening would stand beside another field's name.
     /// </summary>
-    public string SiteRocks => SimulationWords.RocksAsFound(Field.Rocks);
+    public string SiteRocks => Field.IsFight ? SimulationWords.DronesMet(Field.Drones) : SimulationWords.RocksAsFound(Field.Rocks);
 
     /// <summary>The site's name over its drawing, with the trip whose field it is (<see cref="SimulationWords.FieldOf"/>).</summary>
     public string SiteTitle => SimulationWords.FieldOf(Site.Label, Units.FormatSimTime(Field.Trip.DepartedAtTick));
@@ -343,12 +383,18 @@ public sealed class SimulationComposer : ILaunchSetup
     /// <summary>
     /// The trip itself, phase by phase (Decision 8): the field is known, so the range is one length three times and
     /// nothing is a sample. No one-bot trip is set beside it, since the comparison a simulation makes is with the trip as
-    /// flown. With nobody aboard it is the craft's own flight there and back.
+    /// flown. With nobody aboard it is the craft's own flight there and back. Over a fight it is a launch's own estimate, since twenty
+    /// fights have twenty lengths and the first one's would read as all of theirs.
     /// </summary>
     public TripEstimate Estimate
     {
         get
         {
+            if (Site.Field is { Swarm: not null } rules)
+            {
+                return TripEstimate.ToTheLimit(Site, rules.WorkLimit);
+            }
+
             var unworked = TripClock.TripLength(Site, SiteWork.None);
             var total = Trip?.Ticks ?? unworked;
             return new TripEstimate(
@@ -375,11 +421,11 @@ public sealed class SimulationComposer : ILaunchSetup
             var any = Copyable().Any();
             return new LaunchWords(
                 Confirm: SimulationWords.Run,
-                Consequence: _ => SimulationWords.NothingIsSent,
+                Consequence: _ => Field.IsFight ? SimulationWords.NothingIsSentToFight : SimulationWords.NothingIsSent,
                 AddABot: SimulationWords.AddAVirtualBot,
                 NoneToAdd: any ? SimulationWords.OneBotOneBay : SimulationWords.NoBotForTheField,
                 NoBotFree: SimulationWords.NoBotLeft,
-                Headline: SimulationWords.Headline,
+                Headline: Field.IsFight ? SimulationWords.HeadlineOfAFight : SimulationWords.Headline,
                 Stock: SimulationWords.YourBots,
                 NoStock: SimulationWords.NoBotForTheField,
                 NothingAboard: SimulationWords.NoBotAboard);
@@ -455,16 +501,22 @@ public sealed class SimulationComposer : ILaunchSetup
         : bot.Program is { } kept ? _snapshot.Program(kept)
         : null;
 
+    /// <summary>
+    /// What a copy of <paramref name="bot"/> is fitted with: what the bot carries now, and at a fight all of it whole. A fighter home from the fight it is to
+    /// try again is often broken, and its program would then be judged by a gun that cannot fire. A miner is never broken by its own work, so its copy is the bot as it is.
+    /// </summary>
+    private BotBuild BuildOf(BotState bot) => Field.IsFight ? bot.Build.Repaired() : bot.Build;
+
     /// <summary>Why a copy of <paramref name="bot"/> would stay aboard at the field, in a launch's words, or null.</summary>
-    private string? LackOf(BotState bot) => BotFigures.LackAt(Site, BotReading.Of(_catalog, bot.Build));
+    private string? LackOf(BotState bot) => BotFigures.LackAt(Site, BotReading.Of(_catalog, BuildOf(bot)));
 
     private HangarBot Row(BotState bot) => new(
         bot.Id, bot.Name, bot.Kind, bot.Program, BayOf(bot.Id) is not null, LackOf(bot), Refused: false, Where: BotPlace.Of(bot, _snapshot))
     {
-        Tool = BotArt.ToolOf(_catalog, bot.Build),
+        Tool = BotArt.ToolOf(_catalog, BuildOf(bot)),
     };
 
-    /// <summary>The copies in the bays, in bay order, each as its bot is fitted now and on the program it flies now.</summary>
+    /// <summary>The copies in the bays, in bay order, each fitted as <see cref="BuildOf"/> says and on the program it flies now.</summary>
     private IReadOnlyList<CopyCrew> Copies()
     {
         var crew = new List<CopyCrew>();
@@ -472,7 +524,7 @@ public sealed class SimulationComposer : ILaunchSetup
         {
             if (_snapshot.Bot(id) is { } bot && ProgramOf(bot) is { } program)
             {
-                crew.Add(new CopyCrew(bay, bot.Id, bot.Build, program));
+                crew.Add(new CopyCrew(bay, bot.Id, BuildOf(bot), program));
             }
         }
 

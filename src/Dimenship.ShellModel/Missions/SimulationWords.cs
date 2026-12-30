@@ -175,6 +175,12 @@ public static class SimulationWords
     /// <summary>How many drones were met: <c>1 DRONE</c>, <c>3 DRONES</c>.</summary>
     public static string Drones(int drones) => Plural(drones, "DRONE");
 
+    /// <summary>How many of the twenty were won, the setup's reading: <c>14 OF 20</c>, or <c>– OF 20</c> with nobody aboard, when none was fought.</summary>
+    public static string WonOf(int? won) => $"{(won is { } count ? $"{count}" : "–")} OF {SimulatedFights.Count}";
+
+    /// <summary>The same of the crew as flown, beside it: <c>AS FLOWN 9</c>.</summary>
+    public static string WonAsFlown(int won) => $"AS FLOWN {won}";
+
     /// <summary>
     /// A crew's twenty fights beside the crew as flown over the same twenty: <c>WON 14 OF 20, AS FLOWN 9 · BROKE 12 PARTS, AS FLOWN 18 · LANDED 9,600 KG,
     /// AS FLOWN 8,000 KG</c>. Both numbers and no verdict, as <see cref="Compared"/> has it, since which is worth more is the player's to say.
