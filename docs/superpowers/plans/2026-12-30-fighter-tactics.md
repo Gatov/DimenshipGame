@@ -2,7 +2,10 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Draft
+Status: Built, 2026-12-30. What differed from the tasks below: Tasks 3 and 5 and the shipped programs of Task 4 are one commit, since the
+replay throws on a leg or a cause it has no words for; a retreat with an enemy reads `RETREATING FROM DRONE 2` and says its last shot, as a
+fight does; the demo's checkpoints came out byte for byte as they were, so none was re-recorded. The `Medium` tests, the `Slow` tests and
+`tools/replay-diff.sh` are owed: they are parked until mid-January 2027.
 
 **Goal:** A fighter's program sets a tactic (`head on`, `circle`, `break distance`, `retreat`), the bot flies it, and a drone sees whoever shoots at its swarm.
 

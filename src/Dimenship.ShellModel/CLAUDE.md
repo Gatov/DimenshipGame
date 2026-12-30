@@ -254,7 +254,7 @@ a change of unit starts at 1 and there is no hint.
 
 **`ProgramBlocks`** is what can be dropped for a type (a `ProgramFor`: a facility type or the purpose of a bot's tool; a bot is offered
 the questions of any bot, and `armour is [n] %` and `this cannot fire` only where its purpose's tools are weapons, `target = [kind]` (the kinds its purpose lists, `SlotUse.Kind`; a fresh one comes with `sort by
-distance low first`), `where [property] [cmp] [n]`, `sort by [property] [low|high] first`, `return to craft` and
+distance low first`), `tactics = [tactic]` where its purpose lists any (`TacticsFor`, `SlotUse.Tactic`), `where [property] [cmp] [n]`, `sort by [property] [low|high] first`, `return to craft` and
 `exit`, and nothing of a facility's; every type is offered `exit`; a stage's controls ask the kind of the target above it, `ProgramBlocks.Within`, passed to
 `Slots` and `With`: distance and locks, then the kind's own, numbers only for a sort, locks 0 to 8, kg and m in whole
 units, a tag by = and != over its values; a where switched to a tag becomes `= first value`, to a number `>= 0`, which lets everything through). The
@@ -279,7 +279,7 @@ fit leaves no copy, and every bot at home that kept the original keeps the copy,
 `See` with every snapshot. **A fighter's program shows how its fights came out** (`ProgramRecord`, `RecordLines`;
 `2026-12-29-fighter-programs-worth-writing-design.md`, Decision 5): of the program as applied and never of the draft, over every trip the vessel keeps whose
 own copy of the program has the same id **and** the same rules, whatever they are called (`ProgramEditor.SameSteps`), and which flies today as it flew (`MissionReplay.FliesOtherwise`,
-which `UnderNewerRules` asks too). What either leaves out is counted on a line of its own. A crew's two programs have each their own bots' share. **`ProgramTargets`** lists what runs a program: the facilities, then under BOTS each purpose
+which `UnderNewerRules` asks too). What either leaves out is counted on a line of its own. A crew's two programs have each their own bots' share. `TacticsNote` says how a bot flies that no rule tells, since a default stands in no line. **`ProgramTargets`** lists what runs a program: the facilities, then under BOTS each purpose
 some program is for, by its label (`Mining rocks`, `Purpose` set and `Runs` what a new bot of it starts on), then `Story missions` (`Runs`
 null, only to say the mission is uploaded: `Missions/EvidenceMission`); and the programs of a type with who runs
 each, unbuilt slots included, since the kernel refuses to delete a program for those too, and for a bot program
@@ -334,6 +334,8 @@ their tick. `ReplayWords` holds every word of it.
 - **A fight has a lane a drone too, under the bots'** (drone swarm spec, Decision 16): `Bots`, `Drones`, and `All`, which is the order a view draws and a
   picked lane is counted in. A fight's span is with one target, `LaneSpan.Whom`, and ends where the flier turns to another; the tooltip and the sentence
   both name it from there. A drone's fall is a mark on its lane and on the lane of the bot that felled it. A lane ends `Down` in `LaneTone.Fallen`.
+- **A change of tactic does not cut a fight's span**, and a retreat is a span of its own (`LaneKind.Retreating`), with a `Whom` while the bot still has an enemy:
+  one that calls it off goes on with the same fight.
 - **The lanes are not mining's alone** (the owner, 2026-12-27: a combat mode is to use them). A `LaneKind` names a
   `LaneTone` (`LaneLook.ToneOf`) and a word, a view draws tones and knows no kind, and its legend is `Kinds`, the kinds
   the lanes hold. A new mode appends kinds and rows; it opens no view.
@@ -351,6 +353,8 @@ does, as one sentence, `{NAME} · {DOING} · {CAUSE}`, and at VERBOSE the rows o
   kernel's `FieldTrace` in force there. Nothing here reads a program but for the line an entry's path points at.
 - **A fighting flier's sentence says its last shot at the target it has now** (`2026-12-29-fighter-programs-worth-writing-design.md`, Decision 4), with what range
   and turning took of it, between the doing and the cause. It is *for* so much and never *did* it, since the target may have fallen first in that tick.
+- **It names the tactic flown and what set it** (Decisions 15 to 18): `CIRCLE BY DODGE`, or `HEAD ON, NO RULE SETS ONE`. The rule is the trace's
+  (`TraceEntry.FlownBy`), and never read off the program. A drone's names the tactic alone. A retreat's cause is the action that set it.
 - **A drone's sentence says what it does and never why** (drone swarm spec, Decision 16), and lists no rows: the swarm's program is a find of a later step.
   What a number is of, a rock, a drone or scrap, is `TargetNoun`'s to say, since a rock and a drone may both be 2.
 - **`Of` answers null unless the run flown while tracing is the run handed in**, and for a trip with no lanes, so a
@@ -378,7 +382,7 @@ every flier's place, turn, aim and cargo, the shots, the breaks and falls, and t
 
 - **It reads the run and works nothing out**: places are `FieldRun.Place`'s, a shot is one of `FieldRun.Shots`, and a flash stands on the very note
   the report words, so a picture, a lane's mark and a line are one moment. A stage that asked who was in range would one day draw a hit nobody took.
-- **A flier is turned by its thrust and its gun by its enemy** (`FlierNose`, `FlierPose.Aim`). A push under a tenth of the full is rounding in a flight at top speed, and turns
+- **A flier is turned by its thrust and its gun by its enemy** (`FlierNose`, `FlierPose.Aim`), on a retreat too. A push under a tenth of the full is rounding in a flight at top speed, and turns
   nobody.
 - **It is a function of its moment**, so a pause holds it and a scrub draws it right both ways. `LaneOn` and `PlaceOn` count lanes as `ReplayLanes.All` does.
 

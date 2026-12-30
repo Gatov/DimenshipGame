@@ -213,6 +213,10 @@ and orders would have to learn to ignore it. A drone's frame becomes a real one 
 
 #### 10. The swarm runs one program, in the language our bots run
 
+> *Note, 2026-12-30 (`docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decisions 2 and 19, built):* the ring is no longer all a
+> drone sees. It also sees a bot outside it whose target is a drone of its swarm, in reach of a gun that can fire. And the shipped
+> program has a third rule, `tactics = circle`, since a flier no rule tells how to fly flies head on.
+
 Every drone of a swarm runs the same shipped program, written for the purpose `combat`, through `RuleRunner`. To a
 drone, `enemy` is one of our bots and `return to craft` means guarding the ship: it circles it, thrusters at full, as far
 out as the field grew it, and is asked again on every tick, so it turns on whoever enters the ring. It is never at
@@ -251,6 +255,9 @@ theme holds: the swarm can talk round another AI and cannot talk round a list of
 ### How they move and decide
 
 #### 11. A fighter circles its target at its weapon's best range
+
+> *Note, 2026-12-30 (`docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decisions 15 to 17, built):* circling is now one tactic of
+> four, and a program sets it. A fighter whose program sets none flies head on. How a circle is flown is still what this says.
 
 A bot or drone whose target is an enemy steers every tick. It holds the distance of its weapon's best range and moves
 across the line to its target, so it goes round it. The target, if it fights back, does the same.
@@ -305,6 +312,10 @@ changes nothing.
 reached in time.
 
 #### 13. The words a fight adds are two kinds, two questions and no action
+
+> *Note, 2026-12-30 (`docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decisions 15 and 18, built):* there is an action now,
+> `tactics =`, and `tactics = retreat` is the retreat: the bot stays aboard, its program off. `return to craft` unloads a bot and lets
+> it go out again. The shipped Basic Fighter goes home by a retreat.
 
 - **`enemy`**, a kind: the other side's fliers that are not down. Its properties are `strength`, what it can still
   take, with the engine's `distance` and `locks`.
@@ -381,6 +392,9 @@ the field is withheld until the craft arrives, as a rock field is.
 drones are drawn from, `2 TO 4 DRONES`, and still not how many this trip meets. The site is now called the Ship Wreck, and a scan has to find it before each trip.
 
 #### 17. A fight cannot be simulated yet
+
+> *Note, 2026-12-30:* still so. `docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decision 6, says what the simulation is to be
+> (issue #147), and not built.
 
 `SIMULATE` is not offered on a fight's replay. ***My call.*** The enemy's full data is a find (*Later*), and flying a
 changed program against a swarm before risking a bot is what it buys.

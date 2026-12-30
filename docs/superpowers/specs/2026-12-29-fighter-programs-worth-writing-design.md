@@ -2,7 +2,8 @@
 
 Date: 2026-12-29, revised 2026-12-30
 Status: **Approved by the owner, 2026-12-30. Decisions 4 and 5 are built** (2026-12-30,
-`docs/superpowers/plans/2026-12-30-fight-replay-and-bill.md`, issue #146), **and nothing else of it is.** It was started
+`docs/superpowers/plans/2026-12-30-fight-replay-and-bill.md`, issue #146), **and so are Decisions 2 and 15 to 19, the
+tactics** (2026-12-30, `docs/superpowers/plans/2026-12-30-fighter-tactics.md`, issue #161). **Nothing else of it is.** It was started
 after a brainstorm on 2026-12-28 and 2026-12-29 and the review of it, `docs/reviews/2026-12-29-combat-programs-review.md`.
 On 2026-12-30 the owner answered its seven questions and changed its language part: a fighter's program sets a
 **tactic**, tactics and words are **found**, and the work is built with the tuning last. *The owner's rulings* lists
@@ -635,7 +636,7 @@ was ruled on one by one.
 
 Each step is a ticket with a plan of its own. The owner chose this order on 2026-12-30.
 
-1. **Tactics.** `tactics =`, the four tactics, and who a drone sees (Decisions 2, 15, 16, 17, 18 and 19). Held by
+1. **Tactics.** *Built, 2026-12-30 (issue #161).* `tactics =`, the four tactics, and who a drone sees (Decisions 2, 15, 16, 17, 18 and 19). Held by
    tests of what each does, and by none of who wins. All four tactics are open in every scenario until step 3 builds
    the finds. A new ticket, which takes Decision 2 from #145.
 2. **The simulation of a fight.** Decision 6. Ticket #147.

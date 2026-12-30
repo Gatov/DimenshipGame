@@ -442,7 +442,15 @@ the `Trips/FieldTrip` files fly the trip.
   ask `Place` and `DronePlace`. Which way a flier is pushed is read off its path (`FieldRun.BotThrust`, `DroneThrust`) and kept
   nowhere. A mining run is flown as it was.
 - **An engaged flier (`LegKind.Engage`) is asked its program every tick**, and so is a drone with nobody to fight, which circles its
-  ship as far out as it was grown (`LegKind.Patrol`). Any other flight is flown to its end.
+  ship as far out as it was grown (`LegKind.Patrol`), and a bot that retreats (`LegKind.Retreat`), since its program may call that off. Any other
+  flight is flown to its end.
+- **A tactic is read off this tick's run and kept nowhere** (`2026-12-29-fighter-programs-worth-writing-design.md`, "the fighter programs spec",
+  Decisions 15 to 18): the last one reached is flown, none is `Maneuver.HeadOn`, and only an enemy is flown at by one. What was flown is
+  `BotLeg.Flown`, so a change of it is a new leg of the same fight. It decides nothing of a shot.
+- **A bot that docks from a retreat is off** (`Bot.IsOff`): it unloads and is asked nothing more. One off can carry nothing (`CanCarry`), or a craft
+  would wait to its work limit for scrap nobody will fetch. `return to craft` puts nobody off, and a retreat in the same run wins over it.
+- **A drone sees a bot in its ring, and one that could shoot at the swarm from outside it** (`FieldTrip.Sees`; Decision 2): its target a drone,
+  in the gun's reach, and the gun able to fire. Out of all of that it is lost to the drone, which is how a bot breaks off.
 - **Every shot of a tick is worked out before any lands, and lands at the tick's end** (`FieldTrip.Fight.cs`, `.Scrap.cs`; Decisions 3
   to 6 and 13 to 15, and `docs/superpowers/plans/2026-12-28-the-fight.md`), so no crew gains by being declared first and two may
   fell each other. `Gunnery.Hit` is what a shot does, by the two shares `Gunnery.Shares` leaves it, which the `Shot` keeps for the replay to say, and `BotDamage` what a bot has left. A felled drone leaves a heap numbered

@@ -100,6 +100,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   kind has an id, a label and `properties`, each a `number` with a `unit` (`kg` or `m`, milli-units, or `count`) or a
   `tag` with its `values` and no unit. `distance` and `locks` are the engine's for every kind and a kind declaring either
   is refused. A purpose lists the kinds its programs may target in its `targets`; an unknown kind is refused. Shipped are `rock`, with its `load`, and the fight's `enemy` and `scrap`.
+- **Tactics are content too** (`catalog/tactics.json`; fighter programs spec, `2026-12-29-fighter-programs-worth-writing-design.md`, Decision 19): an
+  id, a label and the `maneuver` the kernel has for it, at most one a maneuver. A purpose lists its programs' in an optional `tactics`, and a program
+  that sets one its purpose does not list is refused by path, so a miner's and a facility's have none.
 - **Frames, fittings and purposes are content** (bot equipment spec, `2026-12-25-bot-equipment-and-robotics-design.md`,
   Decisions 1 and 3; the loader's half is `JsonContentSource.Bots.cs`). A bot's item requires a `frame`, refused on anything else:
   its letter, volume, mass, power, cost, work, energy and `sockets`, each a `name` and a `kind`, at most one tool and one thruster.
@@ -147,7 +150,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   every list the player reads is built from `Programs`, so none has to leave one out. Each is `for`
   one kind of facility (`factory`, `matter_reactor` or `mission_dock`) or the purpose of a bot's tool, by its id
   (`mining`), and **the first for a kind is what that kind starts on** (for a purpose, what a new bot of it starts on until
-  the player sets another). A bot's actions are `target` and `return` (`craft`), and its conditions `no_target`,
+  the player sets another). A bot's actions are `target`, `tactics` (a tactic's id) and `return` (`craft`), and its conditions `no_target`,
   `carries_cargo`, `at_craft`, `cannot_fire`, `cargo_fill` (`compare` and `percent`, of what the bot can carry) and `armour` (the same two, of
   what it left with), and no other. A pad's
   are `stock`, `storage_fill` (both Resource Storage, as for every facility) and `carries_cargo`, which asks its own hold. A program is `rules`, which may be empty for any kind; a rule is a

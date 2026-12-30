@@ -22,6 +22,14 @@
 > questions of its own: `if armour is < 30 %`, of what it left the craft with, and `if this cannot fire`. The view offers them only for bots whose
 > tools are weapons. The drones run a program of the same language, which the player is shown nowhere: a replay says what a drone does and not why.
 
+> *Note, 2026-12-30 (`docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decisions 15 to 19, built):* a fighter's
+> program has one more action, `tactics =`, which says how the bot flies at its enemy: `head on` (straight to its weapon's best range, and
+> hold it), `circle` (go round it there), `break distance` (straight away from it, for as long as a run says so) or `retreat` (home, and stay).
+> A later one overwrites an earlier one, nothing is remembered between runs, and a bot no rule tells flies head on. A tactic changes nothing
+> about shooting. A retreat is asked again on every tick of the way, so a rule may call it off until the bot is aboard; then its program is
+> off to the end of the trip. Tactics are content and a purpose lists its own, so a later one can be found. Further on, the player might write
+> tactics of their own, in Python for example. That is a direction and is not designed.
+
 > *Note, 2026-12-27 (`docs/superpowers/specs/2026-12-27-batch-size-from-energy-design.md`):* a program's sizes are pieces and
 > kilograms, the unit its questions already used, or a number of full runs. Resource Storage is to have a program of its own that makes tasks
 > out of need, which is not designed. §7.2's compute cost is built: see the note there.
@@ -181,7 +189,7 @@ Mission programming should focus on autonomous field behavior. The player cannot
 | Robot group | Formation priorities, shared retreat rules, evidence handling, hauler coordination | Improves mission survival and output quality. |
 | Mission dock | Launch conditions, repeat safe routes, pause if storage high, reserve drones for story operation | Prevents bad launches and supports long stable TimeFlow runs. |
 | Investigation package | When to scan, sample, preserve, retreat, or request verification | Improves evidence quality and reduces sample loss. |
-| Combat-as-hazard response | When to suppress, avoid, retreat, shield, or continue objective. Built for one kind of fight (`docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`): which drone to go for, when to gather scrap, when to fly home | Turns combat into a preparation and automation test rather than reflex gameplay. |
+| Combat-as-hazard response | When to suppress, avoid, retreat, shield, or continue objective. Built for one kind of fight (`docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`): which drone to go for, how to fly at it, when to gather scrap, when to fly home and when to stay there | Turns combat into a preparation and automation test rather than reflex gameplay. |
 
 ## 4.2 Mission examples
 
