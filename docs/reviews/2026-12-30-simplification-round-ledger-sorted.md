@@ -1,7 +1,7 @@
 # The simplification round's ledger, sorted
 
-Status: Agreed, 2026-12-30, with the answers recommended below. Step L1 of `docs/superpowers/plans/2026-12-28-simplification-round.md`. The issues are
-#163 to #170, and the three commits follow this one on its branch.
+Status: Agreed and done, 2026-12-30, with the answers recommended below. Step L1 of `docs/superpowers/plans/2026-12-28-simplification-round.md`. The issues are
+#163 to #170, and the three commits are `3ec6c5b1`, `d685d720` and `1f5c0e22`.
 
 The ledger (`2026-12-28-simplification-round-ledger.md`) has 281 entries. 47 were done or mended on the way. This sorts the 234 that are open, each once.
 A number is the ledger's section and the entry's place in it, counting every entry: 14.1 is the first of section 14. X.2 is the second of the last section.
@@ -42,6 +42,8 @@ The plan said one commit. They are three, since the first changes no code, the s
 
 ### 1. The notes say what is so (40)
 
+Done in `3ec6c5b1`: 40 files, 105 lines in and 96 out. One of the forty, 8.1, had been put right on the way.
+
 Sentences in comments and notes that are no longer true. This is not the sweep of old comments that `CLAUDE.md` forbids: that rule is about how a comment tells its story, and each of these misleads.
 
 - **Kernel (24):** 8.1 to 8.5, 9.1 to 9.4, 11.1, 11.2, 11.4, 11.5, 12.2, 12.3, 13.2 to 13.7 and 14.3 to 14.5.
@@ -50,6 +52,8 @@ Sentences in comments and notes that are no longer true. This is not the sweep o
 - **Notes (2):** 6.9 (`ImplicitUsings` is not on in the Godot project) and 26.8 (`RecipeLoss.EachRun` is `FullRun`).
 
 ### 2. What only tests read goes (9)
+
+Done in `d685d720`: 52 files, 174 lines in and 968 out, of which 428 fewer are the game's and 366 the tests'.
 
 Some 200 lines, by the ledger's estimates where it has one, and the tests that hold them. With question 2 it is 125 more, and `ItemTiers` goes with them.
 
@@ -65,6 +69,8 @@ Some 200 lines, by the ledger's estimates where it has one, and the tests that h
 | 17.2 | `SimulationComposer.Readout`, a sentence that no screen shows |
 
 ### 3. Rules that are still written more than once (18)
+
+Done in `1f5c0e22`: 75 files, 279 lines in and 343 out. The launch pads' home is `LaunchPads`. One of the three labels of 21.3 stays as it was: it has no style of its own, and the factory asks for one.
 
 Some 100 lines. Most were left only because the callers belonged to another component, and all of those are done now. The Godot ones need the look at the running game that each component had.
 
