@@ -30,6 +30,9 @@ public static class ReplayWords
     /// <summary>That chip's tooltip.</summary>
     public const string NewerRulesTip = "The rules have changed since this trip flew. This is the trip as they fly it today.";
 
+    /// <summary>What stands in the place of a report's lines that did not fit, which are never fewer than two.</summary>
+    public static string MoreLines(int count) => $"{count} MORE LINES";
+
     /// <summary>What a drone is called, by its number from 1, as the report calls it: <c>DRONE 3</c>.</summary>
     public static string Drone(int number) => $"DRONE {number}";
 

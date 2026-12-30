@@ -1,6 +1,6 @@
 # A Fight's Replay and Its Bill: Implementation Plan
 
-Status: Draft, 2026-12-30. Nothing of it is built.
+Status: Built, 2026-12-30, with what *As built* says at the end.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -25,7 +25,7 @@ and parts are the only thing a fight costs.
 ## Global Constraints
 
 - No `float`, `double` or `decimal` in `Dimenship.Core` or `Dimenship.ShellModel`, and no Godot in either.
-- **The save does not move.** Version 20 stays: a run is never saved, and the bill is read off the log.
+- **The save does not move.** Version 21 stays: a run is never saved, and the bill is read off the log.
 - **No fight comes out otherwise.** Every shot does the damage it did. `tools/Dimenship.Replay/TripReport.cs` is not touched.
 - **A drone's reasons stay withheld.** Its lane says whom it aims at and what its shots did, and nothing of why.
 - **The publisher's demo does not change.** A mining trip's report gets no line, and a mining program's screen no row.
@@ -573,3 +573,20 @@ Parked by the owner until mid-January, to be listed in the pull request and neve
 - `tools/replay-diff.sh master`, expected identical: a shot's damage does not change, and the report of a trip does not print the shares.
 - The `Medium` tests in Release, and the `Slow` tests of the kernel and ShellModel suites.
 - The demo's checkpoints need no new recording, since no content, save or beat changes.
+
+## As built
+
+Where it differs from the tasks above:
+
+- **A span's tooltip has a dot before its length**, `FIGHTING DRONE 2 · 12 S`: without it two numbers run together.
+- **The seam stands only between two spans that name a target**, and not between any two of one tone, so a mining trip's lanes keep every pixel.
+- **The lost-fight test is in `ReplayReasonsTests`**, over a lost fight at the shipped wreck. The nest of the made catalog has no scene, so no replay of it opens.
+- **A report too long for its strip leaves out its middle** (`ReportLine.LeftOut`, `3 MORE LINES`). Task 6 found that the strip holds 12 lines at the usual
+  height. A crew of two in armour, lost to four drones, can write 14, which were 12 before the bill, so its report would have gone whole.
+- **`REPLAYED UNDER NEWER RULES` also shows where the crew was lost then and is not today**, or the other way round, since the record asks the same question.
+
+Looked at on 2026-12-30 in the running game, at 1536 by 864, with bots put in the hangar by hand and their fights flown by the kernel: the report at the console's
+usual height and dragged tall, for fights won and lost; the sentence for a bot and for a drone; the seams on the lanes of two bots and four drones; the
+record on Basic Fighter and none on Nearest Rock. The shortened report was seen on lines repeated by hand, 19 of them, since no fight flown there wrote more than 11.
+
+Not seen: a sentence long enough to be cut, and its tooltip. No sentence flown was.

@@ -120,6 +120,16 @@ public sealed record ReportLine(string Text, long? At)
 {
     /// <summary>Lines that lead nowhere: a pad's live feed, which has no moment of a trip to go to, and a line about the whole trip.</summary>
     public static IReadOnlyList<ReportLine> Plain(IEnumerable<string> lines) => lines.Select(line => new ReportLine(line, null)).ToList();
+
+    /// <summary>
+    /// How many of a report's <paramref name="lines"/> a strip with room for <paramref name="cells"/> leaves out, straight after the first, where
+    /// <see cref="ReplayWords.MoreLines"/> stands in their place. 0 when all fit, and null when not even the first, that count and the last do.
+    /// <para>
+    /// The middle goes, and never the end: how the trip came out and what it cost are the last lines, and what happened on the way is on the lanes too. A strip
+    /// that is hidden whole when it is too long hides the very fights that went on longest.
+    /// </para>
+    /// </summary>
+    public static int? LeftOut(int lines, int cells) => lines <= cells ? 0 : cells < 3 ? null : lines - cells + 1;
 }
 
 /// <summary>
