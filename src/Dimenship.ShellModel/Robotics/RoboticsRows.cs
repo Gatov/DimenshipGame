@@ -3,7 +3,6 @@ using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
-using Dimenship.Core.Trips;
 using Dimenship.ShellModel.Missions;
 
 namespace Dimenship.ShellModel.Robotics;
@@ -126,8 +125,8 @@ public static class BotFigures
     /// <summary>Why a bot read so cannot do its work, in words, or null when it can.</summary>
     public static string? Lack(BotReading reading, ContentCatalog catalog) => Words(reading.LackAtItsWork(catalog), reading);
 
-    /// <summary>The same of the work at one site, which may ask less of a bot than another: <see cref="SiteWork.LackAt"/>.</summary>
-    public static string? LackAt(StratumDefinition site, BotReading reading) => Words(SiteWork.LackAt(site, reading), reading);
+    /// <summary>The same of the work at one site, which may ask less of a bot than another: <see cref="BotReading.Lack(StratumDefinition)"/>.</summary>
+    public static string? LackAt(StratumDefinition site, BotReading reading) => Words(reading.Lack(site), reading);
 
     private static string? Words(BotLack lack, BotReading reading) => lack == BotLack.None ? null : BotLackText.Of(lack, reading);
 }

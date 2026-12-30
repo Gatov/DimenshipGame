@@ -188,28 +188,11 @@ public static class ProgramPath
     public static int Steps(FacilityProgram program)
     {
         ArgumentNullException.ThrowIfNull(program);
-        var steps = 0;
-        foreach (var rule in program.Rules)
-        {
-            steps += Count(rule.Body);
-        }
-
-        return steps;
+        return program.Rules.Sum(rule => Count(rule.Body));
     }
 
-    private static int Count(IReadOnlyList<RuleStep> steps)
-    {
-        var count = steps.Count;
-        foreach (var step in steps)
-        {
-            if (step is Branch branch)
-            {
-                count += Count(branch.Then) + (branch.Else is { } otherwise ? Count(otherwise) : 0);
-            }
-        }
-
-        return count;
-    }
+    private static int Count(IReadOnlyList<RuleStep> steps) =>
+        steps.Count + steps.Sum(step => step is Branch branch ? Count(branch.Then) + Count(branch.Else ?? []) : 0);
 
     /// <summary>Every step of the rules with its path, in the order the text has them.</summary>
     public static IEnumerable<(string Path, RuleStep Step)> All(IReadOnlyList<ProgramRule> rules)
