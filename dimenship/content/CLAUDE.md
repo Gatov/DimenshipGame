@@ -87,7 +87,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   yields a quantity of 0; one of them given asks for the rest. Its drones stand inside the ring and the ring stops short of the
   craft, there are at most 32, and every tool for the site's purpose is a weapon.
   **Every fitting a bot sent there may carry has a `strength`**, which is asked of nothing else. Where a drone
-  leaves scrap the site's one yield is the Scrap item, whether or not it has rocks, and its purpose targets the `scrapKind`. Shipped, the `ship_wreck` has one and no rocks, and every number of it is a placeholder. The Rift's fields hold
+  leaves scrap the site's one yield is the Scrap item, whether or not it has rocks, and its purpose targets the `scrapKind`. Shipped, the `ship_wreck` and the `lost_freighter` have one and no rocks. **Their numbers, the weapons' and the presets' are tuned together** (`docs/design/balance.md`, *Fights*), and `FightNumbersTests` fails on a retune that brings back one best program. The Rift's fields hold
   at least 16,000 kg, twice the craft hold, so a trip ends when the hold is full
   and never by running out of rocks. A `mission_dock` archetype requires a positive `craftHold` (the most its
   craft brings back, and where a field trip stops) and no other archetype may carry one. **A `mission_dock` likewise requires a positive `craftBays`** (launch holoscreen spec step B: how

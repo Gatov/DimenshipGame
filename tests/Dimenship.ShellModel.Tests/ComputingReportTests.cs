@@ -327,7 +327,7 @@ public class ComputingReportTests
     {
         var research = Research(Found(standing));
 
-        Assert.That((research.Find, research.FindState), Is.EqualTo(("SHIP WRECK · COMBAT · 2 TO 4 DRONES", words)));
+        Assert.That((research.Find, research.FindState), Is.EqualTo(("SHIP WRECK · COMBAT · 3 TO 4 DRONES", words)));
         Assert.That((research.State, research.CanPress), Is.EqualTo(("READY", true)), "another scan may be started while one is held");
     }
 

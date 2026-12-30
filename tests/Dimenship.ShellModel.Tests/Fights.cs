@@ -10,7 +10,7 @@ namespace Dimenship.ShellModel.Tests;
 
 /// <summary>
 /// Fights at the shipped ship wreck, worked out by the kernel's own rules, as <see cref="Runs"/> has trips to the Rift. The numbers there are
-/// placeholders, so a test looks through <see cref="Trips"/> for the fight that shows what it asks about and fails by name when none does.
+/// tuned and will be again, so a test looks through <see cref="Trips"/> for the fight that shows what it asks about and fails by name when none does.
 /// </summary>
 internal static class Fights
 {
@@ -26,19 +26,22 @@ internal static class Fights
 
     public static BotBuild Build { get; } = Runs.Set(Fighting, Runs.Miner);
 
-    /// <summary>The same bot with a rail gun, which lets the drones come nearer than it likes: of two such one may fall and the other fight on.</summary>
+    /// <summary>The same bot with a rail gun.</summary>
     public static BotBuild Far { get; } = Build with
     {
         Sockets = Build.Sockets.Select(s => s.Socket == "tool" ? s with { Fitting = new FittingId("rail_gun_mk1") } : s).ToArray(),
     };
 
+    /// <summary>That bot sent out with its plate broken: beside a whole one it falls, and the other fights on.</summary>
+    private static BotBuild Worn { get; } = Far.WithBroken("defense");
+
     public static CrewMember[] Crew(params FacilityProgram[] programs) => programs.Select(p => new CrewMember(Build, p)).ToArray();
 
     public static FieldRun Fly(ulong seed, params CrewMember[] crew) => FieldRun.Of(Site, Runs.Dock, crew, Vessel.Catalog, seed);
 
-    /// <summary>One bot and two, on the shipped program and on the one that never leaves, and two with rail guns, over a dozen fields.</summary>
+    /// <summary>One bot and two, on the shipped program and on the one that never leaves, and two with rail guns of which one has no plate left, over a dozen fields.</summary>
     public static IReadOnlyList<(FieldRun Run, CrewMember[] Crew, ulong Seed)> Trips { get; } =
-        new[] { Crew(Fighter), Crew(Fighter, Fighter), Crew(ToTheEnd), Crew(ToTheEnd, ToTheEnd), new CrewMember[] { new(Far, ToTheEnd), new(Far, ToTheEnd) } }
+        new[] { Crew(Fighter), Crew(Fighter, Fighter), Crew(ToTheEnd), Crew(ToTheEnd, ToTheEnd), new CrewMember[] { new(Worn, ToTheEnd), new(Far, ToTheEnd) } }
             .SelectMany(crew => Enumerable.Range(1, 12).Select(seed => (Fly((ulong)seed, crew), crew, (ulong)seed)))
             .ToList();
 

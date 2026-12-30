@@ -5,7 +5,8 @@ Status: **Approved by the owner, 2026-12-30. Decisions 4 and 5 are built** (2026
 `docs/superpowers/plans/2026-12-30-fight-replay-and-bill.md`, issue #146), **and so are Decisions 2 and 15 to 19, the
 tactics** (2026-12-30, `docs/superpowers/plans/2026-12-30-fighter-tactics.md`, issue #161), **and so is Decision 6, the simulation of a fight** (2026-12-30,
 `docs/superpowers/plans/2026-12-30-fight-simulation.md`, issue #147), **and so are Decisions 8, 9, 12, 13, 20 and 22, the questions, letting a target go, the finds and the second swarm** (2026-12-30,
-`docs/superpowers/plans/2026-12-30-fighter-finds.md`, issue #148). **Decisions 1, 3 and 11 are not.** It was started
+`docs/superpowers/plans/2026-12-30-fighter-finds.md`, issue #148), **and so are Decisions 1 and 3, the tuning** (2026-12-30,
+`docs/reviews/2026-12-30-fight-tuning.md`, issue #145). **Decision 11 is not.** It was started
 after a brainstorm on 2026-12-28 and 2026-12-29 and the review of it, `docs/reviews/2026-12-29-combat-programs-review.md`.
 On 2026-12-30 the owner answered its seven questions and changed its language part: a fighter's program sets a
 **tactic**, tactics and words are **found**, and the work is built with the tuning last. *The owner's rulings* lists
@@ -210,6 +211,7 @@ pass (step 4) and not before**, since nothing holds them until then.
 *Why:* this is what "interesting and rewarding" means when it is written as something a build can fail. Without it a
 retune can quietly bring back a single answer.
 *What it costs:* these are Medium tests, and they bind the tuning, so a number of a weapon can no longer move alone.
+*As built:* `FightNumbersTests`. They take two seconds together, so they are quick tests and run on every edit.
 
 ### The fight
 
@@ -250,6 +252,8 @@ The tuning uses numbers alone: what a plate costs, how hard a drone hits, how ma
 *Why:* a rule that weighs armour against scrap needs both to weigh something. Today a plate is 90 kg of metal and a
 drone leaves 150 kg of scrap, so the rule has one answer.
 *Where it is written:* `docs/design/balance.md` gets the reasons, in the commit that moves the JSON.
+*As built:* all four are reached by numbers, so #158 is not needed for them. The numbers that moved are more than the three named above: the drones' guns
+and acceleration too, and one gun of the player's. No program moved, and a plate costs what it did.
 
 ### The player can find out
 
@@ -651,7 +655,7 @@ Each step is a ticket with a plan of its own. The owner chose this order on 2026
 2. **The simulation of a fight.** *Built, 2026-12-30 (issue #147).* Decision 6.
 3. **The questions, letting a target go, the finds and the second swarm.** *Built, 2026-12-30 (issue #148).* Decisions 8, 9, 12, 13, 20 and 22. Ticket
    #148, rewritten.
-4. **The tuning pass, and its tests.** Decisions 1 and 3, when the owner starts it. Ticket #145.
+4. **The tuning pass, and its tests.** *Built, 2026-12-30 (issue #145).* Decisions 1 and 3. The reasons are in `docs/design/balance.md`, *Fights*.
 5. **A number on a tactic.** Decision 11, as a find. Ticket #149, rewritten.
 
 **Until mid-January 2027 the Medium tests, the Slow tests and `tools/replay-diff.sh` are parked**, by the owner. Steps 1

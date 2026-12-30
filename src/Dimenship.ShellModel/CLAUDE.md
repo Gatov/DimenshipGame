@@ -183,7 +183,7 @@ individuals spec, Decisions 4 and 5): `BotsFor(bay)` are the free ones with a to
 that gives its bot another of `ProgramsFor(bay)`, sent at once and remembered by the bot and not by the bay. A bay starts on the bot
 that last flew from it to a site of this kind off this pad, when that bot is home, and else on the first free one in roster order;
 the crew's size is the last trip's. **At a fight nothing is flown behind the glass and nothing is promised** (drone swarm spec, Decisions 1 and 17):
-`TripWords` words the work by the site's limit, says `DANGEROUS` and the range the drones are drawn from (`2 TO 4 DRONES`, `ScanWords.Drones`), and names neither
+`TripWords` words the work by the site's limit, says `DANGEROUS` and the range the drones are drawn from (`3 TO 4 DRONES`, `ScanWords.Drones`), and names neither
 how many this trip meets nor an amount of scrap, which is that
 number in kilograms. No crew is measured against another there, since the quicker one is the one that wins. The command names the bays that hold a bot (`Bays`), so a bot left alone in bay 2 flies from bay 2, and the report's names and
 the scene's dock are that bay's. At a field the estimate is the range the bays would make over twenty fixed sample fields (`TripSamples.Fly`, seeds 1

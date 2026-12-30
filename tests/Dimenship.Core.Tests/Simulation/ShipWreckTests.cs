@@ -13,8 +13,8 @@ using NUnit.Framework;
 namespace Dimenship.Core.Tests.Simulation;
 
 /// <summary>
-/// The fight that ships (drone swarm spec, step 5 of <i>What is built, in order</i>). Its numbers are placeholders, so nothing here asks
-/// who wins: what is held is what no retune may break.
+/// The fight that ships (drone swarm spec, step 5 of <i>What is built, in order</i>). Nothing here asks who wins, which is
+/// <c>FightNumbersTests</c>'s: what is held is what no retune may break.
 /// </summary>
 public class ShipWreckTests
 {

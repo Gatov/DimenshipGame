@@ -51,7 +51,7 @@ public class TripReportTests
         Assert.That(Lines("Landed ").Any(l => !l.StartsWith("Landed 0 ", StringComparison.Ordinal)), Is.True, "nothing was brought home");
     }
 
-    /// <summary>Its numbers are placeholders and may be tuned until nobody is hit, and then the fight would be compared by nothing.</summary>
+    /// <summary>Its numbers may be tuned until nobody is hit, and then the fight would be compared by nothing.</summary>
     [Test]
     public void AFight_IsToldByItsHits_AndByWhatTheyBroke()
     {

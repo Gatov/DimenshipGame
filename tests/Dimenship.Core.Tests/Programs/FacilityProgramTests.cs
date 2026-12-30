@@ -397,7 +397,7 @@ public class FacilityProgramTests
             SpecPrograms.Basic, SpecPrograms.FullLoad, SpecPrograms.BasicReactor, SpecPrograms.Empty, SpecPrograms.NearestRock, fighter,
             SwarmVessel.GuardProgram(SwarmVessel.GuardRules),
         };
-        // The presets a fight teaches and the second swarm's are held to what they do in a fight (LostFreighterTests), as their numbers are placeholders.
+        // The presets a fight teaches and the second swarm's are held to what they do in a fight (LostFreighterTests, FightNumbersTests).
         var taught = new[] { "take_turns", "focus_fire", "skirmisher" };
         var shipped = Shipped.Catalog.Programs.Concat(Shipped.Catalog.SwarmPrograms).Where(p => !taught.Contains(p.Id.Value)).ToList();
 

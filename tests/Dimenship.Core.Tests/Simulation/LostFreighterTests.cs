@@ -10,8 +10,8 @@ using NUnit.Framework;
 namespace Dimenship.Core.Tests.Simulation;
 
 /// <summary>
-/// The second fight that ships (fighter programs spec, Decisions 12 and 13), and the turn in which scans find the two. Its numbers are placeholders as the first one's
-/// are, so what its drones and the two presets do is looked for over many swarms, and nothing here asks who wins.
+/// The second fight that ships (fighter programs spec, Decisions 12 and 13), and the turn in which scans find the two. What its drones and the two
+/// presets do is looked for over many swarms, and nothing here asks who wins: that is <c>FightNumbersTests</c>'s.
 /// </summary>
 public class LostFreighterTests
 {

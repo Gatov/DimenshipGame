@@ -171,9 +171,43 @@ Every figure is a placeholder (content 0.7.0, `docs/superpowers/specs/2026-12-28
 - **A scan is 600 ticks of work, ten minutes, and the Ship Wreck's location is good for 14,400, four hours aboard** (content 0.9.0,
   `docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md`, Decision 5). Both are placeholders. What is settled is the reason for the second: a first
   location stays good long enough to build two armed bots without haste. Each site sets its own.
-- **The Lost Freighter is a bit stronger than the Ship Wreck, and by how much is a placeholder** (content 0.10.0,
-  `docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decision 12): 3 to 4 drones of 240 strength, 200 kg of Scrap each. So are the
-  distances in its drones' program and in the presets. The tuning pass (#145) sets them, by that document's Decision 1.
+- **How strong the Ship Wreck and the Lost Freighter are is under *Fights* below.**
+
+## Fights
+
+Tuned in content 0.11.0, to the targets of `docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decisions 1 and 3. The measurements
+are in `docs/reviews/2026-12-30-fight-tuning.md`, and `FightNumbersTests` holds the targets on every build. **No number here moves alone**: the drones' turning
+speed decides whether circling is worth anything, and the metal of a plate whether leaving is. Change one and run those tests.
+
+| | Ship Wreck | Lost Freighter |
+|---|---:|---:|
+| Drones | 3 to 4 | 3 to 5 |
+| Strength of one | 240 | 250 |
+| A shot | 45 every 5 ticks | 55 every 6 ticks |
+| Full damage to, none from | 20 m, 70 m | 50 m, 75 m |
+| Its gun turns, a tick | 14° | 7° |
+| Scrap in one | 120 kg | 120 kg |
+
+- **A fight is judged by metal.** What landed counts as the metal a recycler makes of it, less what REPAIR takes, less what a lost bot takes to build again.
+  A plate is 90 kg of metal, a drone's Scrap comes to 108 kg, and a Hauler on the basic set is 390 kg.
+- **The two sites are opposites, so one program is not the best at both.** The wreck's drones hit hard only from near and turn their guns fast, so what
+  helps is to be out of their reach while the partner fights: Take Turns. The freighter's hit hard from afar and turn slowly, so distance is no cover, and
+  what helps is to put them down one at a time while circling: Focus Fire.
+- **A drone's shot is heavy and rare**, 45 or 55 where it was 20, so a crew that stays breaks parts and sometimes loses a bot. With light shots nobody was ever lost
+  and leaving was never right.
+- **Drones are slow**, gaining 4 m a tick every tick where they gained 7, so a bot that breaks distance gets away and a wounded drone can be caught.
+- **Basic Fighter goes home under 30 % of armour, and that line is right at the freighter's five drones and wrong at the wreck's four.** Leaving five saves about 110 kg over
+  staying until the gun breaks and about 400 kg over never leaving. Leaving four at the wreck gives away about 240 kg. This is by the
+  bill, which does not count the Scrap a replaced part comes back as; with it counted, leaving only once the gun breaks is the better line against the five.
+- **The first fight asks for nothing.** Two bots on Basic Fighter win against the wreck's three drones. It grows no fewer than three, because two were beaten
+  without a scratch even by a crew that never left, and such a trip is a gift and not a fight.
+- **A drone of either site leaves the same Scrap.** The freighter pays with more drones and with what they teach. The more each holds, the
+  less a broken plate matters: at 150 kg, leaving the freighter's five hardly paid.
+- **The Pulse Gun does 35 at up to 25 m, and nothing from 70 m**, where it did 25 and nothing from 50 m, because the drones are stronger and it should still reach one that gives ground.
+- **The Rail Gun is as it was, and is the better gun**, by a sixth to a fifth with the best program that ships. It costs 80 kg where the Pulse Gun costs 60. With Basic Fighter it is good at the wreck and worse than useless at
+  the freighter, so it has to be programmed for. Two of them that spread their fire on Take Turns win nearly every fight at either site. No
+  preset does that: it is there for the player to find.
+- **The plate, the presets and the drones' programs are as they were.** They were placeholders until this pass, and it found no reason to move them.
 
 ## Upgrades (planned, not built)
 
@@ -235,14 +269,14 @@ A bot is a frame and what is fitted to it (`docs/superpowers/specs/2026-12-25-bo
 
 - **Thrust is force over mass**, the frame's and the fittings' and not the load's, so the same thruster flies the lighter Surveyor faster, and a
   heavy core slows any bot.
-- **The weapons, the armour, every fitting's strength and the ship wreck's drones are placeholders** (content 0.6.0, `docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`).
-  No fight has been balanced or timed, so there is no reason to write here yet; the owner tunes them, and the reasons come with the numbers.
+- **What a weapon does and what a plate takes is under *Fights* above.** The strengths of the other fittings are still first guesses (content 0.6.0,
+  `docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`): the fights were tuned with them as they are, so they are part of what *Fights* rests on.
 - **The three power cores differ in what they cost the bot.** The Mk1 is the light, plain one, and runs any miner that can be built with one tool and
   one thruster. The Mk2 supplies the most and takes Technical Materials, which only mining makes. The Endurance Cell stands between them
   and needs none, and pays in mass. Nothing that ships needs more than the Mk1 yet: the other two are room for sensors and defense.
 - **The Surveyor has 200 of power of its own**, so it runs the camera and the camouflage with no core and nothing to spare, and the demo's evidence bot is two fittings by hand.
 - **Camouflage takes 50 of power because that is all the Surveyor has left beside the camera.** So the evidence bot needs no core, and anything more on it does. Its
-  20 kg of metal keep the bot within the rock one trip brings. Its strength is a placeholder like every fitting's.
+  20 kg of metal keep the bot within the rock one trip brings. Its strength is a first guess, like that of every fitting that fights nobody.
 - **A part taken out is Scrap, as heavy as what it was built from.** Scrap recycles at ninety percent and into metal only, so changing a bot's
   mind always loses material, and the Technical Materials in a camera do not come back.
 
