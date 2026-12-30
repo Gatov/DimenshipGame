@@ -34,8 +34,6 @@ public sealed partial class RoboticsFocus : PanelBase
 
     public override PanelId Id => ShellRoot.RoboticsId;
 
-    public override string Title => "Robotics";
-
     /// <summary>Built here and not in <c>_Ready</c>, which runs before the context is given: the card's order has its commands.</summary>
     public override void OnMount(ShellContext context)
     {

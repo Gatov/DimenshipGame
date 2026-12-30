@@ -23,8 +23,6 @@ namespace Dimenship.Core.Simulation;
 /// </summary>
 public sealed partial class SimulationEngine
 {
-    private readonly Dictionary<ItemId, long> _lastDelta = new();
-    private readonly Dictionary<ExecutorId, FacilityInstance> _facilitiesById = new();
     private readonly Dictionary<ExecutorId, TransportInstance> _linesById = new();
 
     // The stateless collaborators (R2.2). Each is handed the catalog, the state and the ones before
@@ -61,16 +59,6 @@ public sealed partial class SimulationEngine
     {
         Catalog = catalog;
         State = state;
-
-        foreach (var item in catalog.Items)
-        {
-            _lastDelta[item.Id] = 0;
-        }
-
-        foreach (var facility in state.Vessel.Facilities)
-        {
-            _facilitiesById[facility.Id] = facility;
-        }
 
         foreach (var line in state.Vessel.Transports)
         {
@@ -143,12 +131,6 @@ public sealed partial class SimulationEngine
         // Read before anything moves: the computer draws for what is in use as the tick begins, so its draw does not depend on
         // which room this tick starts first.
         var computer = _cores.Read();
-
-        var before = new Dictionary<ItemId, long>(Catalog.Items.Count);
-        foreach (var item in Catalog.Items)
-        {
-            before[item.Id] = _storage.TotalOf(item.Id);
-        }
 
         // Standing draw first and unconditionally: sinks, the computer, then every executor whatever it is
         // doing. Only the production charge that follows can be refused.
@@ -248,11 +230,6 @@ public sealed partial class SimulationEngine
                 ["capacity"] = State.Vessel.Energy.Capacity,
             });
         }
-
-        foreach (var item in Catalog.Items)
-        {
-            _lastDelta[item.Id] = _storage.TotalOf(item.Id) - before[item.Id];
-        }
     }
 
     private void Emit(EventCategory category, EventCode code, string subject, IReadOnlyDictionary<string, long> data) =>
@@ -290,7 +267,7 @@ public sealed partial class SimulationEngine
     private WorldSnapshot BuildSnapshot(IReadOnlyList<CallStep> call)
     {
         var rooms = RoomReadings(call);
-        return _snapshots.Build(_lastDelta, DeliveryReadings(call), rooms, _help.OfRooms(rooms));
+        return _snapshots.Build(DeliveryReadings(call), rooms, _help.OfRooms(rooms));
     }
 
     /// <summary>

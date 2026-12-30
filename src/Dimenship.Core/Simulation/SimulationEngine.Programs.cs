@@ -43,11 +43,9 @@ public sealed partial class SimulationEngine
     internal ProgramId CloneProgram(ProgramId source, ExecutorId? target)
     {
         var program = RequireProgram(source);
-        FacilityInstance? facility = null;
-        if (target is { } id && !_facilitiesById.TryGetValue(id, out facility))
-        {
-            throw new ArgumentException($"No facility '{id}' aboard.");
-        }
+        var facility = target is { } id
+            ? _resolve.Facility(id) ?? throw new ArgumentException($"No facility '{id}' aboard.")
+            : null;
 
         var name = ProgramNames.ForCopy(program, NamesFor(program.For, except: null));
         var clone = program with { Id = State.Programs.MintWritten(), Label = name };

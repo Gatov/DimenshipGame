@@ -14,8 +14,7 @@ namespace Dimenship.ShellModel;
 /// </summary>
 public readonly record struct CatalogWords(ContentCatalog Catalog)
 {
-    public string Item(ItemId id) =>
-        (Catalog.Item(id)?.Label ?? id.Value).ToUpperInvariant();
+    public string Item(ItemId id) => Catalog.LabelOf(id).ToUpperInvariant();
 
     /// <summary>
     /// An item's catalog label made plural, in the catalog's own case (<c>Bulkheads</c>), for a
@@ -28,7 +27,7 @@ public readonly record struct CatalogWords(ContentCatalog Catalog)
     /// </summary>
     public string Plural(ItemId id)
     {
-        var label = Catalog.Item(id)?.Label ?? id.Value;
+        var label = Catalog.LabelOf(id);
         return label.EndsWith('s') || label.EndsWith('S') ? label : $"{label}s";
     }
 
@@ -79,7 +78,7 @@ public readonly record struct CatalogWords(ContentCatalog Catalog)
     };
 
     /// <summary>
-    /// A recipe in the player's words, upper-cased: <c>BASIC METALS FROM MATTER MIX</c>. The kernel's own
+    /// A recipe in the player's words, its goods upper-cased: <c>BASIC METALS from MATTER MIX</c>. The kernel's own
     /// rule (<see cref="RecipeWords"/>), which its refusals use too, so an order's job lines and a
     /// refusal naming the same recipe read alike. A factory set up for a frame reads the frame's label, <c>HAULER</c>,
     /// and an id the catalog lacks falls back to the id.

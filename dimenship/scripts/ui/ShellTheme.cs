@@ -893,6 +893,23 @@ public static class ShellTheme
         Surface(color, BarRadius(height));
 
     /// <summary>
+    /// A bar of a share, from 0 to 1, over its <see cref="MeterTrough"/>, with no percentage, for a view that says how full it is as a
+    /// fraction (<c>ShellMath.Fill</c>). Its fill is the caller's, who may change it with what the bar reads.
+    /// </summary>
+    public static ProgressBar ShareMeter(int height)
+    {
+        var bar = new ProgressBar
+        {
+            MinValue = 0,
+            MaxValue = 1,
+            ShowPercentage = false,
+            CustomMinimumSize = new Vector2(0, height),
+        };
+        bar.AddThemeStyleboxOverride("background", MeterTrough(height));
+        return bar;
+    }
+
+    /// <summary>
     /// A thin bar of a permille reading (0 to 1000, as every ratio from the kernel is), filled in
     /// <paramref name="fill"/> over a <see cref="MeterTrough"/>, with no percentage and no mouse: the
     /// Missions feed's cargo bar and a card's trip bar. <paramref name="width"/> of 0 takes the width

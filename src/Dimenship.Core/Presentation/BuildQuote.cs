@@ -17,8 +17,6 @@ namespace Dimenship.Core.Presentation;
 /// </para>
 /// </summary>
 public sealed record BuildQuote(
-    ExecutorId Slot,
-    ItemId Unit,
     ExecutorId? MadeAt,
     IReadOnlyList<Ingredient> Takes,
     long EstimatedTicks)
@@ -39,15 +37,13 @@ public sealed record BuildQuote(
     public static BuildQuote For(OrderPlan plan, WorldSnapshot snapshot, ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        if (plan.Request.AssemblyTarget is not { } slot)
+        if (plan.Request.AssemblyTarget is null)
         {
             throw new ArgumentException(
                 "A build quote reads a construction order, and this plan assembles nothing.", nameof(plan));
         }
 
         return new BuildQuote(
-            slot,
-            plan.Request.Goal.Item,
             plan.Job?.Room,
             plan.Takes,
             plan.EstimatedTicks)

@@ -21,13 +21,13 @@ public static class PointOfInterest
     /// aspect to fit, so it answers the whole canvas rather than a division by zero or a window of
     /// nothing. The focus is centred and then clamped, so a point near an edge never shows the
     /// canvas's void beyond it.
-    /// </summary>
     /// <para>
     /// <paramref name="viewHeight"/>, when given, is the tallest window to show: the window is fitted
     /// inside the canvas's width and that height, then centred and clamped inside the whole canvas.
     /// It is how a scene with small actors is seen close (the Rift, rift mining animation spec,
     /// Decision 2) while a scene without one frames exactly as before.
     /// </para>
+    /// </summary>
     public static (int X, int Y, int Width, int Height) Frame(
         (int Width, int Height) canvas, (int X, int Y) focus, (int Width, int Height) shape, int? viewHeight = null)
     {

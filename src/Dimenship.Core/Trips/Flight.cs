@@ -32,8 +32,6 @@ public enum FlightStage
 /// </summary>
 public static class Flight
 {
-    private const long MilliTick = 1000;
-
     /// <summary>
     /// The ticks a flight takes: the turning, plus the least whole time t with thrust × t² at least 4 × distance, which
     /// is half of it burning and half braking. The coast of the flip is not counted on, so no bot needs more than its
@@ -61,7 +59,7 @@ public static class Flight
         var (turn, half) = Timing(ticks, turnTicks);
         if (half == 0)
         {
-            return milliTick >= ticks * MilliTick ? distance : 0;
+            return milliTick >= ticks * Units.MilliPerTick ? distance : 0;
         }
 
         // s = h + f: how long the whole distance would take at the top speed, and so the divisor that makes
@@ -101,7 +99,7 @@ public static class Flight
     public static (FlightStage Stage, int Permille) StageAt(long ticks, long turnTicks, long milliTick)
     {
         var (turn, half) = Timing(ticks, turnTicks);
-        var total = ticks * MilliTick;
+        var total = ticks * Units.MilliPerTick;
         ReadOnlySpan<long> ends =
         [
             turn,
@@ -124,14 +122,14 @@ public static class Flight
             if (milliTick < end)
             {
                 var into = Math.Max(milliTick, start) - start;
-                return ((FlightStage)stage, (int)(into * MilliTick / (end - start)));
+                return ((FlightStage)stage, (int)(into * Units.MilliPerTick / (end - start)));
             }
 
             last = (FlightStage)stage;
             start = end;
         }
 
-        return (last, (int)MilliTick);
+        return (last, (int)Units.MilliPerTick);
     }
 
     /// <summary>
@@ -154,5 +152,5 @@ public static class Flight
 
     /// <summary>One turn of the three, and half the thrust time, in milli-ticks.</summary>
     private static (long Turn, long Half) Timing(long ticks, long turnTicks) =>
-        (turnTicks * MilliTick / 3, Math.Max(0, ticks - turnTicks) * MilliTick / 2);
+        (turnTicks * Units.MilliPerTick / 3, Math.Max(0, ticks - turnTicks) * Units.MilliPerTick / 2);
 }

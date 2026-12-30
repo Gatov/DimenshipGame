@@ -4,37 +4,10 @@ namespace Dimenship.Shell.Tests;
 
 public class GraphGeometryTests
 {
-    private const int StrideX = GraphGeometry.CellWidth + GraphGeometry.GutterX;
-    private const int StrideY = GraphGeometry.CellHeight + GraphGeometry.GutterY;
-
-    [Test]
-    public void TheOriginCell_SitsAtZeroAndIsOneCellBig()
-    {
-        Assert.That(
-            GraphGeometry.CellRect(0, 0),
-            Is.EqualTo((0, 0, GraphGeometry.CellWidth, GraphGeometry.CellHeight)));
-    }
-
-    [Test]
-    public void EveryCell_IsOneStrideFromItsNeighbour()
-    {
-        Assert.That(GraphGeometry.CellRect(2, 3).X, Is.EqualTo(2 * StrideX));
-        Assert.That(GraphGeometry.CellRect(2, 3).Y, Is.EqualTo(3 * StrideY));
-    }
-
-    [Test]
-    public void AdjacentCells_AreSeparatedByExactlyTheGutter()
-    {
-        var left = GraphGeometry.CellRect(0, 0);
-        var right = GraphGeometry.CellRect(1, 0);
-
-        Assert.That(right.X - (left.X + left.W), Is.EqualTo(GraphGeometry.GutterX));
-    }
-
     [Test]
     public void ALineAlongACardsEdge_DoesNotCrossIt()
     {
-        var card = GraphGeometry.CellRect(1, 1);
+        var card = (X: GraphGeometry.StrideX, Y: GraphGeometry.CellHeight + GraphGeometry.GutterY, W: GraphGeometry.CellWidth, H: GraphGeometry.CellHeight);
 
         Assert.That(GraphGeometry.Crosses(new[] { (card.X, 0), (card.X, 1000) }, card), Is.False);
         Assert.That(GraphGeometry.Crosses(new[] { (card.X + 1, 0), (card.X + 1, 1000) }, card), Is.True);

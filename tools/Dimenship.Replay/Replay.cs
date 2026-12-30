@@ -175,7 +175,7 @@ public static class Replay
         var engine = SimulationEngine.NewGame(catalog, scenario);
         SetRooms(engine, script);
         var run = new Accumulators(engine, script.BuildOrder);
-        var context = new ControllerContext(run, scenario, script.BuildOrder);
+        var context = new ControllerContext(run, script.BuildOrder);
 
         for (var now = 0L; ; now++)
         {

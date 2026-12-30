@@ -218,8 +218,8 @@ public sealed record RoomReport(
 
     /// <summary>
     /// How many unfinished jobs unfinished orders have in a facility, a held order's too, since it keeps its rank and
-    /// the room comes back to it on release. The facility's card shows it, and what they are is its queue
-    /// (<see cref="OrderList.At"/>). None for a facility that is no room.
+    /// the room comes back to it on release. The facility's card shows it, and they are the orders' part of its queue
+    /// (<see cref="Queue"/>). None for a facility that is no room.
     /// </summary>
     public static int OrderedFor(WorldSnapshot snapshot, ExecutorState executor)
     {

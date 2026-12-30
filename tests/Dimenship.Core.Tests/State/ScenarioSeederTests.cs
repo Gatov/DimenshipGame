@@ -200,13 +200,7 @@ public class ScenarioSeederTests
     }
 
     [Test]
-    public void TheClock_StartsPaused_AndAtTickZero()
-    {
-        var state = Shipped.State();
-
-        Assert.That(state.Clock.Tick, Is.Zero);
-        Assert.That(state.Clock.Flow, Is.EqualTo(TimeFlow.Paused));
-    }
+    public void TheClock_StartsAtTickZero() => Assert.That(Shipped.State().Clock.Tick, Is.Zero);
 
     private static readonly ItemId Bulkhead = new("bulkhead");
     private static readonly ItemId DockUnit = new("dock_unit");

@@ -106,7 +106,6 @@ public sealed partial class BotCardView : VBoxContainer
         gutter.AddChild(_none);
 
         _column = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        _column.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         gutter.AddChild(_column);
 
         Head();
@@ -120,7 +119,6 @@ public sealed partial class BotCardView : VBoxContainer
         var under = Gutter();
         AddChild(under);
         _foot = new VBoxContainer();
-        _foot.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         under.AddChild(_foot);
         _foot.AddChild(ShellTheme.Divider());
         _strip = new CardStripView(_context) { Pressed = Order, BackPressed = BackPressed, Cleared = PlanCleared, Repaired = RepairPlanned };
@@ -251,7 +249,6 @@ public sealed partial class BotCardView : VBoxContainer
     private static HBoxContainer Line()
     {
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         return row;
     }
 

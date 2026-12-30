@@ -1068,12 +1068,7 @@ public sealed partial class MissionScene : Control
 
         for (var i = 0; i < _crew.Count; i++)
         {
-            // Not through the pose's Crew, which makes a list on every read. A lane the pose has not stands aboard: a field
-            // that is revealed brings its lanes before the first moment they are posed at.
-            var further = i > 0 && i <= _pose.FurtherCrew?.Count ? _pose.FurtherCrew[i - 1] : null;
-            var (where, doing, facing) = i == 0
-                ? (_pose.Bot, _pose.Doing, _pose.BotFacing)
-                : (further?.Where, further?.Doing, further?.Facing);
+            var (where, doing, facing) = _pose.Lane(i);
 
             Put(_crew[i].Miner, where);
             Locate(_crew[i]);

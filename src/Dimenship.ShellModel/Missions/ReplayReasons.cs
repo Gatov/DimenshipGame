@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
+using Dimenship.Core.Simulation;
 using Dimenship.Core.Trips;
 using Dimenship.Shell;
 
@@ -30,9 +31,6 @@ namespace Dimenship.ShellModel.Missions;
 /// </summary>
 public sealed class ReplayReasons
 {
-    /// <summary>A run is asked by the thousandth of a tick.</summary>
-    private const long MilliTick = 1000;
-
     private readonly ReplayLanes _lanes;
     private readonly FieldTrace _trace;
     private readonly IReadOnlyList<CrewMember> _crew;
@@ -191,7 +189,7 @@ public sealed class ReplayReasons
         var span = _lanes.SpanAt(lane, tick)!;
         var kind = span.Kind;
         var drone = IsDrone(lane);
-        var moment = (tick - _lanes.WorkStart) * MilliTick;
+        var moment = (tick - _lanes.WorkStart) * Units.MilliPerTick;
         var leg = drone ? _trace.Run.DroneLegAt(lane - _lanes.Bots.Count, moment) : _trace.Run.LegAt(lane, moment);
 
         return kind switch

@@ -4,7 +4,8 @@ namespace Dimenship.Shell.Tests;
 
 public class GraphRoutingTests
 {
-    private static (int X, int Y, int W, int H) Cell(int column, int row) => GraphGeometry.CellRect(column, row);
+    private static (int X, int Y, int W, int H) Cell(int column, int row) =>
+        (column * GraphGeometry.StrideX, row * (GraphGeometry.CellHeight + GraphGeometry.GutterY), GraphGeometry.CellWidth, GraphGeometry.CellHeight);
 
     private static IReadOnlyList<(int X, int Y)> One((int, int, int, int) from, (int, int, int, int) to) =>
         GraphRouting.Route(new[] { (from, to) })[0];

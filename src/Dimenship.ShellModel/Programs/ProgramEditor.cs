@@ -183,7 +183,7 @@ public sealed class ProgramEditor
         }
     }
 
-    /// <summary>Puts another step in a step's place. Throws for one the rule's kind does not take.</summary>
+    /// <summary>Puts another step in a step's place. Throws for one the program's type does not take.</summary>
     public void Replace(string stepPath, RuleStep step)
     {
         ArgumentNullException.ThrowIfNull(step);

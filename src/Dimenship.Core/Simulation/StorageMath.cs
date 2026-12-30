@@ -29,13 +29,6 @@ internal sealed class StorageMath
     private readonly Dictionary<ItemId, ItemDefinition> _items = new();
 
     /// <summary>
-    /// Which facilities work out of each storage, in declaration order. A list rather than a single
-    /// facility because nothing in content forbids two facilities sharing one buffer, and a
-    /// silently dropped second claimant would under-reserve the room they both need.
-    /// </summary>
-    private readonly Dictionary<StorageId, List<FacilityInstance>> _facilitiesByStorage = new();
-
-    /// <summary>
     /// Launch Pads' own holds: where an expedition's yield lands, since a launch records its pad's
     /// local storage as the destination. With <see cref="ItemAcceptance.IsHangar"/>, lets
     /// <see cref="ReturningVolume"/> answer every other storage without reading the mission
@@ -50,9 +43,6 @@ internal sealed class StorageMath
     /// tally would be a second answer a load or an unload could leave behind.
     /// </summary>
     private readonly Dictionary<StorageId, List<TransportInstance>> _linesInto = new();
-
-    /// <summary>The facilities no storage has, answered for a storage no facility works out of.</summary>
-    private static readonly IReadOnlyList<FacilityInstance> NoFacilities = Array.Empty<FacilityInstance>();
 
     public StorageMath(ContentCatalog catalog, WorldState state, Resolver resolve, ItemAcceptance acceptance)
     {
@@ -73,14 +63,6 @@ internal sealed class StorageMath
 
         foreach (var facility in state.Vessel.Facilities)
         {
-            if (!_facilitiesByStorage.TryGetValue(facility.LocalStorage, out var working))
-            {
-                working = new List<FacilityInstance>();
-                _facilitiesByStorage[facility.LocalStorage] = working;
-            }
-
-            working.Add(facility);
-
             if (_resolve.Archetype(facility).Type == FacilityType.MissionDock)
             {
                 _padHolds.Add(facility.LocalStorage);
@@ -98,14 +80,6 @@ internal sealed class StorageMath
             into.Add(line);
         }
     }
-
-    /// <summary>
-    /// The facilities working out of a storage, built or not, in declaration order: the ones whose
-    /// runs draw on it and deposit into it. Empty for the main hold, a hangar, and any storage only
-    /// a line reaches.
-    /// </summary>
-    public IReadOnlyList<FacilityInstance> WorkingOutOf(StorageId storage) =>
-        _facilitiesByStorage.TryGetValue(storage, out var facilities) ? facilities : NoFacilities;
 
     /// <summary>
     /// How much of an item is aboard the lines bound for a storage: every belt slot of that item on
@@ -146,42 +120,6 @@ internal sealed class StorageMath
         }
 
         return cargo;
-    }
-
-    /// <summary>
-    /// How much of an item the runs in progress at a storage will put down there: one run's output,
-    /// for each built facility working out of it whose current task has consumed its inputs and not
-    /// yet deposited (<see cref="TaskInstance.RunActive"/>). A run's inputs leave the buffer at its start
-    /// and its output arrives only at its end, so between the two the room the output needs is
-    /// owed to nothing the stock shows; counting it as pending is what lets the co-input rules
-    /// keep that room from a line (spec Decision 2) and makes a run's completion ask for no room
-    /// it did not already hold.
-    /// <para>
-    /// A facility runs one run at a time, so this is at most one output per facility.
-    /// </para>
-    /// </summary>
-    public long Pending(StorageId storage, ItemId item) => AmountIn(RunsPendingAt(storage), item);
-
-    /// <summary>
-    /// Every output pending at a storage (<see cref="Pending"/>), one entry per item summed over the
-    /// facilities, in their declaration order.
-    /// </summary>
-    public IReadOnlyList<ItemAmount> RunsPendingAt(StorageId storage)
-    {
-        var pending = new List<ItemAmount>();
-        foreach (var facility in WorkingOutOf(storage))
-        {
-            if (!facility.Built
-                || _resolve.CurrentOf(facility) is not { IsJob: true, RunActive: true } task)
-            {
-                continue;
-            }
-
-            var output = JobRecipe.Made(_catalog, task);
-            AddTo(pending, output.Item, output.Quantity);
-        }
-
-        return pending;
     }
 
     /// <summary>One item's amount in a per-item tally, nothing where the tally does not name it.</summary>

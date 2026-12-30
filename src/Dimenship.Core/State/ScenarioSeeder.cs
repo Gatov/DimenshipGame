@@ -5,7 +5,7 @@ using Dimenship.Core.Simulation;
 namespace Dimenship.Core.State;
 
 /// <summary>
-/// Turns a scenario into the world it describes. The only thing that ever reads a
+/// Turns a scenario into the world it describes. The only thing that makes state out of a
 /// <see cref="Scenario"/>.
 /// <para>
 /// The scenario itself is retained rather than consumed: it authors every node slot the campaign

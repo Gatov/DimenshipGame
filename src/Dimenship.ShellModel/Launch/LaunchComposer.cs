@@ -159,7 +159,7 @@ public sealed class LaunchComposer : ILaunchSetup
         _catalog = catalog;
         _snapshot = snapshot;
 
-        if (!MissionMonitorModel.PadsOf(snapshot).Contains(pad))
+        if (!LaunchPads.Of(snapshot).Contains(pad))
         {
             throw new ArgumentException($"{pad} is not a Launch Pad of this vessel.", nameof(pad));
         }
@@ -168,7 +168,7 @@ public sealed class LaunchComposer : ILaunchSetup
         Pad = pad;
         Hangar = facility.Hangar
                  ?? throw new ArgumentException($"{pad} names no hangar.", nameof(pad));
-        PadName = MissionMonitorModel.PadName(snapshot, pad);
+        PadName = LaunchPads.NameOf(snapshot, pad);
         Dock = catalog.Facility(facility.Archetype);
         _craftBays = FacilityArchetype.BaysOf(Dock);
         _aboard = new BotId?[_craftBays];

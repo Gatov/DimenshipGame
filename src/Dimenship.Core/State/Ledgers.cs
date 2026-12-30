@@ -6,22 +6,16 @@ using Dimenship.Core.Simulation;
 namespace Dimenship.Core.State;
 
 /// <summary>
-/// Simulated time, and how fast real time buys it.
+/// Simulated time.
 /// <para>
-/// <see cref="Tick"/> is the only thing the simulation advances on: <b>TimeFlow scales how many
-/// ticks a real second buys and nothing else.</b> A tick must cost the same whatever the flow, or
-/// 4× becomes a different game rather than a faster one.
+/// <see cref="Tick"/> is the only thing the simulation advances on. How many ticks a real second buys is the shell's driver's to say, and
+/// is not here: a tick must cost the same whatever the speed, or a faster game becomes a different one, and a speed the player happened
+/// to leave running is not a preference to save, so every load resumes paused.
 /// </para>
 /// </summary>
 public sealed class OperationalClock
 {
     public long Tick { get; set; }
-
-    /// <summary>
-    /// Session state, not saved: every load resumes paused. A speed the player happened to leave
-    /// running is not a preference they expressed.
-    /// </summary>
-    public TimeFlow Flow { get; set; } = TimeFlow.Paused;
 
     /// <summary>Saved, because it is a preference the player set.</summary>
     public bool AutoPauseOnCriticalAlert { get; set; }

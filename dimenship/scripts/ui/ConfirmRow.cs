@@ -45,8 +45,7 @@ public sealed partial class ConfirmRow : VBoxContainer
     {
         AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
 
-        _cost = ShellTheme.Text(string.Empty, ShellTheme.Prose);
-        _cost.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _cost = ShellTheme.Wrapped(string.Empty, ShellTheme.Prose);
         _cost.AddThemeColorOverride("font_color", ShellPalette.TextTitle);
         _cost.Visible = false;
 

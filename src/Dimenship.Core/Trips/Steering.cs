@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Simulation;
 
 namespace Dimenship.Core.Trips;
 
@@ -54,8 +55,6 @@ public static class Steering
 {
     /// <summary>The fastest any flier goes, a kilometre a tick, which keeps the sums inside a <see cref="long"/>.</summary>
     public const long FastestSpeed = 1_000_000;
-
-    private const long MilliTick = 1000;
 
     /// <summary>
     /// The top speed of a flier: so many ticks of its acceleration, and never over <see cref="FastestSpeed"/>.
@@ -304,15 +303,15 @@ public static class Steering
     /// <summary>
     /// The place a flier is drawn at, so many thousandths of the way from one tick to the next: on the straight line
     /// between its two places, each axis rounding toward the earlier one. A moment before the tick is its start and one
-    /// past it its end. The kernel and the drawing both ask here, as they ask <see cref="Flight.Place"/>, so that a flier
-    /// is never drawn somewhere the kernel does not have it.
+    /// past it its end. <see cref="FieldRun.Place"/> asks here for a fight, as it asks <see cref="Flight.Place"/> for a leg, and the
+    /// drawing asks nobody but the run, so that a flier is never drawn somewhere the kernel does not have it.
     /// </summary>
     public static FieldPoint Between(Flier before, Flier after, long milliTick)
     {
-        var moment = Math.Clamp(milliTick, 0, MilliTick);
+        var moment = Math.Clamp(milliTick, 0, Units.MilliPerTick);
         return checked(new FieldPoint(
-            before.At.X + (after.At.X - before.At.X) * moment / MilliTick,
-            before.At.Y + (after.At.Y - before.At.Y) * moment / MilliTick));
+            before.At.X + (after.At.X - before.At.X) * moment / Units.MilliPerTick,
+            before.At.Y + (after.At.Y - before.At.Y) * moment / Units.MilliPerTick));
     }
 
     /// <summary>

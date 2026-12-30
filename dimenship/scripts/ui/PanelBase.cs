@@ -43,7 +43,11 @@ public abstract partial class PanelBase : PanelContainer
 
     public abstract PanelId Id { get; }
 
-    public abstract string Title { get; }
+    /// <summary>
+    /// What a zone's heading says. <see cref="PanelRegistry.Create"/> gives a registered panel the title it is registered by, so the rail,
+    /// the picker and the heading cannot name one panel two ways; one never registered (a lent panel, the fault surface) sets its own.
+    /// </summary>
+    public string Title { get; set; } = string.Empty;
 
     /// <summary>Called once, after the node enters the tree and before the first snapshot.</summary>
     public virtual void OnMount(ShellContext context)

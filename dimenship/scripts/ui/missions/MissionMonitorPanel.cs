@@ -26,7 +26,7 @@ namespace Dimenship.Ui;
 /// <see cref="MissionMonitorModel"/>'s, parked (<see cref="ParkedState"/>) because
 /// <see cref="Zone.Show"/> frees this panel on every switch; the events card's unseen count is the
 /// model's for the same reason. The panel holds only what it draws, so a world replaced under it (a
-/// demo jump) is met by mounting it afresh (<c>ShellRoot.ClearParkedSession</c>) and not by this
+/// demo jump) is met by mounting it afresh (<c>ShellRoot.ClearParkedWorld</c>) and not by this
 /// panel telling one world from another.
 /// A trip opened from the log is played again over all of that (<see cref="MissionReplayView"/>), until
 /// it is closed or a feed is featured.
@@ -55,8 +55,6 @@ public sealed partial class MissionMonitorPanel : PanelBase
     private WorldSnapshot? _last;
 
     public override PanelId Id => ShellRoot.MissionMonitorId;
-
-    public override string Title => "Missions";
 
     /// <summary>
     /// Whether a pad's feed with a mission under way is in the main space
@@ -153,7 +151,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
         // At the first snapshot, which the zone hands the panel as it mounts it: a vessel's pads never change.
         if (_last is null)
         {
-            _pads = MissionMonitorModel.PadsOf(snapshot);
+            _pads = LaunchPads.Of(snapshot);
         }
 
         _last = snapshot;
@@ -167,14 +165,14 @@ public sealed partial class MissionMonitorPanel : PanelBase
     /// click on the pad already selected counts too, because the shell reports it as a selection: a
     /// player who featured the log from its card and then clicked Launch Pad 1 on the graph, still
     /// selected from before, would otherwise see nothing happen. A pad whose space is not ready
-    /// (<see cref="MissionMonitorModel.ReadyPads"/>) is not one of the panel's, so selecting the
+    /// (<see cref="LaunchPads.Ready"/>) is not one of the panel's, so selecting the
     /// bare-hull plate on the graph leaves the monitor as it was.
     /// </summary>
     public override void OnSelectionChanged(GraphSelection? selection)
     {
         if (selection is { Kind: GraphNodeKind.Executor } picked
             && _last is { } snapshot
-            && MissionMonitorModel.ReadyPads(_pads, snapshot).Contains(new ExecutorId(picked.Id)))
+            && LaunchPads.Ready(_pads, snapshot).Contains(new ExecutorId(picked.Id)))
         {
             Model.Select(new ExecutorId(picked.Id));
             Redraw();

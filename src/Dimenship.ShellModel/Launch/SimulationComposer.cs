@@ -324,9 +324,6 @@ public sealed class SimulationComposer : ILaunchSetup
         }
     }
 
-    /// <summary><c>THIS FIELD 2:29 · AS FLOWN 3:37</c> for the crew in the bays (Decision 8), or null with nobody aboard.</summary>
-    public string? Readout => Trip is { } trip ? SimulationWords.Readout(trip.Ticks, Field.FlownTicks) : null;
-
     /// <summary>
     /// The line over the trip bar: the crew, its work and what it lands beside what the flown trip landed
     /// (<see cref="SimulationWords.Line"/>), or null with nobody aboard, when there is no trip to speak of.

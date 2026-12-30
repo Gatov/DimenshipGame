@@ -261,8 +261,7 @@ public class JobRecipeTests
         {
             var (engine, _) = MakingAHauler();
             var storage = Collaborators.Over(engine.Catalog, engine.State).Storage;
-            Assert.That((storage.Pending(FactoryABuffer, Hauler), storage.StillNeeded(Room(engine, FactoryA), BasicMetals)),
-                Is.EqualTo((1_000L, 0L)));
+            Assert.That(storage.StillNeeded(Room(engine, FactoryA), BasicMetals), Is.Zero, "its run has taken the metal");
         },
         ["EngineOrderWorld"] = () =>
         {

@@ -29,7 +29,7 @@ public static class SettingsSerializer
     public const int MaxVolumePermille = 1000;
 
     /// <summary>
-    /// The UI scale a player may choose. The floor is not zero: the console's body type is 11px,
+    /// The UI scale a player may choose. The floor is not zero: the console's smallest type is 11px,
     /// and a scale that could shrink it further would let a player render the settings menu — the
     /// only way back — unreadable. The ceiling leaves the 1920x1080 layout usable at 1280x720.
     /// </summary>

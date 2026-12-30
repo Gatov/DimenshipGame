@@ -16,7 +16,6 @@ public sealed partial class GraphLegend : PanelContainer
         AddThemeStyleboxOverride("panel", ShellTheme.Box());
 
         var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         AddChild(column);
 
         var heading = ShellTheme.Text("FLOW", ShellTheme.Caption);
@@ -33,7 +32,6 @@ public sealed partial class GraphLegend : PanelContainer
     private static void Entry(VBoxContainer column, FlowBand band)
     {
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         column.AddChild(row);
 
         row.AddChild(new ColorRect
@@ -50,8 +48,8 @@ public sealed partial class GraphLegend : PanelContainer
 }
 
 /// <summary>
-/// The short word for a flow band. One place, so the legend and the labels drawn along the edges
-/// cannot drift apart and describe the same colour differently.
+/// The short word for a flow band, which the legend puts beside the band's colour. The edges carry the colour alone, so this is the
+/// one place that says what it means.
 /// </summary>
 public static class GraphCode
 {

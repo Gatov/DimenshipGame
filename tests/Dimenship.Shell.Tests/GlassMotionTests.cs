@@ -92,17 +92,16 @@ public class GlassMotionTests
     [Test]
     public void TheSlab_LandsExactlyOnItsTarget()
     {
-        Assert.That(GlassMotion.Slab(Target, 300f, 1000), Is.EqualTo(TargetCorners));
+        Assert.That(GlassMotion.Slab(Target, 1000), Is.EqualTo(TargetCorners));
     }
 
     [Test]
-    public void TheSlab_StartsBelowItsTarget_TiltedBack()
+    public void TheSlab_StartsOnItsTargetsBottomEdge_TiltedBack()
     {
-        var corners = GlassMotion.Slab(Target, 300f, 0);
+        var corners = GlassMotion.Slab(Target, 0);
         var (tl, tr, br, bl) = (corners[0], corners[1], corners[2], corners[3]);
 
-        Assert.That(br.Y, Is.GreaterThan(Target.Y + Target.H));
-        Assert.That(bl.Y, Is.EqualTo(br.Y));
+        Assert.That((br.Y, bl.Y), Is.EqualTo((Target.Y + Target.H, Target.Y + Target.H)));
         Assert.That(tr.X - tl.X, Is.LessThan(br.X - bl.X));
         Assert.That(br.Y - tr.Y, Is.LessThan(Target.H));
         Assert.That(bl.X, Is.EqualTo(Target.X));
@@ -112,13 +111,13 @@ public class GlassMotionTests
     [Test]
     public void TheSlab_OnlyEverRisesAndOpens_AsTheRiseGoesOn()
     {
-        var previous = GlassMotion.Slab(Target, 300f, 0);
+        var previous = GlassMotion.Slab(Target, 0);
 
         for (var rise = 10; rise <= 1000; rise += 10)
         {
-            var corners = GlassMotion.Slab(Target, 300f, rise);
+            var corners = GlassMotion.Slab(Target, rise);
 
-            Assert.That(corners[2].Y, Is.LessThanOrEqualTo(previous[2].Y), $"bottom at {rise}");
+            Assert.That(corners[2].Y, Is.EqualTo(previous[2].Y), $"bottom at {rise}");
             Assert.That(corners[1].X - corners[0].X, Is.GreaterThanOrEqualTo(previous[1].X - previous[0].X), $"top width at {rise}");
             Assert.That(corners[2].Y - corners[1].Y, Is.GreaterThanOrEqualTo(previous[2].Y - previous[1].Y), $"height at {rise}");
 

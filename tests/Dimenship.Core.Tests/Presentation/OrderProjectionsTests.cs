@@ -106,8 +106,6 @@ public class OrderProjectionsTests
 
         var quote = BuildQuote.For(plan, engine.Snapshot, engine.Catalog);
 
-        Assert.That(quote.Slot, Is.EqualTo(DefaultVessel.DockA));
-        Assert.That(quote.Unit, Is.EqualTo(DefaultVessel.MissionDockConstructionUnit));
         Assert.That(quote.MadeAt, Is.EqualTo(plan.Job!.Room));
         Assert.That(quote.Takes, Is.EqualTo(plan.Takes));
         Assert.That(quote.TakesWords, Is.EqualTo(new[] { "IN STORAGE" }), "the opening has the pad's metal");

@@ -1,6 +1,6 @@
 # The simplification round's ledger
 
-Status: Open, 2026-12-28. What a component's pass found and did not do, for step L1 of
+Status: Sorted, 2026-12-30, in `2026-12-30-simplification-round-ledger-sorted.md`, which says where each open entry went. What a component's pass found and did not do, for step L1 of
 `docs/superpowers/plans/2026-12-28-simplification-round.md`.
 
 One section a component. An entry says where it is, what it costs, the fix, and why it was not done in the pass. Lines are as the

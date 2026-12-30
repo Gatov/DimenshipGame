@@ -57,7 +57,7 @@ public static class MakeTargets
         return unlocked
             .Where(r => r.RequiredFacilityType == machine.Type
                 && catalog.Item(r.Output.Item) is not { Bot: true }
-                && ItemTiers.Commissions(catalog, r.Output.Item) is null)
+                && !catalog.IsConstructionUnit(r.Output.Item))
             .Select(r => new MakeTarget(
                 r.Id,
                 catalog.Item(r.Output.Item)!,

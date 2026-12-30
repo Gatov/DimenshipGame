@@ -78,7 +78,6 @@ public sealed partial class CardStripView : VBoxContainer
         // away: hung from the top, the button would then drop as the strip above its foot grew shorter.
         // CLEAR stands in a room as tall as the order button's, or its own foot would be level with the lines under that one.
         _clearRoom = new VBoxContainer { CustomMinimumSize = new Vector2(0, ButtonHeight), SizeFlagsVertical = SizeFlags.ShrinkEnd };
-        _clearRoom.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         row.AddChild(_clearRoom);
         _clear = Ladder.Button("CLEAR", Cleared, ShellTheme.ApplySecondary);
         _clearRoom.AddChild(_clear);

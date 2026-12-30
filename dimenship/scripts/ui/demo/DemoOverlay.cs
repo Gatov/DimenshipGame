@@ -15,7 +15,7 @@ namespace Dimenship.Ui;
 /// sequence cannot disagree about which beat is up.
 /// <para>
 /// A <see cref="Control"/> over the shell, never a <see cref="Window"/>, for the reason
-/// <see cref="SettingsOverlay"/> gives: the briefing and the tracker are frosted, and the frost
+/// <see cref="SettingsOverlay"/> gives: the scrim behind a briefing and the tracker are frosted, and the frost
 /// shader samples against <c>SCREEN_UV</c>, which inside a second viewport samples nothing. It
 /// takes its theme from the shell it is added to, because the demo only ever runs inside one.
 /// </para>
@@ -40,7 +40,7 @@ namespace Dimenship.Ui;
 /// (<see cref="TripOnScreen.Pick"/>, while tracking) the overlay features it in the Missions panel,
 /// raises the console for the audience and sets the vessel running at the demo speed, once per trip; it lowers the console
 /// again when that trip is no longer under way, and when the overlay goes (the last beat, or a
-/// presenter jump). The tracker stays up in the centre view's corner throughout, above the console,
+/// presenter jump). The tracker stays up under the inspector throughout, which the raised console does not cover,
 /// so "The craft is home" ticks in sight as the craft lands. Nothing here holds the accelerators
 /// during a trip: Space, the speed keys and F8 are what a presenter reaches for mid-trip.
 /// </para>

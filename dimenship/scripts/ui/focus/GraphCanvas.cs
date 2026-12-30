@@ -328,8 +328,9 @@ public sealed partial class GraphCanvas : Control
     /// The same polyline with a quarter-arc at every interior corner. Each corner is replaced by a
     /// quadratic curve from a point <see cref="ElbowRadius"/> back along the incoming segment to a
     /// point the same distance along the outgoing one, with the corner itself as the control point.
-    /// A corner whose shorter neighbouring segment cannot spare the radius keeps its hard turn —
-    /// an arc wider than the segment it rounds would bow the line away from where the edge runs.
+    /// A corner whose shorter neighbouring segment cannot spare the radius is rounded by half that segment —
+    /// an arc wider than the segment it rounds would bow the line away from where the edge runs — and only one beside a
+    /// segment of no length keeps its hard turn.
     /// </summary>
     private static Vector2[] Rounded(IReadOnlyList<Vector2> corners)
     {

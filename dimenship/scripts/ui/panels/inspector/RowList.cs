@@ -88,15 +88,8 @@ public sealed partial class RowList : VBoxContainer
             _value.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             row.AddChild(_value);
 
-            _bar = new ProgressBar
-            {
-                MinValue = 0,
-                MaxValue = 1,
-                ShowPercentage = false,
-                CustomMinimumSize = new Vector2(0, BarHeight),
-                MouseFilter = MouseFilterEnum.Ignore,
-            };
-            _bar.AddThemeStyleboxOverride("background", ShellTheme.MeterTrough(BarHeight));
+            _bar = ShellTheme.ShareMeter(BarHeight);
+            _bar.MouseFilter = MouseFilterEnum.Ignore;
             AddChild(_bar);
         }
 

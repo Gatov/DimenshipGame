@@ -256,7 +256,7 @@ public static class RuleText
     private static string Amount(ItemId id, long milliUnits, ContentCatalog catalog) =>
         milliUnits == 0 || catalog.Item(id) is not { } item
             ? Number(milliUnits / Units.MilliPerUnit)
-            : ItemQuantity.Format(item, milliUnits).Replace("×", string.Empty, StringComparison.Ordinal);
+            : ItemQuantity.Plain(item, milliUnits);
 
     private static string Number(long value) => value.ToString(CultureInfo.InvariantCulture);
 }

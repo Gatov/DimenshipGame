@@ -37,7 +37,10 @@ public enum RunNoteKind
     /// <summary>A drone is down, by the bot whose shot used it up.</summary>
     DroneDown,
 
-    /// <summary>All that is broken of one bot as the craft docks, one that went down included.</summary>
+    /// <summary>
+    /// What this trip broke of one bot, one that went down included, each kind of part named once. What was broken as it left is not
+    /// here: the trip that broke it told of it.
+    /// </summary>
     CameHomeBroken,
 
     /// <summary>The whole crew is down, and the craft came home alone (Decision 6).</summary>

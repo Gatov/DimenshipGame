@@ -30,7 +30,7 @@ public sealed partial class SimulationDriver : Node
     /// A new Sandbox opens paused (UX-03): the first thing a player does on a vessel is look at
     /// it, and a simulation that started without them has spent their first minute before they
     /// found the controls. <see cref="_resumeIndex"/> is ×1, so the first PLAY runs at normal speed.
-    /// A Campaign sets ×1 on opening instead (<c>ShellRoot</c>), so a presenter never starts the clock
+    /// A Campaign sets ×1 on opening instead (<c>DemoHost.Start</c>), so a presenter never starts the clock
     /// in front of an audience.
     /// </summary>
     private int _speedIndex;
@@ -275,7 +275,7 @@ public sealed partial class SimulationDriver : Node
     /// rule (Sandbox pausing, Campaign resetting) was dropped for one event meaning two things.
     /// Only the events emitted since the last look are scanned —
     /// <see cref="WorldSnapshot.TotalEventsEmitted"/> against the window's own length says how many of
-    /// the trailing entries are new — so a completion already reacted to is never reacted to twice, and a big multi-tick <see cref="Advance"/> that emitted more
+    /// the trailing entries are new — so a completion already reacted to is never reacted to twice, and a big multi-tick <see cref="SimulationEngine.Advance"/> that emitted more
     /// events than the window holds still catches the completion as long as it is still in the
     /// window when this runs.
     /// </summary>

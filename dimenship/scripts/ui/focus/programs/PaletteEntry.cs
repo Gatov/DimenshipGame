@@ -11,17 +11,15 @@ public sealed partial class PaletteEntry : PanelContainer
 {
     private readonly BlockKind _kind;
     private readonly string _keyword;
-    private readonly string _corner;
     private readonly string _summary;
     private readonly Func<BlockDragData> _drag;
 
     private bool _hovered;
 
-    public PaletteEntry(BlockKind kind, string keyword, string corner, string summary, Func<BlockDragData> drag)
+    public PaletteEntry(BlockKind kind, string keyword, string summary, Func<BlockDragData> drag)
     {
         _kind = kind;
         _keyword = keyword;
-        _corner = corner;
         _summary = summary;
         _drag = drag;
         MouseFilter = MouseFilterEnum.Stop;
@@ -34,19 +32,10 @@ public sealed partial class PaletteEntry : PanelContainer
         column.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
         AddChild(column);
 
-        var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        top.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        column.AddChild(top);
-
-        top.AddChild(BlockView.Cap(_kind, _keyword));
-        top.AddChild(new Label
-        {
-            Text = _corner.ToUpperInvariant(),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            MouseFilter = MouseFilterEnum.Ignore,
-            ThemeTypeVariation = ShellTheme.Note,
-        });
+        // At its own width: a cap across the whole palette would read as a bar and not as a block's keyword.
+        var cap = BlockView.Cap(_kind, _keyword);
+        cap.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        column.AddChild(cap);
 
         column.AddChild(new Label
         {

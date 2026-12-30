@@ -59,7 +59,6 @@ public sealed partial class FacilityEditor : HSplitContainer
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
-        column.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         AddChild(column);
 
         column.AddChild(Header());

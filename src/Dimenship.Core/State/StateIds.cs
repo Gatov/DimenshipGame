@@ -57,15 +57,6 @@ public readonly record struct ProgramInstanceId(long Value)
         Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }
 
-/// <summary>How fast real time buys ticks. It scales nothing else.</summary>
-public enum TimeFlow
-{
-    Paused,
-    X1,
-    X2,
-    X4,
-}
-
 /// <summary>
 /// Which generator a draw comes from.
 /// <para>

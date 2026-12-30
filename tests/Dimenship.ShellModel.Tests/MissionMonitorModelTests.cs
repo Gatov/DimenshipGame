@@ -15,7 +15,7 @@ public class MissionMonitorModelTests
     private static readonly ExecutorId DockB = new("dock_b");
 
     private static MissionMonitorModel NewModel() =>
-        new(MissionMonitorModel.PadsOf(new Vessel().Engine.Snapshot));
+        new(LaunchPads.Of(new Vessel().Engine.Snapshot));
 
     /// <summary>Ticks until every craft is home, watched the way a mounted panel watches: one observation per tick.</summary>
     private static void AdvanceUntilAllHome(Vessel vessel, MissionMonitorModel model)
@@ -126,9 +126,9 @@ public class MissionMonitorModelTests
     }
 
     [Test]
-    public void PadsOf_TheShippedVessel_IsDockAThenDockB()
+    public void LaunchPads_OfTheShippedVessel_AreDockAThenDockB()
     {
-        Assert.That(MissionMonitorModel.PadsOf(new Vessel().Engine.Snapshot), Is.EqualTo(new[] { DockA, DockB }));
+        Assert.That(LaunchPads.Of(new Vessel().Engine.Snapshot), Is.EqualTo(new[] { DockA, DockB }));
     }
 
     [Test]
@@ -336,9 +336,9 @@ public class MissionMonitorModelTests
     public void APadWithNoSpace_HasNoFeed_UntilItsSpaceIsReady()
     {
         var vessel = new Vessel();
-        var pads = MissionMonitorModel.PadsOf(new Vessel().Engine.Snapshot);
+        var pads = LaunchPads.Of(new Vessel().Engine.Snapshot);
         var model = new MissionMonitorModel(pads);
-        Assert.That(MissionMonitorModel.ReadyPads(pads, vessel.Engine.Snapshot), Is.EqualTo(new[] { DockA }),
+        Assert.That(LaunchPads.Ready(pads, vessel.Engine.Snapshot), Is.EqualTo(new[] { DockA }),
             "Launch Pad 2 is bare hull");
 
         vessel.Commission(DockA);
@@ -354,7 +354,7 @@ public class MissionMonitorModelTests
         };
 
         model.Observe(unready);
-        Assert.That(MissionMonitorModel.ReadyPads(pads, unready), Is.Empty);
+        Assert.That(LaunchPads.Ready(pads, unready), Is.Empty);
         Assert.That(model.Feeds.Select(f => f.Key), Is.EqualTo(new[] { FeedKey.Events }));
         model.Select(DockA);
         Assert.That(model.Featured, Is.EqualTo(FeedKey.Events), "a pad with no feed cannot be featured");

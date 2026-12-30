@@ -45,7 +45,7 @@ public static class BotPlace
 
     /// <summary>The pad a trip flew from, <c>PAD 1</c>.</summary>
     internal static string Pad(MissionId trip, WorldSnapshot snapshot) =>
-        MissionMonitorModel.PadName(snapshot, snapshot.Missions.First(m => m.Id == trip).Dock);
+        LaunchPads.NameOf(snapshot, snapshot.Missions.First(m => m.Id == trip).Dock);
 }
 
 /// <summary>One reading under the drawing: <c>HOLD</c>, <c>1,600 kg</c>.</summary>

@@ -99,7 +99,6 @@ public sealed partial class BlockView : PanelContainer
         ApplyChrome();
 
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         AddChild(row);
 
         row.AddChild(Cap(_kind, _keyword));

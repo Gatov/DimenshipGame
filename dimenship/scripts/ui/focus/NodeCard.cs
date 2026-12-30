@@ -133,11 +133,9 @@ public abstract partial class NodeCard : Control
         // gauge down its right edge beside every row at once. A card without one is unaffected:
         // the column expands into the whole frame exactly as it did when it was the only child.
         _body = new HBoxContainer();
-        _body.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         _frame.AddChild(_body);
 
         var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        column.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         _body.AddChild(column);
 
         _column = column;
@@ -354,8 +352,8 @@ public abstract partial class NodeCard : Control
     /// accent border and nothing else, which a player could miss; the halo is the same signal made
     /// visible, never a second one, so the border still turns accent beneath it. The projection
     /// colour rather than the accent, because the halo is light thrown on the graph, as the glass
-    /// and the line art are, and the accent is already the border's. A soft pass three times as
-    /// wide goes under the core stroke, as under a laser trace, and both are scaled by the pulse.
+    /// and the line art are, and the accent is already the border's. A soft pass as wide as
+    /// a laser trace's (<see cref="LaserArt.HaloWidths"/>) goes under the core stroke, and both are scaled by the pulse.
     /// </summary>
     private void DrawHalo()
     {
@@ -368,7 +366,7 @@ public abstract partial class NodeCard : Control
         var bleed = OutlineClearance + OutlineWidth + HaloGap + (ShellPalette.HaloWidth / 2f);
         var ring = RoundedOutline(Size, bleed, ShellPalette.RadiusLg + bleed);
 
-        DrawPolyline(ring, soft, ShellPalette.HaloWidth * 3f, antialiased: true);
+        DrawPolyline(ring, soft, ShellPalette.HaloWidth * LaserArt.HaloWidths, antialiased: true);
         DrawPolyline(ring, core, ShellPalette.HaloWidth, antialiased: true);
     }
 
@@ -579,7 +577,6 @@ public abstract partial class NodeCard : Control
     protected HBoxContainer Aside()
     {
         var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         _body.AddChild(row);
         return row;
     }
@@ -588,7 +585,6 @@ public abstract partial class NodeCard : Control
     private Control Header()
     {
         var header = new HBoxContainer();
-        header.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
 
         header.AddChild(
             new IconSlot("facility", _icon, IconSlot.CardSize, ShellPalette.TextDim));
@@ -752,17 +748,10 @@ public abstract partial class NodeCard : Control
         {
             AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
 
-            _bar = new ProgressBar
-            {
-                MinValue = 0,
-                MaxValue = 1,
-                ShowPercentage = false,
-                CustomMinimumSize = new Vector2(0, MeterHeight),
-                SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                SizeFlagsVertical = SizeFlags.ShrinkCenter,
-            };
+            _bar = ShellTheme.ShareMeter(MeterHeight);
+            _bar.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            _bar.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             _bar.AddThemeStyleboxOverride("fill", ShellTheme.MeterFill(_fill, MeterHeight));
-            _bar.AddThemeStyleboxOverride("background", ShellTheme.MeterTrough(MeterHeight));
             AddChild(_bar);
 
             _percent = ShellTheme.Reading(ShellPalette.FontMicro, ShellPalette.TextPrimary);

@@ -189,7 +189,7 @@ public class AftermathTests
             ?? throw new AssertionException("fixture: nothing broke in twelve fights");
         var trip = engine.Snapshot.Missions.Single();
         Assert.That(TripLog.CanSimulate(trip, engine.Snapshot, Shipped.Catalog), Is.False);
-        var model = new MissionMonitorModel(MissionMonitorModel.PadsOf(engine.Snapshot));
+        var model = new MissionMonitorModel(LaunchPads.Of(engine.Snapshot));
         model.Open(trip, Shipped.Catalog, engine.Snapshot);
         var lanes = model.Lanes!;
         foreach (var note in trip.Run!.Report.Where(Hurt))

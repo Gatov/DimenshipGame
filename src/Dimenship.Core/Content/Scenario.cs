@@ -18,9 +18,9 @@ public sealed record Scenario(
     long EnergyCapacity,
 
     /// <summary>
-    /// The one global Resource Storage plans route material through. Named rather than positional:
-    /// the engine reads the first declared storage today, which is a convention enforced by
-    /// nothing and breakable by reordering a JSON array.
+    /// The one global Resource Storage, which every haul starts from or ends at. Named rather than positional: that the
+    /// first declared storage is the hold would be a convention enforced by nothing and breakable by reordering a JSON
+    /// array. The seeder copies it onto <see cref="State.VesselState.Hold"/>, which is what the engine reads.
     /// </summary>
     StorageId Hold,
     IReadOnlyList<ScenarioStorage> Storages,
@@ -228,7 +228,7 @@ public sealed record ScenarioFacility(
 /// draws it between the storages its route joins.
 /// <para>
 /// <c>LengthTicks</c> is here and not on the archetype because it is physical distance and belongs
-/// to the instance: the four hold-star legs share one archetype and are not the same length. It is
+/// to the instance: the four hold-star legs share two archetypes and are not the same length. It is
 /// also the line's capacity, at one tick of throughput per tick of length, which is why no
 /// capacity is authored anywhere.
 /// </para>

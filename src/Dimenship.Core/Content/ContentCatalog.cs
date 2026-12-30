@@ -94,7 +94,19 @@ public sealed record ContentCatalog(
 
     public PurposeDefinition? Purpose(PurposeId id) => Find(Purposes, id, static p => p.Id);
 
+    /// <summary>
+    /// An item's label, or its id for one the catalog has lost. The loader reports that as drift, so the id is a last resort and
+    /// no error in a screen's render.
+    /// </summary>
+    public string LabelOf(ItemId id) => Item(id)?.Label ?? id.Value;
+
     public FacilityArchetype? Facility(FacilityArchetypeId id) => Find(Facilities, id, static a => a.Id);
+
+    /// <summary>
+    /// Whether some facility is commissioned by <paramref name="item"/>. Asked of what the facilities name, and never of the item, since
+    /// an item that said it of itself would be one more field that can disagree with them.
+    /// </summary>
+    public bool IsConstructionUnit(ItemId item) => Facilities.Any(facility => facility.ConstructionUnit == item);
 
     public TransportArchetype? Transport(TransportArchetypeId id) => Find(Transports, id, static a => a.Id);
 

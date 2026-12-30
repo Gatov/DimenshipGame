@@ -491,7 +491,7 @@ public sealed class RoboticsScreen : IParked
             if (BotOrder.Progress(snapshot, order.Id) is { } progress)
             {
                 var design = ((Assemble)order.Jobs.First(job => job.Work is Assemble).Work).Design.Build;
-                rows.Add(new RosterRow(null, order.Id, order.Goal.Item, GlyphOf(design), New, BotPlace.BeingBuilt, progress.Words, false));
+                rows.Add(new RosterRow(null, order.Id, order.Goal.Item, GlyphOf(design), New, BotPlace.BeingBuilt, progress, false));
             }
         }
 

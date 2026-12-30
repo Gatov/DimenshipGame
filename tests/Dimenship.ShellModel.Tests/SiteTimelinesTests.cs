@@ -370,6 +370,8 @@ public class SiteTimelinesTests
 
         Assert.That(pose.Crew, Is.EqualTo(new CrewPose?[] { new CrewPose(pose.Bot!, pose.Doing!.Value, pose.BotFacing) }));
         Assert.That(pose.FurtherCrew, Is.Null, "a one-bot pose is the record it always was");
+        Assert.That(pose.Lane(0).Where, Is.EqualTo(pose.Bot));
+        Assert.That(pose.Lane(1).Where, Is.Null, "a scene that knows of a second lane first finds nobody in it");
         Assert.That(StagePose.At(new TripMoment(MissionPhase.Preparing, 0, 0, 1000), rift).Crew, Is.EqualTo(new CrewPose?[] { null }));
     }
 

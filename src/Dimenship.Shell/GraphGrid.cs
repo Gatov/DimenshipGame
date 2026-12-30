@@ -2,8 +2,7 @@ namespace Dimenship.Shell;
 
 /// <summary>
 /// One graph's grid: cells that may span columns, and rows of their own height. Cells in, pixel
-/// rectangles out, as <see cref="GraphGeometry.CellRect"/> is for a grid of single cells, and it
-/// answers exactly what that does when no cell spans.
+/// rectangles out.
 /// <para>
 /// A row holding only spanning cards is shorter than a row of facilities. A hub drawn across the
 /// vessel lays its contents side by side and needs a title and one line of readings, where a
@@ -29,27 +28,10 @@ public sealed class GraphGrid
     /// <summary>Kept above row 0 for the lane of a route that goes over it: one gutter.</summary>
     public const int LaneMarginY = GraphGeometry.GutterY;
 
-
     // The top of each row the cells reach, then one entry past the last: where the next row starts.
     private readonly int[] _tops;
 
-    private GraphGrid(int[] tops, List<(int Column, int Row, int Span)> cells)
-    {
-        _tops = tops;
-
-        foreach (var (column, row, span) in cells)
-        {
-            var rect = Rect(column, row, span);
-            ContentSize = (Math.Max(ContentSize.W, rect.X + rect.W), Math.Max(ContentSize.H, rect.Y + rect.H));
-        }
-    }
-
-    /// <summary>
-    /// The size that holds every cell given, whole. Measured from the origin rather than from the
-    /// topmost-leftmost cell, because cards stand at their absolute <see cref="Rect"/> and a canvas
-    /// smaller than that would clip them.
-    /// </summary>
-    public (int W, int H) ContentSize { get; }
+    private GraphGrid(int[] tops) => _tops = tops;
 
     /// <summary>
     /// The grid for these cells. A row is <see cref="WideHeight"/> tall when it holds a cell and
@@ -70,7 +52,7 @@ public sealed class GraphGrid
             tops[row + 1] = tops[row] + (wide ? WideHeight : GraphGeometry.CellHeight) + GraphGeometry.GutterY;
         }
 
-        return new GraphGrid(tops, all);
+        return new GraphGrid(tops);
     }
 
     /// <summary>

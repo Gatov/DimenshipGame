@@ -1338,7 +1338,7 @@ public class PublisherDemoTests
         ShellFacts Facts(MissionMonitorModel? model) => PublisherDemo.Facts(Vessel.Catalog, snapshot, null, model);
         Assert.That(Facts(null), Is.EqualTo(default(ShellFacts)), "no panel has opened yet");
 
-        var missions = new MissionMonitorModel(MissionMonitorModel.PadsOf(snapshot));
+        var missions = new MissionMonitorModel(LaunchPads.Of(snapshot));
         missions.Open(field.Trip, Vessel.Catalog, snapshot);
         Assert.That(Facts(missions), Is.EqualTo(default(ShellFacts)), "a replay opened asks nobody");
         missions.PickLane(1);

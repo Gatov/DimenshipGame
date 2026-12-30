@@ -151,12 +151,12 @@ public sealed record RecordStoryFlag(string Flag) : Command;
 public sealed record PrepareSpace(ExecutorId Facility) : Command;
 
 /// <summary>
-/// Places an order the player approved (room programs spec, Decisions 1 to 3): its jobs are made, in
-/// the rooms the plan names and never moved after, and it joins the bottom of the rank. A storage
-/// order the plan covers in full has no jobs and is complete at once.
+/// Places an order the player approved (room programs spec, Decisions 1 to 3): its job, where it has one, is made in
+/// the room the plan names and never moved after, and it joins the bottom of the rank. A storage
+/// order with no job is complete at once where storage's unbooked stock covers all of it as it is at placing.
 /// <para>
-/// The plan is placed as it was planned and never planned again, because the player approved those
-/// jobs and those rooms. It may be a few ticks old, so it is checked against the world as it is now,
+/// The plan is placed as it was planned and never planned again, because the player approved that
+/// job and that room. It may be a few ticks old, so it is checked against the world as it is now,
 /// and refused, changing nothing, for a refusal the plan already carries, a room that is not built or
 /// cannot run its job's recipe, a recipe no longer unlocked, or bots the hangar no longer has places
 /// for. A refused plan is planned again by the player, who reads why.
@@ -203,7 +203,7 @@ public sealed record ChangeProgram(ProgramId Program, IReadOnlyList<ProgramRule>
 /// <summary>Gives one of the player's programs another name. Refused for a built-in one, and for a name another has.</summary>
 public sealed record RenameProgram(ProgramId Program, string Name) : Command;
 
-/// <summary>Forgets one of the player's programs. Refused for a built-in one, and while any facility runs it.</summary>
+/// <summary>Forgets one of the player's programs. Refused for a built-in one, and while any facility runs it or any bot keeps it.</summary>
 public sealed record DeleteProgram(ProgramId Program) : Command;
 
 /// <summary>

@@ -24,11 +24,6 @@ public static class GraphGeometry
     /// The grid's columns and the router's gutters are both counted in it, so it is said once.
     /// </summary>
     public const int StrideX = CellWidth + GutterX;
-    private const int StrideY = CellHeight + GutterY;
-
-    /// <summary>The pixel rectangle of a grid cell.</summary>
-    public static (int X, int Y, int W, int H) CellRect(int column, int row) =>
-        (column * StrideX, row * StrideY, CellWidth, CellHeight);
 
     /// <summary>
     /// Whether an orthogonal polyline passes through the inside of a card. Running along its

@@ -153,7 +153,10 @@ public sealed record FieldRules(
     /// </summary>
     public const int PlacesAtARock = 8;
 
-    /// <summary>How far apart two bots are kept, which is a bot's width: at a rock, and from dock to dock.</summary>
+    /// <summary>
+    /// How far apart two bots are kept, which is a bot's width: at a rock, and from dock to dock. A swarm's drones are grown no nearer to
+    /// each other than this, and a bot stands as far from the scrap it loads.
+    /// </summary>
     internal const long BotWidth = 16_000;
 
     /// <summary>

@@ -4,11 +4,11 @@ namespace Dimenship.ShellModel;
 /// A two-press control armed for one subject: what the second press would do. Each refresh tells it
 /// the subject now on screen (<see cref="See"/>), and a change of subject disarms it, whoever made the
 /// change: the player picking another item, or a refresh clamping the amount to the stock left. EJECT
-/// (an item and an amount) and an order's CANCEL (the order and whether cancelling it scraps a run) are
-/// the two today.
+/// (an item and an amount), an order's CANCEL (the order and whether cancelling it scraps a run) and a program's DELETE
+/// (the program) use it.
 /// <para>
 /// <see cref="ConfirmGate"/> holds no subject and leaves disarming to its owner, which suits a control
-/// whose subject only the player changes. These two change under the player: stock fell below an armed
+/// whose subject only the player changes. These change under the player: stock fell below an armed
 /// EJECT's amount, the clamp rewrote the amount, and EJECT stayed armed for an amount the player never
 /// read a warning for; an armed CANCEL outlived a change of selection (task 11 fix round 1, items 2 and
 /// 3). A rule checked by eye in each view missed the refresh path, so it lives here, tested.

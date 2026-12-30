@@ -191,12 +191,8 @@ public sealed class UtilizationWindow
 
     /// <summary>
     /// The category one tick of an executor's status falls under. One mapping, here, so the
-    /// window and anything that later explains it cannot file one stall under two causes.
-    /// <para>
-    /// A blocked status is filed by its reason. A blocked status with no reason is a bug in the
-    /// engine rather than a disposition, and it throws, as <c>CodeFor</c> does for a reason it
-    /// cannot map: counting it anywhere would put a cause on the inspector that nothing reported.
-    /// </para>
+    /// window and anything that later explains it cannot file one stall under two causes. A blocked
+    /// status is filed by its reason.
     /// </summary>
     public static UtilizationCategory CategoryOf(ExecutorStatus status, PostponeReason? reason) =>
         status switch
@@ -207,22 +203,30 @@ public sealed class UtilizationWindow
 
             // Transport only, and a line with nothing to carry is doing nothing.
             ExecutorStatus.NothingToCarry => UtilizationCategory.Idle,
-            ExecutorStatus.AllQueuedTasksBlocked => reason switch
-            {
-                PostponeReason.InsufficientInputMaterial or PostponeReason.InsufficientSourceMaterial
-                    => UtilizationCategory.MissingMaterial,
-                PostponeReason.DestinationFull or PostponeReason.OutputRouteUnavailable
-                    or PostponeReason.RouteUnsafe
-                    => UtilizationCategory.StorageFull,
-                PostponeReason.InsufficientEnergy or PostponeReason.InsufficientFuel
-                    or PostponeReason.ComputeDeferred
-                    => UtilizationCategory.Throttled,
-                PostponeReason.SafetyLock or PostponeReason.PrerequisiteMissing
-                    => UtilizationCategory.Held,
-                _ => throw new InvalidOperationException(
-                    $"A blocked executor with reason '{reason?.ToString() ?? "none"}' has no category."),
-            },
+            ExecutorStatus.AllQueuedTasksBlocked => CategoryOf(reason),
             _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Unmapped executor status."),
+        };
+
+    /// <summary>
+    /// The category of a stop by its reason alone, for whatever has the reason and no facility: a task's row, a slot's line, a log entry.
+    /// No reason is a bug in the engine rather than a disposition, and it throws, as <see cref="PostponeReasons.EventCodeOf"/> does
+    /// for a reason it cannot map: counting it anywhere would put a cause on the inspector that nothing reported.
+    /// </summary>
+    public static UtilizationCategory CategoryOf(PostponeReason? reason) =>
+        reason switch
+        {
+            PostponeReason.InsufficientInputMaterial or PostponeReason.InsufficientSourceMaterial
+                => UtilizationCategory.MissingMaterial,
+            PostponeReason.DestinationFull or PostponeReason.OutputRouteUnavailable
+                or PostponeReason.RouteUnsafe
+                => UtilizationCategory.StorageFull,
+            PostponeReason.InsufficientEnergy or PostponeReason.InsufficientFuel
+                or PostponeReason.ComputeDeferred
+                => UtilizationCategory.Throttled,
+            PostponeReason.SafetyLock or PostponeReason.PrerequisiteMissing
+                => UtilizationCategory.Held,
+            _ => throw new InvalidOperationException(
+                $"A blocked executor with reason '{reason?.ToString() ?? "none"}' has no category."),
         };
 
     /// <summary>
@@ -366,7 +370,7 @@ public sealed class FacilityInstance : IExecutorInstance
 
     /// <summary>
     /// Energy granted to this facility during the tick just finished. Saved for the same reason
-    /// <see cref="TransportInstance.MovedLastTick"/> is: a snapshot rebuilt immediately after a
+    /// <see cref="TransportInstance.DeliveredLastTick"/> is: a snapshot rebuilt immediately after a
     /// load must show the vessel as it was, not as a cold start.
     /// </summary>
     public long PowerDrawLastTick { get; set; }
@@ -477,7 +481,7 @@ public sealed class TransportInstance : IExecutorInstance
     /// How many ticks cargo spends on this line, and so how many slots <see cref="Belt"/> has.
     /// <para>
     /// Authored on the route rather than on the archetype because it is physical distance: the
-    /// hold-star legs share one archetype and are not the same length. It is also why the line has
+    /// hold-star legs share two archetypes and are not the same length. It is also why the line has
     /// no authored capacity — the belt holds one tick's throughput per slot, so capacity is
     /// throughput times length and can never drift from either.
     /// </para>

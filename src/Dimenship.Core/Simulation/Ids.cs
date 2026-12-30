@@ -67,9 +67,9 @@ public enum FacilityType
     Factory,
 
     /// <summary>
-    /// Where missions leave from and where their cargo arrives. It has a queue and a status like
-    /// any facility and no schematic can run on it, because acquisition does not exist yet: a dock
-    /// reports idle, which is true.
+    /// Where missions leave from and where their cargo arrives. No schematic runs on it, so as an executor it is always
+    /// idle: what it does is its missions, which are kept apart from every task (<see cref="State.Mission"/>), and its
+    /// program, which empties its hold.
     /// </summary>
     MissionDock,
 }

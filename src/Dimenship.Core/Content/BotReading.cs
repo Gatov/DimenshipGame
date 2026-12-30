@@ -1,7 +1,8 @@
 namespace Dimenship.Core.Content;
 
 /// <summary>
-/// Why a bot cannot do its work, in the order it is told (bot equipment spec, Decision 3). Appended to, never reordered.
+/// Why a bot cannot do its work (bot equipment spec, Decision 3). Appended to, never reordered, and so not in the order the lacks are
+/// told in, which <see cref="BotReading"/> alone decides: a broken tool is told before a bot that cannot fly.
 /// </summary>
 public enum BotLack
 {

@@ -61,7 +61,7 @@ public sealed partial class GlassSlab : Control
         }
 
         var corners = GlassMotion.Slab(
-            (target.Position.X, target.Position.Y, target.Size.X, target.Size.Y), drop: 0, risePermille);
+            (target.Position.X, target.Position.Y, target.Size.X, target.Size.Y), risePermille);
 
         for (var i = 0; i < _corners.Length; i++)
         {

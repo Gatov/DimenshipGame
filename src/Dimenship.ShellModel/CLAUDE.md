@@ -215,7 +215,7 @@ choice, which were about the old one. A bot whose middle trip is no shorter than
 a program that goes for no rock the field has) is noted `SAVES NO TIME`, counted by bots aboard that can work and not by
 bay number, so emptying bay 1 does not make bay 2's bot a second one. `LaunchPadChoice.For` is the pad `GO TO LAUNCH PAD` lands on: the first
 built pad with no craft under way, else the first built pad, else the first pad, among the pads whose
-space is ready (`MissionMonitorModel.ReadyPads`, which the Missions feeds read too), so a bare pad is
+space is ready (`LaunchPads.Ready`, which the Missions feeds read too), so a bare pad is
 never chosen and the command answers nothing only when no ready pad exists (a button that did nothing on a new campaign would read as broken),
 in the pads' declaration order, which the Missions feeds keep too.
 `Story/` holds the chats with Mara and the rule for when hers is due. **`StoryChats`** has the three, `Lawyer`, `Answer`

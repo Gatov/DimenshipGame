@@ -106,8 +106,6 @@ public sealed record BotLeg(
 /// </summary>
 public sealed class FieldRun : IEquatable<FieldRun>
 {
-    private const long MilliTick = 1000;
-
     /// <summary>What each bot can do, which its legs are read with.</summary>
     private readonly IReadOnlyList<BotReading> _readings;
 
@@ -320,7 +318,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
         // enumerator over an interface's list is an allocation each time.
         for (var i = 0; i < legs.Count; i++)
         {
-            if (milliTick < legs[i].End * MilliTick)
+            if (milliTick < legs[i].End * Units.MilliPerTick)
             {
                 return legs[i];
             }
@@ -342,10 +340,10 @@ public sealed class FieldRun : IEquatable<FieldRun>
     /// The push of a bot's thruster over a tick of the work, which is the way it is turned (drone swarm spec, Decision 11): nothing
     /// for one that has none to give, and in a field with no swarm, whose flights are <see cref="Flight"/>'s.
     /// </summary>
-    public FieldVelocity BotThrust(int bot, int tick) => ThrustOf(BotPath(bot), LegAt(bot, tick * MilliTick), _readings[bot].Acceleration, tick);
+    public FieldVelocity BotThrust(int bot, int tick) => ThrustOf(BotPath(bot), LegAt(bot, tick * Units.MilliPerTick), _readings[bot].Acceleration, tick);
 
     /// <summary>The same for a drone, by its place in <see cref="Drones"/>.</summary>
-    public FieldVelocity DroneThrust(int drone, int tick) => ThrustOf(DronePath(drone), DroneLegAt(drone, tick * MilliTick), Swarm!.Drone.Acceleration, tick);
+    public FieldVelocity DroneThrust(int drone, int tick) => ThrustOf(DronePath(drone), DroneLegAt(drone, tick * Units.MilliPerTick), Swarm!.Drone.Acceleration, tick);
 
     private FieldVelocity ThrustOf(IReadOnlyList<Flier> path, BotLeg leg, long acceleration, int tick) =>
         tick < 0 || tick + 1 >= path.Count || leg.Kind is not (LegKind.Engage or LegKind.Patrol or LegKind.Fly or LegKind.Hover)
@@ -359,9 +357,9 @@ public sealed class FieldRun : IEquatable<FieldRun>
 
     private static FieldPoint Along(IReadOnlyList<Flier> path, long milliTick)
     {
-        var moment = Math.Clamp(milliTick, 0, (path.Count - 1) * MilliTick);
-        var tick = (int)(moment / MilliTick);
-        return tick == path.Count - 1 ? path[tick].At : Steering.Between(path[tick], path[tick + 1], moment % MilliTick);
+        var moment = Math.Clamp(milliTick, 0, (path.Count - 1) * Units.MilliPerTick);
+        var tick = (int)(moment / Units.MilliPerTick);
+        return tick == path.Count - 1 ? path[tick].At : Steering.Between(path[tick], path[tick + 1], moment % Units.MilliPerTick);
     }
 
     /// <summary>Where a bot is: on its path where it was steered, or along its flight as <see cref="Flight"/> has it, or where it stands.</summary>
@@ -374,7 +372,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
 
         var leg = LegAt(bot, milliTick);
         return leg.Kind == LegKind.Fly
-            ? Flight.Place(leg.From, leg.To, leg.End - leg.Start, _readings[bot].TurnTicks, milliTick - leg.Start * MilliTick)
+            ? Flight.Place(leg.From, leg.To, leg.End - leg.Start, _readings[bot].TurnTicks, milliTick - leg.Start * Units.MilliPerTick)
             : leg.To;
     }
 
@@ -405,7 +403,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
     /// loaded. <paramref name="drone"/> is its place in <see cref="Drones"/>, from 0, and its scrap lies where it does.
     /// </summary>
     public long ScrapLeft(int drone, long milliTick) =>
-        DroneDownAt(drone) is { } fell && milliTick >= fell * MilliTick
+        DroneDownAt(drone) is { } fell && milliTick >= fell * Units.MilliPerTick
             ? Swarm!.Drone.Scrap - TakenOf(LegKind.Load, drone + 1, milliTick)
             : 0;
 
@@ -442,7 +440,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
             }
         }
 
-        return Left(rock, last * MilliTick) == 0 ? last : null;
+        return Left(rock, last * Units.MilliPerTick) == 0 ? last : null;
     }
 
     /// <summary>What has been put into the craft's hold, in milli-units. On a lost trip none of it comes to the vessel (<see cref="Landed"/>).</summary>
@@ -466,7 +464,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
     /// shares of all <see cref="Bots"/> add up to, and so nothing of a lost trip. <paramref name="bot"/> is its place in
     /// <see cref="Bots"/>, from 0.
     /// </summary>
-    public long LandedBy(int bot) => Lost ? 0 : Bots[bot].Sum(leg => Unloaded(leg, leg.End * MilliTick));
+    public long LandedBy(int bot) => Lost ? 0 : Bots[bot].Sum(leg => Unloaded(leg, leg.End * Units.MilliPerTick));
 
     public bool Equals(FieldRun? other) =>
         other is not null
@@ -527,11 +525,11 @@ public sealed class FieldRun : IEquatable<FieldRun>
             return 0;
         }
 
-        var into = Math.Clamp(milliTick - leg.Start * MilliTick, 0, (leg.End - leg.Start) * MilliTick);
+        var into = Math.Clamp(milliTick - leg.Start * Units.MilliPerTick, 0, (leg.End - leg.Start) * Units.MilliPerTick);
         var rate = leg.Kind == LegKind.Cut ? _readings[bot].CutsPerTick : Swarm!.LoadsPerTick;
         var all = leg.CargoAfter - leg.CargoBefore;
-        var whole = Math.Min(all, rate * (into / MilliTick));
-        return whole + Math.Min(rate, all - whole) * (into % MilliTick) / MilliTick;
+        var whole = Math.Min(all, rate * (into / Units.MilliPerTick));
+        return whole + Math.Min(rate, all - whole) * (into % Units.MilliPerTick) / Units.MilliPerTick;
     }
 
     /// <summary>
@@ -540,5 +538,5 @@ public sealed class FieldRun : IEquatable<FieldRun>
     /// </summary>
     private static long Unloaded(BotLeg leg, long milliTick) => leg.Kind != LegKind.Unload
         ? 0
-        : leg.CargoBefore * Math.Clamp(milliTick - (leg.End - 1) * MilliTick, 0, MilliTick) / MilliTick;
+        : leg.CargoBefore * Math.Clamp(milliTick - (leg.End - 1) * Units.MilliPerTick, 0, Units.MilliPerTick) / Units.MilliPerTick;
 }

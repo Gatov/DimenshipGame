@@ -111,7 +111,7 @@ and `2026-12-25-bot-equipment-and-robotics-design.md` ("the equipment spec").
   stock for good; one that stayed aboard comes home. **An id and a serial are never given again**, since a mission and a finished refit name a bot by
   id, and a made name is never a lost bot's (`WorldState.WasLost`), though the player may give it. So a bot a mission or an order names
   may be gone: ask `BotNames.Of` what it is called, never the roster.
-- **Repair is a refit and nothing more** (Decision 7): `BotOrder.Repair` is the one for every broken socket, null when none is. The same fitting put
+- **Repair is a refit and nothing more** (Decision 7): a `BotOrder.Refit` to the bot's build with every broken socket made whole (`BotBuilds.Repaired`). The same fitting put
   in a broken one's place is a change, paid for and scrapped (`BotBuilds.BreaksAt`).
 - **Which bots a site takes is `SiteWork.Takes`** (equipment spec, Decision 6): those whose tool is for the site's purpose, and at a timed site only one that
   can do its work. A field takes one that cannot, which stays aboard and is told of in the report. The launch and the launch screen both ask it.
@@ -156,14 +156,13 @@ and `2026-12-25-bot-equipment-and-robotics-design.md` ("the equipment spec").
 
 - `DrawnGraph` (with `BaseGraphLayout` and `BaseGraphNodes`, in grid cells, not pixels) says which lines and clamps are drawn beside unready slots.
 - `ConstructionProgress` is one unbuilt slot's phase, read from the newest order for it. It is not a ladder that only climbs: a hold, a release or an ejected unit takes it back.
-- `ConstructionOrder`, `BotOrder` and `RecipeOrder` make the `OrderRequest`s behind BUILD, a new bot or a refit, and one run of an item. `RecipeOrder.For` is null when two recipes make the item, since a button that picked one would show one cost and spend another, and for a bot, which no recipe makes. `BotOrder` sends every bot to the first dock's hangar, built or not, and names a refit by its bot (`RefitTitle`): its goal is a unit of the frame, as a new bot's is, so whoever words it by the goal says a bot was made that was not.
+- `ConstructionOrder` and `BotOrder` make the `OrderRequest`s behind BUILD, and a new bot or a refit. `BotOrder` sends every bot to the first dock's hangar, built or not, and names a refit by its bot (`RefitTitle`): its goal is a unit of the frame, as a new bot's is, so whoever words it by the goal says a bot was made that was not.
 - `RunNoteText` words a line of a trip's report, which `RunNote` only states.
 - `BotLackText` is why a bot cannot do its work, for every screen, a trip's report and the launch that is refused for it.
 - `BuildQuote` is what a construction plan costs, and `BuildVerdict` the one line of it an unbuilt card shows. `Notes` never move the verdict.
 - `ExecutorCondition` is how a facility stands. Its `Tone` is what it asks of the player and the only thing the shell colours by: the steps a healthy room goes through on every batch are `Routine`.
 - `WaitText` is a wait in the player's words, and `WaitSubject` what the words are about, both chosen by the same branch. A room's card and its inspector read the one sentence. `WayOut` is the line for a factory stopped at a part nobody makes, and null for any other wait; it speaks of queueing only where the program takes queued work.
 - `RoomReport` and `OrderList` are a room's and the orders' readings. `RoomReport.Queue` is a facility's tasks in the order they get material, its program's among its orders, off `WorldSnapshot.Lacked`; `OrderList` holds the player's orders only. An order reads `DELIVERING` only while the kernel says so (`OrderReading.Delivering`), and `CancelCost` words what a cancel would lose.
-- `ItemTiers` sorts items by what makes and uses them, and is never authored.
 - `HangarBots` is who is in a hangar, who with a tool for a purpose is free to fly, in roster order, and how many places are taken (`Count`); `CrewNames` is a trip's bots by bay, for
   every view that says who did what (`RunNoteText.Of` takes it), and `BotNames` what one bot is called, on the roster or lost.
 - `PadMissions` and `PadCargo` are a pad's current mission and its UNLOAD, written once so that no two views filter them differently.
@@ -221,7 +220,7 @@ and `2026-12-25-bot-equipment-and-robotics-design.md` ("the equipment spec").
   order the seeder gives it from its configured schematic, no program may target it, and an item it makes is never a
   job (`IOrderWorld.IsMadePassively`). This is a GDD rule.
 - Declaration order of `PostponeReason` is root-cause priority (see `PostponeReasons.RootCause` in
-  `Simulation/Ids.cs`). A reason is appended, never inserted.
+  `Simulation/Ids.cs`). A new reason is placed where its priority is, and never merely appended: a save holds a reason by its name.
 - Dictionaries built in the engine constructor are **indexes rebuilt from state, never saved**.
 - The save contract is that `(catalog, state)` is sufficient: advance 500 ticks, save, load, advance
   500 more must equal advancing 1,000 in one go, byte-for-byte.
@@ -277,7 +276,7 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   `storyFlags` by the flag and not by an index.
 - **Do not declare state ahead of the system that uses it** (#108). Such a field is carried through the seeder, the save and the
   tests for nothing, and the version moves anyway when the real one arrives.
-- Every load resumes paused. `TimeFlow` is not saved; `AutoPauseOnCriticalAlert` is, because it is a
+- Every load resumes paused. How fast time runs is the shell's driver's and is not in the state; `AutoPauseOnCriticalAlert` is saved, because it is a
   preference the player set.
 
 ## Gotchas

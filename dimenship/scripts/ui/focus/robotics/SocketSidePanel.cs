@@ -46,9 +46,9 @@ public sealed partial class SocketSidePanel : PanelBase
     /// <summary>The row the readings were last drawn for, since a hover and a focus can both report one row.</summary>
     private int _detailed = None;
 
-    public override PanelId Id => new("robotics_socket");
+    public SocketSidePanel() => Title = "Fittings";
 
-    public override string Title => "Fittings";
+    public override PanelId Id => new("robotics_socket");
 
     /// <summary>A choice that can be taken was: by its command, a double-click or <c>Enter</c>.</summary>
     public required Action<FittingChoice> Taken { get; init; }
@@ -255,7 +255,6 @@ public sealed partial class SocketSidePanel : PanelBase
         _details.AddChild(BoxSection.Create("On this bot", out var body));
 
         var head = new HBoxContainer();
-        head.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         body.AddChild(head);
         head.AddChild(Art(choice) is { } art
             ? LineArtThumb.Create(art, FittingBox.ImageSize, ShellPalette.Projection)

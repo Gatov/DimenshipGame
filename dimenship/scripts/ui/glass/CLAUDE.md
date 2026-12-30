@@ -10,7 +10,7 @@ itself is in that screen's own notes (`demo/`, `intro/`, `launch/`), and the tim
   sheen, a glowing edge, a bright top rim) and the emitter housing below the panel's rect, never frosted (the
   projection design's Decision 7: the frost samples the backdrop, and behind this glass is the dimmed shell).
 - **`GlassSlab` is the glass as it rises.** It draws the same pane on the trapezoid `GlassMotion.Slab` answers,
-  swinging up from the emitter (a drop of 0) onto the panel's rect, with the emitter under the rect throughout; the
+  swinging up from the emitter onto the panel's rect, with the emitter under the rect throughout; the
   panel is transparent meanwhile, so the glass that rises is the glass that settles. The slab is a drawn stand-in and
   not the panel rendered into a viewport and tilted, because only glass moves until it settles and a Control cannot
   take a perspective transform.

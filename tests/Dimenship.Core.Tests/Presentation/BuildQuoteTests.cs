@@ -68,8 +68,6 @@ public class BuildQuoteTests
         var quote = Quote(engine, DefaultVessel.FactoryBBuffer, DefaultVessel.FactoryB,
             DefaultVessel.FactoryConstructionUnit);
 
-        Assert.That(quote.Slot, Is.EqualTo(DefaultVessel.FactoryB));
-        Assert.That(quote.Unit, Is.EqualTo(DefaultVessel.FactoryConstructionUnit));
         Assert.That(quote.MadeAt, Is.EqualTo(DefaultVessel.FactoryA));
         Assert.That(quote.Takes, Is.EqualTo(new[] { new Ingredient(DefaultVessel.BasicMetals, 10_000_000, 10_000_000, false) }));
         Assert.That(quote.Notes, Is.Empty);

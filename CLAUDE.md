@@ -176,7 +176,8 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
   only through `Advance(long ticks)`; randomness comes from `WorldState.Random`'s per-domain streams,
   and `RngDomain` is append-only. Pause, speed and catch-up live in `SimulationDriver`, outside it.
 - **Declaration order is the determinism contract.** A helper that reorders content, executors or
-  items is hiding a bug. Enums that are saved or ranked are **appended to, never inserted into**.
+  items is hiding a bug. Enums that are saved or ranked are **appended to, never inserted into**; `PostponeReason` alone is
+  placed by its priority, since a save holds a reason by its name.
 - **A tick does the computer's scan's work, then advances expeditions, then the rooms' calls, then transport, then the enrolling of bots, then commissioning, then production, then sending home**, and
   `SimulationEngine.Tick` is the one place that order is written.
 - **`(catalog, state)` is sufficient**: advancing 500 ticks, saving, loading and advancing 500 more
@@ -289,7 +290,7 @@ Notes:
 
 ## Code conventions
 
-- **Nullable reference types are on everywhere**; `ImplicitUsings` is on in every project.
+- **Nullable reference types are on everywhere**; `ImplicitUsings` is on in every project but the Godot one.
 - Ids are `readonly record struct` wrappers over a `string` or `long`, one per concept, each with a
   `ToString()`. Do not pass bare strings where an id type exists — the whole point is that
   "Factory Alpha" (an `ExecutorId`) and "standard factory" (a `FacilityArchetypeId`) cannot be

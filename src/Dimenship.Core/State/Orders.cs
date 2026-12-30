@@ -118,6 +118,9 @@ public sealed class OrderBook
 
     public Order? Find(OrderId id) => _byId.GetValueOrDefault(id);
 
+    /// <summary>An order's place in <see cref="Ranked"/>, 0 at the top, and -1 for a finished one, which has none.</summary>
+    public int PlaceOf(Order order) => _ranked.IndexOf(order);
+
     /// <summary>The order a job belongs to, or null for any other task (a haul, a standing order, a job a room's program made).</summary>
     public Order? Owning(TaskId job) => _owners.GetValueOrDefault(job);
 

@@ -17,30 +17,14 @@ public class GraphGridTests
     });
 
     [Test]
-    public void AGridOfSingleCells_PlacesThemWhereGraphGeometryDoes()
+    public void AGridOfSingleCells_StandsEachOneStrideFromItsNeighbour()
     {
         var grid = GraphGrid.For(new[] { (0, 0, 1), (2, 3, 1) });
 
-        Assert.That(grid.Rect(2, 3), Is.EqualTo(GraphGeometry.CellRect(2, 3)));
-        Assert.That(grid.ContentSize, Is.EqualTo((756, 632)));
+        Assert.That(grid.Rect(0, 0), Is.EqualTo((0, 0, GraphGeometry.CellWidth, GraphGeometry.CellHeight)));
+        Assert.That(grid.Rect(2, 3), Is.EqualTo(
+            (2 * GraphGeometry.StrideX, 3 * (GraphGeometry.CellHeight + GraphGeometry.GutterY), GraphGeometry.CellWidth, GraphGeometry.CellHeight)));
     }
-
-    [Test]
-    public void ContentSize_BoundsEveryCellFromTheOrigin()
-    {
-        var size = GraphGrid.For(new[] { (1, 1, 1), (2, 0, 1) }).ContentSize;
-
-        Assert.That(
-            size.W, Is.EqualTo(2 * GraphGeometry.StrideX + GraphGeometry.CellWidth),
-            "the widest cell is column 2, and its whole card must fit");
-        Assert.That(
-            size.H, Is.EqualTo(GraphGeometry.CellHeight + GraphGeometry.GutterY + GraphGeometry.CellHeight),
-            "the lowest cell is row 1");
-    }
-
-    [Test]
-    public void ContentSize_OfNothing_IsNothing() =>
-        Assert.That(GraphGrid.For(Array.Empty<(int, int, int)>()).ContentSize, Is.EqualTo((0, 0)));
 
     [Test]
     public void ASpanningCell_IsAsWideAsItsColumnsAndTheGuttersBetween() =>
@@ -52,7 +36,7 @@ public class GraphGridTests
 
     [Test]
     public void TheShippedVessel_IsNoWiderThanBefore_AndShorter() =>
-        Assert.That(Vessel.ContentSize, Is.EqualTo((1292, 520)));
+        Assert.That(Vessel.Rect(0, 3, 5), Is.EqualTo((0, 448, 1292, 72)), "its last row, which ends at 520");
 
     [Test]
     public void ARowMixingSpansAndSingleCells_KeepsTheFullHeight()
@@ -71,6 +55,6 @@ public class GraphGridTests
     {
         var grid = GraphGrid.For(new[] { (0, 0, 1), (0, 2, 1) });
 
-        Assert.That(grid.Rect(0, 2), Is.EqualTo(GraphGeometry.CellRect(0, 2)));
+        Assert.That(grid.Rect(0, 2).Y, Is.EqualTo(2 * (GraphGeometry.CellHeight + GraphGeometry.GutterY)));
     }
 }

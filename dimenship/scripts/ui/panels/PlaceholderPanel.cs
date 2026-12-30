@@ -22,8 +22,6 @@ public sealed partial class PlaceholderPanel : PanelBase
 
     public override PanelId Id { get; }
 
-    public override string Title { get; }
-
     public override void _Ready()
     {
         var centre = new CenterContainer { SizeFlagsVertical = SizeFlags.ExpandFill };

@@ -13,8 +13,8 @@ namespace Dimenship.Ui;
 /// A <see cref="Control"/> laid over the running scene rather than a real <see cref="Window"/>.
 /// A Window owns its own viewport, and the frosted-glass shader samples the backdrop against
 /// <c>SCREEN_UV</c> — inside a second viewport it would sample nothing, and the menu would be the
-/// one surface in the game that does not match the game. It carries its own theme because the
-/// start screen has none, so the menu looks the same from both places it opens.
+/// one surface in the game that does not match the game. It carries its own theme and leans on
+/// neither scene's, so the menu looks the same from both places it opens.
 /// </para>
 /// <para>
 /// There is no OK and no Cancel. Every change applies and persists as it is made, the way the
@@ -151,7 +151,6 @@ public sealed partial class SettingsOverlay : Control
     private Control BuildFooter()
     {
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
 
         var restore = new Button { Text = "RESTORE DEFAULTS" };
         ShellTheme.ApplySecondary(restore);
@@ -343,10 +342,9 @@ public sealed partial class SettingsOverlay : Control
         // Said plainly rather than left for the player to discover by turning everything up.
         // Music is real and audible; the effects bus is still waiting for something to play into
         // it, and a slider that moves nothing is worth admitting to.
-        var note = ShellTheme.Text(
+        var note = ShellTheme.Wrapped(
             "Music plays. Sound effects have nothing to play yet; that slider sets the mixer for when they do.",
             ShellTheme.Note);
-        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _body.AddChild(note);
     }
 
@@ -367,12 +365,11 @@ public sealed partial class SettingsOverlay : Control
     /// <summary>
     /// Adds a row to the tab: a label, an optional reason the control is the way it is, and the control itself. The
     /// reason is a word beside the control rather than a greyed control the player has to guess
-    /// at — the rule the programming view's disabled ACTIVATE button already follows.
+    /// at.
     /// </summary>
     private void AddRow(string label, Control control, string? note = null)
     {
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
 
         var name = ShellTheme.Text(label, ShellTheme.Caption);
         name.CustomMinimumSize = new Vector2(RowLabelWidth, 0);
@@ -444,7 +441,7 @@ public sealed partial class SettingsOverlay : Control
     /// so a slider never has to know which group it lives in.
     /// <para>
     /// The write happens once the drag ends, for the reason the split container gives at
-    /// <c>ShellRoot.BuildTree</c>: a disk write per mouse-motion frame is a disk write per frame.
+    /// <c>LayoutController</c>: a disk write per mouse-motion frame is a disk write per frame.
     /// A slider moved by the keyboard raises no drag, so that path commits on the spot.
     /// </para>
     /// <para>

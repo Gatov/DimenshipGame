@@ -8,12 +8,10 @@ using Dimenship.Core.Trips;
 namespace Dimenship.Core.Simulation;
 
 /// <summary>
-/// A vessel-wide roll-up for one item: how much exists anywhere aboard, how much could exist,
-/// and how fast the total moved last tick. Storage locations are visible separately on
-/// <see cref="WorldSnapshot.Storages"/>; this is the answer to "how much alloy does this vessel
-/// have", which is the question the overview and status bar ask.
+/// A vessel-wide roll-up for one item: how much of it every storage aboard holds together. Storage locations are visible
+/// separately on <see cref="WorldSnapshot.Storages"/>; this is the answer to "how much alloy does this vessel have".
 /// </summary>
-public sealed record ResourceStock(ItemId Id, long Amount, long Capacity, long NetRatePerTick);
+public sealed record ResourceStock(ItemId Id, long Amount);
 
 /// <summary>
 /// One item's position in one storage. <paramref name="Amount"/> is what is physically present;
@@ -437,8 +435,8 @@ public sealed record PowerSinkState(string Id, string Label, long PowerDraw);
 /// <summary>
 /// An immutable projection of one queued task — produce or transfer. Progress fields are a flat
 /// union for the same reason the live <c>TaskInstance</c> is: one shape the shell and a save can
-/// both read without a nested optional. The three lifecycle ticks are null until the moment they
-/// name has happened. A task's priority, whether it was held, and which task or plan its last
+/// both read without a nested optional. When it was made, started and finished is the task's own (<see cref="TaskInstance"/>), and no
+/// screen asks. A task's priority, whether it was held, and which task or plan its last
 /// postponement waited behind (K8) were read here until the old plans went (room programs plan,
 /// Task 12): an order is ranked and held, not its tasks, and a room's wait names its own cause.
 /// </summary>
@@ -448,13 +446,9 @@ public sealed record TaskInstanceState(
     TaskAction Action,
     TaskState State,
     PostponeReason? LastReason,
-    long? PostponedAtTick,
     int LotsDone,
     long MovedQuantity,
-    long LoadedQuantity,
-    long? EnqueuedAtTick,
-    long? FirstStartedAtTick,
-    long? CompletedAtTick)
+    long LoadedQuantity)
 {
     /// <summary>
     /// Why the kernel made this haul (room programs spec, Decision 4), or <see cref="HaulPurpose.None"/>
@@ -745,7 +739,7 @@ public sealed record MissionState(
 /// tool: whoever asks what the bot can be sent to or given asks this and never its <see cref="Kind"/>.
 /// </summary>
 public sealed record BotState(
-    BotId Id, BotBuild Build, long Serial, string Name, ProgramId? Program, StorageId? Hangar, MissionId? Mission, PurposeId? Purpose)
+    BotId Id, BotBuild Build, string Name, ProgramId? Program, StorageId? Hangar, MissionId? Mission, PurposeId? Purpose)
 {
     /// <summary>What it is as stock (<see cref="Bot.Kind"/>).</summary>
     public ItemId Kind => Build.Frame;

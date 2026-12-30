@@ -36,7 +36,7 @@ public class FightBillTests
         Assert.That(bill.Landed, Is.EqualTo(new[] { new ItemAmount(trip.Run.Item, trip.Run.Landed) }));
         Assert.That(hold.Single(i => i.Id == trip.Run.Item).Amount, Is.EqualTo(trip.Run.Landed));
 
-        var planned = trip.Bots.Select(bot => BotOrder.Repair(engine.Snapshot, bot)).OfType<OrderRequest>()
+        var planned = trip.Bots.Select(bot => Roster.Repair(engine.Snapshot, bot)).OfType<OrderRequest>()
             .SelectMany(request => engine.PlanOrder(request).Takes).GroupBy(t => t.Item).ToDictionary(g => g.Key, g => g.Sum(t => t.Asked));
         Assert.That(planned, Is.Not.Empty, "fixture: nothing broke");
         Assert.That(bill.Repair.ToDictionary(a => a.Item, a => a.Quantity), Is.EquivalentTo(planned));
@@ -50,7 +50,7 @@ public class FightBillTests
         var (engine, trip) = Flown(WithABadDayAhead(Fighter, Fighter.WithBroken("defense")), Skirmish);
         Assert.That(trip.Run!.Outcomes[1].Broken, Is.Not.Empty, "fixture: nothing more broke");
 
-        var repair = engine.PlanOrder(BotOrder.Repair(engine.Snapshot, trip.Bots[1])!).Takes.Where(t => t.Item == BasicMetals).Sum(t => t.Asked);
+        var repair = engine.PlanOrder(Roster.Repair(engine.Snapshot, trip.Bots[1])!).Takes.Where(t => t.Item == BasicMetals).Sum(t => t.Asked);
         Assert.That(Metals(FightBill.Of(trip, Catalog, bot => bot == 1)!.Repair), Is.EqualTo(repair - Metals(Catalog.Fitting(Plate)!.Cost)));
     }
 

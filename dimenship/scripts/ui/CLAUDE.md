@@ -15,7 +15,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   with `Executor(id)`, `Storage(id)`, `Transport(id)`, `Order(id)`, `Bot(id)` or `Mission(id)`, each null for an id it does not carry.
 - **A view that must remember something across a view change parks it** (`ShellContext.Parked`, a `ParkedState` keyed by
   type), because `Zone.Show` frees the view. A parked kind is an `IParked` beside the view that parks it and has to state
-  its lifetime: the **world's**, which `ShellRoot.ClearParkedSession` drops (`ParkedState.DropWorld`) when another world is put in play, or the
+  its lifetime: the **world's**, which `ShellRoot.ClearParkedWorld` drops (`ParkedState.DropWorld`) when another world is put in play, or the
   **session's**. Never add a property to `ShellContext` for it: a world's ids kept past their world name other things.
 - **Panel ids are persisted in `user://layout.json`** and must not be renamed casually. Two carry
   historical names on purpose: the centre view is `"overview"` although it draws the base graph, and the
@@ -211,8 +211,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   facility's card too; it parks the facility as a `PendingProgram` through
   `ShellActions.ProgramRequested` (`BotProgramRequested` is the same for a purpose's bots) and opens Programs on it, the one place a program is chosen), the program's text with
   the line that set the job marked `← LAST CHOICE`, JOB (`COMPONENTS 2 / 5`,
-  whoever it is for; the product alone while a reactor has found no source), under it what each run of the room's
-  `Recipe` loses (`RecipeLoss.EachRun`: `EACH RUN 250 kg MATTER MIX → 50 kg · 200 kg LOST`, issue #98; hidden with no
+  whoever it is for; the product alone while a reactor has found no source), under it what a full run of the room's
+  `Recipe` loses (`RecipeLoss.FullRun`: `FULL RUN 250 kg MATTER MIX → 50 kg · 200 kg LOST`, issue #98; hidden with no
   recipe, and for every factory recipe, which turns kilograms into pieces), WAIT in the colour of the STATUS row above it (`RoomControls.Refresh` is handed it and chooses none) with, under it, a button to what the wait names (`RoomReport.WaitSubject`, captioned by `Labels.WaitSubject`: `INSPECT {storage or facility}` selects it, `SHOW ORDERS` clears the selection to ORDERS, `GO TO LAUNCH PAD` is that command; hidden when the wait names nothing; issue #80), and between the two, in `StateWarn`, how to get a factory going that waits for a part nobody makes (`InspectorView.WayOut`), TIME shares (named by
   `WaitText.Time`, so a share holds the words of the wait line, and the one that counts two waits names both: NO POWER OR MICRO-CORES), NEEDED from `RoomReport.Needs` (always
   for a reactor, for a factory only when something is needed of it), and

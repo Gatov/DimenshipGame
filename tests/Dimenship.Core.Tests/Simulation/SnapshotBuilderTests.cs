@@ -12,8 +12,7 @@ namespace Dimenship.Core.Tests.Simulation;
 
 /// <summary>
 /// <see cref="SnapshotBuilder"/> on its own. It is handed the catalog, the state and the other
-/// collaborators, and the one figure the state does not carry, each item's change over the last
-/// tick, as an argument, beside the engine's reading of orders sending goods to a slot, none here.
+/// collaborators, and as arguments what only the engine can read: orders sending goods to a slot, rooms and help, none here.
 /// These pin that it needs nothing more.
 /// </summary>
 public class SnapshotBuilderTests
@@ -41,17 +40,16 @@ public class SnapshotBuilderTests
             .Storage(Annex, StorageArchetype.FullHold / 2);
 
     [Test]
-    public void TheNetRate_IsTheFigureItIsHanded_AndTheAmountIsTheStatesAsItIsNow()
+    public void AnItemsAmount_IsTheStatesAsItIsNow_OverEveryStorage()
     {
         var world = Collaborators.Over(Vessel());
         var builder = world.Snapshots();
 
-        var before = builder.Build(new Dictionary<ItemId, long> { [Ore] = 7 }, NoDeliveries, NoRooms, NoHelp);
+        var before = builder.Build(NoDeliveries, NoRooms, NoHelp);
         world.Storage.Deposit(Annex, Ore, 50);
-        var after = builder.Build(new Dictionary<ItemId, long> { [Ore] = 0 }, NoDeliveries, NoRooms, NoHelp);
+        var after = builder.Build(NoDeliveries, NoRooms, NoHelp);
 
         Assert.That(before.Resources.Single().Amount, Is.EqualTo(100));
-        Assert.That(before.Resources.Single().NetRatePerTick, Is.EqualTo(7));
         Assert.That(after.Resources.Single().Amount, Is.EqualTo(150));
         Assert.That(after.Storages.Single(s => s.Id == Annex).FillPermille, Is.EqualTo(100));
     }
@@ -81,13 +79,6 @@ public class SnapshotBuilderTests
         });
     }
 
-    [Test]
-    public void AnItemsCapacity_IsSummedOverEveryStorage_ThroughEachStoragesArchetype()
-    {
-        var snapshot = Collaborators.Over(Vessel()).Snapshots().Build(new Dictionary<ItemId, long> { [Ore] = 0 }, NoDeliveries, NoRooms, NoHelp);
-
-        Assert.That(snapshot.Resources.Single().Capacity, Is.EqualTo(1_500));
-    }
     [Test]
     public void TheSnapshot_ListsEveryMission_InLedgerOrder_WithItsPhase()
     {

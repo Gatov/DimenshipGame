@@ -18,11 +18,12 @@ namespace Dimenship.Core.Simulation;
 /// The return splits because a pad's hold accepts no bot (spec Decision 2): the hangar is the one
 /// place a launch crews from. Each part's room is held at its own destination from the launch on
 /// (<c>StorageMath.ReturningVolume</c>), so a bot assembled while its brother is away cannot take
-/// the room the returning one needs, and the factory's belt freezes at its head instead.
+/// the room the returning one needs, and waits in the factory instead: a line loads only what will land.
 /// </para>
 /// <para>
 /// Everything here is ordinary storage and the existing <see cref="Mission"/> ledger, which save
-/// version 4 already carried. No robot is created: a bot is an item until robots are designed. A launch to a rock field draws one number and keeps it on the mission
+/// version 4 already carried. A launch neither makes nor ends a bot: it takes a unit of each one's frame out of the hangar's stock, and
+/// the roster (<see cref="BotRoster"/>) keeps who they are while they are away. A launch to a rock field draws one number and keeps it on the mission
 /// (<see cref="Mission.FieldSeed"/>), from which the trip's field is grown; nothing after the launch is left to chance,
 /// and a launch to a timed site draws nothing.
 /// </para>
@@ -46,7 +47,7 @@ public sealed partial class SimulationEngine
     /// home to the hangar it left, found from the pad (<c>StorageMath.HangarOf</c>). The bots
     /// leave the hangar at the launch and not at departure, because they are aboard the craft
     /// while it prepares: a bot left in the hangar for ten seconds could be taken by another pad's
-    /// launch, and the craft would leave without it. Public, like the other command
+    /// launch, and the craft would leave without it. Internal and not private, like the other command
     /// methods, for the kernel suite; everything else goes through <see cref="Execute"/>.
     /// <para>
     /// It takes <b>free stock only</b> (<see cref="StorageMath.Free"/>), as commissioning does: nothing
@@ -124,7 +125,7 @@ public sealed partial class SimulationEngine
     private (FacilityInstance Pad, StorageId Hangar, StratumDefinition Site, IReadOnlyList<ItemAmount> Crew, IReadOnlyList<Bot> Bots)
         RequireLaunchable(ExecutorId dock, StratumId site, IReadOnlyList<BotId> bots)
     {
-        if (!_facilitiesById.TryGetValue(dock, out var pad))
+        if (_resolve.Facility(dock) is not { } pad)
         {
             throw new ArgumentException($"No facility '{dock}' aboard.");
         }
@@ -264,7 +265,7 @@ public sealed partial class SimulationEngine
     /// <see cref="MissionPhase.Cancelled"/> and stays in the ledger. Only while the craft is still
     /// <see cref="MissionPhase.Preparing"/>, because that is the one phase in which nothing has left
     /// the pad (spec D13); once it has flown, the bots are away and a call-back would have to
-    /// invent a flight home. Public, like the other command methods, for the kernel suite.
+    /// invent a flight home. Internal and not private, like the other command methods, for the kernel suite.
     /// <para>
     /// The hangar always has room: <see cref="Mission.IsUnderWay"/> kept the room for the bots
     /// there from the launch on. The room check is still made, as the net
@@ -310,7 +311,7 @@ public sealed partial class SimulationEngine
         // the net under that, and under the room the hangar held for the bots since the launch.
         if (_storage.HangarOf(mission) is not { } hangar || !_storage.Fits(hangar, mission.Manifest))
         {
-            var pad = _facilitiesById[mission.Dock];
+            var pad = _resolve.Facility(mission.Dock)!;
             throw new ArgumentException($"'{WorldState.NameOf(Catalog, pad)}' has no room to take the bots back.");
         }
 

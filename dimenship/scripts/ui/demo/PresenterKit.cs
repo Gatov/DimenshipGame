@@ -10,8 +10,8 @@ namespace Dimenship.Ui;
 
 /// <summary>
 /// What the presenter's keys do in a demo shell: jump to a recorded checkpoint (reset the beat,
-/// step back or forward) and fast-forward through a wait. A plain class that <see cref="ShellRoot"/>
-/// builds only for a demo, so a shell that is not one has no kit and the keys do nothing there.
+/// step back or forward) and fast-forward through a wait. A plain class that <see cref="DemoHost"/>
+/// builds only for a presenter's demo, so any other shell has no kit and the keys do nothing there.
 /// <para>
 /// The kit reads the checkpoint directory once, at construction, through <see cref="DirAccess"/>
 /// and <see cref="FileAccess"/>: an export packs <c>res://</c> into an archive that
@@ -24,8 +24,8 @@ namespace Dimenship.Ui;
 /// finds into one <see cref="GD.PushError(string)"/>. A refused checkpoint therefore leaves the
 /// running game exactly as it was: a presenter who pressed F7 on a stale recording is told so in
 /// the log and stays where they were, never half-moved into a world the director disagrees with.
-/// Only a whole, checked pair is handed to the restart <see cref="ShellRoot"/> owns, because that is
-/// where the overlay, the parked views and the camera are, and the kit knows none of them.
+/// Only a whole, checked pair is handed to the restart <see cref="DemoHost"/> owns, because that is
+/// where the overlay is and what reaches the parked views and the camera, and the kit knows none of them.
 /// </para>
 /// </summary>
 public sealed class PresenterKit

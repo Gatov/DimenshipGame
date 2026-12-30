@@ -1,7 +1,7 @@
 # A Round of Simplification: Implementation Plan
 
-Status: In progress, 2026-12-30. The preparation, the 26 components and the moves X1 to X5 are done. The ledger's sorting is next
-(*After the components*).
+Status: In progress, 2026-12-30. The preparation, the 26 components and the moves X1 to X5 are done, and so is the ledger (L1). The tests' own
+helpers are next (L2, *After the components*).
 The long tests are parked until mid-January 2027 (*The net's commands*).
 Review: `docs/reviews/2026-12-28-architecture-review.md` (findings B1 to B8).
 
@@ -216,8 +216,9 @@ are `master`'s byte for byte. The exported game loads every checkpoint. Of its t
 
 ### After the components
 
-- [ ] **L1: the ledger.** Sort it into: done as one more commit, a GitHub issue, or declined with a line saying why. The owner
-      sees the sorting before anything is built from it.
+- [x] **L1: the ledger.** Sort it into: done as one more commit, a GitHub issue, or declined with a line saying why. The owner
+      sees the sorting before anything is built from it. Done on 2026-12-30: 67 entries in three commits, 51 in issues #163 to #170, and 102
+      declined, each in `docs/reviews/2026-12-30-simplification-round-ledger-sorted.md`.
 - [ ] **L2: the tests' own helpers.** `RandomPlayer` (3,099 lines), `WorldBuilder` and the ledgers beside them, by the same brief. The
       other tests are left out on purpose: 60,000 lines of them guard this round, and a guard is not rewritten while it is on
       duty.

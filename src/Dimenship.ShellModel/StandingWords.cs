@@ -35,21 +35,16 @@ public static class StandingWords
     /// <summary>
     /// The word for a postponement shown as a state, on an unbuilt slot's construction line: BLOCKED
     /// only for output that cannot be put down, HELD for an order on hold, and WAITING for anything
-    /// else, by the same <see cref="UtilizationWindow.CategoryOf"/> reading as <see cref="Tones.Of"/>.
+    /// else, by the same <see cref="UtilizationWindow.CategoryOf(PostponeReason?)"/> reading as <see cref="Tones.Of"/>.
     /// The line once said BLOCKED for every postponement, so a Launch Pad whose unit was simply not
     /// made yet read BLOCKED — MISSING INPUT, and a playtester took it for a mistake of theirs.
     /// </summary>
-    public static string Verb(PostponeReason? reason) => Category(reason) switch
+    public static string Verb(PostponeReason? reason) => UtilizationWindow.CategoryOf(reason) switch
     {
         UtilizationCategory.StorageFull => "BLOCKED",
         UtilizationCategory.Held => "HELD",
         _ => "WAITING",
     };
-
-    /// <summary>The standing a postponement with this reason puts work in, read once for
-    /// <see cref="Verb"/> and <see cref="Explain(ConstructionProgress)"/>.</summary>
-    private static UtilizationCategory Category(PostponeReason? reason) =>
-        UtilizationWindow.CategoryOf(ExecutorStatus.AllQueuedTasksBlocked, reason);
 
     /// <summary>
     /// A sentence saying what a facility's standing means and whether the player need do anything,
@@ -99,7 +94,7 @@ public static class StandingWords
         ConstructionPhase.Queued or ConstructionPhase.ProducingUnit =>
             "Its construction unit is being made in a factory. The slot builds itself once the unit arrives.",
         ConstructionPhase.InTransit => "Its construction unit is on its way here.",
-        ConstructionPhase.Blocked => Category(progress.BlockedReason)
+        ConstructionPhase.Blocked => UtilizationWindow.CategoryOf(progress.BlockedReason)
             is UtilizationCategory.StorageFull or UtilizationCategory.Held
             ? $"{Verb(progress.BlockedReason)}: {Describe(progress.BlockedReason).ToLowerInvariant()}."
             : $"Waiting: {Describe(progress.BlockedReason).ToLowerInvariant()}. Not a fault: "

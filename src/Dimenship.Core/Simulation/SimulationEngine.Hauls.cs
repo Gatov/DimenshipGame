@@ -247,7 +247,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     internal void UnloadPad(ExecutorId pad)
     {
-        if (!_facilitiesById.TryGetValue(pad, out var facility))
+        if (_resolve.Facility(pad) is not { } facility)
         {
             throw new ArgumentException($"No facility '{pad}' aboard.");
         }

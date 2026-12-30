@@ -8,7 +8,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `docs/superpowers/specs/2026-12-13-mission-monitor-dock-design.md`), and it shows every craft away
   in any campaign. `MissionMonitorPanel` is a row: the featured feed takes the width, and every other
   feed is a square `MissionCard` at the right edge. There is a feed per Launch Pad with something to
-  show whose space is ready (`MissionMonitorModel.ReadyPads`; a bare pad has none, and selecting it
+  show whose space is ready (`LaunchPads.Ready`; a bare pad has none, and selecting it
   features nothing), in the pads' declaration order (named `PAD 1`, `PAD 2` by that order), and one for events,
   always last. What is featured, whether the player chose it, which landings were seen and how many
   events are unseen are `ShellModel`'s `MissionMonitorModel`, parked for the world's lifetime (a demo jump clears
@@ -16,7 +16,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   choose, and a launch it keeps as a card is marked News until featured. Leaving a pad's feed for
   EVENTS after its trip has landed is not a choice, so the next launch takes the main space again;
   leaving a trip still under way is. **A demo jump mounts the console's panel afresh**
-  (`ShellRoot.ClearParkedSession`, after clearing the model), so the panel never tells one world from
+  (`ShellRoot.ClearParkedWorld`, after clearing the model), so the panel never tells one world from
   another: mission ids come from the saved ledger, and a relaunch after a jump back re-mints the old
   id, which a panel kept across the jump would draw as the old trip. **A click on a card features it**, and a pad's card also selects the pad through
   `ShellActions.SelectionChanged` and asks for the inspector through `InspectRequested`, as the graph

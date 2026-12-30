@@ -123,7 +123,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     }
 
     /// <summary>Step 1: the first pad, from the opening hold.</summary>
-    private static void BuildPad(ControllerContext context, Rules rules) => Build(context, rules.Pad.Id);
+    private static void BuildPad(ControllerContext context, Rules rules) => Build(context, rules.Pad);
 
     /// <summary>Step 2: one miner, then two once the hold can spare the material for the second.</summary>
     private void MakeMiners(ControllerContext context, Rules rules)
@@ -146,12 +146,12 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     /// </summary>
     private static void Unload(ControllerContext context, Rules rules)
     {
-        if (PadMissions.For(context.Snapshot, rules.Pad.Id).LastFinished is not { Phase: MissionPhase.Delivered })
+        if (PadMissions.For(context.Snapshot, rules.Pad).LastFinished is not { Phase: MissionPhase.Delivered })
         {
             return;
         }
 
-        if (PadCargo.UnloadCommand(context.Snapshot, rules.Pad.Id) is { } unload)
+        if (PadCargo.UnloadCommand(context.Snapshot, rules.Pad) is { } unload)
         {
             context.Execute(unload);
         }
@@ -165,12 +165,12 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     private void Launch(ControllerContext context, Rules rules)
     {
         var snapshot = context.Snapshot;
-        if (!snapshot.Executor(rules.Pad.Id)!.Built)
+        if (!snapshot.Executor(rules.Pad)!.Built)
         {
             return;
         }
 
-        if (snapshot.Storage(rules.Pad.LocalStorage)!.Items.Any(i => i.Amount > 0))
+        if (snapshot.Storage(rules.PadHold)!.Items.Any(i => i.Amount > 0))
         {
             _holding = true;
             return;
@@ -183,7 +183,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
         }
 
         if (_emptiedAt is { } emptied && context.Now - emptied < restTicks
-            || PadMissions.For(snapshot, rules.Pad.Id).UnderWay is not null)
+            || PadMissions.For(snapshot, rules.Pad).UnderWay is not null)
         {
             return;
         }
@@ -194,7 +194,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
             .ToList();
         if (bots.Count > 0)
         {
-            context.Execute(new LaunchExpedition(rules.Pad.Id, rules.Site.Id, bots));
+            context.Execute(new LaunchExpedition(rules.Pad, rules.Site.Id, bots));
         }
     }
 
@@ -208,7 +208,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     /// </summary>
     private static void BuildNext(ControllerContext context, Rules rules)
     {
-        if (!context.Snapshot.Executor(rules.Pad.Id)!.Built)
+        if (!context.Snapshot.Executor(rules.Pad)!.Built)
         {
             return;
         }
@@ -279,7 +279,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
         IEnumerable<TaskInstanceState> GoingHome(StorageId from) => snapshot.Tasks.Where(t =>
             t.State != TaskState.Complete && t.Action is Transfer haul && haul.From == from && haul.To == context.Hold);
         var roomFull = snapshot.Executors.Any(e => e is { Built: true, Room.Wait: RoomWait.StorageFull } && GoingHome(e.LocalStorage).Any());
-        var padFull = GoingHome(rules.Pad.LocalStorage).Any(t => t.LastReason == PostponeReason.DestinationFull);
+        var padFull = GoingHome(rules.PadHold).Any(t => t.LastReason == PostponeReason.DestinationFull);
         if (!roomFull && !padFull)
         {
             return;
@@ -371,16 +371,14 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     /// report a vessel that never finished, which is a different finding.
     /// </summary>
     private sealed record Rules(
-        ScenarioFacility Pad, StorageId Hangar, StratumDefinition Site, PurposeId Purpose, ItemId Mined,
+        ExecutorId Pad, StorageId PadHold, StorageId Hangar, StratumDefinition Site, PurposeId Purpose, ItemId Mined,
         BotDesign Miner, IReadOnlyList<ItemId> ReactorGoods)
     {
         public static Rules Find(ControllerContext context)
         {
             var catalog = context.Catalog;
-            var scenario = context.Scenario;
-            var pad = scenario.Facilities.FirstOrDefault(f =>
-                    catalog.Facility(f.Archetype)?.Type == FacilityType.MissionDock)
-                ?? throw new InvalidOperationException($"Scenario '{scenario.Id}' has no mission dock to play from.");
+            var pad = context.Snapshot.Executors.FirstOrDefault(e => e.Type == FacilityType.MissionDock)
+                ?? throw new InvalidOperationException("The vessel has no mission dock to play from.");
             var site = catalog.Strata.FirstOrDefault(s => s.Kind == MissionKind.Mining)
                 ?? throw new InvalidOperationException("The catalog has no mining site to send a miner to.");
             if (site.Purpose is not { } purpose || site.Yields is not [var mined, ..])
@@ -401,7 +399,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
                 .Distinct()
                 .ToList();
 
-            return new Rules(pad, hangar, site, purpose, mined.Item, miner, reactorGoods);
+            return new Rules(pad.Id, pad.LocalStorage, hangar, site, purpose, mined.Item, miner, reactorGoods);
         }
     }
 }

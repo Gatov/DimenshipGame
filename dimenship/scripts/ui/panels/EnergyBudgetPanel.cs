@@ -23,8 +23,6 @@ public sealed partial class EnergyBudgetPanel : PanelBase
 
     public override PanelId Id => ShellRoot.EnergyBudgetId;
 
-    public override string Title => "Energy Budget";
-
     public override void _Ready()
     {
         _column = new VBoxContainer();
@@ -35,7 +33,7 @@ public sealed partial class EnergyBudgetPanel : PanelBase
         // vessel does, as the power card already reads it. Only a reserve run dry takes a state colour.
         _draw = AddRow("DRAW", ShellPalette.TextPrimary, "energy");
 
-        _drawBar = Bar(DrawBarHeight);
+        _drawBar = ShellTheme.ShareMeter(DrawBarHeight);
         _drawBar.AddThemeStyleboxOverride("fill", ShellTheme.MeterFill(ShellPalette.Accent, DrawBarHeight));
         _column.AddChild(_drawBar);
 
@@ -154,20 +152,6 @@ public sealed partial class EnergyBudgetPanel : PanelBase
         return (icon, name);
     }
 
-    /// <summary>A bar of a share, from 0 to 1, over its trough. Its fill is the caller's.</summary>
-    private static ProgressBar Bar(int height)
-    {
-        var bar = new ProgressBar
-        {
-            MinValue = 0,
-            MaxValue = 1,
-            ShowPercentage = false,
-            CustomMinimumSize = new Vector2(0, height),
-        };
-        bar.AddThemeStyleboxOverride("background", ShellTheme.MeterTrough(height));
-        return bar;
-    }
-
     private sealed partial class ConsumerRow : VBoxContainer
     {
         /// <summary>These bars are 4px, which is below the height a rounded fill is legible at.</summary>
@@ -193,7 +177,7 @@ public sealed partial class EnergyBudgetPanel : PanelBase
 
             _value = ShellTheme.Reading(ShellPalette.FontMicro);
             (_icon, _name) = Line(this, _value);
-            _bar = Bar(BarHeight);
+            _bar = ShellTheme.ShareMeter(BarHeight);
             AddChild(_bar);
         }
 

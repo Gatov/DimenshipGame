@@ -1,4 +1,6 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
@@ -42,6 +44,15 @@ internal static class Roster
         AddStock(state, hangar, build.Frame, 1);
         return state.Enrol(catalog, new BotDesign(build, null), hangar);
     }
+
+    /// <summary>
+    /// The order that makes every broken fitting of <paramref name="bot"/> whole at once, as the Robotics screen's REPAIR and one press of
+    /// its button come to, or null where nothing is broken, or there is no such bot.
+    /// </summary>
+    public static OrderRequest? Repair(WorldSnapshot snapshot, BotId bot) =>
+        snapshot.Bot(bot) is { } broken && broken.Build.IsBroken()
+            ? BotOrder.Refit(snapshot, bot, broken.Build.Repaired())
+            : null;
 
     private static void AddStock(WorldState state, StorageId hangar, ItemId kind, int count)
     {

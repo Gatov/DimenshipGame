@@ -38,7 +38,6 @@ public sealed partial class RosterList : VBoxContainer
         };
         AddChild(scroll);
         _rows = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _rows.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         scroll.AddChild(_rows);
 
         var foot = new HBoxContainer();
@@ -90,7 +89,6 @@ public sealed partial class RosterList : VBoxContainer
             MouseFilter = MouseFilterEnum.Stop;
 
             var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-            line.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
             AddChild(line);
 
             _glyph = new CenterContainer { CustomMinimumSize = new Vector2(GlyphSize, GlyphSize), MouseFilter = MouseFilterEnum.Ignore };
