@@ -705,7 +705,7 @@ The component waited for `claude/computer-scans-for-sites`, which is on `master`
   the game before X4 (`cd8366c`) and after it. **Mended on `master` (#155).** The row's veil was a clip and so is the window, and the engine runs one at a time: inside another it draws the inner one's white mask. The veil is gone, since it hid nothing: a row is lit or fully transparent, and what is fully transparent is not drawn.
 - **The keyboard's focus leaves the launch screen for what stands behind it.** Seen as this component was compared in the running game: Tab and Down go the same way before it (`2696e83`) and after, and Enter was tried after it alone. Tab goes from CONFIRM LAUNCH to the shell's `Base Graph` and `Programs`, and Enter there opens Programs
   behind the open screen; Space does nothing, since the screen swallows it. With a bay's picker open on its first row, Down goes to a storage card of the base graph, and the next Down comes back to the picker's second row. The screen stops the mouse and nothing holds the keys: no control in
-  `dimenship/scripts` names a focus neighbour. The intro and the other modal surfaces were not tried. Fix: a modal screen keeps the focus among its own controls, once for all of them, in `GlassScreen` or with `ModalStack`. Not done: what a key does is behaviour.
+  `dimenship/scripts` names a focus neighbour. The intro and the other modal surfaces were not tried. Fix: a modal screen keeps the focus among its own controls, once for all of them, in `GlassScreen` or with `ModalStack`. Not done: what a key does is behaviour. Issue #159.
 
 Reading the pass's files found no other. What follows was read in the code as this component leaves it. No test reaches these files; the screen was compared in the running game, before and after, over 22 scripts.
 
@@ -868,15 +868,15 @@ No test reaches these files and the rehearsal waits for the owner, so they were 
 
 ### Faults, which a pass may not mend
 
-Each was in the starting commit (`411f832`). The first was seen in the running game afterwards, as the two games were compared; the others were read in the code, and none of them was looked for.
+Each was in the starting commit (`411f832`). All but the tooltip of a cut name were seen in the running game afterwards, with presses sent by a script. All five are issue #159, with the launch screen's of section 22.
 
 - **An amount cannot be typed after a click in its box.** MAKE's and EJECT's box takes the keyboard as the button goes down and gives it back as it comes up, so what is typed next goes to the shell. Typed while the button is held, it is taken. `AmountBox` gives the focus up on any release of the left button that
   reaches it, meant for its arrows, and says that a click in the text never comes there (`AmountBox.cs:23`); it does, since the box's text passes on what it does not use. Seen with presses sent by a script, not with a hand on the mouse. Fix: give it up only for a release over the arrows, outside `GetLineEdit()`'s rectangle. Not done: what a click
   does would change.
 - **The full name of a cut one never shows in TIME and NEEDED.** `RoomControls.Lines` gives the label a tooltip (`RoomControls.cs:289`), and a `Label` ignores the mouse unless it is told to pass it on, as `OrderCards` and `RowList` tell theirs. Fix: `MouseFilter = Pass`. Not done: a tooltip shows where none did.
 - **CAP HITS is red at nought in the Energy Budget** (`EnergyBudgetPanel.cs:49`), where STARVED under it is faint so that a zero does not read as a live alarm, and where the inspector shows both faint (`InspectorModel.Power`). Fix: the same `Tint` as STARVED's. Not done: a colour changes.
-- **MAKE's item picker keeps the focus after a choice** (`MakeControls.cs:54`), so Space, which the player means for the pause, would open its list again. EJECT's takes no focus. The log's filters and its VERBOSE keep it too (`EventLogPanel.cs:116`, `129`), as buttons of the shell do on purpose, for the Tab key (`ShellRoot`, `FocusReleased`), and
-  Escape gives the keys back. Fix: decide which of these take it. Not done: what a key does would change. That a picker takes the focus back when its list closes is from memory and was not looked up.
+- **MAKE's item picker keeps the focus after a choice** (`MakeControls.cs:54`), so Space, which the player means for the pause, pauses and opens its list again. EJECT's takes no focus. The log's filters and its VERBOSE keep it too (`EventLogPanel.cs:116`, `129`), as buttons of the shell do on purpose, for the Tab key (`ShellRoot`, `FocusReleased`), and
+  Escape gives the keys back. Fix: decide which of these take it. Not done: what a key does would change.
 - **VERBOSE can disagree with the log beside it.** With two logs up and the vessel paused, the level is changed in the one and a filter is pressed in the other: its text is written at the new level, and its button follows only when the text would change again (`EventLogPanel.OnSnapshot`). Fix: set the button wherever the text is written. Not done:
   what is drawn would change.
 
