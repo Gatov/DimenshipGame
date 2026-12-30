@@ -119,6 +119,16 @@ public sealed class MissionReplay
     /// </summary>
     public void Hold() => Playing = false;
 
+    /// <summary>
+    /// Runs as fast as <paramref name="other"/> does: the speed is the player's for what they are watching, and going on to the next of twenty fights
+    /// would otherwise put it back each time.
+    /// </summary>
+    public void KeepSpeedOf(MissionReplay other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        _speed = other._speed;
+    }
+
     /// <summary>The tick this moment was, on the clock of the trip's own day.</summary>
     public long Tick => _trip.DepartedAtTick + (_at / 1000);
 

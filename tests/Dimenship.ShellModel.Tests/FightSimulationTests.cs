@@ -183,6 +183,70 @@ public sealed class FightSimulationTests
         Assert.That(Saved(engine), Is.EqualTo(before));
     }
 
+    private static (WorldSnapshot Snapshot, SimulatedFights Fights, MissionMonitorModel Model) Playing()
+    {
+        var (engine, setup) = Open(ShippedFight.Fighter, ShippedFight.Fighter);
+        var model = new MissionMonitorModel(LaunchPads.Of(engine.Snapshot));
+        model.OpenSimulation(setup.Trip!, engine.Snapshot, ShippedFight.Catalog);
+        return (engine.Snapshot, setup.Trip!.Fights!, model);
+    }
+
+    [Test]
+    public void AnotherOfTheTwenty_PlaysFromItsLaunch_WithItsOwnLanesAndReasons_AtTheSpeedChosen()
+    {
+        var (snapshot, fights, model) = Playing();
+        var first = model.Replay!;
+        first.NextSpeed();
+        first.SeekTick(20);
+        model.PickLane(1);
+        var speed = first.Speed;
+
+        model.WatchFight(4, snapshot, ShippedFight.Catalog);
+
+        var fifth = fights.Trips[4];
+        Assert.That(model.Simulation, Is.SameAs(fifth));
+        Assert.That(model.Replay, Is.Not.SameAs(first));
+        Assert.That((model.Replay!.TicksFromLaunch, model.Replay.Speed, model.Replay.Playing), Is.EqualTo((0L, speed, true)));
+        Assert.That(model.Replay.Mission.FieldSeed, Is.EqualTo(fifth.Seed));
+        Assert.That(model.Lanes!.Report[0].Text, Is.EqualTo(fifth.Compared));
+        Assert.That(model.Lanes.All, Has.Count.EqualTo(2 + fifth.Run.Drones.Count));
+        Assert.That(model.Reasons, Is.Not.Null, "traced over its own swarm, or the run would not be the one handed in");
+        Assert.That(model.PickedLane, Is.Null, "a lane of the last fight may be nobody's here");
+    }
+
+    /// <summary>The demo asks which simulations were run, and one run is one however many of its fights are watched.</summary>
+    [Test]
+    public void WatchingAnother_IsNoSecondSimulation()
+    {
+        var (snapshot, fights, model) = Playing();
+
+        model.WatchFight(1, snapshot, ShippedFight.Catalog);
+        model.WatchFight(0, snapshot, ShippedFight.Catalog);
+
+        Assert.That(model.Simulated, Is.EqualTo(new[] { fights.Trips[0] }));
+    }
+
+    [Test]
+    public void WatchFight_DoesNothing_OutsideTheTwenty_OrOverAnotherReplay()
+    {
+        var (snapshot, _, model) = Playing();
+        var playing = model.Replay;
+        foreach (var swarm in new[] { -1, 0, 20 })
+        {
+            model.WatchFight(swarm, snapshot, ShippedFight.Catalog);
+            Assert.That(model.Replay, Is.SameAs(playing), $"{swarm}: the one playing is not begun again either");
+        }
+
+        // The site that ships, since the made one has no scene to replay a trip on.
+        var shipped = HomeFromTheShipWreck().Snapshot;
+        var over = new MissionMonitorModel(LaunchPads.Of(shipped));
+        over.Open(shipped.Missions.Single(), Vessel.Catalog, shipped);
+        var real = over.Replay;
+        Assert.That(real, Is.Not.Null, "fixture");
+        over.WatchFight(3, shipped, Vessel.Catalog);
+        Assert.That((over.Replay, over.Simulation), Is.EqualTo((real, (SimulatedTrip?)null)));
+    }
+
     private static string Saved(SimulationEngine engine) => WorldSave.Write(ShippedFight.Catalog, engine.State);
 
     /// <summary>One shipped fighter on its own program home from the shipped fight, on the first of the world's fields it comes home from.</summary>

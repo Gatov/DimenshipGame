@@ -54,6 +54,19 @@ public class ReplayLaneLayoutTests
         Assert.That(ReplayLaneLayout.HeightIn(0, 2), Is.Zero);
     }
 
+    /// <summary>The strip of a simulation's fights is the only way to another of them, so where the console is short the lanes go before it.</summary>
+    [Test]
+    public void TheStripOfFights_GoesLast()
+    {
+        const int least = ReplayLaneLayout.SceneLeast + ReplayLaneLayout.SwarmLine;
+
+        Assert.That(ReplayLaneLayout.SwarmLineIn(1000), Is.EqualTo(ReplayLaneLayout.SwarmLine));
+        Assert.That(ReplayLaneLayout.SwarmLineIn(least), Is.EqualTo(ReplayLaneLayout.SwarmLine));
+        Assert.That(ReplayLaneLayout.HeightIn(least - ReplayLaneLayout.SwarmLineIn(least), 1), Is.Zero, "no room for one lane beside it");
+        Assert.That(ReplayLaneLayout.SwarmLineIn(least - 1), Is.Zero, "the picture keeps its least height");
+        Assert.That(ReplayLaneLayout.SwarmLineIn(0), Is.Zero);
+    }
+
     /// <summary>
     /// The sentence under the lanes is about a place on them, so it has room wherever they have and goes when they go:
     /// lanes that kept their height where the sentence did not fit would leave the scene under its least.

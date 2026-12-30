@@ -374,10 +374,34 @@ public sealed class MissionMonitorModel : IParked
         ArgumentNullException.ThrowIfNull(trip);
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(catalog);
+        _simulated.Add(trip);
+        Play(trip, snapshot, catalog);
+    }
+
+    /// <summary>
+    /// Plays another of the open simulation's twenty fights from its launch, by its place from 0 (fighter programs spec, Decision 6), at the speed the player had.
+    /// The lane picked goes with the last one, whose drones are not this one's. It is no simulation more (<see cref="Simulated"/>), since nothing
+    /// was run. Nothing changes for a place outside the twenty, for the one playing, and while no simulation of a fight is open.
+    /// </summary>
+    public void WatchFight(int swarm, WorldSnapshot snapshot, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (Replay is not { } last || Simulation is not { Fights: { } fights } playing
+            || swarm < 0 || swarm >= fights.Trips.Count || swarm == playing.Swarm)
+        {
+            return;
+        }
+
+        Play(fights.Trips[swarm], snapshot, catalog);
+        Replay.KeepSpeedOf(last);
+    }
+
+    private void Play(SimulatedTrip trip, WorldSnapshot snapshot, ContentCatalog catalog)
+    {
         EndReplay();
         Replay = new MissionReplay(trip.Mission, trip.Field.Site);
         Simulation = trip;
-        _simulated.Add(trip);
         Lanes = trip.Lanes(snapshot, catalog);
         Reasons = trip.Reasons(Lanes, catalog);
     }
