@@ -885,7 +885,7 @@ internal sealed class RandomPlayer
             return null;
         }
 
-        var firsts = RoomList.Of(State);
+        var firsts = WorkOrdered();
         foreach (var room in State.Vessel.Facilities)
         {
             if (!room.Built || !IsRoom(room))
@@ -913,7 +913,7 @@ internal sealed class RandomPlayer
     }
 
     /// <summary>Why a room's wait is not true of the world, or null when it is.</summary>
-    private string? FalseCause(FacilityInstance room, Dictionary<ExecutorId, RoomList.First> firsts)
+    private string? FalseCause(FacilityInstance room, Dictionary<ExecutorId, OrderedWork> firsts)
     {
         var buffer = room.LocalStorage;
         var current = room.Current is { } id ? State.Tasks.Task(id) : null;
@@ -1154,16 +1154,34 @@ internal sealed class RandomPlayer
         public long Of(ItemId item) => Lots * Recipe.Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
     }
 
+    /// <summary>The unfinished jobs of the orders, down the ranking, held orders' among them.</summary>
+    private IEnumerable<(Order Order, TaskInstance Job)> OpenJobs() =>
+        from order in State.Orders.Ranked
+        from id in order.Jobs
+        let job = State.Tasks.Task(id)
+        where job is { IsFinished: false }
+        select (order, job);
+
+    /// <summary>The ordered job a room is on and its order, or neither when it has none that is not held, and whether it has held ones only.</summary>
+    private readonly record struct OrderedWork(TaskInstance? Job, Order? Order, bool OnlyHeld);
+
+    /// <summary>
+    /// What the orders have for each room that they have anything for: the first job of its own down the ranking, a held order passed over (room
+    /// programs spec, Decision 2). Taken from the ranking here, and never from the kernel's list of it (<c>RoomList</c>), or a room on the wrong
+    /// job would be judged by the same wrong job.
+    /// </summary>
+    private Dictionary<ExecutorId, OrderedWork> WorkOrdered() =>
+        OpenJobs().GroupBy(open => open.Job.ExecutorId).ToDictionary(room => room.Key, room =>
+        {
+            var free = room.Where(open => !open.Order.Held).ToList();
+            return free.Count > 0 ? new OrderedWork(free[0].Job, free[0].Order, false) : new OrderedWork(null, null, true);
+        });
+
     /// <summary>The orders' jobs that ask for material, top first; a held order asks for nothing.</summary>
     private IEnumerable<Ask> AskedByOrders()
     {
-        foreach (var job in State.Orders.Ranked.Where(o => !o.Held).SelectMany(o => o.Jobs).Select(j => State.Tasks.Task(j)))
+        foreach (var (_, job) in OpenJobs().Where(open => !open.Order.Held))
         {
-            if (job is not { IsFinished: false })
-            {
-                continue;
-            }
-
             var batch = State.Vessel.Facilities.FirstOrDefault(f => f.Batch?.Job == job.Id)?.Batch;
             var called = (batch is null ? 0 : batch.Lots - batch.StartedLots) + (job.RunActive || job.RunAwaitingDeposit ? job.RunLots : 0);
             var lots = job.Lots!.Value - job.LotsDone - called;
@@ -1312,7 +1330,7 @@ internal sealed class RandomPlayer
     /// <summary>What an empty room's program comes to this cycle: its job, or null for nothing, its load, and what read short.</summary>
     private (Comes? Job, LoadJob? Load, IReadOnlyList<StockCovers> Unmet, Eyes Eyes) CycleOf(FacilityInstance room)
     {
-        var eyes = new Eyes(this, room, RoomList.Of(State).GetValueOrDefault(room.Id).Job);
+        var eyes = new Eyes(this, room, WorkOrdered().GetValueOrDefault(room.Id).Job);
         var end = RuleRunner.Run(ProgramOf(room), eyes);
         return (eyes.Job, eyes.Load, end.Unmet, eyes);
     }
@@ -1753,7 +1771,7 @@ internal sealed class RandomPlayer
             case 11:
                 if (RoomsToldNobodyMakesAPart().FirstOrDefault() is { } stopped)
                 {
-                    var place = ranked.IndexOf(RoomList.Of(State)[stopped.Id].Order!);
+                    var place = ranked.IndexOf(WorkOrdered()[stopped.Id].Order!);
                     fault = QueueParts(stopped, stopped.Missing!.Value, place);
                 }
 
@@ -2070,7 +2088,7 @@ internal sealed class RandomPlayer
     /// <summary>The rooms stopped on an order's work for a part a factory makes and nobody is making.</summary>
     private IEnumerable<FacilityInstance> RoomsToldNobodyMakesAPart()
     {
-        var firsts = RoomList.Of(State);
+        var firsts = WorkOrdered();
         return State.Vessel.Facilities.Where(f => f.Built && IsRoom(f)
             && f is { Wait: RoomWait.MissingMaterial, SomebodyIsMakingIt: false, Missing: { } missing } && PartRecipe(missing.Item) is not null
             && firsts.GetValueOrDefault(f.Id).Order is not null);
@@ -2543,7 +2561,7 @@ internal sealed class RandomPlayer
 
         // A room waiting for material nobody is making: mined material is supplied, a part is queued at the top, and
         // what is left, Scrap, has its order cancelled and ordered again.
-        var firsts = RoomList.Of(State);
+        var firsts = WorkOrdered();
         foreach (var room in State.Vessel.Facilities.Where(f => f.Built && IsRoom(f)))
         {
             if (room.Wait != RoomWait.MissingMaterial || room.SomebodyIsMakingIt || room.Missing is not { } missing)

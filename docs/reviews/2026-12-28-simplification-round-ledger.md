@@ -363,9 +363,8 @@ The pass found nothing in these files that plays wrongly.
 - **A storage of the vessel is looked for by hand in three more places**, each behind a closure and on the paths of a tick or a plan: `EngineOrderWorld.cs:250`, `RoomWaits.cs:144` and
   `SimulationEngine.Rooms.cs:632`. Fix: `VesselState.Storage(id)`. Not done, for the reason section 1 gives. `StorageMath.Find` is no substitute, since of two storages of one id, which a save may
   hold today, it gives the last and these take the first.
-- **`RandomPlayer` asks `RoomList.Of` which job a room is on** (`RandomPlayer.cs:876`, `1303`, `1744`, `2042`, `2515`), so a fault there would agree with itself. What a room
-  needs, calls and may expect it works out for itself.
-  Fix: a walk of its own over the ranking. Not done: no signature asks for it, and the tests' helpers are step L2.
+- *Done with step L2:* `RandomPlayer` asked `RoomList.Of` which job a room is on, so a fault there agreed with itself. It walks the ranking by itself, and the two agreed everywhere they were asked. With the kernel's
+  walk broken on purpose, so that a room takes a job further down, the first session says within 426 ticks that a wait is not true, where before it said nothing.
 
 ### Inside them, and left
 
