@@ -276,7 +276,10 @@ built-in program tries the change first, then sends `CloneProgram` and makes it 
 fit leaves no copy, and every bot at home that kept the original keeps the copy, as new bots do if they started on it (commands after the clone's, since
 `CloneProgram` names a facility; CLONE does the same); a bot away stays on the original; `Apply` keeps the undo
 (`ProgramEditor.Applied`); `JobStep` is null on a changed draft, whose lines the facility has not read. The view calls
-`See` with every snapshot. **`ProgramTargets`** lists what runs a program: the facilities, then under BOTS each purpose
+`See` with every snapshot. **A fighter's program shows how its fights came out** (`ProgramRecord`, `RecordLines`;
+`2026-12-29-fighter-programs-worth-writing-design.md`, Decision 5): of the program as applied and never of the draft, over every trip the vessel keeps whose
+own copy of the program has the same id **and** the same rules (`ProgramEditor.SameRules`) and which flies today as it flew (`MissionReplay.FliesOtherwise`,
+which `UnderNewerRules` asks too). What either leaves out is counted on a line of its own. A crew's two programs have each their own bots' share. **`ProgramTargets`** lists what runs a program: the facilities, then under BOTS each purpose
 some program is for, by its label (`Mining rocks`, `Purpose` set and `Runs` what a new bot of it starts on), then `Story missions` (`Runs`
 null, only to say the mission is uploaded: `Missions/EvidenceMission`); and the programs of a type with who runs
 each, unbuilt slots included, since the kernel refuses to delete a program for those too, and for a bot program
@@ -309,7 +312,7 @@ one. Nothing is recorded: `MissionState.Run` already holds the run the kernel wo
 **a replay is worked out with today's catalog**, and a retuned site replays an old trip differently (#115). A rock
 field is grown again from the seed the mission saved (`Mission.FieldSeed`), so the rocks of a replay are the trip's. The open replay is
 `MissionMonitorModel.Replay`: while there is one, nothing featured counts as seen. **A replay whose `Length` is not what the
-trip took says so** (`UnderNewerRules`, against `MissionState.DockedAtTick`; trip simulation spec, Decision 15), and a
+trip took, or whose crew is lost where the trip's was not, says so** (`UnderNewerRules`, against `MissionState.DockedAtTick`; trip simulation spec, Decision 15), and a
 simulation, which docked nowhere, never does. `SeekTick` goes to a tick exactly, for a moment the report names; `Seek`
 is the scrub bar's, and a permille of a long trip is several ticks wide. `Hold` stops it there until PLAY, which is what
 a press on a mark or on a line of the report asks; `TicksFromLaunch` is where it stands in `SeekTick`'s terms.

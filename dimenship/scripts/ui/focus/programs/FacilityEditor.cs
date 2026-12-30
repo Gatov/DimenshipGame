@@ -30,6 +30,8 @@ public sealed partial class FacilityEditor : HSplitContainer
     private Label _runBy = null!;
     private Button _run = null!;
     private Label _away = null!;
+    private Control _recordRow = null!;
+    private Label _record = null!;
     private Label _note = null!;
     private FacilityCanvas _canvas = null!;
     private HBoxContainer _rules = null!;
@@ -148,10 +150,26 @@ public sealed partial class FacilityEditor : HSplitContainer
         _apply.Disabled = _faulty || !draft.Changed;
         _revert.Disabled = !draft.Changed;
         MarkJob();
+        MarkRecord();
     }
 
-    /// <summary>Moves the mark to the line the target's job came from now. The only thing a plain tick changes here.</summary>
+    /// <summary>Moves the mark to the line the target's job came from now.</summary>
     public void MarkJob() => _canvas.MarkJob(_screen.JobStep);
+
+    /// <summary>
+    /// Says how the program's fights came out. Apart from <see cref="Refresh"/>, as the job's mark is: a trip comes home while the player types a
+    /// number, and drawing the editor again would take the box from under the hand.
+    /// </summary>
+    public void MarkRecord()
+    {
+        var text = string.Join("\n", _screen.RecordLines);
+        if (_record.Text != text)
+        {
+            _record.Text = text;
+        }
+
+        _recordRow.Visible = text.Length > 0;
+    }
 
     public bool DeleteSelection() => _canvas.DeleteSelection();
 
@@ -228,6 +246,15 @@ public sealed partial class FacilityEditor : HSplitContainer
         _away = ShellTheme.Wrapped(string.Empty, ShellTheme.Micro);
         _away.HorizontalAlignment = HorizontalAlignment.Right;
         column.AddChild(_away);
+
+        var record = Line();
+        record.AddChild(ShellTheme.Text("RECORD", ShellTheme.Caption));
+        _record = ShellTheme.Wrapped(string.Empty, ShellTheme.Micro);
+        _record.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        record.AddChild(_record);
+        record.Visible = false;
+        _recordRow = record;
+        column.AddChild(record);
         return column;
     }
 

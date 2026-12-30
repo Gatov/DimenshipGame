@@ -90,7 +90,7 @@ public sealed class ProgramEditor
     public IReadOnlyList<ProgramRule> Rules { get; private set; }
 
     /// <summary>Whether there is anything to apply: always for a new program, and otherwise when the rules read differently.</summary>
-    public bool Changed => Id is null || !Same(_given, Rules);
+    public bool Changed => Id is null || !SameRules(_given, Rules);
 
     /// <summary>
     /// Whether <see cref="Insert"/> would take it: not for a list that is not there, nor for a step, or anything
@@ -333,7 +333,7 @@ public sealed class ProgramEditor
 
     private void Edit(IReadOnlyList<ProgramRule> rules)
     {
-        if (Same(rules, Rules))
+        if (SameRules(rules, Rules))
         {
             return;
         }
@@ -369,7 +369,7 @@ public sealed class ProgramEditor
     /// Whether two programs' rules are the same. Not the records' own equality, which compares the lists in them by
     /// reference: a draft edited and edited back would then read as changed.
     /// </summary>
-    private static bool Same(IReadOnlyList<ProgramRule> one, IReadOnlyList<ProgramRule> other) =>
+    public static bool SameRules(IReadOnlyList<ProgramRule> one, IReadOnlyList<ProgramRule> other) =>
         ReferenceEquals(one, other)
         || (one.Select(r => r.Name).SequenceEqual(other.Select(r => r.Name))
             && ProgramPath.All(one).Select(Own).SequenceEqual(ProgramPath.All(other).Select(Own)));
