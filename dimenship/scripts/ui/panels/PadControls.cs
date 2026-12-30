@@ -42,7 +42,7 @@ public sealed partial class PadControls : VBoxContainer
     private readonly ShellContext _context;
 
     private readonly Label _mission;
-    private readonly Control _lastRow;
+    private readonly HBoxContainer _lastRow;
     private readonly Label _last;
     private readonly Button _launch;
     private readonly Button _cancel;
@@ -74,10 +74,12 @@ public sealed partial class PadControls : VBoxContainer
 
         AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
 
-        _mission = Reading(RoomControls.Row(this, "MISSION"));
+        _mission = RoomControls.Reading(RoomControls.Row(this, "MISSION"));
+        _mission.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
 
         _lastRow = RoomControls.Row(this, "LAST");
-        _last = Reading(_lastRow);
+        _last = RoomControls.Reading(_lastRow);
+        _last.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
         _lastRow.Visible = false;
 
         _program = new ProgramButton();
@@ -87,7 +89,6 @@ public sealed partial class PadControls : VBoxContainer
         AddChild(_programText);
 
         var buttons = new VBoxContainer();
-        buttons.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         AddChild(buttons);
 
         _launch = ControlButton(buttons, "LAUNCH", CommandLook.Primary);
@@ -129,7 +130,7 @@ public sealed partial class PadControls : VBoxContainer
 
         if (_feedbackFor is { } written && written != (dock, _underWay?.Id))
         {
-            ClearFeedback();
+            ShowFeedback(null);
         }
 
         _mission.Text = _underWay is { } mission ? UnderWay(mission, snapshot.Tick) : "NONE";
@@ -141,13 +142,9 @@ public sealed partial class PadControls : VBoxContainer
         }
 
         // A pad with no rules says who does the work instead: an empty listing would read as one not loaded.
-        var executor = snapshot.Executor(dock);
-        var program = executor?.Program is { } runs ? snapshot.Program(runs) : null;
-        if (executor is not null)
-        {
-            _program.Refresh(snapshot, executor);
-        }
-
+        var executor = snapshot.Executor(dock)!;
+        var program = executor.Program is { } runs ? snapshot.Program(runs) : null;
+        _program.Refresh(snapshot, executor);
         RoomControls.Fill(_programText,
             program is null or { Rules.Count: 0 } ? new[] { "(no rules: you press UNLOAD)" }
                 : RuleText.Lines(program, _context.Catalog).Select(line => line.Text).ToList(),
@@ -189,42 +186,8 @@ public sealed partial class PadControls : VBoxContainer
     /// </summary>
     private void ShowFeedback(string? refusal)
     {
-        if (refusal is null)
-        {
-            ClearFeedback();
-            return;
-        }
-
-        _feedback.Text = refusal;
-        _feedback.Visible = true;
-        _feedbackFor = (_dock, _underWay?.Id);
-    }
-
-    private void ClearFeedback()
-    {
-        _feedback.Text = string.Empty;
-        _feedback.Visible = false;
-        _feedbackFor = null;
-    }
-
-    /// <summary>
-    /// The reading at the end of a row: <see cref="ShellTheme.Value"/>'s fixed-width face, with
-    /// its colour and size as overrides, since a label carries one variation.
-    /// </summary>
-    private static Label Reading(Control row)
-    {
-        // The rest of the row, right-aligned, wrapping rather than widening the inspector: a trip's
-        // line is the longest reading it shows, a field trip's with what has landed, what is aboard and HOME IN
-        // (SHALLOW RIFT · WORKING · LANDED 6,400 kg · ABOARD 1,600 kg · HOME IN 1:38), and unwrapped it
-        // pushed the panel wider for as long as a craft was away.
-        var reading = ShellTheme.Text(string.Empty, ShellTheme.Value);
-        reading.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        reading.HorizontalAlignment = HorizontalAlignment.Right;
-        reading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        reading.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-        reading.AddThemeColorOverride("font_color", ShellPalette.TextPrimary);
-        row.AddChild(reading);
-        return reading;
+        ShellTheme.Say(_feedback, refusal);
+        _feedbackFor = refusal is null ? null : (_dock, _underWay?.Id);
     }
 
     /// <summary>

@@ -207,7 +207,7 @@ The quick tests pass and the demo's 26 checkpoint files are `master`'s byte for 
 | [x] | 22 | **The launch screen** (Godot) | 3,800 | G | After X4. B7: `LaunchHoloscreen`, 59 fields; four loops that empty a container by hand |
 | [x] | 24 | **The Mission Monitor** (Godot) | 2,673 | G | `MissionFeedView`, 40 fields; the feed and the card bind a timeline the same way |
 | [x] | 25 | **The demo's glass and the intro** (Godot) | 3,988 | G | After X4; `BriefingPanel`'s constructor is 112 lines |
-| [ ] | 26 | **Panels and inspector** (Godot) | 3,387 | G | `OrderCards.Redraw` 90 lines and `Fill` with 20 branches |
+| [x] | 26 | **Panels and inspector** (Godot) | 3,387 | G | `OrderCards.Redraw` 90 lines and `Fill` with 20 branches |
 
 ### After the components
 

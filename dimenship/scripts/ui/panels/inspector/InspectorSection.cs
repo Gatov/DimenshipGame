@@ -1,4 +1,3 @@
-using System;
 using Dimenship.Core.Simulation;
 using Dimenship.ShellModel.Inspector;
 using Godot;
@@ -19,16 +18,23 @@ public partial class InspectorSection : VBoxContainer
     private readonly RowList _rows = new();
     private readonly RowList _tail = new();
 
-    /// <param name="between">The controls between the rows and the tail.</param>
-    /// <param name="under">The controls under both.</param>
-    public InspectorSection(Control[]? between = null, Control[]? under = null)
+    public InspectorSection()
     {
         Visible = false;
-        AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-        foreach (var control in (Control[])[_rows, .. between ?? [], _tail, .. under ?? []])
-        {
-            AddChild(control);
-        }
+        AddChild(_rows);
+        AddChild(_tail);
+    }
+
+    /// <summary>
+    /// Puts a control between the rows and the tail, after those already there, and hands it back. One that goes under the
+    /// tail is added as any child is.
+    /// </summary>
+    protected T Between<T>(T control)
+        where T : Control
+    {
+        AddChild(control);
+        MoveChild(control, _tail.GetIndex());
+        return control;
     }
 
     /// <summary>Draws <paramref name="view"/>, which is of this section's subject.</summary>

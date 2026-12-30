@@ -237,9 +237,8 @@ public sealed partial class MakeControls : VBoxContainer
             var line = new HBoxContainer();
             line.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
             line.AddChild(new IconSlot(IconSlot.RowSize, ShellPalette.TextDim) { SizeFlagsVertical = SizeFlags.ShrinkBegin });
-            var words = ShellTheme.Text(string.Empty, ShellTheme.Caption);
+            var words = ShellTheme.Wrapped(string.Empty, ShellTheme.Caption);
             words.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            words.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             line.AddChild(words);
             return line;
         });
@@ -247,23 +246,14 @@ public sealed partial class MakeControls : VBoxContainer
         for (var i = 0; i < lines.Count; i++)
         {
             var line = _takes.GetChild(i);
-            var icon = line.GetChild<IconSlot>(0);
-            if (lines[i].Item is { } item)
-            {
-                icon.SetIcon("item", item.Value);
-            }
-            else
-            {
-                icon.Clear();
-            }
-
+            line.GetChild<IconSlot>(0).SetIcon(lines[i].Icon);
             var words = line.GetChild<Label>(1);
             words.Text = lines[i].Words;
             ShellTheme.Tint(words, lines[i].Colour);
         }
     }
 
-    private IEnumerable<(ItemId? Item, string Words, Color Colour)> Takes(WorldSnapshot snapshot, ExecutorId facility)
+    private IEnumerable<(StageIcon? Icon, string Words, Color Colour)> Takes(WorldSnapshot snapshot, ExecutorId facility)
     {
         foreach (var line in new[] { _model.Runs, _model.Most }.OfType<string>())
         {
@@ -274,7 +264,7 @@ public sealed partial class MakeControls : VBoxContainer
         {
             foreach (var taken in plan.Takes)
             {
-                yield return (taken.Item,
+                yield return (new StageIcon("item", taken.Item.Value),
                     $"{Labels.Amount(taken.Item, taken.Asked)} · {WaitText.Takes(taken, _catalog)}",
                     taken is { Lacked: > 0, BeingMade: false } ? ShellPalette.StateWarn : ShellPalette.TextDim);
             }

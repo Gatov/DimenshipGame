@@ -18,15 +18,10 @@ public sealed partial class OrdersSection : InspectorSection
     private readonly OrderCards _orders;
 
     public OrdersSection(ShellContext context)
-        : this(context, new OrderCards(context, OrderCardRest.Status, "NO ORDERS YET. SELECT A FACTORY OR A REACTOR TO MAKE SOMETHING."))
-    {
-    }
-
-    private OrdersSection(ShellContext context, OrderCards orders)
-        : base(under: [orders])
     {
         _context = context;
-        _orders = orders;
+        _orders = new OrderCards(context, OrderCardRest.Status, "NO ORDERS YET. SELECT A FACTORY OR A REACTOR TO MAKE SOMETHING.");
+        AddChild(_orders);
     }
 
     public override void Refresh(WorldSnapshot snapshot, InspectorView view)
@@ -45,8 +40,8 @@ public sealed partial class OrdersSection : InspectorSection
 public sealed partial class SlotSection : InspectorSection
 {
     private readonly ShellContext _context;
-    private readonly ConfirmRow _command;
-    private readonly Godot.Label _refusal;
+    private readonly ConfirmRow _command = new() { Visible = false };
+    private readonly Godot.Label _refusal = ShellTheme.RefusalLine();
     private readonly OrderCards _order;
 
     /// <summary>PREPARE and BUILD commit material, so each takes a second press, as an order's cancel does (U1).</summary>
@@ -56,19 +51,12 @@ public sealed partial class SlotSection : InspectorSection
     private SlotAction? _action;
 
     public SlotSection(ShellContext context)
-        : this(context, new ConfirmRow { Visible = false }, ShellTheme.RefusalLine(),
-            new OrderCards(context, OrderCardRest.AlwaysOpen) { Visible = false })
-    {
-    }
-
-    private SlotSection(ShellContext context, ConfirmRow command, Godot.Label refusal, OrderCards order)
-        : base(under: [command, refusal, order])
     {
         _context = context;
-        _command = command;
-        _refusal = refusal;
-        _order = order;
-        ShowRefusal(null);
+        _order = new OrderCards(context, OrderCardRest.AlwaysOpen) { Visible = false };
+        AddChild(_command);
+        AddChild(_refusal);
+        AddChild(_order);
         _command.Pressed += OnPressed;
         _command.BackPressed += _gate.Disarm;
     }
@@ -92,7 +80,7 @@ public sealed partial class SlotSection : InspectorSection
         // UP and DOWN move the card in the vessel's whole ranking, because a slot's list is one card long.
         if (view.Order is { } id)
         {
-            ShowRefusal(null);
+            ShellTheme.Say(_refusal, null);
             var all = OrderList.For(snapshot, _context.Catalog);
             _order.Refresh(snapshot, all.Where(r => r.Id == id).ToList(), among: all);
         }
@@ -108,13 +96,14 @@ public sealed partial class SlotSection : InspectorSection
     {
         _gate.Disarm();
         _order.Reset();
-        ShowRefusal(null);
+        ShellTheme.Say(_refusal, null);
     }
 
     /// <summary>
     /// A press that needs confirming arms on the first, and draws the row for it at once, because a paused game delivers
     /// no snapshot to draw it from. An order is planned afresh as it is placed, so anything ordered or built since the
-    /// quote is accounted for. Acceptance needs no words: the engine rebuilt its snapshot inside the command, so the next
+    /// quote is accounted for. A refusal is shown at once too: a refused command changes nothing, so no new snapshot comes
+    /// to show it. Acceptance needs no words: the engine rebuilt its snapshot inside the command, so the next
     /// frame shows the slot as it now stands, paused or not.
     /// </summary>
     private void OnPressed()
@@ -134,19 +123,9 @@ public sealed partial class SlotSection : InspectorSection
             }
         }
 
-        ShowRefusal(action.Request is { } order
+        ShellTheme.Say(_refusal, action.Request is { } order
             ? _context.Place(order).Refusal
             : _context.Actions.Execute(action.Prepare!) is CommandRefused refused ? Labels.Refusal(refused) : null);
-    }
-
-    /// <summary>
-    /// Shows a pressed action's refusal, or clears it, at once rather than on the next delivery: a refused command
-    /// changes nothing, so no new snapshot comes to show it.
-    /// </summary>
-    private void ShowRefusal(string? refusal)
-    {
-        _refusal.Text = refusal ?? string.Empty;
-        _refusal.Visible = refusal is not null;
     }
 }
 
@@ -157,15 +136,9 @@ public sealed partial class PadSection : InspectorSection
     private readonly PadControls _pad;
 
     public PadSection(ShellContext context)
-        : this(context, new PadControls(context))
-    {
-    }
-
-    private PadSection(ShellContext context, PadControls pad)
-        : base(between: [pad])
     {
         _context = context;
-        _pad = pad;
+        _pad = Between(new PadControls(context));
     }
 
     public override void Refresh(WorldSnapshot snapshot, InspectorView view)
@@ -186,16 +159,10 @@ public sealed partial class RoomSection : InspectorSection
     private readonly RoomControls _room;
 
     public RoomSection(ShellContext context)
-        : this(context, new MakeControls(context), new RoomControls(context))
-    {
-    }
-
-    private RoomSection(ShellContext context, MakeControls make, RoomControls room)
-        : base(between: [make, room])
     {
         _context = context;
-        _make = make;
-        _room = room;
+        _make = Between(new MakeControls(context));
+        _room = Between(new RoomControls(context));
     }
 
     public override void Refresh(WorldSnapshot snapshot, InspectorView view)
@@ -216,14 +183,7 @@ public sealed partial class MainHoldSection : InspectorSection
 {
     private readonly EjectControls _eject;
 
-    public MainHoldSection(ShellContext context)
-        : this(new EjectControls(context))
-    {
-    }
-
-    private MainHoldSection(EjectControls eject)
-        : base(between: [eject]) =>
-        _eject = eject;
+    public MainHoldSection(ShellContext context) => _eject = Between(new EjectControls(context));
 
     public override void Refresh(WorldSnapshot snapshot, InspectorView view)
     {

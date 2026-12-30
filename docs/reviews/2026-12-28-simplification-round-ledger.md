@@ -186,13 +186,11 @@ Both were read in the code of the starting commit (`8b67ed4`) and not seen in th
 
 ### Outside the graph's files
 
-- **"Show this icon, or empty the slot for none" is written out four times in the inspector**: `FacilityInspectorPanel.cs:122`, `inspector/RowList.cs:128`,
-  `RoomControls.cs:297` and `MakeControls.cs:251`. Fix: `IconSlot.SetIcon(StageIcon?)`, which is there since this pass. About six lines fewer in each. Not
-  done: component 26.
+- *Done with component 26:* "show this icon, or empty the slot for none", written out four times in the inspector, is `IconSlot.SetIcon(StageIcon?)`.
 - *Done with component 22:* the last four loops that emptied a container by hand, all in the launch screen, are `ShellTheme.Clear`. The demo's two, and a third in `glass/PlateFrame.cs` that this list had missed, went with component 25.
 - *Done with component 22:* the last three dashed outlines worked out by hand, two in `FittingBox` and one in the launch screen, are `ShellTheme.DrawDashedBox`. The trip bar's ghost (`launch/TripBar.cs`) looks like one and is not: its left side is open.
-- **A reading at a size of its own is put together by hand in six places under `panels/`**: `PadControls.cs:220`, `inspector/ComputingSection.cs:347`, `EnergyBudgetPanel.cs:230`, `OrderCards.cs:424` and `RoomControls.cs:246` and `287`. Fix:
-  `ShellTheme.Reading(size, colour)`, there since component 22, which has its own five of it, the feed's and the replay's clock. The colour is left out where the site sets none. Not done: component 26. Two of the base graph's cards have one too (`focus/ComputingCard.cs:62`, `focus/NodeCard.cs:768`). `NodeCard.RowText` and `StatusBar.cs:319`, which were
+- *Done with component 26:* a reading at a size of its own, put together by hand in six places under `panels/` and on two of the base graph's cards, is `ShellTheme.Reading`, as component 22 made its own five of it, the feed's and the replay's clock. A pad's two readings are the room's, at the smaller
+  size. `NodeCard.RowText` and `StatusBar.cs:319`, which were
   on this list, were looked at and left: the one is a reading only for some of its callers, and the other takes its label from the bar's own `AddLabel`.
 - *Done with component 20:* `ShellTheme.Tint` made a `StringName` for each question it put to the label. It keeps the name, and a card's headline and `IconRow` no longer keep their last colour beside it.
 - **Two members of the graph's shell types are used by tests alone**: `GraphGeometry.CellRect` (`GraphGeometry.cs:30`) and `GraphGrid.ContentSize`
@@ -241,7 +239,7 @@ RUNNING ×30 over a fault. The other two were not looked for.
   test. Fix: a clock in `Dimenship.ShellModel` that the driver feeds with a frame's time. Not done: more to read, and a larger change than a pass makes.
 - **A panel says its id and its title, and `ShellRoot.RegisterPanels` says both again.** The seven agree today and nothing checks it: the rail and the pickers show one and the zone's heading the other. Fix: the panel's title from its descriptor. Not
   done: the panels belong to components 5, 21, 24 and 26.
-- **`dimenship/scripts/ui/panels/OverviewFocus.cs.uid` has no script beside it**, and nothing refers to it. Fix: drop it. Not done: component 26.
+- *Done with component 26:* `dimenship/scripts/ui/panels/OverviewFocus.cs.uid`, which had no script beside it, is gone.
 - **A note says what is not so.** The root `CLAUDE.md` has `ImplicitUsings` on in every project, and `Dimenship.csproj` does not set it. Not done: it does not speak of what this pass changed. (`ui/CLAUDE.md` named
   `Labels.Issue`, which is gone; so is the name, with component 20.)
 
@@ -534,10 +532,10 @@ The pass found nothing in these files that draws or reads wrongly.
 
 ### Comments
 
-Not done, each of them: a comment is edited where its code is, and none of this code changed.
+Not done, but for the first: a comment is edited where its code is, and none of this code changed.
 
-- **`Time.GetTicksMsec` is asked in `scripts/ui`**, where the notes of this project say it appears nowhere (`src/Dimenship.Shell/CLAUDE.md:72`): `panels/inspector/ComputingSection.cs:76` and `78`, for how
-  long ago a popup closed. It runs no reveal, so what the sentence is for still holds.
+- *Done with component 26:* the notes of this project said that `Time.GetTicksMsec` appears nowhere in `scripts/ui`, and `ComputingSection` asks it, for how long ago a simulation was closed. The code is right, since a paused game must not stop that clock, so the
+  sentence says now what it is for: no reveal asks it (`src/Dimenship.Shell/CLAUDE.md`).
 - **The console's body text is 13 pixels and not 11** (`SettingsSerializer.cs:32`, `SettingsState.cs:33`). 11 is the smallest (`ShellPalette.FontMicro`).
 - **Reduce motion reaches more than the campaign intro** (`SettingsState.cs:44`): the start screen, the launch holoscreen, a field's backdrop, the mission scene and the halo of a selected card too.
 - **The viewfinder's reach is about the stairwell's door as well as the lab's** (`CovertActors.DoorReach`, `CovertActors.cs:23`).
@@ -678,13 +676,13 @@ block, from `BlockView._CanDropData` or `BlockDropStrip._CanDropData`.
 ### Outside these files
 
 - **A label that wraps is set up by hand in some thirty places** in 15 files of components 5, 20, 22, 25 and 26, half of them under `panels/`. Fix: `ShellTheme.Wrapped`, which this pass made of the three copies in
-  its own files. A line saved at each. The feed's went with component 24, the demo's and the plate's with component 25, and the launch screen's two with component 22. Not done: the others.
-- **A refusal is put on its line by hand in three more places**: `panels/EjectControls.cs:153`, `panels/OrderCards.cs:480` and `panels/inspector/Sections.cs:146`. Fix: `ShellTheme.Say`, the same two lines. Not done: component 26.
+  its own files. A line saved at each. The feed's went with component 24, the demo's and the plate's with component 25, the launch screen's two with component 22, and those under `panels/` with component 26. Not done: `ConfirmRow.cs:49` and `SettingsOverlay.cs:263` and `349`, all that is left.
+- *Done with component 26:* a refusal put on its line by hand under `panels/`, in five places with a room's way out and a pad's, is `ShellTheme.Say`.
 - *Done with component 22:* an entry carried its drawing's source, which only the craft's was asked for. The stage takes the craft from `MissionArtLibrary.GlyphTexture`, as a scene does, so the entry is the placement alone. `craft.json` still names its artwork, and is
   still refused where that file is missing, but the drawing is `craft.svg` whatever it names. `CraftBaysSidecarTests` holds the two to one name.
 - **The space between a row's or a column's controls is set by its theme name in some 155 places.** Fix: two factories on `ShellTheme` that take the space, `FacilityEditor.Line` and `BotCardView.Line` being two already. Not done: it touches every screen, and is a step of its own if it is one.
-  **Some forty of them say what the theme says already** (`SpaceMd` in an `HBoxContainer`, `SpaceSm` in a `VBoxContainer`, `ShellTheme.cs:280`), and there the line only goes, as it did at four rows of component 24's, three of component 25's and ten of component 22's.
-- **An item's row, an icon beside words that wrap, is made in `robotics/CardStripView.cs:110` and in `panels/MakeControls.cs:239`.** The two differ in where the icon stands. Not done: component 26, and which of the two is meant changes what is drawn.
+  **Some forty of them say what the theme says already** (`SpaceMd` in an `HBoxContainer`, `SpaceSm` in a `VBoxContainer`, `ShellTheme.cs:280`), and there the line only goes, as it did at four rows of component 24's, three of component 25's, ten of component 22's and nine of component 26's.
+- **An item's row, an icon beside words that wrap, is made in `robotics/CardStripView.cs:110` and in `panels/MakeControls.cs:239`.** The two differ in where the icon stands, at the words' first line or in the middle of them. Looked at with component 26 and left: which of the two is meant changes what is drawn.
 
 ### Inside them, and left
 
@@ -764,10 +762,10 @@ No fault was found in these files. Everything here was read in the code of the s
   of the vessel and not to be a launch pad (`WorldSave.Checks.cs:809`).
 - **A landed trip's report and its comparison are worded again on every snapshot** while its feed stays in the main space (`MissionMonitorPanel.cs:238`), and the feed then finds them the same as before. Fix: keep them for the trip and its phase. Not done: more to read, for work
   nobody has measured.
-- **A label cut with an ellipsis is set up by hand in two more places**: `panels/OrderCards.cs:264` and `panels/RoomControls.cs:279`. Fix: `ShellTheme.Clipped`, which this pass made of the four copies in its own files. Not done: component 26.
+- *Done with component 26:* the two labels cut with an ellipsis by hand under `panels/` are `ShellTheme.Clipped`. A service's name, a tile's number and a row's name are not, and stay by hand: they trim without `ClipText`, so each still asks for its width.
 - **A command that is off with its reason as its tooltip, and out of the Tab order with it, is written out in five places**: `missions/MissionReplayView.cs` at `365` and `391`, `panels/inspector/ComputingSection.cs:281`, `launch/LaunchHoloscreen.cs:1093` and
   `widgets/FittingBox.cs:207`. Fix: `ShellTheme.Hold(Button, string? reason)`. Looked at with component 22 and left: a box is no `Button` and has no reason, and the replay's gift has a tooltip while it is on. That leaves the launch screen's gift and the replay's
-  SIMULATE, for which it saves nothing with its own comment counted. It pays, if at all, with component 26, which has the third.
+  SIMULATE, for which it saves nothing with its own comment counted. Component 26 has the third, and it was not made there either: the three together would save some eight lines, against a method of ten with its comment and two finished files opened again.
 - *Done with component 22:* the feed's `Reading` and the replay's clock are `ShellTheme.Reading`, which sets no colour where none is given.
 
 ### Inside them, and left
@@ -864,8 +862,40 @@ No fault in what these files do was found. The lines named here are those of the
 - **`RehearsalLog.EndMs` is read by two tests and nothing else** (`Demo/Rehearsal/RehearsalLog.cs:78`). Not done: two lines, and both assertions would have to ask the last span instead.
 - **The hint behind five briefings is its steps' hints joined by hand** (`Demo/PublisherDemo.cs:196`, `256`, `270`, `281` and `291`). Not done: `TheBriefingsHint_IsEveryStepsHint_InOrder` holds all five, and a hint made from the steps would leave it nothing to hold.
 
+## 26. The panels and the inspector
+
+No test reaches these files and the rehearsal waits for the owner, so they were changed by reading alone. The log's markup is the exception: the old lines and the new were written side by side in a program of its own, for every event code and category, and are the same letter for letter.
+
+### Faults, which a pass may not mend
+
+Each was read in the code of the starting commit (`411f832`), and none was looked for in the running game.
+
+- **The full name of a cut one never shows in TIME and NEEDED.** `RoomControls.Lines` gives the label a tooltip (`RoomControls.cs:289`), and a `Label` ignores the mouse unless it is told to pass it on, as `OrderCards` and `RowList` tell theirs. Fix: `MouseFilter = Pass`. Not done: a tooltip shows where none did.
+- **CAP HITS is red at nought in the Energy Budget** (`EnergyBudgetPanel.cs:49`), where STARVED under it is faint so that a zero does not read as a live alarm, and where the inspector shows both faint (`InspectorModel.Power`). Fix: the same `Tint` as STARVED's. Not done: a colour changes.
+- **MAKE's item picker keeps the focus after a choice** (`MakeControls.cs:54`), so Space, which the player means for the pause, would open its list again. EJECT's takes no focus. The log's filters and its VERBOSE keep it too (`EventLogPanel.cs:116`, `129`), as buttons of the shell do on purpose, for the Tab key (`ShellRoot`, `FocusReleased`), and
+  Escape gives the keys back. Fix: decide which of these take it. Not done: what a key does would change. That a picker takes the focus back when its list closes is from memory and was not looked up.
+- **VERBOSE can disagree with the log beside it.** With two logs up and the vessel paused, the level is changed in the one and a filter is pressed in the other: its text is written at the new level, and its button follows only when the text would change again (`EventLogPanel.OnSnapshot`). Fix: set the button wherever the text is written. Not done:
+  what is drawn would change.
+
+### Outside these files
+
+- **A list that changes its length is made again whole by `ShellTheme.Rows`, and grown or cut at its end by three others**: `RoomControls.Fill`, `RowList.Show` and the program's lines of `OrderCards.Redraw`. Fix: `Rows` itself does what the three do, and they call it, some twenty lines fewer. Not done: the rows of its callers, four of them under `robotics/`, would live on where they are made again
+  today, and a row that lives on keeps the focus and a press in progress, which is behaviour. `EnergyBudgetPanel`'s fourth copy is `Rows` since this pass: a world has as many consumers all its life, so they are made once either way.
+- **A bar of a share, from 0 to 1 over its trough, is made in three files**: `EnergyBudgetPanel.Bar`, `inspector/RowList.cs:91` and `NodeCard.CardMeter` (`focus/NodeCard.cs:755`). `ShellTheme.PermilleMeter` is not it: its step and its way with the mouse are others. Fix: a factory beside that one, about twelve lines fewer. Not done:
+  `ShellTheme` was closed to this component.
+- **A note names a method that has another name.** `dimenship/scripts/ui/CLAUDE.md` says `RecipeLoss.EachRun`, which is `RecipeLoss.FullRun` since batches are reckoned from energy, and writes its line EACH RUN. Not done: the notes are edited where they name what a pass moved.
+- **What the Energy Budget lists, and in which order, is decided in Godot code** (`EnergyBudgetPanel.Consumers`): that it is every consumer in the order the engine grants them is a rule no test reaches. Fix: a reading in `Core/Presentation` with a test that it adds up to the draw. Not done: more to read, and a change of its own.
+
+### Inside them, and left
+
+- **`OrderCards.Redraw` is still some 90 lines and `Fill` has its branches**, which is what this component was listed for. The branches are the rule: what a card shows by whether it is open, by the kind of its list and by whether its order is held or a refit. Worked out in one place and drawn in another it would be a record of a dozen members, made for each card on every
+  snapshot, with the same branches in it. `Redraw` is one pass over one list, and cut into parts each would be called once.
+- **MAKE's and EJECT's pickers are both filled again when what is offered changed** (`MakeControls.cs:193`, `EjectControls.cs:87`). They share five lines and differ in the rest: the one is told by its model when to and what is chosen, the other compares the items and finds its own choice again among them. Not done: a common one takes two functions and saves nothing.
+- **When a panel's refusal goes is a rule of each panel**: a pad's with the trip it was about, the main hold's and a slot's with the selection, a card list's with its last order. Only the two lines that show it are shared. Not done: it is behaviour.
+- **A pad's program is worded again on every snapshot** (`PadControls.cs:146`), where a room's comes from its report. The labels find it the same as before. Fix: keep it for the program. Not done: more to read, for work nobody has measured.
+
 ## The moves X1 to X3
 
-- **`dimenship/scripts/ui/panels/OverviewFocus.cs.uid` belongs to no script.** Godot ignores it. Fix: delete it, with component 26, whose folder it is in.
+- *Done with component 26:* `dimenship/scripts/ui/panels/OverviewFocus.cs.uid`, which belonged to no script, is gone.
 - **A few tests import a namespace that they do not use.** They did before the moves, which took out only what the moves left over. Fix: with step L2, whose files they are. The two of the kernel, `SimulationEngine.Expeditions.cs`
   and `.Space.cs`, went with component 12.

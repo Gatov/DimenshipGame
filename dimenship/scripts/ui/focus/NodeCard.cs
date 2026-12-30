@@ -765,15 +765,10 @@ public abstract partial class NodeCard : Control
             _bar.AddThemeStyleboxOverride("background", ShellTheme.MeterTrough(MeterHeight));
             AddChild(_bar);
 
-            _percent = new Label
-            {
-                CustomMinimumSize = new Vector2(PercentWidth, 0),
-                HorizontalAlignment = HorizontalAlignment.Right,
-                ThemeTypeVariation = ShellTheme.Value,
-                Visible = _showPercent,
-            };
-            _percent.AddThemeColorOverride("font_color", ShellPalette.TextPrimary);
-            _percent.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+            _percent = ShellTheme.Reading(ShellPalette.FontMicro, ShellPalette.TextPrimary);
+            _percent.CustomMinimumSize = new Vector2(PercentWidth, 0);
+            _percent.HorizontalAlignment = HorizontalAlignment.Right;
+            _percent.Visible = _showPercent;
             AddChild(_percent);
         }
 

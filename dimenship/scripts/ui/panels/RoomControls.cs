@@ -77,8 +77,7 @@ public sealed partial class RoomControls : VBoxContainer
         _wait = Reading(waitRow);
 
         // Above the button to what is missing: this is what to do about it, and that only shows where it is lacking.
-        _wayOut = ShellTheme.Text(string.Empty, ShellTheme.Caption);
-        _wayOut.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _wayOut = ShellTheme.Wrapped(string.Empty, ShellTheme.Caption);
         _wayOut.Visible = false;
         ShellTheme.Tint(_wayOut, ShellPalette.StateWarn);
         AddChild(_wayOut);
@@ -135,12 +134,10 @@ public sealed partial class RoomControls : VBoxContainer
 
         _wait.Text = report.Wait;
         ShellTheme.Tint(_wait, standing);
-        var wait = StageIcons.For(executor.Room!.Wait);
-        _waitIcon.SetIcon(wait.Domain, wait.Name);
+        _waitIcon.SetIcon(StageIcons.For(executor.Room!.Wait));
         _waitIcon.SetTint(standing);
 
-        _wayOut.Visible = wayOut is not null;
-        _wayOut.Text = wayOut ?? string.Empty;
+        ShellTheme.Say(_wayOut, wayOut);
 
         _subject = report.WaitSubject;
         _waitSubject.Visible = _subject is not null;
@@ -243,8 +240,8 @@ public sealed partial class RoomControls : VBoxContainer
         while (listing.GetChildCount() < lines.Count)
         {
             var margin = new MarginContainer();
-            var text = new Label { ThemeTypeVariation = ShellTheme.Value, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            text.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+            var text = ShellTheme.Reading(ShellPalette.FontMicro);
+            text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             margin.AddChild(text);
             listing.AddChild(margin);
         }
@@ -276,33 +273,17 @@ public sealed partial class RoomControls : VBoxContainer
             var row = new HBoxContainer();
             row.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
             row.AddChild(new IconSlot(IconSlot.RowSize, ShellPalette.TextDim));
-            var name = new Label
-            {
-                SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-                ClipText = true,
-            };
-            name.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+            var name = ShellTheme.Clipped(string.Empty, ShellTheme.Micro);
+            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             row.AddChild(name);
-            var value = new Label { ThemeTypeVariation = ShellTheme.Value };
-            value.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-            row.AddChild(value);
+            row.AddChild(ShellTheme.Reading(ShellPalette.FontMicro));
             return row;
         });
 
         for (var i = 0; i < lines.Count; i++)
         {
             var row = body.GetChild(i);
-            var icon = row.GetChild<IconSlot>(0);
-            if (lines[i].Icon is { } shown)
-            {
-                icon.SetIcon(shown.Domain, shown.Name);
-            }
-            else
-            {
-                icon.Clear();
-            }
-
+            row.GetChild<IconSlot>(0).SetIcon(lines[i].Icon);
             var name = row.GetChild<Label>(1);
             name.Text = lines[i].Name;
             name.TooltipText = lines[i].Name;
@@ -323,15 +304,17 @@ public sealed partial class RoomControls : VBoxContainer
         return row;
     }
 
-    private static Label Reading(HBoxContainer row)
+    /// <summary>
+    /// The reading at the end of a row: the rest of the row, right-aligned, and wrapping rather than widening the inspector. A
+    /// trip's line on a pad is the longest, a field trip's with what has landed, what is aboard and HOME IN
+    /// (SHALLOW RIFT · WORKING · LANDED 6,400 kg · ABOARD 1,600 kg · HOME IN 1:38), and unwrapped it pushed the panel wider
+    /// for as long as a craft was away.
+    /// </summary>
+    internal static Label Reading(HBoxContainer row)
     {
-        var label = new Label
-        {
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            ThemeTypeVariation = ShellTheme.Value,
-        };
+        var label = ShellTheme.Wrapped(string.Empty, ShellTheme.Value);
+        label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        label.HorizontalAlignment = HorizontalAlignment.Right;
         row.AddChild(label);
         return label;
     }
