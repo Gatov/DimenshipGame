@@ -161,12 +161,9 @@ public class AftermathTests
         Assert.That(composer.Trip!.Run.Landed, Is.Positive);
     }
 
-    /// <summary>
-    /// Trying a program against a swarm before a bot is risked is what the enemy's data is to buy (drone swarm spec, Decision 17), so no list, link or
-    /// button offers a fight's field, lost or won.
-    /// </summary>
+    /// <summary>A crew that is gone brings nothing home, its field included (the owner, 2026-12-29), so no list, link or button offers it.</summary>
     [Test]
-    public void AFightsField_IsNotOfferedToASimulation()
+    public void ALostCrewsField_IsNotOfferedToASimulation()
     {
         var (engine, trip, _) = Lost();
 
@@ -188,7 +185,7 @@ public class AftermathTests
         var engine = Enumerable.Range(0, 12).Select(AtTheShipWreck).FirstOrDefault(e => e.Snapshot.Missions.Single().Run!.Report.Any(Hurt))
             ?? throw new AssertionException("fixture: nothing broke in twelve fights");
         var trip = engine.Snapshot.Missions.Single();
-        Assert.That(TripLog.CanSimulate(trip, engine.Snapshot, Shipped.Catalog), Is.False);
+        Assert.That(TripLog.CanSimulate(trip, engine.Snapshot, Shipped.Catalog), Is.EqualTo(trip.Phase == MissionPhase.Delivered));
         var model = new MissionMonitorModel(LaunchPads.Of(engine.Snapshot));
         model.Open(trip, Shipped.Catalog, engine.Snapshot);
         var lanes = model.Lanes!;

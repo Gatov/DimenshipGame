@@ -378,7 +378,7 @@ public sealed class MissionMonitorModel : IParked
         Replay = new MissionReplay(trip.Mission, trip.Field.Site);
         Simulation = trip;
         _simulated.Add(trip);
-        Lanes = trip.Lanes(snapshot);
+        Lanes = trip.Lanes(snapshot, catalog);
         Reasons = trip.Reasons(Lanes, catalog);
     }
 
