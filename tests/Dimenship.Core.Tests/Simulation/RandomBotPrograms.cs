@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Orders;
 
 namespace Dimenship.Core.Tests.Simulation;
 
@@ -96,9 +97,9 @@ internal static class RandomBotPrograms
     private static RuleCondition Condition(Random random) =>
         random.Next(8) switch
         {
-            0 or 1 => new CargoFillIs(Comparisons[random.Next(Comparisons.Length)], random.Next(0, 11) * 10),
-            2 => new ArmourIs(Comparisons[random.Next(Comparisons.Length)], random.Next(0, 11) * 10),
-            _ => new FactHolds(Facts[random.Next(Facts.Length)]),
+            0 or 1 => new CargoFillIs(random.OneOf(Comparisons), random.Next(0, 11) * 10),
+            2 => new ArmourIs(random.OneOf(Comparisons), random.Next(0, 11) * 10),
+            _ => new FactHolds(random.OneOf(Facts)),
         };
 
     /// <summary>Wheres, then sorts: a where after a sort is a fault, and drawn in any order few targets would be kept.</summary>
@@ -111,9 +112,9 @@ internal static class RandomBotPrograms
 
     private static TargetStage Where(Random random) => random.Next(3) switch
     {
-        0 => new WhereNumber("distance", Comparisons[random.Next(Comparisons.Length)], random.Next(0, 31) * 10_000L),
-        1 => new WhereNumber("locks", Comparisons[random.Next(Comparisons.Length)], random.Next(0, 4)),
-        _ => new WhereNumber("load", Comparisons[random.Next(Comparisons.Length)], random.Next(0, 11) * 500_000L),
+        0 => new WhereNumber("distance", random.OneOf(Comparisons), random.Next(0, 31) * 10_000L),
+        1 => new WhereNumber("locks", random.OneOf(Comparisons), random.Next(0, 4)),
+        _ => new WhereNumber("load", random.OneOf(Comparisons), random.Next(0, 11) * 500_000L),
     };
 
     private static TargetStage Sort(Random random) =>
