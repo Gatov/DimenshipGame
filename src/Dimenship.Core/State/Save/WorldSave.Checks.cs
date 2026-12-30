@@ -615,13 +615,9 @@ public static partial class WorldSave
             errors.Add("vessel.computer.found.site", $"'{found.Site}' is found only once something was learned from the drones of '{site.Scan.After}'.");
         }
 
-        if (found.FoundAtTick < 0)
+        if (TickFault(found.FoundAtTick, state) is { } fault)
         {
-            errors.Add("vessel.computer.found.foundAtTick", $"is {found.FoundAtTick}, before the world began.");
-        }
-        else if (found.FoundAtTick > state.Clock.Tick)
-        {
-            errors.Add("vessel.computer.found.foundAtTick", $"is {found.FoundAtTick}, and the save is from tick {state.Clock.Tick}.");
+            errors.Add("vessel.computer.found.foundAtTick", fault);
         }
     }
 
@@ -643,16 +639,18 @@ public static partial class WorldSave
                 state.Vessel.Computer is null ? "on a vessel with no computer to wait for."
                 : batch.StartedLots > 0 ? "on a batch with a run started, which waits for nothing."
                 : null;
-            var fault = problem is not null ? $"is {asked} {problem}"
-                : asked < 0 ? $"is {asked}, before the world began."
-                : asked > state.Clock.Tick ? $"is {asked}, and the save is from tick {state.Clock.Tick}."
-                : null;
-            if (fault is not null)
+            if ((problem is not null ? $"is {asked} {problem}" : TickFault(asked, state)) is { } fault)
             {
                 errors.Add($"{at}.batch.askedAtTick", fault);
             }
         }
     }
+
+    /// <summary>What is wrong with the tick something was written down at, or null: play leaves none from before the world or after the save.</summary>
+    private static string? TickFault(long tick, WorldState state) =>
+        tick < 0 ? $"is {tick}, before the world began."
+        : tick > state.Clock.Tick ? $"is {tick}, and the save is from tick {state.Clock.Tick}."
+        : null;
 
     private static void CheckTransports(WorldState state, ContentCatalog catalog, List<SaveError> errors)
     {

@@ -1,8 +1,7 @@
 # A Round of Simplification: Implementation Plan
 
-Status: In progress, 2026-12-30. The preparation, the 26 components and the moves X1 to X5 are done, and so is the ledger (L1). The tests' own
-helpers are next (L2, *After the components*).
-The long tests are parked until mid-January 2027 (*The net's commands*).
+Status: Built, 2026-12-30. What it came to is measured at the end (*The map again*).
+Still owed: the long tests, which are parked until mid-January 2027 (*The net's commands*), and the faults it found, in issues #159 and #163 to #170.
 Review: `docs/reviews/2026-12-28-architecture-review.md` (findings B1 to B8).
 
 > **For agentic workers:** this plan is run one component at a time. The controller starts one fresh subagent for a component
@@ -219,13 +218,22 @@ are `master`'s byte for byte. The exported game loads every checkpoint. Of its t
 - [x] **L1: the ledger.** Sort it into: done as one more commit, a GitHub issue, or declined with a line saying why. The owner
       sees the sorting before anything is built from it. Done on 2026-12-30: 67 entries in three commits, 51 in issues #163 to #170, and 102
       declined, each in `docs/reviews/2026-12-30-simplification-round-ledger-sorted.md`.
-- [ ] **L2: the tests' own helpers.** `RandomPlayer` (3,099 lines), `WorldBuilder` and the ledgers beside them, by the same brief. The
+- [x] **L2: the tests' own helpers.** `RandomPlayer` (3,099 lines), `WorldBuilder` and the ledgers beside them, by the same brief. The
       other tests are left out on purpose: 60,000 lines of them guard this round, and a guard is not rewritten while it is on
-      duty.
-- [ ] **L3: what came in behind the passes.** A component is read once, and `master` goes on. The micro-cores added about 310 lines to components 1, 2, 5
+      duty. Done on 2026-12-30: 3,111 lines in and 3,459 out, of which 22 fewer are the kernel's, and the player is five classes with a state each.
+      A guard was held to what it caught before. 96 sessions of random play say the same as they did, action for action and save for save, and of 23
+      worlds broken on purpose, 21 by a fault in the kernel and two by a hold too small for its stock, it catches the 20 it caught, in the same words, and the three it was blind to. The recorded seeds of the `Medium` and
+      `Slow` tests have not been played with it, since those are parked.
+- [x] **L3: what came in behind the passes.** A component is read once, and `master` goes on. The micro-cores added about 310 lines to components 1, 2, 5
       and 6 after their pass, `BusyChartView.cs` whole among them. Read what every later merge added to a component that was done, by the same brief, in one go.
-- [ ] **L4: the map again.** Measure what the review measured, and write what changed at the end of this plan. The program that
-      measured it was a throwaway outside the repository, so it is written again.
+      Done on 2026-12-30: 1,824 lines in 85 files, and four new files, from five features: the micro-cores, the scan and the first fight, the camouflage,
+      a fight's replay, and the friendlier screens. 29 lines of code in and 76 out, and eight entries in the ledger's section 28, no fault among them. Little was
+      found because the features had used what the passes had put in one place. Both kernels say the same of 33,822 altered content files and 60,590 altered
+      saves, and play alike tick for tick over 30 sessions of random play and 4,000 trips. The models answer the same over some 230 worlds, asked of the scan,
+      a fight's bill and a program's record too. The demo's 26 checkpoint files are the same, and so are 29 scripts of the running game, picture for
+      picture. The `Medium` and `Slow` tests and `tools/replay-diff.sh` are parked and were not run.
+- [x] **L4: the map again.** Measure what the review measured, and write what changed at the end of this plan. Done on 2026-12-30: *The map again*, below. The
+      program that measured the review was a throwaway outside the repository. It was found again, so nothing had to be written anew.
 
 ---
 
@@ -241,12 +249,12 @@ file is followed to its new place.
 4 src/Dimenship.Shell/{Graph*,Svg*,StrokeTrace,BayLayout,FlowBands,SelectionHalo,ArtSidecar,FrameArtSerializer,SceneArtSerializer,RigSerializer,MountedArt}.cs
 5 dimenship/scripts/ui/focus/*.cs dimenship/scripts/ui/widgets/{IconSlot,BusyChartView}.cs
 6 dimenship/scripts/*.cs dimenship/scripts/ui/{AudioBuses,LayoutController,LayoutStore,MusicPlayer,PanelBase,PanelRegistry,Rail,Settings,SettingsApplier,SettingsOverlay,SettingsStore,ShellActions,ShellContext,ShellRoot,SimulationDriver,StatusBar,UserFile,Zone}.cs
-7 src/Dimenship.Core/Content/JsonContentSource*.cs src/Dimenship.Core/Content/Json/{ContentFiles,ContentJsonContext}.cs src/Dimenship.Core/Content/{ContentLoad,DirectoryContentFileSystem}.cs
-8 src/Dimenship.Core/Content/{Archetypes,BotBuild,BotDesignation,BotParts,BotReading,ComputerDefinition,ContentCatalog,ContentIds,ItemAcceptance,ItemQuantity,NodePlacement,Scenario,StoryLock,TargetKinds,WeaponPart}.cs
+7 src/Dimenship.Core/Content/JsonContentSource*.cs src/Dimenship.Core/Content/Json/{ContentFiles,ContentJsonContext}.cs src/Dimenship.Core/Content/{ContentFields,ContentLoad,DirectoryContentFileSystem}.cs
+8 src/Dimenship.Core/Content/{Archetypes,BotBuild,BotDesignation,BotParts,BotReading,ComputerDefinition,ContentCatalog,ContentIds,ItemAcceptance,ItemQuantity,NodePlacement,Scenario,SiteScan,StoryLock,TargetKinds,WeaponPart}.cs
 9 src/Dimenship.Core/Trips/*.cs src/Dimenship.Core/Content/{FieldRules,SwarmRules,SeededSequence}.cs
 10 src/Dimenship.Core/Orders/*.cs src/Dimenship.Core/Simulation/{Bookings,Needs,RoomCall,RoomFit,RoomHelp,HelpReading,RoomWaits,RoomWaitTable,WaitingLoop,EngineOrderWorld}.cs
 11 src/Dimenship.Core/Simulation/{SimulationEngine,SimulationEngine.Commands,SimulationEngine.Orders,SimulationEngine.Rooms,SimulationEngine.Programs,SimulationEngine.Bots,Commands}.cs
-12 src/Dimenship.Core/Simulation/{SimulationEngine.Production,SimulationEngine.Transport,SimulationEngine.Hauls,SimulationEngine.Power,SimulationEngine.Space,SimulationEngine.Expeditions,SimulationEngine.Cores,CoreUse,StorageMath,Resolver,IntMath}.cs
+12 src/Dimenship.Core/Simulation/{SimulationEngine.Production,SimulationEngine.Transport,SimulationEngine.Hauls,SimulationEngine.Power,SimulationEngine.Space,SimulationEngine.Expeditions,SimulationEngine.Cores,SimulationEngine.Scan,CoreUse,SiteLocation,StorageMath,Resolver,IntMath}.cs
 13 src/Dimenship.Core/State/*.cs src/Dimenship.Core/Production/*.cs src/Dimenship.Core/Simulation/{Ids,Quantities,Units,SimEvent}.cs
 14 src/Dimenship.Core/Presentation/*.cs src/Dimenship.Core/Simulation/{WorldSnapshot,SnapshotBuilder}.cs
 15 src/Dimenship.Shell/{BackdropMotion,CleanerGait,CovertActors,CuttingDust,DomeShape,DoorErrand,FieldBackdrop,FieldReveal,FrameClock,Glass*,Hover*,Layout*,MissionGlyphs,ModalStack,Nebula*,Panel*,ParkedState,Plate*,PointOfInterest,ReplayLaneLayout,Rock*,ScreenSizes,Settings*,ShellMath,Stage*,ThrusterPuffs,ZoneKind}.cs
@@ -255,7 +263,7 @@ file is followed to its new place.
 18 src/Dimenship.ShellModel/*.cs src/Dimenship.ShellModel/{Programs,Inspector,Computing,Story}/*.cs
 19 src/Dimenship.ShellModel/Demo/*.cs src/Dimenship.ShellModel/Demo/Rehearsal/*.cs dimenship/scripts/rehearsal/*.cs
 20 dimenship/scripts/ui/{ShellTheme,ShellPalette,Labels,Conditions,ConfirmRow,BoxSection,FrostPane,ProgramButton,ProjectionGlow,ShellBackdrop,SpaceBackdrop}.cs
-21 dimenship/scripts/ui/focus/{programs,robotics}/*.cs dimenship/scripts/ui/widgets/{Ladder,LadderIndent}.cs
+21 dimenship/scripts/ui/focus/{programs,robotics}/*.cs dimenship/scripts/ui/widgets/{EmptyPrompt,Ladder,LadderIndent}.cs
 22 dimenship/scripts/ui/launch/*.cs dimenship/scripts/ui/widgets/{FittingBox,PickerRow,LeaderLayer,LineArtThumb,ArtEntry}.cs
 23 dimenship/scripts/ui/missions/{MissionScene*,CovertStage,FieldBackdropLayer,GhostCraft,MissionArtLibrary,RigView}.cs dimenship/scripts/ui/widgets/SvgRaster.cs
 24 dimenship/scripts/ui/missions/{MissionCard,MissionFeedView,MissionMonitorPanel,MissionReplayView,RecordMark,ReplayLanesView}.cs
@@ -327,3 +335,59 @@ the Medium tests of Core and Replay, `tools/replay-diff.sh a4f1ffe` over compone
 - At the end of a wave: the Slow tests of Replay and ShellModel, and after the moves and wave 2 the kernel's Slow tests, which
   take hours and are the owner's to start. Then a look at the running game, one instance at a time.
 - The Windows export and the rehearsal wait for the owner's word, as always.
+
+## The map again (2026-12-30)
+
+Measured on `master` at `cb45f870`, by the program that measured the review. For the review's own commit, `d1e95ab`, it still gives every table it gave then, so the two
+columns can be compared. As then, its lists of circles and of unused members are candidates, and what is said of one below was read in the code.
+
+**The round took out 4,531 lines of production code, and the code is 606 lines shorter.** Those are 65 commits in seven pull requests, and of the lines 3,981 are code, 506 are blank and
+44 are comments. The features and fixes that reached `master` in the same three days put in 3,934: the computer's micro-cores, the scan and the first fight, the demo's
+ninth beat, camouflage, and a fight's replay and bill. (The nine lines missing from the sum are what merges settled.)
+
+| | The review | Now |
+| :--- | ---: | ---: |
+| Production code, in lines | 89,020 | 88,414 |
+| Core | 32,978 | 32,494 |
+| Shell | 7,572 | 7,343 |
+| ShellModel | 12,736 | 13,779 |
+| Godot | 32,955 | 32,085 |
+| Tools | 2,779 | 2,713 |
+| Tests, in lines | 66,836 | 71,718 |
+| Methods of 100 lines or more | 22 | 15 |
+| Methods of 60 lines or more | 101 | 72 |
+| Methods with 30 branches or more | 10 | 3 |
+| Methods with 20 branches or more | 40 | 28 |
+| Method bodies written more than once | 15 | 5 |
+| Runs of three statements written more than once | 11 | 3 |
+| Circles of three types or more | 7 | 5 |
+| The kernel's notes, in bytes | 74,482 | 59,238 |
+| All notes, in bytes | 325,801 | 333,135 |
+
+The five bodies left are of one statement each, such as an id's `ToString`. The three runs are one place, the fields a frame and a fitting share in the loader.
+
+### The review's findings
+
+| # | Now |
+| :--- | :--- |
+| B1 | **Settled.** `replay-diff.sh` plays the unfinished vessel and compares a report of trips and fights. |
+| B2 | **Settled.** Trips are `Core/Trips/`, `Content/` is 7,430 lines where it was 10,595, and the circle of twelve types is gone. `TheRulebook_NamesNothingOfATrip` holds it. |
+| B3 | **Settled**, and held by `ContentAndPrograms_NameNothingInPresentation`. |
+| B4 | **Settled.** `GlassScreen` is the frame of the intro and of the launch screen, and the demo's overlay shares its parts. |
+| B5 | **Settled for what it listed**, which is in `ui/widgets/` and `ui/glass/`. Three smaller ties are left (below). |
+| B6 | **Settled.** `Missions` names nothing of `Demo`, and `Robotics` nothing of `Launch`. |
+| B7 | **Eased, not settled.** `MissionScene` has 53 fields where it had 65 and `LaunchHoloscreen` 48 where it had 59. They are 2,322 and 1,391 lines, and still the two views with the most of both. |
+| B8 | **Settled for the kernel.** Its notes fell to 52,920 bytes and have grown by 6 KB since, most of it for the new features. The other notes have grown by 22 KB, so all together are longer than before. |
+
+### What grew, and what is left
+
+- **`DemoPlaythrough.Run` is still the largest method, and has grown**: 366 lines and 70 branches, from 286 and 51. The round took ten lines out, and the
+  features put some ninety in, most of them for the ninth beat, the scan and the first fight. The ledger declined to split it at 270 lines (19.3). It grows with every beat, so that is worth asking again when the next one is written.
+- **`JsonContentSource.LinkStrata` grows with every rule about a site**: 47 branches, from 40. It is the second, and only `ReplayScript.Parse` has 30 beside these two.
+- **ShellModel is the one part of the game that is longer.** What the new features say and offer went there, which is where a test reaches it.
+- **Two widgets name a type that lives with a feature.** `PickerRow` draws a `PickerChoice`, which is declared in `launch/FittingPicker.cs`, and `LineArtThumb` asks
+  `missions/MissionArtLibrary`. The first is a move of one record. And Robotics draws its orders with `OrderCards`, which lives in `panels/`.
+- **`ContentCatalog.Reactor` has no reader** since component 13, and can go.
+- **The engine's circle has 21 types, from 20.** `BotAcceptance` left it, and the computer's `CoreUse` and the scan's `SiteLocation` came in. The review chose to leave it, and nothing here speaks against that.
+
+L3 is the best sign of how long this lasts: five features had written 1,824 lines into components already done, and there were 47 to take out of them.

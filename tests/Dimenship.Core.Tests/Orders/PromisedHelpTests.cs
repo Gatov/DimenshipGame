@@ -2,8 +2,6 @@ using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
-using Dimenship.Core.State;
-using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Programs;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;

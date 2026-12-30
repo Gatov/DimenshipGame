@@ -2,6 +2,8 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Simulation;
 using Dimenship.Core.Trips;
 
 namespace Dimenship.ShellModel.Tests;
@@ -12,8 +14,8 @@ namespace Dimenship.ShellModel.Tests;
 /// </summary>
 internal static class Runs
 {
-    public static readonly StratumId RiftId = new("shallow_rift");
-    public static readonly ItemId Miner = new("hauler");
+    public static readonly StratumId RiftId = DefaultVessel.ShallowRift;
+    public static readonly ItemId Miner = DefaultVessel.Hauler;
     public static readonly PurposeId Mining = new("mining");
     public static readonly PurposeId Evidence = new("evidence");
 
@@ -21,7 +23,7 @@ internal static class Runs
     public static BotBuild MinerBuild { get; } = Set(Mining, Miner);
 
     /// <summary>A purpose's basic set on a frame: either frame may be fitted for either purpose.</summary>
-    public static BotBuild Set(PurposeId purpose, ItemId frame) => Vessel.Catalog.Purpose(purpose)!.BasicSets.Single(s => s.Frame == frame);
+    public static BotBuild Set(PurposeId purpose, ItemId frame) => Shipped.BasicSet(purpose.Value, frame);
 
     public static StratumDefinition Rift => Vessel.Catalog.Stratum(RiftId)!;
 
@@ -30,31 +32,12 @@ internal static class Runs
     public static FacilityProgram NearestRock => Vessel.Catalog.FirstProgramFor(ProgramFor.OfPurpose(Mining))!;
 
     /// <summary>Nearest Rock, but past a rock another bot has targeted.</summary>
-    public static FacilityProgram SpreadOut { get; } = new(new ProgramId("user:1"), "Spread Out", ProgramFor.OfPurpose(Mining), new[]
-    {
-        new ProgramRule("Go home", new RuleStep[]
-        {
-            new Branch(new FactHolds(Fact.CarriesCargo), new RuleStep[] { new ReturnToCraft(), new ExitProgram() }, null),
-        }),
-        new ProgramRule("Find", new RuleStep[]
-        {
-            new Branch(new FactHolds(Fact.HasNoTarget),
-                new RuleStep[] { new SetTarget(new TargetKindId("rock"), new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low) }) }, null),
-        }),
-    });
+    public static FacilityProgram SpreadOut { get; } = new(new ProgramId("user:1"), "Spread Out", ProgramFor.OfPurpose(Mining), FieldVessel.SpreadOut);
 
     /// <summary>Nearest Rock, but a rock nobody has targeted before one somebody has: Spread Out by a sort.</summary>
     public static FacilityProgram FreeFirst { get; } = SpreadOut with
     {
-        Rules = new[]
-        {
-            SpreadOut.Rules[0],
-            new ProgramRule("Find", new RuleStep[]
-            {
-                new Branch(new FactHolds(Fact.HasNoTarget),
-                    new RuleStep[] { new SetTarget(new TargetKindId("rock"), new TargetStage[] { new SortBy("locks", SortOrder.Low), new SortBy("distance", SortOrder.Low) }) }, null),
-            }),
-        },
+        Rules = new[] { SpreadOut.Rules[0], FieldVessel.Find(new SortBy("locks", SortOrder.Low), new SortBy("distance", SortOrder.Low)) },
     };
 
     /// <summary>The seed <see cref="Of(int, bool, ulong)"/> uses when a test does not care which field it is.</summary>

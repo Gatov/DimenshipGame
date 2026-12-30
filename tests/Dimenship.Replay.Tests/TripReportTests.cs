@@ -1,5 +1,5 @@
-using Dimenship.Core.Content;
 using NUnit.Framework;
+using static Dimenship.Replay.Tests.Harness;
 
 namespace Dimenship.Replay.Tests;
 
@@ -10,10 +10,6 @@ namespace Dimenship.Replay.Tests;
 public class TripReportTests
 {
     private const int Seeds = 3;
-
-    private static readonly ContentCatalog Catalog =
-        new JsonContentSource(new DirectoryContentFileSystem(Path.Combine(AppContext.BaseDirectory, "content"))).Load().Catalog
-        ?? throw new InvalidOperationException("the shipped content does not load");
 
     private static readonly string Report = TripReport.Format(Catalog, Seeds);
 

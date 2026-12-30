@@ -5,9 +5,11 @@ using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Programs;
+using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
 using static Dimenship.Core.Tests.Orders.OrderEngine;
+using static Dimenship.Core.Tests.Simulation.Commands;
 
 namespace Dimenship.Core.Tests.Orders;
 
@@ -40,13 +42,6 @@ public class ChangingYourMindTests
 
     private static Order Refine(SimulationEngine engine, int runs) =>
         Order(engine, BasicMetals, 50_000L * runs, SeparateBasic, ReactorA);
-
-    private static CommandResult Accept(SimulationEngine engine, Command command)
-    {
-        var result = engine.Execute(command);
-        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-        return result;
-    }
 
     /// <summary>
     /// Whether nothing an order moved is still moving: no haul, no batch, no scrap waiting, no changeover
@@ -499,7 +494,7 @@ public class ChangingYourMindTests
                 var job = Job(engine, Order(engine, Bulkhead, 26_000, AssembleBulkheads, FactoryA));
                 Until(engine, () => job.LotsDone >= 3 && Room(engine, FactoryA).Wait == RoomWait.WaitingForDelivery, "three bulkheads made");
                 KeepStorageFull(engine);
-                Add(engine, FactoryABuffer, Bulkhead, engine.Room(FactoryABuffer, Bulkhead));
+                Stocks.Add(engine.State, FactoryABuffer, Bulkhead, engine.Room(FactoryABuffer, Bulkhead));
                 for (var tick = 0; tick < 30; tick++)
                 {
                     KeepStorageFull(engine);
@@ -682,7 +677,7 @@ public class ChangingYourMindTests
 
         // And the room is filled by hand, so the scrap cannot be put down in it either.
         var filled = engine.Room(FactoryABuffer, BasicMetals);
-        Add(engine, FactoryABuffer, BasicMetals, filled);
+        Stocks.Add(engine.State, FactoryABuffer, BasicMetals, filled);
         for (var tick = 0; tick < 20; tick++)
         {
             KeepStorageFull(engine);
@@ -696,7 +691,7 @@ public class ChangingYourMindTests
         Assert.That(engine.Snapshot.Executors.Single(e => e.Id == FactoryA).Utilization.StorageFull, Is.GreaterThan(0));
 
         // Space is made in storage, and everything goes home by itself.
-        Add(engine, ResourceStorage, MatterMix, -60_000_000);
+        Stocks.Add(engine.State, ResourceStorage, MatterMix, -60_000_000);
         for (var tick = 0; tick < 1_000 && !Settled(engine); tick++)
         {
             engine.Advance(1);
@@ -878,21 +873,7 @@ public class ChangingYourMindTests
         var room = engine.Room(ResourceStorage, MatterMix);
         if (room > 0)
         {
-            Add(engine, ResourceStorage, MatterMix, room);
+            Stocks.Add(engine.State, ResourceStorage, MatterMix, room);
         }
-    }
-
-    /// <summary>Changes one storage's stock of an item by hand, as a test fixture does.</summary>
-    private static void Add(SimulationEngine engine, StorageId storage, ItemId item, long quantity)
-    {
-        var stock = engine.State.Vessel.Storages.Single(s => s.Id == storage).Stock;
-        var at = stock.FindIndex(s => s.Item == item);
-        if (at < 0)
-        {
-            stock.Add(new StoredItem(item, quantity));
-            return;
-        }
-
-        stock[at] = stock[at] with { Amount = stock[at].Amount + quantity };
     }
 }

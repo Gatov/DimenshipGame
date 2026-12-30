@@ -4,10 +4,10 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
-using Dimenship.Core.Tests.Orders;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
 using static Dimenship.Core.Tests.Orders.OrderEngine;
+using static Dimenship.Core.Tests.Simulation.Commands;
 
 namespace Dimenship.Core.Tests.Programs;
 
@@ -19,12 +19,7 @@ public class WrittenProgramTests
 {
     private const long Kg = 1_000;
 
-    private static ProgramId Accepted(SimulationEngine engine, Command command)
-    {
-        var result = engine.Execute(command);
-        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-        return ((CommandAccepted)result).Program ?? default;
-    }
+    private static ProgramId Accepted(SimulationEngine engine, Command command) => Accept(engine, command).Program ?? default;
 
     private static string Refused(SimulationEngine engine, Command command)
     {

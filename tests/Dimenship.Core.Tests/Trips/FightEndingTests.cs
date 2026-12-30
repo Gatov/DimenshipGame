@@ -1,4 +1,3 @@
-using Dimenship.Core.Programs;
 using Dimenship.Core.Tests.Simulation;
 using Dimenship.Core.Trips;
 using NUnit.Framework;

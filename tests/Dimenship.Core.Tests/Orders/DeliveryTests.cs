@@ -10,6 +10,7 @@ using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
 using static Dimenship.Core.Tests.Orders.OrderEngine;
+using static Dimenship.Core.Tests.Simulation.Commands;
 
 namespace Dimenship.Core.Tests.Orders;
 
@@ -37,12 +38,6 @@ public class DeliveryTests
         var result = Place(engine, item, quantity, destination, target);
         Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
         return engine.State.Orders.Find(((CommandAccepted)result).Order!.Value)!;
-    }
-
-    private static void Accept(SimulationEngine engine, Command command)
-    {
-        var result = engine.Execute(command);
-        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
     }
 
     private static string Refused(SimulationEngine engine, Command command)

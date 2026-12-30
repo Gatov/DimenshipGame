@@ -7,6 +7,7 @@ using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Programs;
+using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
 using static Dimenship.Core.Tests.Orders.OrderEngine;
@@ -620,20 +621,8 @@ public class RoomTests
     }
 
     /// <summary>Adds as much of an item to a storage as it has room for.</summary>
-    private static void Fill(SimulationEngine engine, StorageId storage, ItemId item)
-    {
-        var stock = engine.State.Vessel.Storages.Single(s => s.Id == storage).Stock;
-        var room = engine.Room(storage, item);
-        var at = stock.FindIndex(s => s.Item == item);
-        if (at < 0)
-        {
-            stock.Add(new StoredItem(item, room));
-        }
-        else
-        {
-            stock[at] = stock[at] with { Amount = stock[at].Amount + room };
-        }
-    }
+    private static void Fill(SimulationEngine engine, StorageId storage, ItemId item) =>
+        Stocks.Add(engine.State, storage, item, engine.Room(storage, item));
 
     [Test]
     public void ADeliveryToASlot_IsNotHelpComing()

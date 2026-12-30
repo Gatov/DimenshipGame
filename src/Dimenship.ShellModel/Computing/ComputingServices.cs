@@ -161,9 +161,7 @@ public static class ComputingServices
             return service;
         }
 
-        var found = snapshot.Location is { } location && catalog.Stratum(location.Site) is { } site
-            ? (Site: ScanWords.Site(site), Worth: ScanWords.Worth(location, snapshot.Tick))
-            : ((string? Site, string? Worth))(null, null);
+        var site = snapshot.Location is { } location ? catalog.Stratum(location.Site) : null;
         return service with
         {
             Installed = true,
@@ -172,8 +170,8 @@ public static class ComputingServices
             Hold = computer.Scan is { } scan ? ScanWords.UnderWay(scan) : null,
             Works = computer.Scan is { Runs: true },
             Progress = computer.Scan is { } underWay ? ScanWords.Progress(underWay, computer) : null,
-            Find = found.Site,
-            FindState = found.Worth,
+            Find = site is null ? null : ScanWords.Site(site),
+            FindState = site is null ? null : ScanWords.Worth(snapshot.Location!, snapshot.Tick),
         };
     }
 

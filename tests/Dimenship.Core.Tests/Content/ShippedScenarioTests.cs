@@ -1,10 +1,10 @@
-using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using NUnit.Framework;
+using static Dimenship.Core.Tests.Simulation.Commands;
 
 namespace Dimenship.Core.Tests.Content;
 
@@ -119,12 +119,6 @@ public class ShippedScenarioTests
     private static bool MinerInTheHangar(SimulationEngine engine) =>
         engine.Snapshot.Storages.Single(s => s.Id == DefaultVessel.Hangar).Items
             .Any(i => i.Id == DefaultVessel.Hauler && i.Amount >= SimulationEngine.WholeConstructionUnit);
-
-    private static void Accept(SimulationEngine engine, Command command)
-    {
-        var result = engine.Execute(command);
-        Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-    }
 
     [Test]
     public void Campaign_IsTheDefaultVessel_WithTheStorysLocksOn()

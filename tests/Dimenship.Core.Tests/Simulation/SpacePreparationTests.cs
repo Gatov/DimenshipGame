@@ -1,6 +1,5 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
-using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
@@ -265,19 +264,8 @@ public class SpacePreparationTests
     /// Puts bulkheads straight into a buffer. No order can send a slot more than it is owed, so a
     /// surplus there is one the world already held, and only a write to the state can make one.
     /// </summary>
-    private static void Stock(SimulationEngine engine, StorageId storage, long quantity)
-    {
-        var stock = engine.State.Vessel.Storages.Single(s => s.Id == storage).Stock;
-        var held = stock.FindIndex(s => s.Item == Bulkhead);
-        if (held < 0)
-        {
-            stock.Add(new StoredItem(Bulkhead, quantity));
-        }
-        else
-        {
-            stock[held] = stock[held] with { Amount = stock[held].Amount + quantity };
-        }
-    }
+    private static void Stock(SimulationEngine engine, StorageId storage, long quantity) =>
+        Stocks.Add(engine.State, storage, Bulkhead, quantity);
 
     [Test]
     public void BulkheadsBeyondThePrice_StayInTheBuffer()

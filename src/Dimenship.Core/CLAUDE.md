@@ -56,7 +56,8 @@ Five specs hold the rules and their reasons: `docs/superpowers/specs/2026-12-16-
 - **Hold, cancel and eject** (Decisions 2, 5 and 9). A hold loses nothing. A cancel scraps only a factory's run in hand, and only where the content has Scrap (`ScrapRun`). What is set aside is derived from calls and bookings, so cutting a call or ending a task frees it. A held order books nothing. A refit whose bot has left the hangar for it can be neither held nor cancelled (*Bots*). `EjectStock` takes any item but what a call or a delivery has taken; booked stock may go, and is then lacked.
 - **Deliveries** (Decision 7) are decided right after their order's rooms have called, at most one an order a tick. An order to a storage no line will ever reach is refused at placing (`RequireDeliverable`). `Delivered` counts arrivals, and cargo already aboard at a hold or cancel still arrives and counts.
 - **The save refuses, by path, whatever play could not have left** (`WorldSave.Restore.cs`, `WorldSave.Checks.cs`). A new field on a job, batch, haul or wait needs its check there.
-- **The tests' witnesses work by their own sums**: `Orders/MaterialLedger` weighs all material every tick, and `Orders/RandomPlayer` plays seeded sessions over it without ever asking `Bookings`, `Needs` or `RoomCall`; `Orders/BotWitness` says who every bot is and where by watching the
+- **The tests' witnesses work by their own sums**: `Orders/MaterialLedger` weighs all material every tick; `Orders/RoomWitness` holds
+  the rooms' waits and batches to `Orders/RoomSums`, which never asks `Bookings`, `Needs`, `RoomCall` or `RoomList`; `Orders/BotWitness` says who every bot is and where by watching the
   lines, the factories and the hangar, and `Orders/FightSums` adds up from a fight's shots what broke and who is lost, without asking the run. None of them asks `JobRecipe` either. Keep it so, or a fault agrees with itself. Stalls the owner chose to keep are in `docs/known-issues.md` and `KnownStallTests`.
 
 ## Bots
@@ -434,7 +435,7 @@ the `Trips/FieldTrip` files fly the trip.
   replay would one day name a rule that did not act. A trace's `Run` equals `FieldRun.Of`'s, by test, and it is on no run,
   snapshot or save.
 - **What a site is for is `StratumDefinition.Brings` and never `Yields`**: a site of a swarm and no rocks names an item and yields 0
-  of it. What a bot lacks is asked of the field: a screen asks `SiteWork.LackAt`, or `BotReading.LackAtItsWork` with no site
+  of it. What a bot lacks is asked of the field: a screen asks `BotReading.Lack(site)`, or `BotReading.LackAtItsWork` with no site
   chosen, and never `Lack(atField: true)`, which would keep at home a bot the kernel sends out.
 - `StratumDefinition.EnergyCost` and `HazardPermille` are **unread on purpose**: a hazard would be a roll during the trip, which a
   mission settled at its launch forbids, and the energy model has no stored energy to spend.

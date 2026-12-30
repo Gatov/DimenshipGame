@@ -85,13 +85,9 @@ changed. No game writes such a save: it takes an edit by hand or a damaged file.
   check's three cases differ in their words too.
 - *Settled with component 18:* conditions of one shape have no shape in common. Each is one line of `ProgramBlocks.Walk` now, and records for the two shapes would save none of them.
 - *Done with component 18:* the words of the nine facts were written again as the blocks' labels. A block with no controls takes its words from `ProgramBlocks.Plain`, which asks `RuleText`.
-- **21 `[JsonIgnore]` on `RuleStepDto` say what the save's context says for every DTO** (`ProgramJson.cs:34` to `95`;
-  `DefaultIgnoreCondition` in `State/Save/WorldSave.cs`), and the content's context only reads. Fix: drop them, at least 21 lines fewer. Not
-  done: three test files write programs with options of their own (`ProgramJsonTests.cs:17`, `NamedRuleTests.cs:17`,
-  `BotProgramTests.cs:109` and `134`) and would have to change with no signature asking for it.
-- **Four of the kernel's tests still pass the catalog's lists to `ProgramCheck.Faults`**: `BotProgramTests.cs:28`,
-  `FacilityProgramTests.cs:270`, `NamedRuleTests.cs:60` and `RandomBotPrograms.cs:74`. Fix: pass the catalog. (`TargetStepTests.cs:36` has kinds
-  of its own and needs the long form.) Not done: they compile as they are, and the tests' helpers are step L2.
+- *Done with step L2:* 21 `[JsonIgnore]` on `RuleStepDto` said what the save's context says for every DTO. The three test files that wrote programs with options of their own write them through
+  `SavedRules`, by the save's options.
+- *Done with step L2:* four of the kernel's tests passed the catalog's lists to `ProgramCheck.Faults`. They pass the catalog. `TargetStepTests` has kinds of its own and keeps the long form.
 
 ## 3. The tools
 
@@ -125,9 +121,7 @@ changed. No game writes such a save: it takes an edit by hand or a damaged file.
 - **"The events since I last looked" is worked out three times**: `Replay.cs:493`, `ShellModel/Missions/MissionMonitorModel.cs:522` and
   `dimenship/scripts/ui/SimulationDriver.cs:285`. Fix: one question on `WorldSnapshot`. A weak one, since each does something else when it
   has missed some. Looked at with component 14 and again with 16, and left: no line would be fewer.
-- **Four of the Replay test classes load the content for themselves**, with the same `Content` and `Catalog` and most of the same `Script` and `Run`
-  (`ControllerTests.cs:17`, `ExperimentTests.cs:20`, `ReplayTests.cs:17`, `UnfinishedPlayTests.cs:17`). Fix: one helper. Not done: no signature asks
-  for it, and the tests' helpers are step L2.
+- *Done with step L2:* four of the Replay test classes loaded the content for themselves, and `TripReportTests` was a fifth. They share `Harness`, which takes it from the kernel suite's `Shipped`.
 
 ### Inside them, and left
 
@@ -369,9 +363,8 @@ The pass found nothing in these files that plays wrongly.
 - **A storage of the vessel is looked for by hand in three more places**, each behind a closure and on the paths of a tick or a plan: `EngineOrderWorld.cs:250`, `RoomWaits.cs:144` and
   `SimulationEngine.Rooms.cs:632`. Fix: `VesselState.Storage(id)`. Not done, for the reason section 1 gives. `StorageMath.Find` is no substitute, since of two storages of one id, which a save may
   hold today, it gives the last and these take the first.
-- **`RandomPlayer` asks `RoomList.Of` which job a room is on** (`RandomPlayer.cs:876`, `1303`, `1744`, `2042`, `2515`), so a fault there would agree with itself. What a room
-  needs, calls and may expect it works out for itself.
-  Fix: a walk of its own over the ranking. Not done: no signature asks for it, and the tests' helpers are step L2.
+- *Done with step L2:* `RandomPlayer` asked `RoomList.Of` which job a room is on, so a fault there agreed with itself. It walks the ranking by itself, and the two agreed everywhere they were asked. With the kernel's
+  walk broken on purpose, so that a room takes a job further down, the first session says within 426 ticks that a wait is not true, where before it said nothing.
 
 ### Inside them, and left
 
@@ -900,5 +893,54 @@ Each was in the starting commit (`411f832`). All but the tooltip of a cut name w
 ## The moves X1 to X3
 
 - *Done with component 26:* `dimenship/scripts/ui/panels/OverviewFocus.cs.uid`, which belonged to no script, is gone.
-- **A few tests import a namespace that they do not use.** They did before the moves, which took out only what the moves left over. Fix: with step L2, whose files they are. The two of the kernel, `SimulationEngine.Expeditions.cs`
-  and `.Space.cs`, went with component 12.
+- *Done with step L2:* some tests imported a namespace that they did not use. The two of the kernel, `SimulationEngine.Expeditions.cs` and `.Space.cs`, went with component 12.
+
+## 27. The tests' own helpers (L2)
+
+No fault of the kernel was met. Paths are under `tests/`, and `Core.Tests` is short for `Dimenship.Core.Tests`.
+
+### What a witness still takes from the kernel
+
+- **Random play's sums ask the kernel what is free in the main hold** (`Core.Tests/Orders/RoomSums.cs:55`): `FreeInHold` takes off what `StorageMath.SetAside` says, and the bookings, the need and every program's `storage has` of the sums are reckoned from it. A kernel that sets aside too much or too little
+  is therefore wrong on both sides, and only what follows from it can be caught, by the ledger or by a call made for too much. Fix: add up from the transfers what the calls and deliveries out of the hold have still to load, some eight lines. Not done: it is a new check and not a shorter one, and
+  a session of `RandomPlayTests` at its `Medium` seeds is what would say whether it agrees everywhere, which is parked.
+- **They ask it for room as well**: how full a storage is (`RoomSums.cs:360`), whether a good has room at home (`480`), what a slot is still owed (`Core.Tests/Orders/FinishingPlayer.cs:845`) and what a storage can hold (`Core.Tests/Orders/WatchedVessel.cs:108`). Each
+  has tests of its own, and random play takes the answer as it is. Fix: as above, one sum at a time. Not done: the same reason, and room is the longest of the kernel's sums, so a second one is as much to read again.
+
+### Written more than once, in the tests
+
+- **A command that has to be accepted is still run and asked about by hand in 68 places of 33 test files**, `LaunchComposerTests` (eight) and `WorldSaveTests` (eight) first. `Commands.Accept` (`Core.Tests/Simulation/Commands.cs`) is that line, and has replaced the helpers and each class's own copy. Not done: these stand in
+  the tests' own bodies, and this step changes a test only where its helper moved. Nor do all of them say the same: some take any answer that is no refusal.
+- **Stock is still changed by hand in seven places**: `KnownStallTests.cs:282`, `478` and `517`, `OrderProjectionsTests.cs:433`, `RoomTests.cs:1083` and `1101`, and `RandomPlayTests.cs:700`, all in `Core.Tests`. `Stocks.Add` is each of them in one line, some forty lines fewer. Not done: the same reason.
+- **Two draws of a bot's program from a seed**: `RandomBotPrograms` (`Core.Tests/Simulation/RandomBotPrograms.cs`) and `ReplayReasonsTests.Drawn` (`Dimenship.ShellModel.Tests/ReplayReasonsTests.cs:320`), which has the same stages and rules, asks nothing about armour, and draws an `else if`. Fix: link the first and give it the `else if`,
+  some fifty lines fewer. Not done: every seed of the replays' test would be another program, and the `else if` would change the trips of `RandomBotPrograms`, on whose seeds other tests are written.
+- **`bulkhead` is written as an id in thirteen files**, where `SpecPrograms.Bulkhead`, `OrderEngine.Bulkhead` and most other goods of the vessel have a name (`DefaultVessel`). Fix: one `DefaultVessel.Bulkhead`. Not done: the two names beside it would go with it, and with them a line of every file that uses one.
+
+### Looked at, and left
+
+- **`RandomPlayer` still draws and tells its session in one class of 893 lines** (`Core.Tests/Orders/RandomPlayer.cs`), and `FinishingPlayer` has 856. What is left in each is one job, an act or a remedy a method, and none of them share a state that a part of its own could hold.
+- **The vessels that tests build are four and not one**: `CoreVessel`, `FieldVessel`, `SwarmVessel` and `ShippedFight` differ in what they are for, and each is a page. One builder would take their differences as arguments.
+- **Five methods advance until something happens** (`OrderEngine.Until`, `CoreVessel.Until`, `ShippedPads.AdvanceUntil`, `FieldVessel.UntilDelivered` and `Missions.AdvanceUntilAllHome`). One has no limit, the others each their own and words of their own for it, and one looks at the roster on every tick.
+
+## 28. What came in behind the passes (L3)
+
+No new fault was met. The code read is what the micro-cores, the scan and the first fight, the camouflage, a fight's replay and the user friendliness work added to components after their pass. Nearly all of it uses the one place that a pass had made for a thing.
+
+### Outside these lines
+
+- **A site's disguise is looked up beside the reader that looks things up.** `JsonContentSource.Disguise` (`Core/Content/JsonContentSource.cs:1070`) writes `no pattern 'x' in patterns.json.` for itself, where a reactor's fuel, a facility's archetype and a vessel's computer go through `ContentFields.Known`. Fix: `read.Known(word, "pattern", at, ..., " in patterns.json")`,
+  three lines fewer. Not done: an empty word would be refused as required and no longer as a pattern that is not there, so what is said of a broken file would change. It can go with issue #167.
+- **A world put down and another taken up is handed to every zone twice** (`ShellRoot.OnWorldReplaced`, `dimenship/scripts/ui/ShellRoot.cs:163`), the second time so that the computer's card drops the old world's chart, which is still parked at the first. Fix: drop that chart by itself before the first. Not done: what is parked is dropped after the
+  focus has changed on purpose, since a view parks what it holds as it goes, and when the zones are drawn again would change.
+
+### Inside them, and left
+
+- **What a shot does, asked by where the two are, is asked by tests alone** (`Gunnery.Hit(shooter, target)`, `Core/Trips/Gunnery.cs:25`). The fight has worked the two shares out by themselves since it writes them on the shot. Fix: `gun.Hit(gun.Shares(shooter, target))` in the seventeen places of `WeaponTests` and
+  `FightTests`, six lines fewer here. Not done: `WeaponTests` would write the same line as a helper of its own, and the rule they hold is that sentence.
+- **"This vessel has no computer." is written for the simulation and for the scan** (`Core/Simulation/SimulationEngine.Cores.cs:45` and `SimulationEngine.Scan.cs:21`). Fix: one method that hands the computer over or refuses. Not done: it is as long as the two, which each want something else of the computer, and each command reads for where it can end (as 11.11).
+- **A reading of the computer is made up to three times to be made once** (`Core/Simulation/CoreUse.cs:161`): without the scan, with it, and with the draw. Each is reckoned from the one before. Fix: the sums as locals and one record. Not done: what is in use and what is spare would be written a second time beside the record's own, and nobody has
+  measured the work.
+- **`ComputingReport.ScanWorks` is always `Researching.Works`** (`ShellModel/Computing/ComputingReport.cs:42`), as `SimulationOpen` is `Simulating.Running` (18.11, declined). Not done: the same reason.
+- **A trip that is home and met a swarm is looked for in two places** (`ShellModel/Missions/FightBill.cs:33`, `ShellModel/Programs/ProgramRecord.cs:46`), **and so is one whose site is gone or that flies otherwise today** (`ProgramRecord.cs:62`, `MissionMonitorModel.cs:132`). Fix: a question of its own for each. Not done: each is one condition, and
+  the first hands on the run that it finds, so it would be a method with an `out` for two lines.
+- **That something lacks micro-cores is worded in three places**: `WaitText.LacksCores` for a room and the scan, `SimulationWords.NoCoresFree` for a button that is off, and the refusal of `OpenSimulation`. Looked at, since they came in with one feature: they are a state, a tip and a sentence, and share two numbers and no words.

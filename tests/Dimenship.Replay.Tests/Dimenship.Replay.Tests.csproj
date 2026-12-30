@@ -8,6 +8,10 @@
   <ItemGroup>
     <ProjectReference Include="..\..\tools\Dimenship.Replay\Dimenship.Replay.csproj" />
   </ItemGroup>
+  <!-- The kernel suite's own way to the shipped content, so that both suites load one tree the same way. -->
+  <ItemGroup>
+    <Compile Include="..\Dimenship.Core.Tests\Content\Shipped.cs" Link="Shipped.cs" />
+  </ItemGroup>
   <!-- The shipped content tree, copied beside the test binary as the kernel suite does. -->
   <ItemGroup>
     <None Include="..\..\dimenship\content\**\*.json" LinkBase="content" CopyToOutputDirectory="PreserveNewest" />

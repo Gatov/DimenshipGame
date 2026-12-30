@@ -3,7 +3,9 @@ using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Content;
 using NUnit.Framework;
+using static Dimenship.Replay.Tests.Harness;
 
 namespace Dimenship.Replay.Tests;
 
@@ -14,29 +16,7 @@ namespace Dimenship.Replay.Tests;
 /// </summary>
 public class ReplayTests
 {
-    private static readonly ContentLoadResult Content =
-        new JsonContentSource(new DirectoryContentFileSystem(Path.Combine(AppContext.BaseDirectory, "content")))
-            .Load();
-
-    private static ContentCatalog Catalog =>
-        Content.Catalog
-        ?? throw new InvalidOperationException(
-            "the shipped content does not load:\n" + string.Join("\n", Content.Errors));
-
-    private static ScriptLoadResult Parse(string json) => ReplayScript.Parse(json, Catalog, Content.Scenarios);
-
-    private static ReplayScript Script(string json)
-    {
-        var result = Parse(json);
-        Assert.That(result.Errors, Is.Empty, "the fixture script does not parse");
-        return result.Script!;
-    }
-
-    private static ReplayResult Run(ReplayScript script) =>
-        Replay.Run(Catalog, script);
-
-    private static ReplayScript Smoke() =>
-        Script(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scripts", "smoke.json")));
+    private static ReplayScript Smoke() => ShippedScript("smoke.json");
 
     [Test]
     public void OneScript_RunTwice_GivesByteIdenticalReports()
@@ -264,7 +244,7 @@ public class ReplayTests
     public void EveryShippedScript_StillParsesAgainstTheShippedContent(string file)
     {
         // A content rename would otherwise surface as a baseline nobody can rerun.
-        var result = Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scripts", file)));
+        var result = Parse(Text(file));
 
         Assert.That(result.Errors, Is.Empty);
     }
@@ -367,7 +347,7 @@ public class ReplayTests
     [Test]
     public void AScriptedHold_GoesThroughTheCommandSurface_AndCountsAsAnIntervention()
     {
-        var script = Script(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scripts", "situation-b-hold.json")));
+        var script = ShippedScript("situation-b-hold.json");
 
         var result = Run(script);
 
@@ -613,7 +593,7 @@ public class ReplayTests
                 .ToList(),
         };
 
-        var result = ReplayScript.Parse(OneBot("""{ "frame": "hauler", "purpose": "evidence" }"""), catalog, Content.Scenarios);
+        var result = ReplayScript.Parse(OneBot("""{ "frame": "hauler", "purpose": "evidence" }"""), catalog, Shipped.Scenarios);
 
         Assert.That(result.Script, Is.Null);
         Assert.That(result.Errors, Is.EqualTo(new[] { "demands[0].bot.frame: 'evidence' has no basic set for 'hauler'." }));
@@ -652,7 +632,7 @@ public class ReplayTests
     {
         var script = Script(OneBot("""{ "frame": "hauler", "purpose": "mining" }"""));
 
-        var result = Replay.Run(Catalog, script, Policies.Create("replenishment"));
+        var result = Run(script, Policies.Create("replenishment"));
 
         Assert.That(result.ControllerOrders, Is.Empty);
     }
@@ -721,7 +701,7 @@ public class ReplayTests
 
         Assert.That(plain.Stock, Is.Null);
 
-        var scenario = Content.Scenarios.Single(s => s.Id == "default_vessel");
+        var scenario = Shipped.Scenarios.Single(s => s.Id == "default_vessel");
         var own = scenario.Storages.Single(s => s.Id == scenario.Hold).Initial
             .Single(a => a.Item == new ItemId("matter_mix")).Quantity;
         Assert.That(Run(plain).EndStock.Single().Amount, Is.EqualTo(own));

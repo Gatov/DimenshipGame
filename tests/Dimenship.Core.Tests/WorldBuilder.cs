@@ -4,7 +4,6 @@ using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Programs;
-using Dimenship.Core.Trips;
 
 namespace Dimenship.Core.Tests;
 
@@ -34,11 +33,9 @@ internal sealed class WorldBuilder
     private readonly HashSet<ItemId> _unitsChosen = new();
     private readonly HashSet<ItemId> _constructionUnits = new();
     private readonly List<SchematicDefinition> _schematics = new();
-    private readonly List<SchematicId> _unlocked = new();
     private readonly List<StorageArchetype> _storageArchetypes = new();
     private readonly List<FacilityArchetype> _facilityArchetypes = new();
     private readonly List<TransportArchetype> _transportArchetypes = new();
-    private readonly List<PowerSinkDefinition> _sinks = new();
     private readonly List<StratumDefinition> _strata = new();
     private readonly List<FittingDefinition> _fittings = new();
     private readonly List<PurposeDefinition> _purposes = new();
@@ -55,7 +52,6 @@ internal sealed class WorldBuilder
     private readonly List<ScenarioStorage> _storages = new();
     private readonly List<ScenarioFacility> _facilities = new();
     private readonly List<ScenarioRoute> _routes = new();
-    private readonly List<PowerSinkId> _vesselSinks = new();
     private readonly List<ScenarioTransfer> _transfers = new();
 
     /// <summary>What a machine's run delivers until its recipes are all known, which is when the catalog is built.</summary>
@@ -162,11 +158,11 @@ internal sealed class WorldBuilder
     /// from parts, and a test that wants a round one should not have to author the sum.
     /// </summary>
     public WorldBuilder Miner(
-        ItemId id, long carries, long cutsPerTick, long acceleration, long turnTicks, long holdCapacity = 1_000_000)
+        ItemId id, long carries, long cutsPerTick, long acceleration, long turnTicks)
     {
         var rock = new[] { new TargetKindId("rock") };
         var purpose = new PurposeId("mining");
-        Flier(id, purpose, carries, cutsPerTick, acceleration, turnTicks, holdCapacity);
+        Flier(id, purpose, carries, cutsPerTick, acceleration, turnTicks);
 
         var at = _purposes.FindIndex(p => p.Id == purpose);
         if (at < 0)
@@ -180,10 +176,10 @@ internal sealed class WorldBuilder
 
     private void Flier(
         ItemId id, PurposeId purpose, long carries, long cutsPerTick, long acceleration, long turnTicks,
-        long holdCapacity = 1_000_000, WeaponPart? weapon = null, long? strength = null)
+        WeaponPart? weapon = null, long? strength = null)
     {
         // Two fittings of a kilogram each in the space the load leaves, and three kilograms in all for the force to move.
-        Item(id, holdCapacity, bot: true,
+        Item(id, bot: true,
             frame: Frame(char.ToUpperInvariant(id.Value[0]), volume: carries + 2_000, mass: 1_000));
         Fitting(Tool(LaserOf(id), purpose) with { Tool = new ToolPart(purpose, cutsPerTick, weapon), Strength = strength });
         Fitting(Thruster(ThrusterOf(id), force: acceleration * 3, turnTicks) with { Strength = strength });
@@ -302,13 +298,12 @@ internal sealed class WorldBuilder
         return this;
     }
 
+    /// <summary>A recipe the vessel has from the start.</summary>
     public WorldBuilder Schematic(
         SchematicId id,
         ItemAmount output,
         FacilityType facility,
         long energy = 0,
-        bool unlocked = true,
-        bool byRequestOnly = false,
         params ItemAmount[] inputs)
     {
         _schematics.Add(new SchematicDefinition
@@ -318,14 +313,7 @@ internal sealed class WorldBuilder
             Inputs = inputs,
             Energy = new EnergyAmount(energy),
             RequiredFacilityType = facility,
-            ByRequestOnly = byRequestOnly,
         });
-
-        if (unlocked)
-        {
-            _unlocked.Add(id);
-        }
-
         return this;
     }
 
@@ -346,7 +334,6 @@ internal sealed class WorldBuilder
         bool commandable = true,
         bool builtAtStart = true,
         ItemId? constructionUnit = null,
-        string purpose = "Test facility.",
         long? craftHold = null,
         StorageId? hangar = null,
         int? craftBays = null,
@@ -361,7 +348,7 @@ internal sealed class WorldBuilder
 
         _facilityArchetypes.Add(new FacilityArchetype(
             archetype, id.Value, type, type == FacilityType.MissionDock ? null : new MachineRun(runTicks, runEnergy ?? DearestRecipe), standingDraw, switchOverTicks,
-            BufferPermille: StorageArchetype.FullHold, commandable, constructionUnit, purpose, craftHold,
+            BufferPermille: StorageArchetype.FullHold, commandable, constructionUnit, "Test facility.", craftHold,
             // A dock authors its bays, as the loader requires, so a test-built one is no exception.
             craftBays ?? (type == FacilityType.MissionDock ? 2 : null))
         {
@@ -404,14 +391,6 @@ internal sealed class WorldBuilder
         return this;
     }
 
-    public WorldBuilder Sink(string id, long draw)
-    {
-        var sink = new PowerSinkId(id);
-        _sinks.Add(new PowerSinkDefinition(sink, id, draw));
-        _vesselSinks.Add(sink);
-        return this;
-    }
-
     /// <summary>
     /// A site an expedition can go to. Energy and hazard are zero: the kernel reads neither
     /// (<see cref="StratumDefinition"/> says why), so a test that set them would be asserting nothing.
@@ -449,13 +428,6 @@ internal sealed class WorldBuilder
         return this;
     }
 
-    /// <summary>Unlocks a schematic the builder did not declare, to exercise the world's check.</summary>
-    public WorldBuilder Unlock(SchematicId schematic)
-    {
-        _unlocked.Add(schematic);
-        return this;
-    }
-
     private long Dearest(FacilityType type) =>
         Math.Max(1, _schematics.Where(s => s.RequiredFacilityType == type).Select(s => s.Energy.Value).DefaultIfEmpty().Max());
 
@@ -469,7 +441,7 @@ internal sealed class WorldBuilder
             _storageArchetypes,
             _facilityArchetypes.Select(f => f.Run is { Energy: DearestRecipe } run ? f with { Run = run with { Energy = Dearest(f.Type) } } : f).ToList(),
             _transportArchetypes,
-            _sinks,
+            Array.Empty<PowerSinkDefinition>(),
             Array.Empty<ReactorArchetype>(),
             _strata,
             Programs().Concat(_ownPrograms).ToList())
@@ -494,7 +466,7 @@ internal sealed class WorldBuilder
     /// </summary>
     private IReadOnlyList<FacilityProgram> Programs()
     {
-        var recipes = _schematics.Where(s => s.RequiredFacilityType == FacilityType.MatterReactor && !s.ByRequestOnly).ToList();
+        var recipes = _schematics.Where(s => s.RequiredFacilityType == FacilityType.MatterReactor).ToList();
         var needs = recipes.Select(r => r.Output.Item).Distinct().Reverse().Aggregate(
             (Branch?)null,
             (after, item) => SpecPrograms.If(
@@ -542,8 +514,8 @@ internal sealed class WorldBuilder
             _facilities,
             _routes,
             new NodePlacement(-1, 0, "P"),
-            _vesselSinks,
-            _unlocked,
+            Array.Empty<PowerSinkId>(),
+            _schematics.Select(s => s.Id).ToList(),
             _transfers)
         {
             StoryLocks = _storyLocks,

@@ -1,7 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
-using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Simulation;
 
@@ -39,8 +38,7 @@ internal static class Launches
     public static MissionId Send(
         SimulationEngine engine, ExecutorId dock, StratumId site, int count = 1, IReadOnlyList<int>? bays = null)
     {
-        var result = engine.Execute(Of(engine, dock, site, count, bays));
-        Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
+        Commands.Accept(engine, Of(engine, dock, site, count, bays));
         return engine.State.Missions.Missions[^1].Id;
     }
 }

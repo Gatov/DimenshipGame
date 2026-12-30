@@ -1,7 +1,7 @@
 using Dimenship.Core.Content;
-using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Simulation;
 using Dimenship.ShellModel.Demo;
 using NUnit.Framework;
@@ -14,7 +14,7 @@ namespace Dimenship.ShellModel.Tests;
 /// </summary>
 internal static class Missions
 {
-    public static readonly StratumId Rift = new("shallow_rift");
+    public static readonly StratumId Rift = DefaultVessel.ShallowRift;
 
     private sealed class Reached : Exception;
 
@@ -54,11 +54,10 @@ internal static class Missions
     {
         var director = OnTheRiftBeat(vessel);
         var engine = vessel.Engine;
-        Assert.That(engine.Free(Vessel.Hangar, new ItemId("hauler")), Is.EqualTo(1_000),
+        Assert.That(engine.Free(Vessel.Hangar, DefaultVessel.Hauler), Is.EqualTo(1_000),
             "the demo's ASSEMBLE put the bot in the hangar");
 
-        var launch = engine.Execute(Launches.Of(engine, new ExecutorId("dock_a"), Rift));
-        Assert.That(launch, Is.Not.InstanceOf<CommandRefused>(), (launch as CommandRefused)?.Reason);
+        Launches.Send(engine, DefaultVessel.DockA, Rift);
         return director;
     }
 
@@ -70,13 +69,9 @@ internal static class Missions
     /// </summary>
     public static void LaunchFromDockB(Vessel vessel)
     {
-        var pad = new ExecutorId("dock_b");
-
-        vessel.Commission(pad);
-        vessel.PutInHangar(new ItemId("hauler"));
-
-        var launch = vessel.Engine.Execute(Launches.Of(vessel.Engine, pad, Rift));
-        Assert.That(launch, Is.Not.InstanceOf<CommandRefused>(), (launch as CommandRefused)?.Reason);
+        vessel.Commission(DefaultVessel.DockB);
+        vessel.PutInHangar(DefaultVessel.Hauler);
+        Launches.Send(vessel.Engine, DefaultVessel.DockB, Rift);
     }
 
     /// <summary>A trip to the Rift flown and home, as the snapshot then carries it.</summary>

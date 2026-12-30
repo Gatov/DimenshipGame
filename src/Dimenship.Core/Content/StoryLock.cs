@@ -69,7 +69,7 @@ public static class StoryLock
         build.Sockets.Select(s => s.Fitting is { } id ? catalog.Fitting(id) : null)
             .FirstOrDefault(f => f is not null && ClosedBy(f, catalog, storyLocks, flags) is not null);
 
-    /// <summary>What a command that names something closed is refused with, a site, a part or a purpose alike.</summary>
+    /// <summary>What a command that names something closed is refused with, a site, a part, a purpose or the scan alike.</summary>
     public static string Refusal(string label) => $"{label} is closed until the story reaches it.";
 
     private static string? Waits(string? unlock, bool storyLocks, IReadOnlyCollection<string> flags) =>

@@ -41,7 +41,7 @@ internal static class Roster
     /// <summary>Puts one bot of this build in a hangar and enrols it, for a test in which the frame does not say what the bot is for.</summary>
     public static Bot Put(WorldState state, ContentCatalog catalog, StorageId hangar, BotBuild build)
     {
-        AddStock(state, hangar, build.Frame, 1);
+        Stocks.Add(state, hangar, build.Frame, 1_000);
         return state.Enrol(catalog, new BotDesign(build, null), hangar);
     }
 
@@ -54,26 +54,12 @@ internal static class Roster
             ? BotOrder.Refit(snapshot, bot, broken.Build.Repaired())
             : null;
 
-    private static void AddStock(WorldState state, StorageId hangar, ItemId kind, int count)
-    {
-        var stock = state.Vessel.Storages.Single(s => s.Id == hangar).Stock;
-        var at = stock.FindIndex(s => s.Item == kind);
-        if (at < 0)
-        {
-            stock.Add(new StoredItem(kind, count * 1_000L));
-        }
-        else
-        {
-            stock[at] = new StoredItem(kind, stock[at].Amount + count * 1_000L);
-        }
-    }
-
     /// <summary>Gives every bot in a hangar that keeps a program <paramref name="program"/> instead, as the player would one by one.</summary>
     public static void Keep(SimulationEngine engine, ProgramId program)
     {
         foreach (var bot in engine.State.Bots.Bots.Where(b => b.Hangar is not null && b.Program is not null))
         {
-            Assert.That(engine.Execute(new SetBotProgram(bot.Id, program)), Is.InstanceOf<CommandAccepted>());
+            Commands.Accept(engine, new SetBotProgram(bot.Id, program));
         }
     }
 
