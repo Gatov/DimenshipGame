@@ -1,4 +1,6 @@
 using System.Globalization;
+using Dimenship.Core.Content;
+using Dimenship.Core.Simulation;
 
 namespace Dimenship.Core.Programs;
 
@@ -19,8 +21,9 @@ public static class ProgramPath
     public const string Else = "else";
 
     /// <summary>
-    /// A target's stages (target picker spec, Decision 1): <c>rules[1].body[0].then[0].stages[1]</c>. A list like the
-    /// others, so a stage is refused, marked and dragged by the one spelling; it holds only stages and nothing nests in it.
+    /// A target's stages (target picker spec, Decision 1): <c>rules[1].body[0].then[0].stages[1]</c>, and an <c>if any</c>'s where lines
+    /// (fighter programs spec, Decision 9). A list like the others, so a stage is refused, marked and dragged by the one spelling; it holds
+    /// only stages and nothing nests in it.
     /// </summary>
     public const string Stages = "stages";
 
@@ -54,7 +57,18 @@ public static class ProgramPath
         return path.EndsWith("." + Else, StringComparison.Ordinal);
     }
 
-    /// <summary>Whether a path names a target's <c>stages</c>, the whole list and not one of them.</summary>
+    /// <summary>
+    /// The kind of thing a step weighs and the stages it does it by: a target's, or an <c>if any</c>'s. Null for any other step. The one
+    /// place that says which steps have stages, or a walk that knew of only one would leave the other's lines unread.
+    /// </summary>
+    public static (TargetKindId Kind, IReadOnlyList<TargetStage> Stages)? Weighs(RuleStep? step) => step switch
+    {
+        SetTarget target => (target.Kind, target.Stages),
+        Branch { If: AnyMatches any } => (any.Kind, any.Where),
+        _ => null,
+    };
+
+    /// <summary>Whether a path names a step's <c>stages</c> (<see cref="Weighs"/>), the whole list and not one of them.</summary>
     public static bool IsStages(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -90,7 +104,7 @@ public static class ProgramPath
             {
                 (Branch branch, Then) => branch.Then,
                 (Branch branch, Else) => branch.Else,
-                (SetTarget target, Stages) => target.Stages,
+                (var step, Stages) => Weighs(step)?.Stages,
                 _ => null,
             };
         }
@@ -109,7 +123,7 @@ public static class ProgramPath
     /// <summary>
     /// The rules with the list at <paramref name="path"/> replaced and everything else as it was. An
     /// <c>else</c> that is not there yet is put there, which is how the editor adds one. Throws for a list
-    /// whose owner does not exist: a change to nowhere would be dropped in silence. A target's stages take stages
+    /// whose owner does not exist: a change to nowhere would be dropped in silence. A step's stages take stages
     /// only, and anything else throws, since the tree has no place to hold it.
     /// </summary>
     public static IReadOnlyList<ProgramRule> WithBody(IReadOnlyList<ProgramRule> rules, string path, IReadOnlyList<RuleStep> body)
@@ -129,11 +143,15 @@ public static class ProgramPath
         {
             (Branch branch, Then) => branch with { Then = body },
             (Branch branch, Else) => branch with { Else = body },
-            (SetTarget target, Stages) => target with { Stages = body.Select(step => step as TargetStage
-                ?? throw new ArgumentException($"'{path}' holds a target's stages, and {step.GetType().Name} is none.", nameof(body))).ToList() },
+            (SetTarget target, Stages) => target with { Stages = StagesOf(body, path) },
+            (Branch { If: AnyMatches any } branch, Stages) => branch with { If = any with { Where = StagesOf(body, path) } },
             _ => throw new ArgumentException($"There is no list at '{path}'.", nameof(path)),
         });
     }
+
+    private static IReadOnlyList<TargetStage> StagesOf(IReadOnlyList<RuleStep> body, string path) =>
+        body.Select(step => step as TargetStage
+            ?? throw new ArgumentException($"'{path}' holds stages, and {step.GetType().Name} is none.", nameof(body))).ToList();
 
     /// <summary>The rules with another step at <paramref name="path"/>, and everything else as it was. Throws where no step is.</summary>
     public static IReadOnlyList<ProgramRule> WithStep(IReadOnlyList<ProgramRule> rules, string path, RuleStep step)
@@ -170,7 +188,7 @@ public static class ProgramPath
         {
             if (found(step)
                 || (step is Branch branch && (AnyOf(branch.Then, found) || (branch.Else is { } otherwise && AnyOf(otherwise, found))))
-                || (step is SetTarget target && AnyOf(target.Stages, found)))
+                || (Weighs(step) is { } weighs && AnyOf(weighs.Stages, found)))
             {
                 return true;
             }
@@ -183,7 +201,7 @@ public static class ProgramPath
     /// How long a program is: each condition and each action, once. A rule's name and an <c>else</c> are none, or the
     /// player would save on the computer by leaving rules unnamed
     /// (<c>docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md</c>, Decision 3). A target is one action with whatever stages pick
-    /// it. Counted without the paths <see cref="All"/> writes, because the kernel asks it of every facility each tick.
+    /// it, and an <c>if any</c> one condition. Counted without the paths <see cref="All"/> writes, because the kernel asks it of every facility each tick.
     /// </summary>
     public static int Steps(FacilityProgram program)
     {
@@ -224,16 +242,14 @@ public static class ProgramPath
         {
             var at = At(list, i);
             yield return (at, steps[i]);
+            foreach (var under in Under(List(at, Stages), Weighs(steps[i])?.Stages ?? Array.Empty<TargetStage>()))
+            {
+                yield return under;
+            }
+
             if (steps[i] is Branch branch)
             {
                 foreach (var under in Under(List(at, Then), branch.Then).Concat(Under(List(at, Else), branch.Else ?? Array.Empty<RuleStep>())))
-                {
-                    yield return under;
-                }
-            }
-            else if (steps[i] is SetTarget target)
-            {
-                foreach (var under in Under(List(at, Stages), target.Stages))
                 {
                     yield return under;
                 }

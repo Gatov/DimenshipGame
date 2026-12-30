@@ -162,7 +162,7 @@ public static class ProgramCheck
         SetJob or TakeOrderedWork => Sets.Job,
         LoadJob => Sets.Load,
         UnloadThis => Sets.Unload,
-        SetTarget or TargetStage or ReturnToCraft => Sets.Course,
+        SetTarget or TargetStage or DropTarget or ReturnToCraft => Sets.Course,
         SetTactics => Sets.Tactics,
         Branch or ExitProgram => null,
         _ => throw new ArgumentOutOfRangeException(nameof(step), step, "A step no program takes."),
@@ -177,11 +177,18 @@ public static class ProgramCheck
     public static bool Fits(RuleCondition condition, ProgramFor type)
     {
         var bots = condition is FactHolds { Fact: Fact.HasNoTarget or Fact.CarriesCargo or Fact.AtCraft or Fact.CannotFire }
-            or CargoFillIs or ArmourIs;
+            or CargoFillIs or ArmourIs or TargetDistanceIs or AnyMatches;
         return type.IsBot ? bots
             : type.Facility == FacilityType.MissionDock ? condition is StockIs or StorageFillIs or FactHolds { Fact: Fact.CarriesCargo }
             : !bots;
     }
+
+    /// <summary>
+    /// Whether a question is a fight's (fighter programs spec, Decision 21): asked only by a program of a purpose that lists tactics, as
+    /// <c>drop target</c> is only its. A rock does not aim and does not slip away, so in a miner's program each would be a line that never
+    /// says anything.
+    /// </summary>
+    public static bool IsOfAFight(RuleCondition condition) => condition is TargetDistanceIs or AnyMatches;
 
     /// <summary>The longest name of a rule, which the canvas's heading has room for.</summary>
     public const int LongestRuleName = 24;
@@ -354,7 +361,10 @@ public static class ProgramCheck
                     Input(item, at);
                     break;
                 case SetTarget target:
-                    Target(target, at);
+                    Weighs(target.Kind, target.Stages, at, "target");
+                    break;
+                case DropTarget when _purpose is { Tactics.Count: 0 } purpose:
+                    Refuse(at, null, $"There is no {RuleText.Verb(step)} line for a bot for {purpose.Label.ToLowerInvariant()}.");
                     break;
                 case SetTactics tactics:
                     Tactics(tactics.Tactic, at);
@@ -380,38 +390,45 @@ public static class ProgramCheck
         /// <summary>
         /// A target names a kind the catalog has and the program's purpose lists, and its stages ask what that kind has:
         /// numbers compared and sorted, tags compared by = and != with a value the tag lists, every where above every
-        /// sort, and at most <see cref="MostStages"/> of them.
+        /// sort, and at most <see cref="MostStages"/> of them. An <c>if any</c> is held to the same, with no sort at all.
         /// </summary>
-        private void Target(SetTarget target, string at)
+        private void Weighs(TargetKindId of, IReadOnlyList<TargetStage> stages, string at, string field)
         {
-            var kind = _kinds.FirstOrDefault(k => k.Id == target.Kind);
+            var kind = _kinds.FirstOrDefault(k => k.Id == of);
             if (kind is null)
             {
-                Refuse(at, "target", $"There is no kind of target '{target.Kind}'.");
+                Refuse(at, field, $"There is no kind of target '{of}'.");
                 return;
             }
 
             if (_purpose is { } purpose && !purpose.Targets.Contains(kind.Id))
             {
-                Refuse(at, "target", $"A bot for {purpose.Label.ToLowerInvariant()} cannot target {kind.Label.ToLowerInvariant()}.");
+                Refuse(at, field, $"A bot for {purpose.Label.ToLowerInvariant()} cannot target {kind.Label.ToLowerInvariant()}.");
             }
 
-            for (var i = 0; i < target.Stages.Count; i++)
+            var asking = field != "target";
+            for (var i = 0; i < stages.Count; i++)
             {
                 var stageAt = ProgramPath.At(ProgramPath.List(at, ProgramPath.Stages), i);
                 if (i >= MostStages)
                 {
-                    Refuse(stageAt, null, $"A target has at most {MostStages} stages.");
+                    Refuse(stageAt, null, asking ? $"An if any has at most {MostStages} where lines." : $"A target has at most {MostStages} stages.");
                     return;
                 }
 
-                if (BelowSort(target.Stages, i))
+                if (asking && stages[i] is SortBy)
+                {
+                    Refuse(stageAt, null, "An if any asks whether there is one, so it has nothing to sort.");
+                    continue;
+                }
+
+                if (BelowSort(stages, i))
                 {
                     Refuse(stageAt, null, "Every where comes before the first sort.");
                     continue;
                 }
 
-                Stage(target.Stages[i], kind, stageAt);
+                Stage(stages[i], kind, stageAt);
             }
         }
 
@@ -476,6 +493,12 @@ public static class ProgramCheck
                 return;
             }
 
+            if (_purpose is { Tactics.Count: 0 } purpose && IsOfAFight(condition))
+            {
+                Refuse(at, "if", $"A bot for {purpose.Label.ToLowerInvariant()} cannot ask this.");
+                return;
+            }
+
             switch (condition)
             {
                 case NeedIs need:
@@ -498,6 +521,12 @@ public static class ProgramCheck
                     break;
                 case ArmourIs armour:
                     Percent(armour.Percent, at);
+                    break;
+                case TargetDistanceIs distance:
+                    Amount(distance.Amount, at);
+                    break;
+                case AnyMatches any:
+                    Weighs(any.Kind, any.Where, at, "kind");
                     break;
             }
         }

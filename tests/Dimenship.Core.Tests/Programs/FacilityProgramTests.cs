@@ -35,6 +35,10 @@ public class FacilityProgramTests
 
         public int ArmourPercent => 0;
 
+        public long? TargetDistance => null;
+
+        public bool Any(TargetKindId kind, IReadOnlyList<TargetStage> where) => false;
+
         public bool Holds(Fact fact) => Facts.Contains(fact);
 
         public long Need(ItemId item) => NeedOf.GetValueOrDefault(item);

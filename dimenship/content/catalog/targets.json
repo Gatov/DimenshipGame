@@ -10,8 +10,11 @@
     {
       "id": "enemy",
       "label": "Enemy",
-      "properties": [ { "id": "strength", "label": "strength", "type": "number", "unit": "count" } ],
-      "notes": "The other side's fliers that are not down: a drone to our bots, and one of our bots to a drone. Its strength is the damage it can still take."
+      "properties": [
+        { "id": "strength", "label": "strength", "type": "number", "unit": "count" },
+        { "id": "aims", "label": "aims", "type": "tag", "values": [ "this", "friend", "nobody" ] }
+      ],
+      "notes": "The other side's fliers that are not down: a drone to our bots, and one of our bots to a drone. Its strength is the damage it can still take, and it aims at whoever it has as its target: this, the flier that asks, a friend of its, or nobody. Its three values are the engine's own and the loader holds the tag to them."
     },
     {
       "id": "scrap",

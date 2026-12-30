@@ -1239,6 +1239,10 @@ public sealed partial class JsonContentSource
             var all = carried.Count == 0 ? "nothing" : string.Join(", ", carried);
             read.Refuse(at, $"'{kind.Id}' declares '{missing.Id}', which a field's {things} do not carry; they carry {all}.");
         }
+        else if (kind.Properties.FirstOrDefault(p => p.Id == SwarmRules.AimsProperty) is { } aims && !aims.Values.SequenceEqual(SwarmRules.AimsValues))
+        {
+            read.Refuse(at, $"'{kind.Id}' declares '{aims.Id}', which is a tag of {string.Join(", ", SwarmRules.AimsValues)}, in that order.");
+        }
 
         return kind;
     }

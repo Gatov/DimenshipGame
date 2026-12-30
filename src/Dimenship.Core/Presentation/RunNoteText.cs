@@ -44,6 +44,7 @@ public static class RunNoteText
             RunNoteKind.NothingMatched => $"{crew[note.Bay]} WAITED {note.Ticks} S {WaitPlace(note.Rock)}: NOTHING MATCHED ITS TARGET",
             RunNoteKind.NeverMatchedAnything => $"{crew[note.Bay]} NEVER LEFT: NOTHING MATCHED ITS TARGET",
             RunNoteKind.KeptByRetreat => $"{crew[note.Bay]} NEVER LEFT: RETREAT KEPT IT AT THE CRAFT",
+            RunNoteKind.DroppedEveryTarget => $"{crew[note.Bay]} NEVER LEFT: ITS PROGRAM DROPPED EVERY TARGET IT PICKED",
             _ => throw new ArgumentOutOfRangeException(nameof(note), note.Kind, "A note the report does not word."),
         };
     }

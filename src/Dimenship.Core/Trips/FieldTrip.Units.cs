@@ -90,10 +90,16 @@ internal sealed partial class FieldTrip
 
         public Target? Target { get; set; }
 
+        /// <summary>
+        /// The last target a <c>drop target</c> let go, until a pick or a way home takes its place: why a bot has none may be the doing of a
+        /// tick long past, and nothing that is there now says it. Kept while the trip is traced.
+        /// </summary>
+        public DroppedTarget? Dropped { get; set; }
+
         /// <summary>How full of cargo it is, in percent, which is what a program asks. One with no hold is never full.</summary>
         public virtual int CargoPercentFull => 0;
 
-        /// <summary>What is left of its armour, in percent. A drone has none: its strength is one number.</summary>
+        /// <summary>What is left of its armour, in percent, and of a drone, which has no armour apart, of all it can take.</summary>
         public virtual int ArmourPercent => 0;
 
         /// <summary>Whether its gun is no use to it. A drone's works for as long as the drone does.</summary>
@@ -315,6 +321,9 @@ internal sealed partial class FieldTrip
 
         public Weighing? Nothing { get; private set; }
 
+        /// <summary>Whether a <c>drop target</c> is why the cycle ends with no target, and no pick below it was reached.</summary>
+        public bool LetGo { get; private set; }
+
         public void Reaching(string path) => _reaching = path;
 
         public int StoragePercentFull => 0;
@@ -322,6 +331,11 @@ internal sealed partial class FieldTrip
         public int CargoPercentFull => unit.CargoPercentFull;
 
         public int ArmourPercent => unit.ArmourPercent;
+
+        public long? TargetDistance => unit.Target is { } target ? unit.Motion.At.DistanceTo(trip.PlaceOf(unit, target)) : null;
+
+        /// <summary>Over what a <c>target</c> line of the kind could take, so that one is never told there is one it then cannot pick.</summary>
+        public bool Any(TargetKindId kind, IReadOnlyList<TargetStage> where) => TargetPicker.Any(where, trip.Candidates(unit, kind));
 
         public void Do(RuleStep action)
         {
@@ -335,6 +349,7 @@ internal sealed partial class FieldTrip
                     break;
                 case SetTarget target:
                     ReachedTarget = true;
+                    LetGo = false;
                     if (unit.Target is not null)
                     {
                         break;
@@ -354,6 +369,9 @@ internal sealed partial class FieldTrip
                     }
 
                     break;
+                case DropTarget:
+                    Drop();
+                    break;
                 case SetTactics tactics:
                     Flown = trip.ManeuverOf(tactics.Tactic);
                     FlownBy = _reaching;
@@ -361,6 +379,25 @@ internal sealed partial class FieldTrip
                 default:
                     throw new InvalidOperationException($"A {action.GetType().Name} is no action of a bot.");
             }
+        }
+
+        /// <summary>
+        /// The target is let go, whether this cycle picked it or an earlier one, and with it all a target line above came to: a pick below
+        /// sets the course afresh, and with none the flier has no target by this action and not for want of one.
+        /// </summary>
+        private void Drop()
+        {
+            if (unit.Target is not { } target)
+            {
+                return;
+            }
+
+            unit.Target = null;
+            unit.Dropped = _reaching is { } by ? new DroppedTarget(target.Kind, target.Number, by) : null;
+            LetGo = true;
+            ReachedTarget = false;
+            SetBy = null;
+            Picked = null;
         }
 
         public bool Holds(Fact fact) => fact switch

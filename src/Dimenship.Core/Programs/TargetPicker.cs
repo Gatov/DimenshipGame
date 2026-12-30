@@ -49,6 +49,17 @@ public static class TargetPicker
     }
 
     /// <summary>
+    /// Whether anything passes every stage: what an <c>if any</c> asks (fighter programs spec, Decision 9). It asks the one question the
+    /// pick asks of a stage, or a program could be told there is one and then find none by the same lines.
+    /// </summary>
+    public static bool Any(IReadOnlyList<TargetStage> stages, IReadOnlyList<TargetCandidate> candidates)
+    {
+        ArgumentNullException.ThrowIfNull(stages);
+        ArgumentNullException.ThrowIfNull(candidates);
+        return candidates.Any(c => RefusedBy(stages, c) < 0);
+    }
+
+    /// <summary>
     /// The same pick, saying what it did with every candidate: for one that is asked why a bot went where it did (trip
     /// simulation spec, Decision 16). A candidate is refused by the first stage that leaves it out, which is a
     /// <c>where</c> that reads false or names a property it lacks, or a <c>sort</c> by a property it lacks; those left

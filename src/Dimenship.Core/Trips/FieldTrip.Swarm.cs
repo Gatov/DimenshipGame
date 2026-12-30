@@ -156,12 +156,19 @@ internal sealed partial class FieldTrip
 
     /// <summary>
     /// The other crew's fliers a unit may target, by their number: a drone's place in the swarm and a bot's in the crew, from
-    /// 1. A bot reads how much a drone can still take and a drone how much a bot can: neither is told what of it is broken.
+    /// 1. A bot reads how much a drone can still take and a drone how much a bot can: neither is told what of it is broken. Each reads of the
+    /// other whom it aims at.
     /// </summary>
     private List<TargetCandidate> Enemies(Unit unit, TargetKindId kind)
     {
         var others = OthersOf(unit);
         var locks = Locks(unit, kind, others.Count);
+        var own = 1;
+        while (CrewOf(unit)[own - 1] != unit)
+        {
+            own++;
+        }
+
         var candidates = new List<TargetCandidate>(others.Count);
         for (var number = 1; number <= others.Count; number++)
         {
@@ -173,12 +180,26 @@ internal sealed partial class FieldTrip
                     [TargetProperties.Distance.Id] = unit.Motion.At.DistanceTo(other.Motion.At),
                     [TargetProperties.Locks.Id] = locks[number],
                     [SwarmRules.StrengthProperty] = other.Strength,
-                }, NoTags));
+                }, AimsAt(other, own)));
             }
         }
 
         return candidates;
     }
+
+    /// <summary>
+    /// Whom a flier aims at, as one of the other crew reads it (fighter programs spec, Decision 8): it, by its number
+    /// <paramref name="reader"/>, a friend of its, or nobody. The bots decide first in a tick, so a bot reads whom a drone turned to on the
+    /// tick before and a drone whom a bot has turned to on this one. One that aims at a flier no longer there aims at nobody.
+    /// </summary>
+    private IReadOnlyDictionary<string, string> AimsAt(Unit other, int reader) =>
+        EnemyOf(other) is not { } at || OthersOf(other)[at - 1].IsDown ? AimsAtNobody : at == reader ? AimsAtThis : AimsAtFriend;
+
+    private static readonly IReadOnlyDictionary<string, string> AimsAtThis = Aiming(SwarmRules.AimsAtThis);
+    private static readonly IReadOnlyDictionary<string, string> AimsAtFriend = Aiming(SwarmRules.AimsAtFriend);
+    private static readonly IReadOnlyDictionary<string, string> AimsAtNobody = Aiming(SwarmRules.AimsAtNobody);
+
+    private static IReadOnlyDictionary<string, string> Aiming(string at) => new Dictionary<string, string> { [SwarmRules.AimsProperty] = at };
 
     /// <summary>
     /// A tick of every flier's flight. Each is worked out from where all of them were as the tick began, and only then is any
@@ -236,6 +257,12 @@ internal sealed partial class FieldTrip
         public override WeaponPart Weapon => definition.Weapon;
 
         public override long Strength => _left;
+
+        /// <summary>
+        /// The share of its strength that is left, rounded down as a bot's armour is. A swarm's program asks how hurt its drone is by the word
+        /// a bot's does (fighter programs spec, Decision 12), and one that read 0 would be hurt from its first tick.
+        /// </summary>
+        public override int ArmourPercent => (int)(_left * 100 / definition.Strength);
 
         public void Take(long damage) => _left = Math.Max(0, _left - damage);
     }

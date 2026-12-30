@@ -63,6 +63,12 @@ public enum RecallCause
 }
 
 /// <summary>
+/// A target a <c>drop target</c> let go (fighter programs spec, Decision 22): what it was, by its kind and number, and the
+/// <see cref="ProgramPath"/> of the action.
+/// </summary>
+public sealed record DroppedTarget(TargetKindId Kind, int Number, string By);
+
+/// <summary>
 /// One change in what a bot is told to do, or in why (trip simulation spec, Decision 16). <paramref name="At"/> is the
 /// tick of the work, from 0, on which the decision was first made; it stands until the bot's next entry.
 /// <para>
@@ -81,13 +87,18 @@ public enum RecallCause
 /// the cause and are no cause of their own, since one entry has to answer both why this target and why this way.
 /// </para>
 /// <para>
+/// <paramref name="Dropped"/> is the target let go before the pick this entry is, or the last one let go of a bot that has had none since. It
+/// stands beside the cause for the same reason: that a drone was picked says nothing of why the one before it was not kept.
+/// </para>
+/// <para>
 /// A weighing holds lists, so two entries alike in every word are not equal as records; whether a decision is the same
 /// one made again is the recorder's to say, by what was chosen and what refused each rock.
 /// </para>
 /// </summary>
 public sealed record TraceEntry(
     long At, TraceCause Cause, int? Rock = null, string? Action = null, Weighing? Weighed = null,
-    long? PickedAt = null, RecallCause? Recall = null, BotLack Lack = BotLack.None, Maneuver? Flown = null, string? FlownBy = null);
+    long? PickedAt = null, RecallCause? Recall = null, BotLack Lack = BotLack.None, Maneuver? Flown = null, string? FlownBy = null,
+    DroppedTarget? Dropped = null);
 
 /// <summary>
 /// One trip with, for every bot, each change in what it was told to do and why (trip simulation spec, Decision 16).
@@ -173,7 +184,7 @@ public sealed class FieldTrace
 /// differs from the bot's last, so a bot that waits forty ticks has one entry and not forty.
 /// <para>
 /// Two decisions are the same when they have the same cause, target, action, pick, recall, lack, tactic and action that set
-/// it, and their weighings chose the same target and refused each candidate by the same stage. A candidate's distance and load are not compared: they
+/// it, and dropped target, and their weighings chose the same target and refused each candidate by the same stage. A candidate's distance and load are not compared: they
 /// move every tick a flier flies or a bot cuts, and comparing them would make every tick of a wait an entry of its own.
 /// </para>
 /// </summary>
@@ -216,7 +227,7 @@ internal sealed class TraceRecorder
 
     private static bool Same(TraceEntry a, TraceEntry b) =>
         a.Cause == b.Cause && a.Rock == b.Rock && a.Action == b.Action && a.PickedAt == b.PickedAt && a.Recall == b.Recall
-        && a.Lack == b.Lack && a.Flown == b.Flown && a.FlownBy == b.FlownBy && Same(a.Weighed, b.Weighed);
+        && a.Lack == b.Lack && a.Flown == b.Flown && a.FlownBy == b.FlownBy && a.Dropped == b.Dropped && Same(a.Weighed, b.Weighed);
 
     private static bool Same(Weighing? a, Weighing? b)
     {

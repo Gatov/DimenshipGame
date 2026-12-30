@@ -98,6 +98,10 @@ public static class RuleRunner
                 return Compares(readings.CargoPercentFull, cargo.Compare, cargo.Percent);
             case ArmourIs armour:
                 return Compares(readings.ArmourPercent, armour.Compare, armour.Percent);
+            case TargetDistanceIs distance:
+                return readings.TargetDistance is { } far && Compares(far, distance.Compare, distance.Amount);
+            case AnyMatches any:
+                return readings.Any(any.Kind, any.Where);
             case StockCovers covers:
                 var covered = readings.StockCovers(covers.Item, covers.Runs);
                 if (covered == false)

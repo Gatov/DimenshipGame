@@ -18,8 +18,8 @@ public sealed record RuleDto
 
 /// <summary>
 /// One step, as written: exactly one verb, <c>if</c> (with <c>then</c> and an optional <c>else</c>),
-/// <c>job</c>, <c>load</c>, <c>unload</c>, <c>target</c> (with its <c>stages</c>), <c>tactics</c>, <c>return</c> or <c>exit</c>, and the operands that
-/// verb's word takes. A target's stage is one too, in its <c>stages</c> list only: <c>where</c> (with <c>compare</c> and an
+/// <c>job</c>, <c>load</c>, <c>unload</c>, <c>target</c> (with its <c>stages</c>), <c>drop</c>, <c>tactics</c>, <c>return</c> or <c>exit</c>, and the operands that
+/// verb's word takes. A target's stage, or an <c>if any</c>'s, is one too, in its <c>stages</c> list only: <c>where</c> (with <c>compare</c> and an
 /// <c>amount</c> or a <c>tag</c>) or <c>sort</c> (with <c>order</c>, <c>low</c> or <c>high</c>).
 /// <para>
 /// One record with every field rather than a polymorphic shape, so that a step naming two verbs, or a branch
@@ -45,6 +45,9 @@ public sealed record RuleStepDto
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Target { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Drop { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Tactics { get; init; }
@@ -87,6 +90,9 @@ public sealed record RuleStepDto
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Tag { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Kind { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<RuleStepDto>? Stages { get; init; }
@@ -133,6 +139,9 @@ public static class ProgramJson
     private const string StorageFill = "storage_fill";
     private const string CargoFill = "cargo_fill";
     private const string Armour = "armour";
+    private const string TargetDistance = "target_distance";
+    private const string Any = "any";
+    private const string TargetWord = "target";
     private const string Product = "product";
     private const string OrderedWork = "ordered_work";
     private const string JobNeeds = "job_needs";
@@ -176,6 +185,7 @@ public static class ProgramJson
         LoadJob => new RuleStepDto { Load = JobNeeds },
         UnloadThis => new RuleStepDto { Unload = This },
         SetTarget target => new RuleStepDto { Target = target.Kind.Value, Stages = target.Stages.Select(Write).ToList() },
+        DropTarget => new RuleStepDto { Drop = TargetWord },
         SetTactics tactics => new RuleStepDto { Tactics = tactics.Tactic.Value },
         WhereNumber where => new RuleStepDto { Where = where.Property, Compare = Name(Compares, where.Compare), Amount = where.Amount },
         WhereTag tag => new RuleStepDto { Where = tag.Property, Compare = Name(Compares, tag.Compare), Tag = tag.Value },
@@ -194,6 +204,8 @@ public static class ProgramJson
         StorageFillIs fill => new RuleStepDto { If = StorageFill, Compare = Name(Compares, fill.Compare), Percent = fill.Percent },
         CargoFillIs cargo => new RuleStepDto { If = CargoFill, Compare = Name(Compares, cargo.Compare), Percent = cargo.Percent },
         ArmourIs armour => new RuleStepDto { If = Armour, Compare = Name(Compares, armour.Compare), Percent = armour.Percent },
+        TargetDistanceIs far => new RuleStepDto { If = TargetDistance, Compare = Name(Compares, far.Compare), Amount = far.Amount },
+        AnyMatches any => new RuleStepDto { If = Any, Kind = any.Kind.Value, Stages = any.Where.Select(Write).ToList() },
         _ => throw new ArgumentOutOfRangeException(nameof(condition), condition, "A condition with no written form."),
     };
 
@@ -250,7 +262,7 @@ public static class ProgramJson
         private static (string Name, object? Value)[] Verbs(RuleStepDto dto) => new (string, object?)[]
         {
             ("if", dto.If), ("job", dto.Job), ("load", dto.Load), ("unload", dto.Unload), ("target", dto.Target),
-            ("tactics", dto.Tactics), ("return", dto.Return), ("exit", dto.Exit),
+            ("drop", dto.Drop), ("tactics", dto.Tactics), ("return", dto.Return), ("exit", dto.Exit),
         };
 
         private RuleStep? Step(RuleStepDto dto, string at)
@@ -258,15 +270,15 @@ public static class ProgramJson
             var verbs = Verbs(dto).Where(v => v.Value is not null).Select(v => v.Name).ToList();
             if (verbs.Count == 0 && (dto.Where ?? dto.Sort) is not null)
             {
-                Refuse(at, "is a where or a sort, which stands in a target's stages.");
+                Refuse(at, "is a where or a sort, which stands in the stages of a target or of an if any.");
                 return null;
             }
 
             if (verbs.Count != 1)
             {
                 Refuse(at, verbs.Count == 0
-                    ? "names no verb; a step is one of if, job, load, unload, target, tactics, return or exit."
-                    : $"names {string.Join(" and ", verbs)}; a step is exactly one of if, job, load, unload, target, tactics, return or exit.");
+                    ? "names no verb; a step is one of if, job, load, unload, target, drop, tactics, return or exit."
+                    : $"names {string.Join(" and ", verbs)}; a step is exactly one of if, job, load, unload, target, drop, tactics, return or exit.");
                 return null;
             }
 
@@ -282,6 +294,7 @@ public static class ProgramJson
                 "job" => Job(dto, at),
                 "load" => Load(dto, at),
                 "target" => Target(dto, at),
+                "drop" => OneWord(dto, at, "drop", dto.Drop, TargetWord, "nothing to drop", new DropTarget()),
                 "tactics" => Tactics(dto, at),
                 "return" => OneWord(dto, at, "return", dto.Return, Craft, "nowhere to return to", new ReturnToCraft()),
                 "exit" => OneWord(dto, at, "exit", dto.Exit, Here, "no exit", new ExitProgram()),
@@ -319,6 +332,19 @@ public static class ProgramJson
                             _ => new ArmourIs(full, percent),
                         }
                         : null;
+                case TargetDistance:
+                    Only(dto, at, dto.If, "compare", "amount");
+                    return Compare(dto, at) is { } far && Number(dto.Amount, $"{at}.amount") is { } metres ? new TargetDistanceIs(far, metres) : null;
+                case Any:
+                    Only(dto, at, dto.If, "kind", "stages");
+                    var where = Stages(dto, at);
+                    if (!string.IsNullOrEmpty(dto.Kind))
+                    {
+                        return new AnyMatches(new TargetKindId(dto.Kind), where);
+                    }
+
+                    Refuse($"{at}.kind", "is required: the kind of thing there may be any of.");
+                    return null;
                 default:
                     foreach (var (name, fact) in Facts)
                     {
@@ -329,7 +355,7 @@ public static class ProgramJson
                         }
                     }
 
-                    Refuse($"{at}.if", $"'{dto.If}' is no condition; it is one of {List(Facts.Select(f => f.Name).Concat(new[] { Need, Stock, StockFor, StorageFill, CargoFill, Armour }))}.");
+                    Refuse($"{at}.if", $"'{dto.If}' is no condition; it is one of {List(Facts.Select(f => f.Name).Concat(new[] { Need, Stock, StockFor, StorageFill, CargoFill, Armour, TargetDistance, Any }))}.");
                     return null;
             }
         }
@@ -403,9 +429,13 @@ public static class ProgramJson
                 return null;
             }
 
+            return new SetTarget(new TargetKindId(dto.Target), Stages(dto, at));
+        }
+
+        private IReadOnlyList<TargetStage> Stages(RuleStepDto dto, string at)
+        {
             var list = ProgramPath.List(at, ProgramPath.Stages);
-            var stages = (dto.Stages ?? Array.Empty<RuleStepDto>()).Select((stage, i) => Stage(stage, ProgramPath.At(list, i)));
-            return new SetTarget(new TargetKindId(dto.Target), stages.OfType<TargetStage>().ToList());
+            return (dto.Stages ?? Array.Empty<RuleStepDto>()).Select((stage, i) => Stage(stage, ProgramPath.At(list, i))).OfType<TargetStage>().ToList();
         }
 
         /// <summary><c>tactics</c> names a tactic; which there are, and whose programs may set it, is <see cref="ProgramCheck"/>'s to say.</summary>
@@ -458,7 +488,7 @@ public static class ProgramJson
                      {
                          ("item", dto.Item), ("compare", dto.Compare), ("amount", dto.Amount),
                          ("size", dto.Size), ("fullRuns", dto.FullRuns), ("runs", dto.Runs), ("percent", dto.Percent),
-                         ("where", dto.Where), ("sort", dto.Sort), ("order", dto.Order), ("tag", dto.Tag), ("stages", dto.Stages),
+                         ("where", dto.Where), ("sort", dto.Sort), ("order", dto.Order), ("tag", dto.Tag), ("kind", dto.Kind), ("stages", dto.Stages),
                      })
             {
                 if (!fields.Contains(name))

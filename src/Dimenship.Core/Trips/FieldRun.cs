@@ -480,6 +480,25 @@ public sealed class FieldRun : IEquatable<FieldRun>
     /// </summary>
     public long LandedBy(int bot) => Lost ? 0 : Bots[bot].Sum(leg => Unloaded(leg, leg.End * Units.MilliPerTick));
 
+    /// <summary>
+    /// Whether any bot brought scrap of a drone home (fighter programs spec, Decision 20): it loaded some, and unloaded after. Asked of the legs
+    /// and not of <see cref="Landed"/>, which at a field with rocks beside its swarm may be all rock.
+    /// </summary>
+    public bool LandedScrap => !Lost && Bots.Any(legs =>
+    {
+        var loaded = false;
+        foreach (var leg in legs)
+        {
+            loaded |= leg is { Kind: LegKind.Load, IsScrap: true } && leg.CargoAfter > leg.CargoBefore;
+            if (loaded && leg.Kind == LegKind.Unload)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    });
+
     public bool Equals(FieldRun? other) =>
         other is not null
         && WorkTicks == other.WorkTicks

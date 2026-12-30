@@ -46,6 +46,10 @@ public class NamedRuleTests
 
         public int ArmourPercent => 0;
 
+        public long? TargetDistance => null;
+
+        public bool Any(TargetKindId kind, IReadOnlyList<TargetStage> where) => false;
+
         public bool? StockCovers(ItemId item, int runs) => Covers;
     }
 
@@ -225,6 +229,10 @@ public class NamedRuleTests
         public int CargoPercentFull => _random.Next(101);
 
         public int ArmourPercent => _random.Next(101);
+
+        public long? TargetDistance => null;
+
+        public bool Any(TargetKindId kind, IReadOnlyList<TargetStage> where) => false;
 
         public bool? StockCovers(ItemId item, int runs) => _random.Next(2) == 0;
     }

@@ -85,6 +85,7 @@ public static class RuleText
         LoadJob => "LOAD",
         UnloadThis => "UNLOAD",
         SetTarget or TargetStage => "TARGET",
+        DropTarget => "DROP TARGET",
         SetTactics => "TACTICS",
         ReturnToCraft => "RETURN",
         ExitProgram => "EXIT",
@@ -115,7 +116,7 @@ public static class RuleText
             : item.Label + "s";
     }
 
-    /// <summary>A condition in words, without the <c>if</c>.</summary>
+    /// <summary>A condition in words, without the <c>if</c>. The where lines of an <c>if any</c> are lines of their own.</summary>
     public static string Words(RuleCondition condition, ContentCatalog catalog) => condition switch
     {
         FactHolds { Fact: Fact.HasNoJob } => "this has no job",
@@ -133,6 +134,8 @@ public static class RuleText
         StorageFillIs fill => $"storage is {Symbol(fill.Compare)} {Number(fill.Percent)} % full",
         CargoFillIs cargo => $"cargo is {Symbol(cargo.Compare)} {Number(cargo.Percent)} % full",
         ArmourIs armour => $"armour is {Symbol(armour.Compare)} {Number(armour.Percent)} %",
+        TargetDistanceIs far => $"target distance is {Symbol(far.Compare)} {Amount(far.Amount, TargetProperties.Distance)}",
+        AnyMatches any => $"any {any.Kind}",
         _ => throw new ArgumentOutOfRangeException(nameof(condition), condition, "A condition with no words."),
     };
 
@@ -146,6 +149,7 @@ public static class RuleText
         UnloadThis => "unload this",
         SetTarget target => Words(target),
         TargetStage stage => Words(stage, null),
+        DropTarget => "drop target",
         SetTactics tactics => $"tactics = {catalog.Tactic(tactics.Tactic)?.Label ?? tactics.Tactic.Value}",
         ReturnToCraft => "return to craft",
         ExitProgram => "exit",
@@ -216,12 +220,7 @@ public static class RuleText
             else if (steps[i] is SetTarget target)
             {
                 lines.Add(new ProgramLine(indent + Words(target), at));
-                var kind = catalog.TargetKind(target.Kind);
-                var stages = ProgramPath.List(at, ProgramPath.Stages);
-                for (var j = 0; j < target.Stages.Count; j++)
-                {
-                    lines.Add(new ProgramLine(indent + Indent + Words(target.Stages[j], kind), ProgramPath.At(stages, j)));
-                }
+                WriteStages(target, at, indent + Indent, catalog, lines);
             }
             else
             {
@@ -230,14 +229,31 @@ public static class RuleText
         }
     }
 
+    private static void WriteStages(RuleStep step, string at, string indent, ContentCatalog catalog, List<ProgramLine> lines)
+    {
+        if (ProgramPath.Weighs(step) is not { } weighs)
+        {
+            return;
+        }
+
+        var kind = catalog.TargetKind(weighs.Kind);
+        var list = ProgramPath.List(at, ProgramPath.Stages);
+        for (var i = 0; i < weighs.Stages.Count; i++)
+        {
+            lines.Add(new ProgramLine(indent + Words(weighs.Stages[i], kind), ProgramPath.At(list, i)));
+        }
+    }
+
     /// <summary>
-    /// An <c>if</c> and its <c>else</c>. An <c>else</c> holding one <c>if</c> is written <c>else if</c> at the
+    /// An <c>if</c> and its <c>else</c>. The where lines of an <c>if any</c> stand a step further in than what is done, or the first of them
+    /// would read as an action. An <c>else</c> holding one <c>if</c> is written <c>else if</c> at the
     /// same depth, which is what it means: choices tried in turn would otherwise march off the panel.
     /// </summary>
     private static void WriteIf(
         Branch branch, string at, string opening, string indent, ContentCatalog catalog, List<ProgramLine> lines)
     {
         lines.Add(new ProgramLine($"{indent}{opening} {Words(branch.If, catalog)}", at));
+        WriteStages(branch, at, indent + Indent + Indent, catalog, lines);
         Write(branch.Then, ProgramPath.List(at, ProgramPath.Then), indent + Indent, catalog, lines);
         var otherwise = ProgramPath.List(at, ProgramPath.Else);
         if (branch.ElseIf is { } next)

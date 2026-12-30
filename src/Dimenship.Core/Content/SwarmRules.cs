@@ -52,6 +52,23 @@ public sealed record SwarmRules(
     /// <summary>What a program asks an enemy's strength by: the word of the kind in <c>targets.json</c>.</summary>
     internal const string StrengthProperty = "strength";
 
+    /// <summary>What a program asks whom an enemy aims at by (fighter programs spec, Decision 8).</summary>
+    public const string AimsProperty = "aims";
+
+    /// <summary>The enemy aims at the flier that asks.</summary>
+    public const string AimsAtThis = "this";
+
+    /// <summary>At another of its crew.</summary>
+    public const string AimsAtFriend = "friend";
+
+    public const string AimsAtNobody = "nobody";
+
+    /// <summary>
+    /// What <see cref="AimsProperty"/> answers, in the order the editor offers it. The words are the engine's and the kind only declares them, so
+    /// the loader holds a kind that has it to exactly these: one it knew and the engine did not would match nothing, in silence.
+    /// </summary>
+    public static readonly IReadOnlyList<string> AimsValues = new[] { AimsAtThis, AimsAtFriend, AimsAtNobody };
+
     /// <summary>
     /// The most drones a swarm may have. Each weighs every bot, and each bot every drone, on every tick of a trip worked out
     /// whole at its launch, and the run keeps where each of them was at every tick.
@@ -60,10 +77,10 @@ public sealed record SwarmRules(
 
     /// <summary>
     /// The properties a flier carries for a picker to ask, beside the engine's own: the damage it can still take until it is
-    /// down. The loader holds the swarm's kind to declaring nothing else, as it holds a field's rocks and the swarm's scrap to
+    /// down, and whom it aims at. The loader holds the swarm's kind to declaring nothing else, as it holds a field's rocks and the swarm's scrap to
     /// <see cref="FieldRock.Carried"/>.
     /// </summary>
-    public static readonly IReadOnlyList<string> Carried = new[] { StrengthProperty };
+    public static readonly IReadOnlyList<string> Carried = new[] { StrengthProperty, AimsProperty };
 
     /// <summary>The most scrap a trip can find there, in milli-units: every drone of the largest swarm down.</summary>
     public long MostScrap => ScrapOf(Most);

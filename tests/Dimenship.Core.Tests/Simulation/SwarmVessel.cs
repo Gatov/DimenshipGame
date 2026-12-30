@@ -88,7 +88,11 @@ internal static class SwarmVessel
     /// <summary>The two kinds of thing a fight has to target.</summary>
     public static readonly TargetKind[] Kinds =
     {
-        new(Enemy, "Enemy", new[] { new TargetProperty("strength", "strength", PropertyType.Number, "count", Array.Empty<string>()) }),
+        new(Enemy, "Enemy", new[]
+        {
+            new TargetProperty("strength", "strength", PropertyType.Number, "count", Array.Empty<string>()),
+            new TargetProperty("aims", "aims", PropertyType.Tag, null, SwarmRules.AimsValues),
+        }),
         new(Scrap, "Scrap", new[] { new TargetProperty("load", "load", PropertyType.Number, "kg", Array.Empty<string>()) }),
     };
 

@@ -230,6 +230,10 @@ public sealed class BotProgramTests
 
         public int ArmourPercent => 0;
 
+        public long? TargetDistance => null;
+
+        public bool Any(TargetKindId kind, IReadOnlyList<TargetStage> where) => false;
+
         public bool? StockCovers(ItemId item, int runs) => false;
     }
 }
