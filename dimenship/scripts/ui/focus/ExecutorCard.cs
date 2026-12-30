@@ -140,12 +140,12 @@ public sealed partial class ExecutorCard : NodeCard
 
         // A slot nothing has commissioned spends this line on where its construction stands (Unbuilt)
         // instead of on what it is configured for, because it is configured for nothing and an unbuilt dock
-        // reading MISSION DOCK · UNCONFIGURED is equally true of a working idle one. The word is
+        // reading LAUNCH PAD · UNCONFIGURED is equally true of a working idle one. The word is
         // what makes the state legible with the colour taken away — the dimming and the dashed
         // outline beside it are a silhouette and a mark, and neither of them is a sentence.
         //
         // A built pad with a craft out spends the line on the mission instead, in the words its
-        // inspector controls use, as many as fit (Labels.CardLine): MISSION DOCK · UNCONFIGURED is true of a pad whose craft is at
+        // inspector controls use, as many as fit (Labels.CardLine): LAUNCH PAD · UNCONFIGURED is true of a pad whose craft is at
         // the site, and says nothing about the one thing the pad is doing.
         //
         // A built facility set up for a recipe draws it in icons (RecipeRow): the words were cut on
@@ -166,7 +166,7 @@ public sealed partial class ExecutorCard : NodeCard
                     (StageIcon?)null,
                     mission is not null
                         ? Labels.CardLine(mission, snapshot.Tick)
-                        : $"{Spaced(executor.Type)} · {StandingWords.Setup(condition, new CatalogWords(_catalog))}");
+                        : $"{CatalogWords.FacilityKind(executor.Type)} · {StandingWords.Setup(condition, new CatalogWords(_catalog))}");
             }
 
             _detail.Tint(ShellPalette.TextDim);
@@ -347,27 +347,4 @@ public sealed partial class ExecutorCard : NodeCard
         // compiler non-exhaustiveness warning here instead of silently rendering as UNBUILT.
         _ => "UNBUILT",
     };
-
-    /// <summary>
-    /// The facility kind as the GDD writes it: <c>MATTER REACTOR</c>, not <c>MATTERREACTOR</c>. The
-    /// enum member is the name and the card is where it is read, so the word break belongs here
-    /// rather than in a second table of labels that could drift from the enum.
-    /// </summary>
-    private static string Spaced(FacilityType type)
-    {
-        var name = type.ToString();
-        var text = new System.Text.StringBuilder(name.Length + 4);
-
-        foreach (var character in name)
-        {
-            if (char.IsUpper(character) && text.Length > 0)
-            {
-                text.Append(' ');
-            }
-
-            text.Append(char.ToUpperInvariant(character));
-        }
-
-        return text.ToString();
-    }
 }
