@@ -1,7 +1,7 @@
 # The Craft Is Never Wholly There: Design
 
 Date: 2026-12-31
-Status: Approved by the owner, 2026-12-31, and its look again from two films. Built on `claude/craft-half-there`, not merged, not yet rehearsed.
+Status: Approved by the owner, 2026-12-31, and its look again from two films. Built on `claude/craft-half-there`, not merged. The demo rehearsed to its end with it, 2026-12-31.
 For: the mission animation (the Mission Monitor's feed, its replays and simulations, and the pad cards) and the world rules.
 
 ## Goal

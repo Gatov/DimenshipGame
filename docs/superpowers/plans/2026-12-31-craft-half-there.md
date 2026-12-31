@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Built, but for Task 4 (the review, the export and the rehearsal)
+Status: Built. Rehearsed and recorded 2026-12-31 with the three-drone lesson on top, so the kept build is `build/kept/2026-12-31-three-drones/`. The Medium and Slow tests and `replay-diff.sh` are owed.
 
 **Goal:** Every site but the corridor draws the craft as one dimmed, steady hull with a faint echo drifting beside it, and the world rules say why.
 

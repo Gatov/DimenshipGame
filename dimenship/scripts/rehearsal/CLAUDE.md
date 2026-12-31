@@ -28,7 +28,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   and never a silent wait. `PresenterHands` finds controls by their text and presses them with pushed
   motion, press and release, or with keys, so a button a card covers is not reached past the cover.
   **A click's hover, press and release are pushed with no frame between them** (`ClickAt`): the computer's own mouse is read between frames, and one that moved there took the press
-  away, which stopped two rehearsals of 2026-12-31. A `rehearsal:` line says once a beat that that mouse moved. A drag needs its frames, so hands stay off the mouse in the pad's lesson.
+  away, which stopped two rehearsals of 2026-12-31. A `rehearsal:` line says once a beat that that mouse moved; the recording of 2026-12-31 said it in every beat and lost nothing, so it is a hint and no proof of a hand. A drag needs its frames, so hands stay off the mouse in the pad's lesson.
   **A block is dragged the same way** (`PresenterHands.Drag`, for the pad lesson's `IF this carries cargo` and `UNLOAD this`). For the drop it puts the computer's own cursor there and back, since the engine reads the place on
   the block from that cursor and not from a pushed event. Its motions carry the held
   button and a `Relative`, because Godot starts a drag on accumulated relative motion and not on position. A bay's picker lists bots by name, so its row is found by the frame after the name (`HM-K8 · HAULER`,

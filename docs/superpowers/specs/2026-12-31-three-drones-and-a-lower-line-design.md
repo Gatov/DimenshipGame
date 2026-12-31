@@ -1,7 +1,7 @@
 # Three Drones, and a Lower Line: Design
 
 Date: 2026-12-31
-Status: Asked for by the owner, 2026-12-31. Built, not yet rehearsed. The numbers and Decisions 2, 4 and 5 are the builder's, for the owner to correct.
+Status: Asked for by the owner, 2026-12-31. Built on `claude/three-drone-lesson`, not merged, and rehearsed to the end of the demo the same day (9:55 as recorded, both fights as told here). The numbers and Decisions 2, 4 and 5 are the builder's, for the owner to correct.
 Changes: `2026-12-30-pgc-demo-fights-design.md` (Decisions 5 and 6: the lesson's edit and the seed) and `2026-12-29-fighter-programs-worth-writing-design.md`
 (the first fight, which asked for nothing).
 
