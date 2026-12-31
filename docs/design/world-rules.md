@@ -38,17 +38,20 @@ It is written first for whoever writes the story, and second for the team buildi
 
 | | |
 |---|---|
-| **Home** | The Native Strata: one world, normal gravity, the courts and the Arbiter. Ilan cannot go back until the end. |
+| **Home** | The Native Strata, and nothing else: one world, normal gravity, the courts and the Arbiter. Very far from the ship. Ilan cannot go back until the end: he would be arrested. |
 | **The strata** | Other layers of reality. Most are void with fragments of matter in it. Reached only by shifting. |
 | **The refuge** | Where the Dimenship hides. Its clock runs 30 times faster than home's: **a home day is a ship month.** |
-| **Lagging strata** | Near-copies of home, a day, a week, a month behind. Home's past is still to come there, and a machine can watch it. |
+| **Lagging strata** | Near-copies of home that run behind it: a day, two days, a week, a month. Home's past is still to come there, and a machine can watch it: the murder night, and what led to it. |
+| **Nothing closes** | A moment of home is never lost. It moves further behind, a day for each day at home, where the trip is longer and the stratum less like home. |
+| **Who can go** | Machines. Ilan cannot enter a stratum where another version of him is close: the pull keeps him out. |
+| **Distance** | Counted from the ship. A stratum's lag is the largest part of it: two days behind is further than one. |
 | **What a sighting is** | A lead, never evidence. It tells Mara whom to ask. Only what a person at home remembers wins in court. |
 | **The vessel** | Never flies, never lands. It shifts, and stays in the void. |
 | **The craft** | The part of a Launch Pad that shifts out to a site. Always pulled back to its own pad. Never lost. |
 | **What can be lost** | The machines a craft carried, and the cargo already aboard. Not the craft. |
 | **Gravity** | Heavy at home, none in the void. Building is easy out here, which is why the ship is finished here. |
 | **Matter** | Rocks of Matter Mix at mining sites; a fine void dust everywhere, gathered slowly. |
-| **Energy** | Holding anything near home costs the most. Close strata are reliable and expensive. |
+| **Energy** | The further a stratum, the more a trip costs and the better the pad and craft it needs. A short lag is near, cheap and true to home; a long lag is far, costly and blurred. |
 | **No dice** | A trip's field is settled the moment it is launched, and nothing during a trip is left to chance. A world's version of a night never changes. |
 
 ---
@@ -62,6 +65,14 @@ the Arbiter.** *Settled (the premise, GDD §1); the Arbiter and the Concordance 
 
 The politics, the race and the Arbiter belong to the story (Story §3.1). The physical rule here is only that home is
 where the case is decided and where the people who saw things live.
+
+- **"Home" is the Native Strata, the stratum Ilan came from.** *Settled (the owner, 2026-12-31).* The stratum the ship
+  hides in is the refuge (2.3), which the owner also calls the base stratum.
+- **These rules keep the word for that world alone.** The game's screens also say that a craft *is home* when it is back
+  at its pad. That is a bot's word for the ship. A rule or a scene that means the ship says *the ship* or *aboard*,
+  because "near home" could otherwise be read two ways. *Draft (2026-12-31).*
+- **Home is very far from the ship.** *Settled (the owner, 2026-12-31).* What makes it far is Open (section 9,
+  question 11): home has no lag, and lag is the largest part of distance (section 6).
 
 ### 2.2 The strata, in general
 
@@ -95,18 +106,26 @@ come back faster than anyone could have written them.
 month.** *Settled as the owner's direction (2026-12-14, the evidence design, Decision 2).*
 
 - **A lagging stratum keeps home's own pace and is only displaced.** An hour there is an hour at home. So a stratum a day
-  behind shows each moment of home exactly one day later, and then it is gone from that stratum for good: the next
-  chance to see it is the stratum a week behind. *Draft (2026-12-22).*
-- **Lags come in steps, not in every amount.** The story names a day, a week and a month. Whether there are strata at
-  any lag in between (an hour, two days) is Open (section 9).
+  behind shows each moment of home exactly one day later, and then it is gone from that stratum for good.
+  *Draft (2026-12-22).*
+- **A moment of home is never lost: it moves further behind.** Once the stratum a day behind has shown it, one two days
+  behind is about to, and so on. No window closes. What changes is what it takes to look: the further behind, the
+  longer the trip (section 6) and the less the stratum is like home (below). *Settled (the owner, 2026-12-31).*
+- **So lags come in any amount, and not in steps.** The owner names two days beside one, and the story's day, week and
+  month are examples. *Draft (2026-12-31), read from the rule above; whether it holds below a day is Open (section 9,
+  question 2).*
+- **They show more than the murder night.** What led to it can be watched too: a motive, a preparation. Those happened
+  before the murder, so they lie further behind than the night from the first day, and stay further.
+  *Settled (the owner, 2026-12-31).*
 - **A lagging stratum has drifted.** It is not home. Its people are almost the same, and its events almost the same,
   and the further it lags, the more of its facts have drifted. *Settled direction (2026-12-14).*
 - **A stratum that disagrees with home is not only noise.** Sometimes history went differently there, and that can be a
   lead of its own. *Draft (2026-12-14).*
 
 For a scene: the murder night is still to come in the stratum a day behind, until a day has passed at home. Then it has
-happened there too, and the next place it is still to come is a week behind. This is why Mara says *the longer you wait,
-the further behind that night falls*.
+happened there too, and the place it is still to come is a little further behind: two days, then three. This is why
+Mara says *the longer you wait, the further behind that night falls*. A month aboard is a day at home (3.2), so every
+month Ilan spends building puts that night, and everything else he wants to see, one day further away.
 
 ### 2.5 Strata ahead of home
 
@@ -163,7 +182,7 @@ that it never had a crew and that an AI took it over were proposed with the spec
 | | Rate | Lag | What it is good for |
 |---|---|---|---|
 | The refuge | 30 times home's | none: not a copy of home | Time to think and build |
-| A lagging stratum | home's own | a day, a week, a month | Watching home's past |
+| A lagging stratum | home's own | any: a day, two days, a week, a month | Watching home's past |
 | A faster stratum | Open | ahead of home | Reading what home does not know yet |
 
 Mixing the two up is the easiest mistake to make. The refuge is not "behind" home and cannot show home's past. A lagging
@@ -212,7 +231,8 @@ them.
 Two things follow for any scene in this stretch:
 
 - **Once Mara writes, Ilan has about 29 ship hours to get a bot into that corridor**, and after 02:14 home time the
-  stratum a day behind has passed the moment for good.
+  stratum a day behind has passed the moment for good. The night can still be watched after that, a little further
+  behind (2.4), on a longer trip and with a view less like home.
 - **Every exchange with home costs the ship days.** The ninety home minutes between his answer and her reply are nearly
   two days aboard. The demo plays them in minutes and shows no times for that reason (Story §2).
 
@@ -242,8 +262,8 @@ moved" Draft (2026-12-22, from the review: the pull is anchored to the pad, so a
 - **A pad's craft is upgraded with its pad.** How much it carries and how many bots are the pad's. *Settled.*
 - **The craft does not fly to the site.** It is shifted there and holds station; at a field, the bots fly from it to
   the rocks. *Settled.*
-- **The pull is a tether that draws energy while the craft is away**, more for strata near home. *Draft (GDD §5.12,
-  2026-12-15, proposed).*
+- **The pull is a tether that draws energy while the craft is away**, more the further the stratum (section 6).
+  *Draft (GDD §5.12, 2026-12-15, proposed; that further costs more is the owner's, 2026-12-31).*
 - **Two returns.** An ordinary return secures the crew and cargo and brings them home. **One machine that still flies is enough for it**: it
   brings the fallen aboard, broken, and every machine comes home. With nobody left to do that the craft makes its emergency return: the pull holds
   only the craft, because only the craft is part of the pad, so the machines that went out are lost for good and the hold comes home empty. A
@@ -255,11 +275,19 @@ moved" Draft (2026-12-22, from the review: the pull is anchored to the pad, so a
 **Machines cross on a craft, the whole Dimenship crosses by shifting, and nothing else is known to.**
 
 - **Ilan crossed once, aboard the Dimenship, and will cross home once, at the end** (Story §3.4, act 4). *Draft.*
-- **Ilan does not ride a craft.** "I can't go back — but my machines can" needs a reason. The draft reason is the
-  emergency return: if anything goes wrong, the pull keeps only the craft and leaves its riders behind, and he cannot
-  risk that for himself. *Open (section 9, question 1; raised 2026-12-15).*
-- **Why he does not simply shift home earlier** is not physics: he would be arrested, and nothing he has would be heard.
-  *Draft.*
+- **Going home and going to a lagging stratum are two different things, and Ilan can do neither.** Each has a reason of
+  its own, below, and a scene must not give one for the other. *Settled (the owner, 2026-12-31).*
+- **He cannot go home because he would be arrested**, and nothing he has would be heard. That is not physics.
+  *Settled (the owner, 2026-12-31).*
+- **He cannot enter a stratum where another version of him is close, on the same planet or about as near: the pull
+  keeps him out.** *Settled (the owner, 2026-12-31).* A lagging stratum is a near-copy of home (2.4), so each has an Ilan
+  of its own, and none of them is open to him. *Draft.* What the pull does to someone who tries, and whether it is the
+  pull that returns a craft to its pad (4.2), is Open (section 9, question 1).
+- **A machine built aboard can go, because no other version of it is there.** That is the reason under "I can't go
+  back — but my machines can". *Draft (2026-12-31), read from the rule above; the owner has not said it.*
+- **Whether Ilan may ride a craft to a place where no other version of him is near**, a mining site or a wreck, is Open
+  (section 9, question 1). The draft of 2026-12-15 stands for it: he does not, because on an emergency return the pull
+  keeps only the craft and leaves its riders behind.
 - **Messages cross.** He writes to Mara at home and she answers. *Settled (the demo's chats).* How they cross, and
   whether that costs anything, is Open. Story §3.2 says her messages reach him *stretched thin across the strata*.
 - **A machine's log crosses while it is away; a picture does not.** What a bot does arrives as lines of its log, and the mission
@@ -267,7 +295,8 @@ moved" Draft (2026-12-22, from the review: the pull is anchored to the pad, so a
   the craft. *Settled (the owner, 2026-12-24, for the reconstruction; that a recording must be carried home is Draft).*
 - **Other people's crews and wrecks** are out in the strata (Story §3.4, act 2): a crew that shifted out and never came
   back, a beacon still repeating a distress call in a stratum where only minutes have passed. *Draft.* A rescued crew
-  would have to ride a craft, which question 8 bears on.
+  would have to ride a craft, which question 1 bears on. The pull between versions does not forbid it: a crew stranded
+  in the void has no other self near.
 
 ### 4.4 Coordinates go stale
 
@@ -279,7 +308,7 @@ owner, 2026-12-29).*
 - **How long that takes depends on the place.** The first wreck's coordinates last long enough to build a crew without haste. *Settled (the owner,
   2026-12-29).*
 - **A craft already sent is not touched by it.** It was sent while they were good, and its pull brings it home as always (§4.2). *Draft.*
-- **A place the vessel jumps to as a matter of course does not go stale**: the Shallow Rift, and the strata near home. *Draft.*
+- **A place the vessel jumps to as a matter of course does not go stale**: the Shallow Rift, and the lagging strata. *Draft.*
 
 For a scene: nobody weighs a risky jump. The system refuses it, and the way on is to search again.
 
@@ -311,17 +340,32 @@ For a scene: nobody weighs a risky jump. The system refuses it, and the way on i
 
 ---
 
-## 6. Energy and stabilisation
+## 6. Energy and distance
 
-**Holding anything steady near home takes the most energy: the nearer a stratum is to home, the harder its matter is
-pulled back toward it, and the more stabilisation costs.** *Settled as the owner's direction (the vision 0.3, cited by the
-evidence design, Decision 5); the numbers are Open.*
+**The further a stratum is, the more energy a trip to it takes, and the better the pad and craft it needs.**
+*Settled (the owner, 2026-12-31); the numbers are Open.*
 
-- **So the reliable strata cost the most.** A short lag is trustworthy and expensive; a long lag is cheap and blurred.
-  *Draft.*
-- **A tether to a stratum near home costs more** than one to a far stratum. *Draft.*
-- **Energy is the vessel's global limit** (GDD §7.3). Operations near home show as stress on the power and stabilisation
-  systems. *Settled.*
+- **A stratum's lag is the largest part of its distance.** Two days behind is further than one day behind.
+  *Settled (the owner, 2026-12-31).*
+- **Distance is counted from the ship**, because the pad is there. *Draft (2026-12-31).*
+- **So a longer lag costs twice: the trip is further, and the stratum is less like home** (section 7). A short lag is
+  near, cheap and true to home; a long lag is far, costly and blurred. *Settled (the owner, 2026-12-31).*
+- **The first evidence trip is the nearest there will ever be.** The crime is fresh, so the night is a day behind, and
+  every later look at it is further. *Draft, from the rules above.*
+- **Waiting has a price that can be counted.** A month aboard is a day at home (3.2), and a day at home puts every
+  moment of home one day further behind (2.4). The only nearer, truer look is an earlier one. *Draft, from the rules
+  above.*
+- **What else adds to distance is Open** (section 9, question 11). Lag cannot be all of it: home has no lag and is very
+  far from the ship (2.1), and a mining site or a wreck has none either.
+- **A tether to a far stratum costs more** than one to a near stratum (4.2). *Draft.*
+- **Energy is the vessel's global limit** (GDD §7.3). Far operations show as stress on the power and stabilisation
+  systems. *Settled that energy is the limit; that it is the far operations follows the rule above.*
+
+Until 2026-12-31 this section said the opposite, from the owner's vision 0.3 by way of the evidence design's
+Decision 5: that holding anything steady near home takes the most energy, because the nearer a stratum is to home the
+harder its matter is pulled back toward it, so that a short lag was reliable and expensive and a long one cheap and
+blurred. The pull stays, as what keeps Ilan out of a stratum where another version of him is close (4.3). Whether
+holding a machine steady near home costs anything of its own, beside its distance, belongs to question 11.
 
 ---
 
@@ -355,7 +399,8 @@ cart through that door?), and the witness's own answer is what counts.
 Check a scene against this list. Each line is a rule above, said as a prohibition.
 
 1. The Dimenship never flies, lands, or touches a surface. (4.1)
-2. Ilan never rides a craft. (4.3, until question 8 is settled otherwise)
+2. Ilan never rides a craft. (4.3: never to a lagging stratum; to a place with no other version of him near, until
+   question 1 is settled otherwise)
 3. A craft is never lost. Its crew and cargo can be. (4.2)
 4. Nothing a machine records in another stratum is ever evidence in court. (7)
 5. Nobody wins by finding a truer record. Records can all be forged; only people's memories win. (7)
@@ -368,6 +413,11 @@ Check a scene against this list. Each line is a rule above, said as a prohibitio
 11. Time aboard is never slower than at home. The ship's clock is the fast one. (2.3)
 12. A bot never fights by chance. No shot is rolled for, and a fight launched and settled cannot end another way. (2.7, and GDD §3)
 13. No craft is sent by coordinates whose danger has passed 99.7 percent. They are obsolete, and the system refuses. (4.4)
+14. Ilan never enters a stratum where another version of him is close. The pull keeps him out. (4.3)
+15. A moment of home is never out of reach. It only moves further behind, where the trip is longer and the stratum less
+    like home. (2.4, 6)
+16. A longer lag is never the cheaper trip. (6)
+17. Ilan is never kept from home by physics. He would be arrested. (4.3)
 
 ---
 
@@ -376,10 +426,15 @@ Check a scene against this list. Each line is a rule above, said as a prohibitio
 Each is a choice the owner makes. A writer who needs one answered for a scene should raise it rather than settle it in
 the scene.
 
-1. **Why Ilan cannot ride a craft home** (raised 2026-12-15, moved here from the story's open questions). The draft: the emergency return keeps only the craft. It
-   also decides whether a stranded crew can be rescued (act 2).
-2. **Lags in between.** Are there strata at any lag (an hour, two days), or only a few (a day, a week, a month)? With any
-   lag, the nearest useful stratum is always just behind the event; with a few, there are windows that close.
+1. **Whether Ilan may ride a craft where no other version of him is near, and what the pull between two versions does**
+   (raised 2026-12-15 as *why Ilan cannot ride a craft home*, moved here from the story's open questions). The owner
+   settled the two cases that mattered on 2026-12-31: arrest closes home, and the pull closes a lagging stratum (4.3).
+   What is left: a mining site or a wreck, where the draft says he does not ride because the emergency return keeps only
+   the craft; what the pull does to someone who tries a lagging stratum; whether it is the pull that returns a craft
+   (4.2); and whether a stranded crew can be rescued (act 2), which the pull between versions does not forbid.
+2. **Lags shorter than a day.** The owner settled on 2026-12-31 that a moment is never lost and only moves further
+   behind, and named two days beside one, so these rules read lags as coming in any amount (2.4). Not said: whether that
+   holds below a day (a stratum an hour behind), which Story §4, question 11, way C would need.
 3. **The gap at the start.** At 1:30 the day between the murder and Mara's first message is nearly a month aboard, yet the
    demo reaches her within its first hour of play. Choices: the demo is a cut and the month is skipped; Ilan reaches Mara
    much sooner and uses a stratum less than a day behind (which question 2 must allow); or the scene times change.
@@ -394,6 +449,10 @@ the scene.
 9. **The time rate under a difficulty setting** (1:60, 1:15).
 10. **A reactor's waste** (section 5). Is it radioactive, is it kept aboard or expelled into the void, and does it ever
    matter to the story (a hazard, a trace another vessel could follow)? How the game shows it is ticket #98.
+11. **What else adds to distance, besides lag** (the owner, 2026-12-31: left open). Lag is the largest part (section 6)
+   and cannot be all of it: home has no lag and is very far from the ship, and a mining site or a wreck has none. Two
+   things wait on it: how far a site with no lag is, and whether holding a machine steady near home costs anything of
+   its own, as section 6 had it before the cost was turned round.
 
 ---
 
@@ -412,7 +471,9 @@ For the team. A writer can skip this section.
 | How many bots a trip carries | `facilities.json` `craftBays`, `strata.json` `botLimit` | |
 | The time rate (1:30) | — | Words only: no code reads it |
 | A lag's trust, sampling, agreement | — | Not built (evidence design, Decision 4) |
-| Energy near home; the tether's draw | — | `strata.json` `energyCost` is authored and unread |
+| Energy by distance; the tether's draw | — | `strata.json` `energyCost` is authored, 0 for every site, and unread |
+| A moment moves further behind; lags of any amount | — | Not built: one lagging site ships, `native_day_behind` |
+| Ilan cannot go home, or where another version of him is close | — | Words only: no code reads it |
 | No dice | GDD §3; the kernel's determinism contract; `Mission.FieldSeed`, drawn at the launch and saved | `hazardPermille` is authored and unread, since a roll during a trip would break it |
 | A reactor's remainder is burnt or wasted | — | Not shown anywhere yet: ticket #98 |
 | Void dust gathered slowly | `extract_hydrogen` (20 kg a minute), the Emergency Dust Collector | The ids still say hydrogen |
@@ -423,6 +484,18 @@ For the team. A writer can skip this section.
 
 ## 11. Revision notes
 
+- 2026-12-31: the owner settles six rules, said while a pitch for PGC was being worded. §2.1: home is the Native Strata,
+  and it is very far from the ship. §2.4: the lagging strata show what led to the murder too, and a moment of home is
+  never lost but moves further behind. §4.3: Ilan cannot go home because he would be arrested, and cannot enter a
+  stratum where another version of him is close, because of the pull. §6: the further a stratum the more a trip costs
+  and the better the pad and craft it needs, and lag is the largest part of distance. **§6 is turned round**: it said
+  that holding anything steady near home costs the most, so that a short lag was reliable and expensive and a long one
+  cheap and blurred. Mara's line in the demo already said the new rule (*strata that far back are harder to reach*).
+  The quick reference, §3.1, §3.4, §4.2, §4.4, §8 (four new lines), §9 and §10 follow: question 1 is narrowed, question 2
+  is answered but for lags under a day, and question 11 is new (what else adds to distance, which the owner left
+  open). Drafts of the same day, the owner's to change: that distance is counted from the ship, that a machine built
+  aboard can go because no other version of it is there, that lags come in any amount, and that these rules keep
+  *home* for the Native Strata alone.
 - 2026-12-29, later: new §4.4 (coordinates go stale), and §2.5, §2.7, §8 and §10: the vessel's computer searches the faster strata for lost ships, and
   a trip to a ship wreck goes to one it found (`docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md`, Decisions 1, 6 and 7).
 - 2026-12-29: the lost ship of §2.7 is called the ship wreck (the owner).
