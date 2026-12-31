@@ -138,7 +138,7 @@ public static class SiteTimelines
     public static string RockPlace(int rock) => $"rock_{rock}";
 
     /// <summary>A place of the kernel's in scene units, to the nearest whole one.</summary>
-    private static (int X, int Y) OnTheScene(FieldPoint at)
+    internal static (int X, int Y) OnTheScene(FieldPoint at)
     {
         // Halves up, port and starboard alike: a division that rounds toward zero would set the two sides of the field
         // half a unit nearer each other than the kernel has them.
