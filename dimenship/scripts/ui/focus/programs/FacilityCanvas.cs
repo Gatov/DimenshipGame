@@ -225,6 +225,7 @@ public sealed partial class FacilityCanvas : ScrollContainer
         BlockView header = null!;
         header = new BlockView(BlockKind.Control, rule.Name.ToUpperInvariant(), Array.Empty<Control>())
         {
+            Means = ProgramWords.Rule,
             Drops = (data, _) => Into(data, body, 0, DropHint.After),
 
             // The first press selects the rule, for its MOVE UP and REMOVE RULE; a press on it selected renames it.
@@ -278,6 +279,7 @@ public sealed partial class FacilityCanvas : ScrollContainer
         var path = ProgramPath.At(list, index);
         var view = new BlockView(BlockKind.Action, ProgramBlocks.Keyword(step), Slots(path), words: Words(step))
         {
+            Means = About(step),
             Drag = () => new BlockDragData { Path = path },
             Drops = (data, down) => down > 0.5f
                 ? Into(data, list, index + 1, DropHint.After)
@@ -314,6 +316,7 @@ public sealed partial class FacilityCanvas : ScrollContainer
             var then = ProgramPath.List(at, ProgramPath.Then);
             var header = new BlockView(kind, leads ? "IF" : "ELSE IF", Slots(at), words: Words(branch))
             {
+                Means = About(branch),
                 Drag = leads ? () => new BlockDragData { Path = at } : null,
                 Drops = (data, down) => data.Block?.Step is Branch { If: var question } && (!leads || down is > Edge and < 1 - Edge)
                     ? _screen.Draft!.CanAsk(at, question)
@@ -350,6 +353,7 @@ public sealed partial class FacilityCanvas : ScrollContainer
         {
             var plain = new BlockView(BlockKind.Branch, "ELSE", Array.Empty<Control>())
             {
+                Means = ProgramWords.Else,
                 Drops = (data, _) => Into(data, otherwise, 0, DropHint.After),
                 OnSelected = () => Select(otherwise),
             };
@@ -431,6 +435,8 @@ public sealed partial class FacilityCanvas : ScrollContainer
 
     private string? Words(RuleStep step) =>
         ProgramBlocks.Plain(step, _screen.Catalog) is { Length: > 0 } words ? words : null;
+
+    private string About(RuleStep step) => ProgramWords.About(step, _screen.Type!.Value, _screen.Catalog);
 
     private Control Remove(string path) => Ladder.SmallButton("REMOVE", () => Change(e => e.Remove(path)));
 

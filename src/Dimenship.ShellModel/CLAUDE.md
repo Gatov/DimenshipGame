@@ -271,7 +271,9 @@ locks that keeps only free rocks; the demo's is `LeavesSmallRocks`, a where on l
 A pad's blocks begin with `if this carries cargo`, its own hold's answer (`Fact.CarriesCargo`), since `storage has` reads Resource
 Storage and not the pad. Each block carrying the step it drops, and the controls on a step (`Slots`, changed by `With`, both
 one walk of the step: a control is one call in `ProgramBlocks.Walk`, and a new one is written there alone), offering products and sources of unlocked recipes only (`WorldSnapshot.UnlockedRecipes`)
-but always what the program already names. **`ProgramScreen`** is the screen's state, kept by the shell across a view change:
+but always what the program already names. **`ProgramWords`** is what each word means (`docs/superpowers/specs/2026-12-31-program-words-design.md`): `For` is the WORDS list, read off
+`ProgramBlocks` so that it holds what the player may say now and nothing to be found; `Means` is a step's sentence and `About` adds one for what is picked in it. **A new word, choice, tactic, kind or
+property needs a sentence there**, or `ProgramWordsTests` fails; its example is a step printed by `RuleText` and held to `ProgramCheck`, never a string. **`ProgramScreen`** is the screen's state, kept by the shell across a view change:
 the facility or the bots' purpose picked (`PickPurpose(purpose)`: one with programs is `Purpose`, and RUN, worded GIVE TO ALL, sends
 `SetNewBotProgram` and a `SetBotProgram` for each bot of the purpose in a hangar that keeps another; `KeptAway` names the ones in none,
 which are sent nothing, and says where each is by `BotPlace.Of`, as Robotics does; one with none, the story's missions, is `OnBot` with nothing to edit), the program shown (two

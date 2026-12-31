@@ -125,6 +125,19 @@ public static class ShellTheme
     }
 
     /// <summary>
+    /// What a control shows under the pointer when it says a sentence or more, for its <c>_MakeCustomTooltip</c>. The engine's own tooltip never wraps, so a
+    /// sentence is one line as wide as the screen.
+    /// </summary>
+    public static Label Tip(string text)
+    {
+        var label = Wrapped(text, Prose);
+        label.CustomMinimumSize = new Vector2(TipWidth, 0);
+        return label;
+    }
+
+    private const int TipWidth = 340;
+
+    /// <summary>
     /// A label cut with an ellipsis where it has less room than its words need. It asks for no width, so it never widens what
     /// it stands in, and in a row one that does not expand is drawn at none.
     /// </summary>
@@ -279,6 +292,10 @@ public static class ShellTheme
         theme.SetStylebox("pressed", "Button", Button(ShellPalette.Border));
         theme.SetStylebox("disabled", "Button", Button(ShellPalette.BgBase));
         theme.SetStylebox("focus", "Button", Focus(ShellPalette.BgPanel));
+
+        // Solid, where the engine's own is half transparent: a tooltip opens over working text, and a sentence of it could not be read through.
+        theme.SetStylebox("panel", "TooltipPanel", Inset(
+            Surface(ShellPalette.BgPanel, ShellPalette.RadiusMd, ShellPalette.TextFaint), across: ShellPalette.SpaceMd, down: ShellPalette.SpaceSm));
 
         // Sliders are the settings menu's one genuinely new control. OptionButton needs no entry
         // of its own: it derives from Button, and Godot resolves a theme item through the class

@@ -75,7 +75,7 @@ public sealed partial class FacilityEditor : HSplitContainer
         column.AddChild(_rules);
         column.AddChild(Footer());
 
-        _palette = new FacilityPalette();
+        _palette = new FacilityPalette(_screen);
         AddChild(_palette);
     }
 
