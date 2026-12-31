@@ -248,7 +248,7 @@ And after one that was left with something aboard:
 | Every fighter keeps a program of yours | On Programs, pick Fighting drones under BOTS and change a block: that makes your copy, and the fighters in the hangar keep it. |
 | It fights on down to 15 % armour | In IF armour is < 30 %, type 15 over the 30, then press APPLY. |
 | Try it on twenty swarms (suggested) | Press SIMULATE, then RUN SIMULATION. Nothing is sent. |
-| A crew comes home with scrap | LAUNCH to COMBAT with both. If nobody comes home, build again and scan again. |
+| A crew comes home with scrap | LAUNCH to COMBAT with both. If a part is broken, press REPAIR on Robotics first. If nobody comes home, build again and scan again. |
 
 They were not beaten. He told them to run. The simulation says what the change is worth, 11 fights won of twenty as flown and 18 with the number lowered, and what it
 costs, ten broken parts where there were three. The two suggested steps never hold the beat. Mara's reply comes on her own

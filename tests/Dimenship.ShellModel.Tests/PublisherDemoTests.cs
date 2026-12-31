@@ -327,7 +327,7 @@ public class PublisherDemoTests
                 "On Programs, pick Fighting drones under BOTS and change a block: that makes your copy, and the fighters in the hangar keep it.", false, false),
             ("It fights on down to 15 % armour", "In IF armour is < 30 %, type 15 over the 30, then press APPLY.", false, false),
             ("Try it on twenty swarms", "Press SIMULATE, then RUN SIMULATION. Nothing is sent.", true, false),
-            ("A crew comes home with scrap", "LAUNCH to COMBAT with both. If nobody comes home, build again and scan again.", false, false),
+            ("A crew comes home with scrap", "LAUNCH to COMBAT with both. If a part is broken, press REPAIR on Robotics first. If nobody comes home, build again and scan again.", false, false),
             ("Mara's reply arrives", null, false, true),
         }));
 
@@ -569,6 +569,19 @@ public class PublisherDemoTests
     public void TheLessonsStep_NamesTheArmourItAsksFor()
     {
         Assert.That(PublisherDemo.Beats.Single(b => b.Id == "fix_fighters").Objectives.Select(o => o.Text), Has.One.Contains($"down to {HurtFighter.LeastArmour} %"));
+    }
+
+    /// <summary>
+    /// The hint, the playthrough's move and the presenter all name the number that is typed over, and only the shipped program knows it: a retune of it would leave
+    /// them pointing at a line the screen does not show.
+    /// </summary>
+    [Test]
+    public void TheLessonsHint_NamesTheNumberTheShippedProgramHas()
+    {
+        var armour = Fights.Fighter.Rules.SelectMany(r => r.Body).OfType<Branch>().Select(b => b.If).OfType<ArmourIs>().Single();
+
+        Assert.That(armour, Is.EqualTo(new ArmourIs(Comparison.LessThan, 30)));
+        Assert.That(PublisherDemo.Beats.Single(b => b.Id == "fix_fighters").Objectives.Select(o => o.Hint).OfType<string>(), Has.One.Contains($"In IF armour is < {armour.Percent} %, type {HurtFighter.LeastArmour} over the {armour.Percent}"));
     }
 
     [Test]
@@ -932,7 +945,7 @@ public class PublisherDemoTests
         vessel.PutInHangar(Runs.Miner);
         vessel.Tick();
         robotics.See(vessel.Engine.Snapshot);
-        var shown = new List<string> { RoboticsScreen.NewBotName, CardWords.AutoFit, CardWords.CopyOf };
+        var shown = new List<string> { RoboticsScreen.NewBotName, CardWords.AutoFit, CardWords.CopyOf, CardWords.Repair };
         robotics.NewBot();
         shown.AddRange(robotics.Card!.Frames.Select(f => f.Label));
         shown.AddRange(robotics.AutoFits.Select(p => p.Label));

@@ -114,7 +114,7 @@
       "botLimit": 2,
       "unlock": "ship_wreck",
       "scan": { "goodForTicks": 14400, "after": "ship_wreck" },
-      "notes": "The second fight (docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md, Decision 12): a freighter that stopped answering, and drones a bit stronger than the Ship Wreck's that behave otherwise. One that is hurt gives ground to whoever shoots it from near, and one whose target got away turns to another. Beating them teaches break distance, aims, if any, target distance and drop target at once. In the campaign a scan finds it only once something was learned at the Ship Wreck. Its drones hit hard from afar and turn their guns slowly, the other way round from the first site's, so another program is best here. What its numbers were tuned to is in docs/design/balance.md, and FightNumbersTests holds it: change one and run them."
+      "notes": "The second fight (docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md, Decision 12): a freighter that stopped answering, and drones that shoot from further off than the Ship Wreck's, may be more, and behave otherwise. One that is hurt gives ground to whoever shoots it from near, and one whose target got away turns to another. Beating them teaches break distance, aims, if any, target distance and drop target at once. In the campaign a scan finds it only once something was learned at the Ship Wreck. Its drones hit hard from afar and turn their guns slowly, the other way round from the first site's, so another program is best here. What its numbers were tuned to is in docs/design/balance.md, and FightNumbersTests holds it: change one and run them."
     }
   ]
 }

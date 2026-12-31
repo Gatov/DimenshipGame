@@ -143,7 +143,7 @@ public class FightNumbersTests
     [Test]
     public void NoOneLineChangedInBasicFighter_IsBestAtBothSites()
     {
-        var changed = new[] { Flying("circle"), Flying("break_distance"), Stays, NeverLeaves };
+        var changed = new[] { Flying("circle"), Flying("break_distance"), FleesUnder15, Stays, NeverLeaves };
 
         foreach (var (gun, program) in new[] { PulseGun, RailGun }.SelectMany(gun => changed.Select(p => (gun, p))))
         {
