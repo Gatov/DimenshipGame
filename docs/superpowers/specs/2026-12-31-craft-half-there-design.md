@@ -1,7 +1,7 @@
 # The Craft Is Never Wholly There: Design
 
 Date: 2026-12-31
-Status: Draft, for the owner's approval. Nothing is built.
+Status: Approved by the owner, 2026-12-31. Not built yet.
 For: the mission animation (the Mission Monitor's feed, its replays and simulations, and the pad cards) and the world rules.
 
 ## Goal
