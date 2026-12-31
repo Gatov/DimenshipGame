@@ -24,25 +24,24 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   CONFIRM BUILD`), through `RehearsalLog.Stop`, so a beat added without a rehearsal for it is a report
   and never a silent wait. `PresenterHands` finds controls by their text and presses them with pushed
   motion, press and release, or with keys, so a button a card covers is not reached past the cover.
-  **A block is dragged the same way** (`PresenterHands.Drag`, for the pad lesson's `IF this carries cargo` and `UNLOAD this`, and the miners' `WHERE`, let go on the
-  upper half of SORT BY so it lands above). For the drop it puts the computer's own cursor there and back, since the engine reads the place on
+  **A block is dragged the same way** (`PresenterHands.Drag`, for the pad lesson's `IF this carries cargo` and `UNLOAD this`). For the drop it puts the computer's own cursor there and back, since the engine reads the place on
   the block from that cursor and not from a pushed event. Its motions carry the held
   button and a `Relative`, because Godot starts a drag on accumulated relative motion and not on position. A bay's picker lists bots by name, so its row is found by the frame after the name (`HM-K8 · HAULER`,
   `PickInBayPicker`), and which of two alike it takes is the roster's order. **The bots are built on Robotics as a player builds them**: NEW BOT, then a choice on the FRAME or COPY OF row, then
-  AUTO FIT for the first, the TOOL box and the side panel's FIT for the camera and the DEFENSE box's for the camouflage, and nothing for the copy; ASSEMBLE and CONFIRM ASSEMBLE stand under the card throughout. A list on a block, and AUTO FIT's, is opened with a click and
-  answered with the arrows and Enter (`PickInMenu`), because its menu is a window of its own and is filled only as it opens, and a number is typed over (`TypeOver`). During the first
-  Rift trip it visits the EVENTS card and comes back by the trip's card. **The miners' lesson is why, try, fly**
-  (`docs/superpowers/specs/2026-12-27-demo-shows-why-and-tries-it-design.md`): the EVENTS card (or nothing where the
-  log already stands in the main space, as after a jump), REPLAY on the line of the last trip home, the first mark of
-  the first bot's lane and then the lane at the nearest tick before it that the lanes take for no mark (`ReplayLanesView.PlaceBeforeMark`, by the view's own test of a press and never a count of ticks, which is a few pixels in a narrow window); the lesson; SIMULATE, the setup's two times, RUN
-  SIMULATION and a look at it; then the launch. **A link in the log and a place on a lane are pressed where the control
-  that draws them says they stand** (`EventLogPanel.LinkPlace`, `ReplayLanesView.PlaceOfMark` and `PlaceBeforeMark`, with
+  the TOOL box and the side panel's FIT for the camera and the DEFENSE box's for the camouflage, and nothing for the copy; ASSEMBLE and CONFIRM ASSEMBLE stand under the card throughout. During the first
+  Rift trip it visits the EVENTS card and comes back by the trip's card. **While Mara checks, the
+  scan, the miner's launch and the second fighter are pressed one after another**, and F8 is pressed only once all three are under way. **The fighters' lesson is scan, why,
+  change, try, fly** (`docs/superpowers/specs/2026-12-30-pgc-demo-fights-design.md`): SCAN FOR SITES first, since it takes a minute; the EVENTS card (or nothing where the
+  log already stands in the main space, as after a jump), REPLAY on the line of the last trip home, the lane of the bot that left first where it turned back
+  (`PublisherDemo.FirstToLeave`, which the playthrough presses too); a click on the IF's own cap, since REMOVE shows only on the block selected, REMOVE and APPLY; SIMULATE, the
+  twenty fights' totals, RUN SIMULATION and a look at it; a wait for the coordinates, and the launch. **A link in the log and a place on a lane are pressed where the control
+  that draws them says they stand** (`EventLogPanel.LinkPlace`, `ReplayLanesView.PlaceOfRetreat`, with
   `PresenterHands.ClickAt`), never by code and never at a place the autopilot reckoned: the log's place is one its label
   has confirmed takes a link's click (`Control.GetCursorShape`), since the engine says where a line stands and not where a
-  link does. The press on the mark is held to the lesson's first step ticking, and RUN SIMULATION to its fourth, so a press that asked nothing and a simulation that tried nothing stop the run. **The simulation's setup is waited for
+  link does. The press on the lane is held to the lesson's step for it ticking, and RUN SIMULATION to its own, so a press that asked nothing and a simulation that tried nothing stop the run. **The simulation's setup is waited for
   by its own name**, `SimulationSetup`, which is the launch holoscreen under another name, so neither wait is answered
   by the other's screen. From `prepare` on nothing
-  presses UNLOAD TO HOLD, since the pad's program does it: the craft is home when the pad's LAUNCH has gone and come back.
+  presses UNLOAD TO HOLD, since the pad's program does it: a craft is home when the pad's LAUNCH has gone and come back.
   The launch is pressed like any other control: LAUNCH, then **a wait for the holoscreen
   to settle** (`LaunchHoloscreen.Revealing`, the one read-only property it needed, because a click
   during the rise is consumed by the skip and an early press would be a press that did nothing), then

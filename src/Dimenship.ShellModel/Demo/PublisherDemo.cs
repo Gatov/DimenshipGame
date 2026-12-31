@@ -113,7 +113,7 @@ public static class PublisherDemo
     private const string FightHint = "LAUNCH to COMBAT with both. If the coordinates have run out, scan again.";
     private const string AskFightHint = "On EVENTS, press REPLAY on the fight's line. Then press the lane of the bot that left first, where it turns back.";
     private const string OwnFighterHint = "On Programs, pick Fighting drones under BOTS and change a block: that makes your copy, and the fighters in the hangar keep it.";
-    private const string StayHint = "Press REMOVE on IF armour is < 30 %, then APPLY.";
+    private const string StayHint = "Click IF armour is < 30 %, press REMOVE beside it, then press APPLY.";
     private const string TryFightHint = "Press SIMULATE, then RUN SIMULATION. Nothing is sent.";
     private const string FightAgainHint = "LAUNCH to COMBAT with both. If nobody comes home, build again and scan again.";
 
