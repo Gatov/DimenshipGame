@@ -91,8 +91,8 @@ public sealed partial class MissionScene : Control
     private const int DeepSizePermille = 820, DeepStrengthPermille = 720;
 
     /// <summary>
-    /// A weight's letters in scene units, and the least and the most pixels they are drawn at. Under the least every reading
-    /// is left off, the cargo bars with them, because a smear of a number is worse than none.
+    /// A weight's letters in scene units, and the least and the most pixels they are drawn at. In a frame wide enough to hold everybody they are at the least, which can still
+    /// be read, and the fewer there is room for (<see cref="StageMarks.PlaceWeights"/>).
     /// </summary>
     private const float WeightSize = 6.5f;
 
