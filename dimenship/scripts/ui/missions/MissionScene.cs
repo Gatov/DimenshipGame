@@ -27,7 +27,7 @@ namespace Dimenship.Ui;
 /// <para>
 /// The scene is a <see cref="LaserArt"/> with its own projection material, and each glyph is drawn through one of its own
 /// (<see cref="Actor"/>), whose tint carries how strongly it is drawn: a miner's by its depth, and the craft's hull and its
-/// drive as each fades in while it shifts. The rocks, the dust, the lasers and the readings are stroked in their own colours, with no
+/// drive as each fades in while it shifts, to <see cref="CraftCopy.Hull"/>'s strength and never to full, since the craft is never wholly there. The rocks, the dust, the lasers and the readings are stroked in their own colours, with no
 /// material, because that shader paints everything one tint a node. Every colour is <see cref="ShellPalette"/>'s.
 /// </para>
 /// <para>
@@ -155,6 +155,15 @@ public sealed partial class MissionScene : Control
 
     /// <summary>The craft that stays next door, behind the scene's own lines, at a site whose sidecar says so.</summary>
     private readonly GhostCraft _ghost;
+
+    /// <summary>What shows, behind the hull, of a craft that is never wholly at its site (World Rules §4.2). The corridor has <see cref="_ghost"/> instead.</summary>
+    private readonly GhostCraft _echo;
+
+    /// <summary>
+    /// How far the hull and the drive have shifted in, in permille. Apart from how strongly they are drawn, because the corner
+    /// lights are as lit as the hull has come in: read off its strength they would be dimmed with it, and they are the doorway.
+    /// </summary>
+    private int _hullIn, _driveIn;
 
     /// <summary>What fills the control with no glyph or miner of its own, for <see cref="Layout"/> to size and <see cref="HideActors"/> to hide.</summary>
     private readonly List<Control> _layers = new();
@@ -287,7 +296,7 @@ public sealed partial class MissionScene : Control
         AddChild(_backdrop);
 
         // First, so the wall is drawn over it: it is not in the corridor.
-        _ghost = Layer(new GhostCraft());
+        _ghost = Layer(new GhostCraft(CraftCopy.CorridorFar, CraftCopy.CorridorNear));
 
         // Sized by Layout to exactly the rect the actors' fit is worked out against, so a point of
         // the sidecar is the same point of the drawing.
@@ -302,7 +311,8 @@ public sealed partial class MissionScene : Control
         // Over the scene and under every actor, so a plume trails behind the glyph it leaves.
         AddChild(_crew[0].Marks);
 
-        // The drive on the hull, the station's marks over both, and the bot on top.
+        // The echo, the hull over it, the drive on the hull, the station's marks over them, and the bot on top.
+        _echo = Layer(new GhostCraft(CraftCopy.Echo));
         AddChild(_craft.Node);
         AddChild(_drive.Node);
         _station = Layer(new Station());
@@ -1146,7 +1156,13 @@ public sealed partial class MissionScene : Control
     /// </summary>
     private void PlaceCovert(StagePose pose)
     {
-        _ghost.Show(pose.Craft, _art!.Places[SceneArtSerializer.Landing], _fit);
+        var shown = pose.Craft.Presence switch
+        {
+            CraftPresence.ShiftingIn => pose.Craft.Permille / 1000f,
+            CraftPresence.ShiftingOut => 1f - (pose.Craft.Permille / 1000f),
+            _ => pose.Craft.Shown ? 1f : 0f,
+        };
+        _ghost.Show(shown, _art!.Places[SceneArtSerializer.Landing], _fit, _laid);
         _covert.Visible = true;
         _covert.Show(pose, (_presented?.PhasePermille ?? 0) + (_presentedSub / 1000d), _fit);
 
@@ -1162,7 +1178,7 @@ public sealed partial class MissionScene : Control
 
     /// <summary>
     /// The craft at <paramref name="craft"/>: the hull and the drive faded in from the centre out as it
-    /// shifts in (the drive first, then the hull) and out the same way reversed, and the station's
+    /// shifts in (the drive first, then the hull and its echo) and out the same way reversed, and the station's
     /// arc and ripple laid out on its ring (rift mining animation spec, Decisions 7 and 8).
     /// </summary>
     private void Shift(CraftShift craft)
@@ -1174,8 +1190,9 @@ public sealed partial class MissionScene : Control
             _ => 1000,
         };
 
-        _craft.Strength = Math.Clamp((shift - 400) * 1000 / 600, 0, 1000);
-        _drive.Strength = Math.Clamp(shift * 1000 / 600, 0, 1000);
+        _hullIn = Math.Clamp((shift - 400) * 1000 / 600, 0, 1000);
+        _driveIn = Math.Clamp(shift * 1000 / 600, 0, 1000);
+        _echo.Show(craft.Shown ? _hullIn / 1000f : 0f, _art!.Places[SceneArtSerializer.Landing], _fit, _laid);
 
         _station.Visible = craft.StationAwake;
         if (!_station.Visible)
@@ -1206,7 +1223,7 @@ public sealed partial class MissionScene : Control
                 : (radius * (1f + (0.6f * (shift - 700) / 300f)), 0.8f * (1f - ((shift - 700) / 300f)));
         }
 
-        // The emitters sit on the hull's corners, which never turns; they are as lit as the hull is.
+        // The emitters sit on the hull's corners, which never turns; they are as lit as the hull has come in (_hullIn), and never as dim as it is drawn.
         _station.Emitters.Clear();
         foreach (var (x, y) in MissionGlyphs.CraftEmitters)
         {
@@ -1214,7 +1231,7 @@ public sealed partial class MissionScene : Control
         }
 
         _station.EmitterRadius = MissionGlyphs.CraftEmitterRadius * _fit.Scale;
-        _station.EmitterAlpha = craft.Shown ? _craft.Strength / 1000f : 0f;
+        _station.EmitterAlpha = craft.Shown ? _hullIn / 1000f : 0f;
         _station.AllLit = craft.Presence is CraftPresence.ShiftingIn or CraftPresence.ShiftingOut;
 
         Alive();
@@ -1222,12 +1239,16 @@ public sealed partial class MissionScene : Control
 
     /// <summary>
     /// The motions of a craft on station that run on frame time and not on the trip's clock: the
-    /// drive's angle, the station arc's, and which emitter is lit. Called each frame the feed's scene
+    /// drive's angle, the hull's flicker and its echo's drift, the station arc's angle, and which emitter is lit. Called each frame the feed's scene
     /// processes, and from <see cref="Shift"/>, so a card draws them still at their first frame.
     /// </summary>
     private void Alive()
     {
         _ghost.Idle(_spinMs, _driveAngle);
+        _echo.Idle(_spinMs, _driveAngle);
+        var hull = CraftCopy.Hull.StrengthAt(_spinMs);
+        _craft.Strength = (int)(_hullIn * hull);
+        _drive.Strength = (int)(_driveIn * hull);
         _covert.Idle(_spinMs);
         _drive.Node.Rotation = (float)_driveAngle;
         if (_station.Visible)

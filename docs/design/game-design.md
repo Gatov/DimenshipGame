@@ -347,7 +347,7 @@ The pad takes 6,000 kg of the metal. The first mining bot takes the last 200 kg 
 A Mission Dock and its craft are one facility. The craft is the part of the pad that is shifted into another stratum, and a pull back to the pad returns it to the pad itself, wherever the vessel has moved since. It does not fly there or back. The physics of the pull, and what it can and cannot bring back, are in `docs/design/world-rules.md`, §4.2; this section holds what the game does with them.
 
 - **A pad upgrade is a craft upgrade.** What the craft can carry, and how many robots, are properties of its pad.
-- **The craft always returns.** An expedition can fail, but the player never loses the craft or the pad.
+- **The craft always returns.** An expedition can fail, but the player never loses the craft or the pad. It is never wholly at a site (World Rules §4.2), and every trip on screen draws it so.
 - **Robots can be lost.** A failed expedition can cost its whole crew.
 - **Loaded cargo is lost with them.** On a failed expedition, cargo that has already reached the craft is lost too, and the craft comes back empty.
 
@@ -581,6 +581,7 @@ The simulation core should remain a pure C# .NET 10 library independent from the
 
 ## 15. Revision Notes
 
+- v0.9.4: §5.12: **the craft is never wholly there** (`docs/superpowers/specs/2026-12-31-craft-half-there-design.md`, 2026-12-31). The rule and its reasons are in World Rules §4.2; here every trip on screen draws the craft half out of the place it is in.
 - v0.9.4: §5.12 and §7.3: **distance costs energy, and a stratum's lag is most of its distance** (the owner, 2026-12-31; `docs/design/world-rules.md`, §6). The tether draws more the further its stratum, where it was proposed to draw more near home, and §7.3's high-energy windows are far operations' and no longer near-native ones. Words only: every site's energy cost is still 0 and unread.
 - v0.9.4: §5.13 and the glossary: **a tactic takes a number** (`docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decision 11, 2026-12-30, built, content 0.12.0). Head on and circle can be flown at 50 to 120 % of the weapon's best range. In a campaign the number is found in the Lost Freighter's drones, whose hurt ones fly by one. A preset uses it, Stand Off, for a Rail Gun. Glossary: Tactic and Find changed.
 - v0.9.4: §5.13: **the fights are tuned** (`docs/design/balance.md`, *Fights*, 2026-12-30, content 0.11.0). With Pulse Guns, Take Turns is the best program that ships at the Ship Wreck and Focus Fire at the Lost Freighter; leaving a fight is sometimes right, and a crew that never leaves can be lost. The wreck has three or four drones and the freighter three to five.
