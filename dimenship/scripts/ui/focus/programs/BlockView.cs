@@ -83,6 +83,11 @@ public sealed partial class BlockView : PanelContainer
         CustomMinimumSize = new Vector2(0, RowHeight);
     }
 
+    /// <summary>
+    /// What the block means, said under the pointer (<c>ProgramWords</c>). A fault is said before it: what stops the program from running is wanted first.
+    /// </summary>
+    public required string Means { get; init; }
+
     /// <summary>What picking this row up carries. Null on a row that cannot be picked up, such as an <c>ELSE</c>.</summary>
     public Func<BlockDragData>? Drag { get; init; }
 
@@ -97,6 +102,7 @@ public sealed partial class BlockView : PanelContainer
     public override void _Ready()
     {
         ApplyChrome();
+        ApplyTip();
 
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         AddChild(row);
@@ -151,9 +157,13 @@ public sealed partial class BlockView : PanelContainer
 
         _fault = reason;
         _unfinished = unfinished;
-        TooltipText = reason ?? string.Empty;
+        ApplyTip();
         ApplyChrome();
     }
+
+    private void ApplyTip() => TooltipText = _fault is null ? Means : $"{_fault}\n\n{Means}";
+
+    public override Control _MakeCustomTooltip(string forText) => ShellTheme.Tip(forText);
 
     /// <summary>Marks the line the facility's present job came from, in the words its inspector uses.</summary>
     public void SetMarked(bool marked) => _mark.Visible = marked;

@@ -42,6 +42,9 @@ public sealed class ProgramScreen : IParked
     /// <summary>The rulebook the programs here are checked against, for the views that draw them: one of their own could offer a block this refuses.</summary>
     public ContentCatalog Catalog { get; }
 
+    /// <summary>Whether the column beside the rules shows what the words mean and not the blocks to drag. Here with the rest of what is picked, or a look at the vessel would close the list.</summary>
+    public bool ShowsWords { get; set; }
+
     /// <summary>
     /// A purpose no program is for is picked, the story's missions. Its bots' mission is uploaded, and nothing else here
     /// speaks of it.

@@ -17,13 +17,15 @@ public sealed partial class PaletteEntry : PanelContainer
 
     private bool _hovered;
 
-    public PaletteEntry(BlockKind kind, string keyword, string summary, string fresh, Func<BlockDragData> drag)
+    /// <param name="means">What the block does, in a sentence, said under the pointer.</param>
+    public PaletteEntry(BlockKind kind, string keyword, string summary, string fresh, string means, Func<BlockDragData> drag)
     {
         _kind = kind;
         _keyword = keyword;
         _summary = summary;
         _fresh = fresh;
         _drag = drag;
+        TooltipText = means;
         MouseFilter = MouseFilterEnum.Stop;
         FocusMode = FocusModeEnum.All;
     }
@@ -69,6 +71,8 @@ public sealed partial class PaletteEntry : PanelContainer
 
         Apply();
     }
+
+    public override Control _MakeCustomTooltip(string forText) => ShellTheme.Tip(forText);
 
     public override Variant _GetDragData(Vector2 atPosition)
     {
