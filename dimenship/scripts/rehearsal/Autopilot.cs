@@ -140,6 +140,21 @@ public partial class Autopilot : Node
     }
 
     /// <summary>
+    /// Says once a beat that the computer's own mouse moved over the window. A click cannot be lost to it (<see cref="PresenterHands.ClickAt"/>), but a drag still
+    /// can, and a run that stopped should say whether a hand was on the mouse. The pad's drag moves that mouse itself, so its beat says it too.
+    /// </summary>
+    public override void _Input(InputEvent @event)
+    {
+        if (@event is InputEventMouseMotion { Device: not PresenterHands.Device } && _lastGlance?.BeatId is { } beat && beat != _mouseSeenIn)
+        {
+            _mouseSeenIn = beat;
+            GD.Print($"rehearsal: the computer's own mouse moved in {beat}");
+        }
+    }
+
+    private string? _mouseSeenIn;
+
+    /// <summary>
     /// Sizes the window to <c>--resolution WxH</c> if the run was given one. The engine's own switch
     /// is applied first and then overwritten at startup by the settings' window size (the
     /// player's chosen resolution, 1920x1080 by default), so a rehearsal asked for 1280x720 would

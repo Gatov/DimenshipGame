@@ -25,6 +25,9 @@ public sealed class PresenterHands
     /// <summary>A control a move needs is given this long, in frame time, to appear after what opens it.</summary>
     public const long UiWaitMs = 5_000;
 
+    /// <summary>The device these hands' mouse events say they are from, which no real mouse has: what tells a hand on the computer's own mouse from them.</summary>
+    public const int Device = 4711;
+
     private readonly Node _host;
 
     public PresenterHands(Node host)
@@ -50,7 +53,7 @@ public sealed class PresenterHands
 
     /// <summary>
     /// Pushes a mouse motion, then a left press, then a release, at the centre of <paramref name="control"/>
-    /// as it is on screen now, through its viewport and one frame apart. The motion comes first
+    /// as it is on screen now, through its viewport. The motion comes first, a frame ahead,
     /// because a press with no hover before it is not what a mouse does, and a control that arms on
     /// hover would never be armed.
     /// </summary>
@@ -72,8 +75,13 @@ public sealed class PresenterHands
         var onScreen = control.GetGlobalTransformWithCanvas() * at;
 
         await Move(viewport, onScreen, Vector2.Zero, 0);
-        await LeftButton(viewport, onScreen, pressed: true);
-        await LeftButton(viewport, onScreen, pressed: false);
+
+        // The hover again, the press and the release with no frame between them. The computer's own mouse is read between frames, and one that moved after the press
+        // took the pointer off the button, so the release let go of nothing and the press was lost: a rehearsal then stopped a step or a whole beat later.
+        PushMotion(viewport, onScreen, Vector2.Zero, 0);
+        PushLeftButton(viewport, onScreen, pressed: true);
+        PushLeftButton(viewport, onScreen, pressed: false);
+        await NextFrame();
     }
 
     /// <summary>
@@ -135,22 +143,29 @@ public sealed class PresenterHands
 
     private async Task Move(Viewport viewport, Vector2 at, Vector2 relative, MouseButtonMask held)
     {
-        viewport.PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at, Relative = relative, ButtonMask = held }, true);
+        PushMotion(viewport, at, relative, held);
         await NextFrame();
     }
 
+    private static void PushMotion(Viewport viewport, Vector2 at, Vector2 relative, MouseButtonMask held) =>
+        viewport.PushInput(new InputEventMouseMotion { Device = Device, Position = at, GlobalPosition = at, Relative = relative, ButtonMask = held }, true);
+
     private async Task LeftButton(Viewport viewport, Vector2 at, bool pressed)
     {
+        PushLeftButton(viewport, at, pressed);
+        await NextFrame();
+    }
+
+    private static void PushLeftButton(Viewport viewport, Vector2 at, bool pressed) =>
         viewport.PushInput(new InputEventMouseButton
         {
+            Device = Device,
             ButtonIndex = MouseButton.Left,
             ButtonMask = pressed ? MouseButtonMask.Left : 0,
             Pressed = pressed,
             Position = at,
             GlobalPosition = at,
         }, true);
-        await NextFrame();
-    }
 
     /// <summary>A key press, then its release, one frame apart.</summary>
     public async Task Key(Godot.Key key)
