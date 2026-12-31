@@ -407,6 +407,39 @@ public class DemoDirectorTests
         Assert.That(BeatOf(Hinted("only", suggested: true)).HintedObjectives(new[] { false }), Is.Empty, "nothing must be done, so nothing is hinted");
     }
 
+    /// <summary>
+    /// The demo's wait opens the scan and the fight with one press. A second recording is a refusal, which the shell would log and the playthrough
+    /// would fail on, so a flag the world already holds is left out and the other still goes in.
+    /// </summary>
+    [Test]
+    public void TwoFlagsOnOneBeat_AreRecordedInOrder_AndNeverTwice()
+    {
+        var beat = Tracked("work") with { RecordsFlags = new[] { "recon", "ship_wreck" } };
+        var world = Snapshot();
+
+        Assert.That(beat.FlagsToRecord(world), Is.EqualTo(new[] { "recon", "ship_wreck" }));
+        Assert.That(beat.FlagsToRecord(world with { StoryFlags = new[] { "recon" } }), Is.EqualTo(new[] { "ship_wreck" }));
+        Assert.That(beat.FlagsToRecord(world with { StoryFlags = new[] { "ship_wreck", "recon" } }), Is.Empty);
+        Assert.That(Tracked("work").FlagsToRecord(world), Is.Empty, "a beat records none unless it says so");
+    }
+
+    /// <summary>What the player did decides which briefing is true, and only one of them is read.</summary>
+    [Test]
+    public void ABodyIsChosenByTheWorld_AndTheFirstThatHoldsWins()
+    {
+        var beat = Tracked("work") with
+        {
+            Body = new[] { "as written" },
+            OtherBodies = new[] { new BodyWhen(_ => _first, new[] { "first" }), new BodyWhen(_ => _second, new[] { "second" }) },
+        };
+
+        Assert.That(beat.BodyOn(Snapshot()), Is.EqualTo(new[] { "as written" }));
+        _second = true;
+        Assert.That(beat.BodyOn(Snapshot()), Is.EqualTo(new[] { "second" }));
+        _first = true;
+        Assert.That(beat.BodyOn(Snapshot()), Is.EqualTo(new[] { "first" }));
+    }
+
     private static DemoDirector OnAFact(Func<DemoState, bool> fact) => new(new[]
     {
         Tracked("work", new Objective("the shell's", fact, Suggested: true), new Objective("the world's", _ => false)),

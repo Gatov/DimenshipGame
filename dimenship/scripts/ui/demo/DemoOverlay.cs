@@ -495,13 +495,15 @@ public sealed partial class DemoOverlay : Control
     /// </summary>
     private void OnAcknowledge()
     {
-        // The press records the beat's story flag, before the director moves on, so the lawyer's
+        // The press records the beat's story flags, before the director moves on, so the lawyer's
         // request has opened the day-behind site by the time the next directive names it. Asked of the beat
         // against the latest snapshot, which is what the playthrough asks, so neither records twice.
-        if (_director.Stage == DirectorStage.Briefing && _snapshot is not null
-            && _director.Current.FlagToRecord(_snapshot) is { } flag)
+        if (_director.Stage == DirectorStage.Briefing && _snapshot is not null)
         {
-            _ports.RecordStoryFlag(flag);
+            foreach (var flag in _director.Current.FlagsToRecord(_snapshot))
+            {
+                _ports.RecordStoryFlag(flag);
+            }
         }
 
         _director.Acknowledge();
@@ -542,7 +544,14 @@ public sealed partial class DemoOverlay : Control
             return;
         }
 
+        // A briefing that words itself by the world waits for the first snapshot of it, which a jump delivers straight after this overlay is
+        // made. Laid out before, it would stand with the words of another world, since a view is laid out once.
         var beat = _director.Current;
+        if (_snapshot is null && beat.OtherBodies.Count > 0)
+        {
+            return;
+        }
+
         var view = _director.Stage == DirectorStage.Tracking
             ? View.Tracker
             : beat.Kind == BeatKind.Directive ? View.Briefing : View.Plate;
@@ -615,7 +624,7 @@ public sealed partial class DemoOverlay : Control
         switch (view)
         {
             case View.Briefing:
-                _panel.Bind(beat);
+                _panel.Bind(beat, _snapshot is { } world ? beat.BodyOn(world) : beat.Body);
                 break;
             case View.Plate:
                 _plate.Bind(beat);

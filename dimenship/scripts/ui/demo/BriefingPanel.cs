@@ -297,17 +297,18 @@ public sealed partial class BriefingPanel : PanelContainer
     public event Action? ScreenRequested;
 
     /// <summary>
-    /// Lays the panel out for <paramref name="beat"/>. Called when the beat changes and never per
+    /// Lays the panel out for <paramref name="beat"/>, saying <paramref name="body"/>, which is the beat's own words for the world as the
+    /// briefing rises (<see cref="Beat.BodyOn"/>). Called when the beat changes and never per
     /// snapshot, because only here does the number of body lines and checklist rows change.
     /// </summary>
-    public void Bind(Beat beat)
+    public void Bind(Beat beat, IReadOnlyList<string> body)
     {
         _kicker.Text = beat.Kicker;
         _title.Text = beat.Title;
         _hint.Text = beat.Hint ?? "";
 
         ShellTheme.Clear(_body);
-        foreach (var line in beat.Body)
+        foreach (var line in body)
         {
             _body.AddChild(ShellTheme.Wrapped(line, ShellTheme.Plate));
         }

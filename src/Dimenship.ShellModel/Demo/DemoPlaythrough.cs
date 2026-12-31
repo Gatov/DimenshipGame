@@ -176,11 +176,14 @@ public static class DemoPlaythrough
                 Step(() => director.Observe(engine.Snapshot, Facts()));
                 if (director.Stage == DirectorStage.Briefing)
                 {
-                    // The acknowledge records the beat's story flag first, as the overlay's does, so
+                    // The acknowledge records the beat's story flags first, as the overlay's does, so
                     // the lawyer's plate opens the day-behind site before the evidence bot's beat is entered.
-                    if (director.Current.FlagToRecord(engine.Snapshot) is { } flag
-                        && engine.Execute(new RecordStoryFlag(flag)) is CommandRefused refused)
-                        throw Stopped($"the kernel refused the story flag '{flag}': {refused.Reason}");
+                    foreach (var flag in director.Current.FlagsToRecord(engine.Snapshot))
+                    {
+                        if (engine.Execute(new RecordStoryFlag(flag)) is CommandRefused refused)
+                            throw Stopped($"the kernel refused the story flag '{flag}': {refused.Reason}");
+                    }
+
                     Step(director.Acknowledge);
                 }
 

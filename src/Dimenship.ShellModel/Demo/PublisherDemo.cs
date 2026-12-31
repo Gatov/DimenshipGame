@@ -195,7 +195,7 @@ public static class PublisherDemo
             $"{OwnProgramHint} {UnloadHint}",
             "demo/launch_pad.svg"),
 
-        Chat("lawyer", StoryChats.Lawyer) with { RecordsFlag = LawyerRequest.Flag },
+        Chat("lawyer", StoryChats.Lawyer) with { RecordsFlags = new[] { LawyerRequest.Flag } },
 
         Directive(5, "evidence_bot", "Assemble an evidence bot (a Surveyor for Story missions)",
             new[]
@@ -278,7 +278,7 @@ public static class PublisherDemo
                 new Objective("A ship wreck is found", d => Found(d.Snapshot), Hint: ScanWaitsHint),
             },
             $"{ScanHint} {ScanWaitsHint}",
-            "missions/scenes/ship_wreck.svg") with { RecordsFlag = ScanFlag },
+            "missions/scenes/ship_wreck.svg") with { RecordsFlags = new[] { ScanFlag } },
 
         Directive(11, "ship_wreck", "Take the ship wreck",
             new[] { "A small ship that never had a crew, and its own drones guard it. The coordinates get worse with time, but there is time enough to build two armed bots (each a Hauler for Fighting drones)." },
@@ -288,7 +288,7 @@ public static class PublisherDemo
                 new Objective("A crew comes home from the ship wreck", d => d.Snapshot.Missions.Any(m => m.Site.Value == ShipWreck && m.Phase == MissionPhase.Delivered), Hint: FightHint, Screen: OnThePad),
             },
             $"{ArmHint} {FightHint}",
-            "missions/scenes/ship_wreck.svg") with { RecordsFlag = FightFlag },
+            "missions/scenes/ship_wreck.svg") with { RecordsFlags = new[] { FightFlag } },
     };
 
     /// <summary>

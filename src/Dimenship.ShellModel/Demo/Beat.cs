@@ -87,6 +87,12 @@ public sealed record StepScreen(StepScreenKind Kind, ExecutorId? Facility = null
 public enum BeatKind { Plate, Directive, Chat }
 
 /// <summary>
+/// A briefing for a world the beat's own words are untrue of. It reads the snapshot and nothing else, so a briefing jumped to by a checkpoint says what it
+/// would have said there.
+/// </summary>
+public sealed record BodyWhen(Func<WorldSnapshot, bool> Holds, IReadOnlyList<string> Body);
+
+/// <summary>
 /// One step of a guided sequence: what the screen says and what it asks. Everything the player
 /// reads is authored data, and the director never inspects the words, so a rewrite of the text
 /// cannot change how the sequence runs. <see cref="Hint"/> is held back until asked for, and is optional,
@@ -99,11 +105,11 @@ public enum BeatKind { Plate, Directive, Chat }
 /// draws an empty frame in front of an audience.
 /// </para>
 /// <para>
-/// <see cref="RecordsFlag"/> is a story flag recorded through the kernel's <c>RecordStoryFlag</c> on
+/// <see cref="RecordsFlags"/> are the story flags recorded through the kernel's <c>RecordStoryFlag</c> on
 /// the acknowledge that closes the beat's briefing or
 /// plate, by the overlay and by <c>DemoPlaythrough</c> alike, and the director does nothing with
-/// it. Campaign has the story's locks on, and a beat carries the flag of what it asks for next: the lawyer's chat
-/// opens the Native Strata a day behind, and the campaign's last two lessons open the scan for a site and the first fight.
+/// them. Campaign has the story's locks on, and a beat carries the flags of what it asks for next: the lawyer's chat
+/// opens the Native Strata a day behind, and the wait for Mara's reply opens the scan for a site and the first fight, which it asks for at once.
 /// </para>
 /// <para>
 /// <see cref="CloseText"/> is the words on a plate's close button, null for <c>CONTINUE</c>; the lead
@@ -116,6 +122,10 @@ public enum BeatKind { Plate, Directive, Chat }
 /// <see cref="Chat"/> is what a <see cref="BeatKind.Chat"/> beat shows, and null on every other. Its words are there and
 /// <see cref="Body"/> is empty, so a message is written once.
 /// </para>
+/// <para>
+/// <see cref="OtherBodies"/> are the briefings said in place of <see cref="Body"/> where the player's own doings make it untrue: a crew that won
+/// must not be told it came home with nothing. A view asks <see cref="BodyOn"/> once, as the briefing rises, so that no sentence changes under a reader.
+/// </para>
 /// </summary>
 public sealed record Beat(
     string Id,
@@ -126,20 +136,27 @@ public sealed record Beat(
     IReadOnlyList<Objective> Objectives,
     string? Hint,
     IReadOnlyList<string> Art,
-    string? RecordsFlag = null,
     string? CloseText = null,
     bool SubmitsLead = false,
     StoryChat? Chat = null)
 {
+    /// <summary>The story flags its acknowledge records, in this order, and none for most.</summary>
+    public IReadOnlyList<string> RecordsFlags { get; init; } = Array.Empty<string>();
+
+    /// <summary>The briefings said in place of <see cref="Body"/>, each where its reading holds, and the first that does.</summary>
+    public IReadOnlyList<BodyWhen> OtherBodies { get; init; } = Array.Empty<BodyWhen>();
+
     /// <summary>
-    /// The flag this beat's acknowledge records, or null when it records none or the world already
-    /// holds it. The overlay and the playthrough both ask this, so neither records twice: a second
+    /// The flags this beat's acknowledge records, less those the world already
+    /// holds. The overlay and the playthrough both ask this, so neither records twice: a second
     /// <c>RecordStoryFlag</c> is a refusal, which the shell would log and the playthrough would fail on.
-    /// A world already holding it is reachable, by a jump back to the lawyer from a later checkpoint
+    /// A world already holding one is reachable, by a jump back to the lawyer from a later checkpoint
     /// that the presenter acknowledges again.
     /// </summary>
-    public string? FlagToRecord(WorldSnapshot snapshot) =>
-        RecordsFlag is { } flag && !snapshot.StoryFlags.Contains(flag) ? flag : null;
+    public IReadOnlyList<string> FlagsToRecord(WorldSnapshot snapshot) => RecordsFlags.Where(flag => !snapshot.StoryFlags.Contains(flag)).ToList();
+
+    /// <summary>What the briefing says over this world: the first of <see cref="OtherBodies"/> that holds, else <see cref="Body"/>.</summary>
+    public IReadOnlyList<string> BodyOn(WorldSnapshot snapshot) => OtherBodies.FirstOrDefault(other => other.Holds(snapshot))?.Body ?? Body;
 
     /// <summary>
     /// Where the player goes next: the screen of the first open step that must be done, or null when that step is only

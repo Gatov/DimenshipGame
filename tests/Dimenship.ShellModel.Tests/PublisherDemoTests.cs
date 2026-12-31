@@ -82,6 +82,7 @@ public class PublisherDemoTests
         var story = string.Join(' ', document.Replace("*", "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
         var told = PublisherDemo.Beats.Where(b => b.Kind == BeatKind.Plate).SelectMany(b => b.Body)
+            .Concat(PublisherDemo.Beats.SelectMany(b => b.OtherBodies).SelectMany(o => o.Body))
             .Concat(PublisherDemo.Beats.Where(b => b.Chat is not null).SelectMany(b => b.Chat!.Lines).Select(l => l.Words));
 
         Assert.That(told.Where(words => !story.Contains(words)), Is.Empty);
@@ -285,12 +286,12 @@ public class PublisherDemoTests
     {
         var after = PublisherDemo.Beats.SkipWhile(b => b.Id != "share_field").Skip(1).ToList();
 
-        Assert.That(after.Select(b => (b.Id, b.Kicker, b.Title, b.RecordsFlag)), Is.EqualTo(new (string, string, string, string?)[]
+        Assert.That(after.Select(b => (b.Id, b.Kicker, b.Title, b.RecordsFlags.Single())), Is.EqualTo(new (string, string, string, string)[]
         {
             ("scan", "DIRECTIVE 10", "Find a ship wreck", "recon"),
             ("ship_wreck", "DIRECTIVE 11", "Take the ship wreck", "ship_wreck"),
         }));
-        Assert.That(after.Select(b => StoryLock.IsWaitedFor(b.RecordsFlag!, Vessel.Catalog)), Is.All.True);
+        Assert.That(after.Select(b => StoryLock.IsWaitedFor(b.RecordsFlags.Single(), Vessel.Catalog)), Is.All.True);
         Assert.That(after.Select(b => b.Art), Is.All.EqualTo(new[] { "missions/scenes/ship_wreck.svg" }));
     }
 
@@ -597,8 +598,8 @@ public class PublisherDemoTests
         // chat is what opens it, as the same chat on the campaign's glass does on its first close. Another flag
         // before the demo's end would open a screen of the campaign's in front of a publisher.
         Assert.That(
-            PublisherDemo.Beats.Take(PublisherDemo.DemoBeatCount).Where(b => b.RecordsFlag is not null).Select(b => (b.Id, b.RecordsFlag)),
-            Is.EqualTo(new[] { ("lawyer", (string?)LawyerRequest.Flag) }));
+            PublisherDemo.Beats.Take(PublisherDemo.DemoBeatCount).SelectMany(b => b.RecordsFlags.Select(flag => (b.Id, flag))),
+            Is.EqualTo(new[] { ("lawyer", LawyerRequest.Flag) }));
     }
 
     /// <summary>Every step the player does names its screen; one with none is waited for.</summary>
@@ -963,10 +964,10 @@ public class PublisherDemoTests
         var lawyer = PublisherDemo.Beats.Single(b => b.Id == "lawyer");
         var engine = new Vessel(Vessel.Campaign).Engine;
 
-        Assert.That(lawyer.FlagToRecord(engine.Snapshot), Is.EqualTo(LawyerRequest.Flag));
+        Assert.That(lawyer.FlagsToRecord(engine.Snapshot), Is.EqualTo(new[] { LawyerRequest.Flag }));
         engine.Execute(new RecordStoryFlag(LawyerRequest.Flag));
         engine.Advance(1);
-        Assert.That(lawyer.FlagToRecord(engine.Snapshot), Is.Null);
+        Assert.That(lawyer.FlagsToRecord(engine.Snapshot), Is.Empty);
     }
 
     [Test]
