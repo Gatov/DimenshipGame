@@ -172,8 +172,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   camera holds the bot and what it films together** (`CovertActors.InView`, `PointOfInterest.Hold`), so it pans to the lab's
   door before the cleaner opens it and goes back west with her; a feed too narrow for both keeps to the bot, and a card is centred
   on it as ever.
-- **To see the trip without playing to it**: `godot --path dimenship -- --trip-stills DIR [EVERY [FROM TO [HEIGHT]]]` (a window is
-  needed; `TripStills`) saves the feed over a card, in permille of the work, at a height in pixels if one is given.
+- **To see the trip without playing to it**: `godot --path dimenship -- --trip-stills DIR [SITE] [EVERY [FROM TO [HEIGHT]]]` (a
+  window is needed; `TripStills`) saves the feed over a card, in permille of the work, at a height in pixels if one is given. A field's
+  trip (`shallow_rift`, `ship_wreck`, `lost_freighter`) is two bots' on seed 1, and with no site it is the corridor's.
 - **A fight is drawn by one layer over the scene, and the layer decides nothing** (`MissionScene.Fight.cs`; drone swarm spec, Decision 16). Everything it
   strokes is `FightStage.At`'s: the dashed ring, the drones and their numbers, the bots, each shot, each break and fall, the heaps and the dust. A
   bot is two glyphs, `hauler` turned to its nose and `turret` over it turned to its aim, and a drone is one. The
