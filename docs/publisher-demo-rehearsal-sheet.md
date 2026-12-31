@@ -10,7 +10,7 @@ In PowerShell, from the build folder:
 2. `.\Dimenship.console.exe -- --rehearse --rehearse-out C:\rehearsal` plays the demo by itself. Read `C:\rehearsal\report.md`: exit 0 is clean, 1 has findings, 2 did not finish.
 3. After step 2, which makes `C:\rehearsal`: `.\Dimenship.console.exe --write-movie C:\rehearsal\dimenship-demo.avi --fixed-fps 30 -- --rehearse --rehearse-out C:\rehearsal\movie` records the fallback video on this GPU. It needs about 1 GB free, and writes its own report to `C:\rehearsal\movie`, so step 2's stays.
 
-To learn the words, watch the demo with them as subtitles. In the repository, `tools/rehearse.sh build/rehearsal/pgc-video --movie --talk` plays it at the pace you present at and writes each line as it is said to `subtitles.srt`, and `python tools/subtitle-video.py build/rehearsal/pgc-video` burns them in. Change the words in the `.srt` and burn them in again without a new recording.
+To learn the words, watch the demo with them as subtitles. In the repository, `tools/rehearse.sh build/rehearsal/pgc-video --movie --talk` plays it at the pace you present at and writes each line as it is said to `subtitles.srt`, and `python tools/subtitle-video.py build/rehearsal/pgc-video` burns them in, on a strip under the game. Change the words in the `.srt` and burn them in again without a new recording.
 
 Leave the laptop alone while steps 2 and 3 run: a real click or key lands in the run and changes what it measures.
 

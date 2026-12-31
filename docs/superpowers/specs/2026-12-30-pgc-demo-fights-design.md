@@ -1,7 +1,7 @@
 # The PGC Demo Loses a Fight, and Fixes the Reason: Design
 
 Date: 2026-12-30
-Status: Approved by the owner, 2026-12-30, the shorter scan of Decision 4 included. Not built.
+Status: Approved by the owner, 2026-12-30, the shorter scan of Decision 4 included. Built, 2026-12-31 (`docs/reviews/2026-12-31-pgc-demo-rehearsal.md`).
 For: PGC London, 18 and 19 January 2027. Rehearsed cleanly by **11 January**, or today's demo is shown instead (Decision 11).
 
 ## Goal

@@ -9,7 +9,7 @@ namespace Dimenship.ShellModel.Demo;
 /// </summary>
 public sealed class SubtitleTrack
 {
-    /// <summary>The longest row, in characters. Two of them are read at a glance and leave the console's picture clear at 1920 wide.</summary>
+    /// <summary>The longest row, in characters. Two of them are read at a glance, and fit the strip under the picture.</summary>
     public const int RowLength = 48;
 
     private const int RowsPerCue = 2;

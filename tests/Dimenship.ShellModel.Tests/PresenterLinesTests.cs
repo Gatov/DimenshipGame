@@ -99,7 +99,7 @@ public class PresenterLinesTests
         Assert.That(track.ToSrt(), Is.EqualTo("1\n00:00:01,000 --> 00:00:03,400\nOne two three four five six.\n\n"));
     }
 
-    /// <summary>A cue longer than two short rows covers the console, where the trip and the replay stand.</summary>
+    /// <summary>A cue longer than two short rows does not fit the strip under the picture, and runs over the trip or the replay it is about.</summary>
     [Test]
     public void EveryCue_IsTwoShortRowsAtMost_AndNoWordIsLost()
     {

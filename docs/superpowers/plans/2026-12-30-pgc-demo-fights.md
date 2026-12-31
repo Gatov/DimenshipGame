@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Draft, for the owner's review.
+Status: Built, 2026-12-31, but for the owner's run by hand (Task 13). What came of it: `docs/reviews/2026-12-31-pgc-demo-rehearsal.md`.
 
 **Goal:** the ten-minute demo loses a fight, finds out why, fixes one line and wins; and a ten-minute video of it carries the presenter's words as subtitles.
 
