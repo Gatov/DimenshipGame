@@ -18,7 +18,7 @@ lowercase words joined by hyphens, without `Dimenship` in them.
 | `docs/design/mission-monitor.md` | The Mission Monitor | Proposal; the dock is built, the wide scenes are not |
 | `docs/design/art-direction.md` | The look, and the rules a drawing must obey to load | Current, for the artist |
 | `docs/known-issues.md` | Known faults in orders and rooms, open and closed | Current |
-| `docs/publisher-demo-rehearsal-sheet.md` | The presenter's page for the publisher demo | Current |
+| `docs/publisher-demo-rehearsal-sheet.md` | The presenter's page for the publisher demo, and the pitch said before it | Current |
 
 ## Which one wins
 

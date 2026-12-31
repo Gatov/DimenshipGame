@@ -13,7 +13,7 @@
 | **Campaign Frame** | Fugitive investigation: reconstruct a fabricated murder case through autonomous strata operations, witness discovery, contradiction analysis, and final return to Native Strata. |
 | **Technical Direction** | C# .NET 10 simulation core. UI/engine layer remains replaceable. Deterministic, serializable, testable simulation state. |
 | **Version** | 0.9.4. The file name carries no version; §15 records each one, and a change that moves it updates this row. |
-| **Last Updated** | 2026-12-29 |
+| **Last Updated** | 2026-12-31 |
 
 > **Design shift in v0.9**  
 > The production layer is named. The schematic shows only the facilities a player can meaningfully schedule, prioritize, automate, or optimize — Mission Docks, Resource Storage, Matter Reactors, Factories. Everything else the vessel runs, including the Power Core and the Stabilization Array, is a state card rather than a node. Missions recover Matter Mix rather than a dozen separate ores, and reactors separate it under selectable processing modes. See §5.8 and §5.9.
@@ -359,7 +359,7 @@ A Mission Dock and its craft are one facility. The craft is the part of the pad 
 > **Proposed, not decided (2026-12-15)**  
 > The rest of §5.12 is a proposal that gives these rules a mechanism.
 
-- **Two returns, and the tether.** The pull's two returns (an ordinary one that brings the crew and cargo home, an emergency one that holds only the craft) and its energy draw, more for strata near home, are proposed in `docs/design/world-rules.md`, §4.2 and §6.
+- **Two returns, and the tether.** The pull's two returns (an ordinary one that brings the crew and cargo home, an emergency one that holds only the craft) and its energy draw, more the further the stratum, are proposed in `docs/design/world-rules.md`, §4.2 and §6.
 - **Pad upgrades.** *Tether*, which reaches harder strata, has its own socket. *Hold* (100 to 160 units) and *Bays* (two robots to three) compete for a second. Prices as for a facility, and all of them installed only while the craft is home.
 - **No dice.** A trip's field is settled the moment it is launched, and nothing during a trip is left to chance. The same field, crew and programs always end the same way (§3), a loss included; the report says why, and no reload changes it.
 - **The Shallow Rift is safe.** The first mining site never costs a robot, so it is where a player learns and recovers.
@@ -415,7 +415,7 @@ Resource movement should be legible through the schematic. The player should see
 
 ### 7.3 Energy and Phase Stability
 
-Energy is the global constraint. The schematic should make energy attribution readable: reactor load, subsystem draw, emergency spikes, starved systems, and stabilization risk. Near-native operations can create temporary high-energy windows that appear as visible stress on the power and stabilization layers. Why nearness to home costs energy is in `docs/design/world-rules.md`, §6.
+Energy is the global constraint. The schematic should make energy attribution readable: reactor load, subsystem draw, emergency spikes, starved systems, and stabilization risk. Operations in far strata can create temporary high-energy windows that appear as visible stress on the power and stabilization layers. What makes a stratum far, and why distance costs energy, is in `docs/design/world-rules.md`, §6.
 
 ### 7.4 Robots, Groups, and Loadouts
 
@@ -582,6 +582,7 @@ The simulation core should remain a pure C# .NET 10 library independent from the
 ## 15. Revision Notes
 
 - v0.9.4: §5.12: **the craft is never wholly there** (`docs/superpowers/specs/2026-12-31-craft-half-there-design.md`, 2026-12-31). The rule and its reasons are in World Rules §4.2; here every trip on screen draws the craft half out of the place it is in.
+- v0.9.4: §5.12 and §7.3: **distance costs energy, and a stratum's lag is most of its distance** (the owner, 2026-12-31; `docs/design/world-rules.md`, §6). The tether draws more the further its stratum, where it was proposed to draw more near home, and §7.3's high-energy windows are far operations' and no longer near-native ones. Words only: every site's energy cost is still 0 and unread.
 - v0.9.4: §5.13 and the glossary: **a tactic takes a number** (`docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decision 11, 2026-12-30, built, content 0.12.0). Head on and circle can be flown at 50 to 120 % of the weapon's best range. In a campaign the number is found in the Lost Freighter's drones, whose hurt ones fly by one. A preset uses it, Stand Off, for a Rail Gun. Glossary: Tactic and Find changed.
 - v0.9.4: §5.13: **the fights are tuned** (`docs/design/balance.md`, *Fights*, 2026-12-30, content 0.11.0). With Pulse Guns, Take Turns is the best program that ships at the Ship Wreck and Focus Fire at the Lost Freighter; leaving a fight is sometimes right, and a crew that never leaves can be lost. The wreck has three or four drones and the freighter three to five.
 - v0.9.4: §5.13 and the glossary: **tactics and words are found, and there is a second swarm** (`docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decisions 8, 9, 12, 13, 20 and 22, 2026-12-30, built). A fighter's program can ask whom a drone aims at, whether there is any of a thing and how far its target is, and can let that target go. In a campaign these and two of the tactics are won from the swarms that use them. The Lost Freighter is the second place to fight. The numbers are placeholders. Glossary: added Find.
