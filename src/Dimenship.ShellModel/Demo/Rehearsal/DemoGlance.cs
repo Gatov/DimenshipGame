@@ -35,9 +35,10 @@ public sealed record DemoGlance(string BeatId, bool Finished, bool Briefing, boo
 /// <see cref="WatchesWaits"/> is the one thing a pace changes besides its pauses: a presenter presses F8 through a
 /// wait, because the audience has seen the vessel work and the minutes are theirs to talk over, but a recording has
 /// nobody talking, and a wait jumped over in it reads as a cut. So a pace that watches its waits runs them at
-/// ×5 (<c>MissionPace.DemoSpeed</c>) and sees them through.
+/// ×5 (<c>MissionPace.DemoSpeed</c>) and sees them through. <see cref="Speaks"/> is the other: the presenter's words
+/// (<see cref="PresenterLines"/>) are said as subtitles, and a press waits until the line before it has been said.
 /// </remarks>
-public sealed record PresenterPace(int ReadBriefingMs, int ReadPlateMs, int ActionMs, bool WatchesWaits = false)
+public sealed record PresenterPace(int ReadBriefingMs, int ReadPlateMs, int ActionMs, bool WatchesWaits = false, bool Speaks = false)
 {
     /// <summary>A presenter who knows the demo and reads each panel once, without hurrying.</summary>
     public static readonly PresenterPace Calm = new(6_000, 5_000, 800);
@@ -50,4 +51,10 @@ public sealed record PresenterPace(int ReadBriefingMs, int ReadPlateMs, int Acti
     /// watches its waits at ×5 rather than pressing F8 through them.
     /// </summary>
     public static readonly PresenterPace Video = new(14_000, 10_000, 2_000, WatchesWaits: true);
+
+    /// <summary>
+    /// The demo as it is presented, words and all, for the video the presenter learns it from: time to say each line and to read what it is about, and F8
+    /// where a presenter presses it. Its three numbers are set so that the run ends just under ten minutes.
+    /// </summary>
+    public static readonly PresenterPace Talk = new(9_000, 6_000, 1_500, Speaks: true);
 }

@@ -24,8 +24,12 @@ namespace Dimenship.Rehearsal;
 /// words. The reason is the move's because only the move knows it: a move that failed for a reason of
 /// its own once read "not on screen" when the caller supplied the reason, which sends whoever reads
 /// the report looking for a missing button that was there and pressed.
+/// <para>
+/// <paramref name="Skips"/> is a move that takes the picture away from what is being said of it, F8 above all, so a presenter who speaks finishes the
+/// sentence first.
+/// </para>
 /// </summary>
-public sealed record PresenterMove(string Step, Func<Task<string?>> Act);
+public sealed record PresenterMove(string Step, Func<Task<string?>> Act, bool Skips = false);
 
 /// <summary>
 /// Plays the publisher demo by itself, the way a presenter would, and measures it. It is a node on
@@ -76,7 +80,20 @@ public partial class Autopilot : Node
     /// beat's moves again.
     /// </summary>
     private string? _actedBeat;
+
+    /// <summary>
+    /// The frame time so far, in seconds, summed whole and rounded only when it is read. A movie's frames are 33.3 ms, and rounding each one ran the clock
+    /// a hundredth slow, which is six seconds of subtitles at the end of ten minutes.
+    /// </summary>
+    private double _seconds;
+
     private long _clockMs;
+
+    /// <summary>What a movie of this run had already drawn when the autopilot came to be, so a subtitle is timed from the video's first frame.</summary>
+    private long _drawnBeforeMs;
+
+    /// <summary>The presenter's words as they are said, at a pace that speaks (<see cref="PresenterPace.Speaks"/>).</summary>
+    private readonly SubtitleTrack _subtitles = new();
 
     /// <summary>
     /// The last glance taken of a live overlay. The overlay frees itself when the last beat is
@@ -100,6 +117,7 @@ public partial class Autopilot : Node
 
     public override void _Ready()
     {
+        _drawnBeforeMs = (long)(Engine.GetProcessFrames() * GetProcessDeltaTime() * 1000);
         _ = Run();
     }
 
@@ -110,7 +128,8 @@ public partial class Autopilot : Node
     /// </summary>
     public override void _Process(double delta)
     {
-        _clockMs += (long)Math.Round(delta * 1000);
+        _seconds += delta;
+        _clockMs = (long)(_seconds * 1000);
 
         var overlay = FindOverlay();
         if (overlay is not null)
@@ -207,7 +226,9 @@ public partial class Autopilot : Node
                     Press("press + ADD RULE", "+ ADD RULE"),
                     new("drag IF this carries cargo into the rule", () => DragIntoTheGap("this carries cargo")),
                     new("drag UNLOAD this into the IF", () => DragIntoTheGap("this")),
-                    Press("press APPLY", "APPLY"),
+
+                    // The lawyer's messages begin as the program is applied.
+                    Press("press APPLY", "APPLY") with { Skips = true },
                 ];
 
             case "watch":
@@ -221,7 +242,7 @@ public partial class Autopilot : Node
                     .. ScanForSites(),
                     .. Launch("MINING", "SHALLOW RIFT"),
                     .. Assemble(ClickWhen("press the fighter's name beside COPY OF", () => Fighter() is { } name ? Choice(CardWords.CopyOf, name) : null)),
-                    new("fast-forward (F8) until all three are done", FastForwardOutOf),
+                    new("fast-forward (F8) until all three are done", FastForwardOutOf, Skips: true),
                 ];
 
             // The first bay is filled with the first fighter as the screen opens. The beat ends as the craft lands, so the wait for it is the loop's own.
@@ -256,11 +277,11 @@ public partial class Autopilot : Node
                     new("read the twenty fights", ReadAndGoOn),
                     new("press RUN SIMULATION", RunSimulation),
                     new("watch the simulation", ReadAndGoOn),
-                    new("wait for the scan's coordinates", WaitForTheCoordinates),
+                    new("wait for the scan's coordinates", WaitForTheCoordinates, Skips: true),
                     .. Launch("COMBAT", "SHIP WRECK"),
                     new("wait for the craft to land", WaitForTheCraft),
                     new("read the fight's report", ReadAndGoOn),
-                    new("fast-forward (F8) to Mara's reply", FastForwardOutOf),
+                    new("fast-forward (F8) to Mara's reply", FastForwardOutOf, Skips: true),
                 ];
 
             default:
@@ -788,7 +809,7 @@ public partial class Autopilot : Node
     /// keeps the clock at ×5 while it runs.
     /// </summary>
     private PresenterMove FastForward() =>
-        _pace.WatchesWaits ? new("run the wait at ×5", RunAtDemoSpeed) : PressKey("fast-forward (F8)", Key.F8);
+        _pace.WatchesWaits ? new("run the wait at ×5", RunAtDemoSpeed) : PressKey("fast-forward (F8)", Key.F8) with { Skips = true };
 
     /// <summary>Presses ×5 on the status bar unless it is already the speed, which disables its button.</summary>
     private async Task<string?> RunAtDemoSpeed()
@@ -925,9 +946,32 @@ public partial class Autopilot : Node
     {
         var readMs = glance.Plate ? _pace.ReadPlateMs : _pace.ReadBriefingMs;
 
+        await Say(PresenterLines.At(glance.BeatId, null));
         await Hands.Pause(readMs);
+        await UntilSaid();
         await Hands.Key(Key.Enter);
         return await WaitForChange(glance);
+    }
+
+    /// <summary>Says a line, once the one before it has been said; nothing for no line, and at a pace that does not speak.</summary>
+    private async Task Say(PresenterLine? line)
+    {
+        if (line is null || !_pace.Speaks)
+        {
+            return;
+        }
+
+        await UntilSaid();
+        _subtitles.Say(line, _drawnBeforeMs + _clockMs);
+    }
+
+    /// <summary>Waits for the line being said to end. The presenter's own time, as a pause to read is, and never a wait on the game.</summary>
+    private async Task UntilSaid()
+    {
+        while (_drawnBeforeMs + _clockMs < _subtitles.BusyUntilMs)
+        {
+            await Hands.NextFrame();
+        }
     }
 
     /// <summary>Runs a beat's moves once, then waits for the game to move on.</summary>
@@ -943,8 +987,23 @@ public partial class Autopilot : Node
             }
 
             _actedBeat = glance.BeatId;
+
+            // A line whose move was renamed would be left out of the video and missed by nobody, since the rest of the run is sound.
+            if (_pace.Speaks && PresenterLines.All.FirstOrDefault(line =>
+                    line.BeatId == glance.BeatId && line.Step is { } step && !moves.Any(move => move.Step.StartsWith(step, StringComparison.Ordinal))) is { } unsaid)
+            {
+                _log.Stop($"say \"{unsaid.Words}\"", $"no move of {glance.BeatId} begins with \"{unsaid.Step}\"");
+                return false;
+            }
+
             foreach (var move in moves)
             {
+                if (move.Skips)
+                {
+                    await UntilSaid();
+                }
+
+                await Say(PresenterLines.At(glance.BeatId, move.Step));
                 if (await move.Act() is { } reason)
                 {
                     _log.Stop(move.Step, reason);
@@ -1076,6 +1135,10 @@ public partial class Autopilot : Node
                     : _arguments.OutDir;
                 Directory.CreateDirectory(dir);
                 File.WriteAllText(Path.Combine(dir, "report.md"), markdown, new UTF8Encoding(false));
+                if (_pace.Speaks)
+                {
+                    File.WriteAllText(Path.Combine(dir, "subtitles.srt"), _subtitles.ToSrt(), new UTF8Encoding(false));
+                }
             }
             catch (Exception exception)
             {

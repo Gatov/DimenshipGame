@@ -20,7 +20,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   reports the beats over their targets, which are a presenter's, so it is never a rehearsal's verdict. That pace also
   **watches its waits** (`PresenterPace.WatchesWaits`): where a presenter presses F8 it presses the status bar's ×5 and
   sees the wait through, presses ×5 again whenever it is waiting on the game and the clock runs at anything else (an
-  order finishing drops a Campaign to ×1), and gives a wait 360 s rather than 120 s, since it sees the evidence bot's assembly through, which F8 skips. **A step it cannot take stops the run and names itself** (`could not press
+  order finishing drops a Campaign to ×1), and gives a wait 360 s rather than 120 s, since it sees the evidence bot's assembly through, which F8 skips. **`--rehearse-pace talk` is the demo as it is presented** (`PresenterPace.Talk`): the lines of `PresenterLines`, which are the presenter's sheet's own, are said as
+  subtitles into `subtitles.srt` beside the report, timed from the video's first frame. A move with a line, ENTER on a glass and a move that takes the picture away
+  (`PresenterMove.Skips`, F8 above all) wait until the line before is said, and a line whose move was renamed stops the run rather than going unsaid.
+  **A step it cannot take stops the run and names itself** (`could not press
   CONFIRM BUILD`), through `RehearsalLog.Stop`, so a beat added without a rehearsal for it is a report
   and never a silent wait. `PresenterHands` finds controls by their text and presses them with pushed
   motion, press and release, or with keys, so a button a card covers is not reached past the cover.

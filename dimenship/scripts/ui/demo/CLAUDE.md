@@ -33,15 +33,15 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   Mara** (`docs/superpowers/specs/2026-12-14-demo-watches-the-night-again-design.md`): the lead plate's
   button is `Beat.CloseText` (SUBMIT TO MARA, which `StoryPlate` shows in place of CONTINUE; a lead is
   confirmed and never chosen), and acknowledging a `Beat.SubmitsLead` beat makes the director remember the
-  tick (`DemoDirector.LeadSubmittedAt`, in `DirectorMemory` and the checkpoint file). DIRECTIVES 7
-  to 9 (`prepare`, `ship_wreck`, `fix_fighters`) are the scan, a miner's trip and a second fighter, the fight they run from, and the program that sent them home with a
+  tick (`DemoDirector.LeadSubmittedAt`, in `DirectorMemory` and the checkpoint file). DIRECTIVES 6
+  to 8 (`prepare`, `ship_wreck`, `fix_fighters`) are the scan, a miner's trip and a second fighter, the fight they run from, and the program that sent them home with a
   second fight on it; the last of them waits for `PublisherDemo.ReplyArrived`, `ReplyLagTicks` (1200: the playthrough's gap plus `PresenterTicks`, measured on the
   playthrough) after the press. That line is the one **awaited** objective (`Objective.Awaited`): it is the clock's and not the
   player's. The fighters' lesson has two **suggested** objectives, the fight's replay asked why and a simulation of the lesson (`Objective.Suggested`, which the checklist draws faint and worded
   `Suggested · `, and which never holds a beat). A fight counts for the lesson only when its bots flew the changed program.
   **Four of the demo's lines are ticked by what the shell alone knows** (`DemoPorts.Facts`, a `ShellFacts` answered by `PublisherDemo.Facts` over the Robotics draft and the parked `MissionMonitorModel`, which `DemoHost` asks for with `Find` and never `Get`, since asking must not make one; `docs/superpowers/specs/2026-12-27-demo-shows-why-and-tries-it-design.md`): the evidence bot's camera and its camouflage, a fight's replay asked why and a simulation that tries the lesson. The overlay asks each frame whether the facts
   have changed and delivers the snapshot again when they have, because fitting a draft, pressing a lane and running a simulation change no snapshot and a paused vessel would leave the line unticked. Neither holds anything back: ASSEMBLE works without them, and makes a bot that cannot fly the trip.
-  F8 runs to her reply from DIRECTIVE 9 when nothing else is under way (`DemoDirector.ReplyPending`, `FastForward`'s
+  F8 runs to her reply from DIRECTIVE 8 when nothing else is under way (`DemoDirector.ReplyPending`, `FastForward`'s
   `storyPending`), and the demo ends on her reply. Between the press and the wait she answers at once, in the
   `answer` chat, which `PresenterTicks` (320) counts with the briefings, the program's edit and the lesson's replay and simulation. **A demo trip
   plays in the console's Missions panel, as every launch in any campaign does** (mission monitor

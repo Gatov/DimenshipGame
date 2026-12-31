@@ -36,8 +36,8 @@ then Finished), and `PublisherDemo.Beats` is the demo's thirteen beats (`2026-12
 `2026-12-30-pgc-demo-fights-design.md` two fights where the miners' lesson was; `automate_pad`, the first program a player writes, is from
 `2026-12-20-first-program-lesson-design.md`: ticked by the program the
 pad runs in the snapshot, and played by `DemoPlaythrough` through `ProgramScreen`, so a step the screen refuses fails the run).
-**While Mara checks, three beats tell a fight lost and mended**: `prepare` (DIRECTIVE 7: the scan, a miner's trip and a second fighter, all at once),
-`ship_wreck` (8: the fight they run from) and `fix_fighters` (9: every fighter keeps a program of the player's that no longer goes home at 30 % armour,
+**While Mara checks, three beats tell a fight lost and mended**: `prepare` (DIRECTIVE 6: the scan, a miner's trip and a second fighter, all at once),
+`ship_wreck` (7: the fight they run from) and `fix_fighters` (8: every fighter keeps a program of the player's that no longer goes home at 30 % armour,
 `PublisherDemo.StaysInTheFight`, and a crew on it comes home with scrap). What the first fight is, is the campaign's `startSeed` and the program the fighters
 ship with, and `DemoFightsTests` holds it. **A beat's body may depend on the world** (`Beat.OtherBodies`, read by `BodyOn(snapshot)`), since a player of the campaign may win that
 fight, and `prepare` **records two story flags as its briefing closes** (`recon`, `ship_wreck`), as the lawyer's chat records its one.
@@ -97,7 +97,7 @@ read and never acted on), `RehearsalLog` (fed one glance per frame of frame time
 presenter is waiting on the game), `RehearsalReport` (the log judged against `RehearsalTargets.D1`, the
 specs' eleven beat-time rows summing to 10:00, set from a rehearsal, under `RehearsalLimits.Spec`: under ten minutes, no still
 screen over 3 s, and a briefing from its third appearance revealed in `GlassMotion.Total(GlassPace.Later,
-hasArt: true)` plus 200 ms), `PresenterPace.Calm` (the autopilot's pauses; `Video`, slower, for a recording, by `--rehearse-pace video`) and `RehearsalArguments` (the
+hasArt: true)` plus 200 ms), `PresenterPace.Calm` (the autopilot's pauses; `Video`, slower, for a recording, by `--rehearse-pace video`; `Talk`, which speaks `PresenterLines` into a `SubtitleTrack`, by `talk`) and `RehearsalArguments` (the
 switch's parse). A report is Markdown in the invariant culture, and carries the exit code.
 Plan 5's mission animation rules live here as well, in `Missions/`, which names nothing of `Demo/`. `TripClock.Of` turns
 a mission, its site and a tick (plus the driver's sub-tick share, in permille) into a `TripMoment`:

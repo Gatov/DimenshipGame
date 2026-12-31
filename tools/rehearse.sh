@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rehearses the demo on the exported build and, with --movie, records it as the fallback video.
 #
-# Usage: tools/rehearse.sh OUT_DIR [--movie]
+# Usage: tools/rehearse.sh OUT_DIR [--movie] [--talk]
 #
 # It runs build/windows/Dimenship.console.exe, so what is timed is the build the meeting runs and
 # not the editor (run tools/export-demo.sh first). The build's `--rehearse` switch plays the demo
@@ -14,6 +14,9 @@
 # own wall time, which can be longer than the demo itself, because every frame is 1/30 s of game
 # time however long it took to draw. The report's times are frame time, so they match a live run.
 #
+# --talk plays it at the pace it is presented at and writes the presenter's words, each as it is
+# said, to OUT_DIR/subtitles.srt; tools/subtitle-video.py burns them into the recording.
+#
 # The window is 1920x1080 and the autopilot honours that itself: the game's settings applier
 # overwrites the window size at startup, so `--resolution` alone would not hold. Everything after
 # the bare `--` is the game's, not the engine's. Use the console exe: the GUI Dimenship.exe returns
@@ -22,14 +25,16 @@
 set -euo pipefail
 
 movie=0
+talk=0
 out=""
 for arg in "$@"; do
     case "$arg" in
         --movie) movie=1 ;;
-        -*) echo "usage: tools/rehearse.sh OUT_DIR [--movie]" >&2; exit 2 ;;
+        --talk) talk=1 ;;
+        -*) echo "usage: tools/rehearse.sh OUT_DIR [--movie] [--talk]" >&2; exit 2 ;;
         *)
             if [[ -n "$out" ]]; then
-                echo "usage: tools/rehearse.sh OUT_DIR [--movie]" >&2
+                echo "usage: tools/rehearse.sh OUT_DIR [--movie] [--talk]" >&2
                 exit 2
             fi
             out="$arg"
@@ -37,7 +42,7 @@ for arg in "$@"; do
     esac
 done
 if [[ -z "$out" ]]; then
-    echo "usage: tools/rehearse.sh OUT_DIR [--movie]" >&2
+    echo "usage: tools/rehearse.sh OUT_DIR [--movie] [--talk]" >&2
     exit 2
 fi
 
@@ -58,12 +63,20 @@ if [[ $movie -eq 1 ]]; then
     args+=(--write-movie "$out/dimenship-demo.avi" --fixed-fps 30)
 fi
 
+game=(--rehearse --rehearse-out "$out")
+if [[ $talk -eq 1 ]]; then
+    game+=(--rehearse-pace talk)
+fi
+
 cd "$root"
 status=0
-"$exe" "${args[@]}" -- --rehearse --rehearse-out "$out" || status=$?
+"$exe" "${args[@]}" -- "${game[@]}" || status=$?
 
 echo "report: $out/report.md"
 if [[ $movie -eq 1 ]]; then
     echo "video:  $out/dimenship-demo.avi"
+fi
+if [[ $talk -eq 1 ]]; then
+    echo "words:  $out/subtitles.srt"
 fi
 exit "$status"

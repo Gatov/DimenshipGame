@@ -10,16 +10,19 @@ public sealed record RehearsalArguments(string OutDir)
 {
     /// <summary>
     /// The pace the autopilot reads and acts at: <see cref="PresenterPace.Calm"/> unless <see cref="PaceSwitch"/> asks
-    /// for <see cref="VideoPace"/>. Calm is the default because it is the pace the beats' targets were set for, and a
+    /// for <see cref="VideoPace"/> or <see cref="TalkPace"/>. Calm is the default because it is the pace the beats' targets were set for, and a
     /// rehearsal that read slower would report findings the presenter never meets.
     /// </summary>
     public PresenterPace Pace { get; init; } = PresenterPace.Calm;
 
-    /// <summary>The switch that names the pace; its one value is <see cref="VideoPace"/>, and anything else keeps Calm.</summary>
+    /// <summary>The switch that names the pace; <see cref="VideoPace"/> or <see cref="TalkPace"/>, and anything else keeps Calm.</summary>
     public const string PaceSwitch = "--rehearse-pace";
 
     /// <summary>The pace for a recording watched with no presenter beside it, <see cref="PresenterPace.Video"/>.</summary>
     public const string VideoPace = "video";
+
+    /// <summary>The pace of the demo as it is presented, with its words as subtitles, <see cref="PresenterPace.Talk"/>.</summary>
+    public const string TalkPace = "talk";
 
     /// <summary>The switch that turns the rehearsal on.</summary>
     public const string Switch = "--rehearse";
@@ -49,6 +52,14 @@ public sealed record RehearsalArguments(string OutDir)
         string? After(string name) => userArgs.SkipWhile(arg => arg != name).Skip(1).FirstOrDefault();
 
         var outDir = After(OutSwitch) is { } given && !given.StartsWith("--", StringComparison.Ordinal) ? given : DefaultOut;
-        return new RehearsalArguments(outDir) { Pace = After(PaceSwitch) == VideoPace ? PresenterPace.Video : PresenterPace.Calm };
+        return new RehearsalArguments(outDir)
+        {
+            Pace = After(PaceSwitch) switch
+            {
+                VideoPace => PresenterPace.Video,
+                TalkPace => PresenterPace.Talk,
+                _ => PresenterPace.Calm,
+            },
+        };
     }
 }
