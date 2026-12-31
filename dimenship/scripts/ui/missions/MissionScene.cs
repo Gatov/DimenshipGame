@@ -91,8 +91,8 @@ public sealed partial class MissionScene : Control
     private const int DeepSizePermille = 820, DeepStrengthPermille = 720;
 
     /// <summary>
-    /// A weight's letters in scene units, and the least and the most pixels they are drawn at. Under the least every reading
-    /// is left off, the cargo bars with them, because a smear of a number is worse than none.
+    /// A weight's letters in scene units, and the least and the most pixels they are drawn at. In a frame wide enough to hold everybody they are at the least, which can still
+    /// be read, and the fewer there is room for (<see cref="StageMarks.PlaceWeights"/>).
     /// </summary>
     private const float WeightSize = 6.5f;
 
@@ -127,6 +127,12 @@ public sealed partial class MissionScene : Control
     private readonly FieldBackdropLayer _backdrop;
 
     private readonly LaserArt _scene;
+
+    /// <summary>
+    /// What the artwork stands in, which carries its place and its zoom. A plain node and not the artwork's own position, because the engine puts a
+    /// control that is not turned on a whole pixel, and the artwork would then slip against what is drawn on it.
+    /// </summary>
+    private readonly Node2D _artwork = new();
 
     /// <summary>The craft's hull, and its drive (<c>craft_drive.svg</c>), drawn over the hull and turned on its own (Decision 8).</summary>
     private readonly Actor _craft = new("craft"), _drive = new("craft_drive");
@@ -167,11 +173,6 @@ public sealed partial class MissionScene : Control
     /// <summary>How far the bound trip's field has come into sight, which is all of it unless its arrival is being watched.</summary>
     private readonly FieldReveal _reveal = new();
 
-    /// <summary>What <see cref="KeptInView"/> fills on each call, kept so that a camera asking every frame makes no list.</summary>
-    private readonly List<Leg> _kept = new();
-
-    private readonly List<(int X, int Y)> _keptAt = new();
-
     /// <summary>The rocks' fade last set, by the trace and by the reveal, in permille, so an unchanged one is not set again.</summary>
     private (int Traced, int Revealed) _rockShown = (-1, -1);
 
@@ -191,6 +192,12 @@ public sealed partial class MissionScene : Control
     /// on again, so the jump is never seen.
     /// </summary>
     private long _spinMs;
+
+    /// <summary>
+    /// The camera of the bound trip to a field (trip camera spec), or null for the corridor, whose camera follows its bot, and for a scene bound with no trip.
+    /// Made with the run it is worked out from, and so again as the craft arrives (<see cref="Reveal"/>).
+    /// </summary>
+    private TripCamera? _camera;
 
     private StratumDefinition? _site;
     private MissionTimeline? _timeline;
@@ -241,10 +248,16 @@ public sealed partial class MissionScene : Control
 
     /// <summary>
     /// How canvas points land in this control's pixels, with the crop's origin already folded into
-    /// the offsets, so <see cref="StageGeometry.ToStage"/> serves a window and the whole canvas
+    /// the offsets, so <see cref="SceneFit.Stage"/> serves a window and the whole canvas
     /// alike and nothing downstream knows which it is drawing.
     /// </summary>
-    private StageFit _fit;
+    private SceneFit _fit;
+
+    /// <summary>The scale the artwork and the glyphs were last rasterised for (<see cref="Layout"/>), in permille. Between layouts they are scaled as they stand.</summary>
+    private int _laid;
+
+    /// <summary>The window shown, or null for the whole canvas: <see cref="Crop"/>'s, or the one a camera is passing through (<see cref="Look"/>).</summary>
+    private FrameView? _window;
 
     private StagePose? _pose;
     private (int X, int Y, int Width, int Height)? _crop;
@@ -280,7 +293,8 @@ public sealed partial class MissionScene : Control
         // the sidecar is the same point of the drawing.
         _scene = new LaserArt { MouseFilter = MouseFilterEnum.Ignore };
         _scene.ProblemFound += CheckScene;
-        AddChild(_scene);
+        _artwork.AddChild(_scene);
+        AddChild(_artwork);
 
         // Over the scene's art and under everything that moves through the belt.
         _rocks = Layer(new RockField());
@@ -289,10 +303,10 @@ public sealed partial class MissionScene : Control
         AddChild(_crew[0].Marks);
 
         // The drive on the hull, the station's marks over both, and the bot on top.
-        AddChild(_craft.Rect);
-        AddChild(_drive.Rect);
+        AddChild(_craft.Node);
+        AddChild(_drive.Node);
         _station = Layer(new Station());
-        AddChild(_crew[0].Miner.Rect);
+        AddChild(_crew[0].Miner.Node);
 
         // Over the craft, which its bots leave and come back to.
         _fight = Layer(new FightLayer());
@@ -301,6 +315,7 @@ public sealed partial class MissionScene : Control
         AddChild(_crew[0].Locator);
         AddChild(_backdrop.Front);
         _readings = Layer(new Readings(_rocks));
+        _pick = Layer(new Pick());
 
         T Layer<T>(T layer)
             where T : Control
@@ -328,6 +343,13 @@ public sealed partial class MissionScene : Control
     /// motion holds what runs on frame time, read each frame so a change in settings applies at once.
     /// </summary>
     public bool Live { get; set; }
+
+    /// <summary>
+    /// Whether this is a card's (trip camera spec, Decision 11), read as a trip is bound: each bot out is a bright dot and each drone that flies a red one, with nothing round them. A
+    /// frame of the whole trip in a square of 180 pixels leaves a bot about eight, which is a smudge of line art and a plume. The craft, the ship, the
+    /// rocks and what has fallen are drawn as ever. The corridor has one bot, drawn as ever too.
+    /// </summary>
+    public bool Simple { get; set; }
 
     /// <summary>
     /// How much of this control's top and bottom its host lays strips over, in pixels: a rock's weight or a miner's cargo
@@ -360,7 +382,7 @@ public sealed partial class MissionScene : Control
 
     /// <summary>
     /// The window of the canvas shown, in canvas units, fitted uniformly to this control (one scale
-    /// for both axes, through <see cref="StageGeometry.Fit"/>), so a window of the control's aspect,
+    /// for both axes, through <see cref="SceneFit.Of"/>), so a window of the control's aspect,
     /// which is what <see cref="PointOfInterest.Frame"/> answers, fills it exactly. Null fits the
     /// whole canvas into the control. A window with no area is null as well: a division by it would
     /// put every actor at infinity.
@@ -383,10 +405,11 @@ public sealed partial class MissionScene : Control
 
             var slides = _crop is { } was && next is { } now && was.Width == now.Width && was.Height == now.Height;
             _crop = next;
+            _window = next is { } shown ? FrameView.Of(shown) : null;
 
             if (slides)
             {
-                Slide();
+                Stand();
             }
             else
             {
@@ -407,7 +430,29 @@ public sealed partial class MissionScene : Control
         _shaping = false;
 
         _crop = Usable(crop);
+        _window = _crop is { } shown ? FrameView.Of(shown) : null;
         Layout();
+    }
+
+    /// <summary>
+    /// Shows <paramref name="window"/>, one a camera is passing through on its way to a frame (trip camera spec, Decision 7): everything is scaled as it
+    /// stands, and nothing is laid out until the camera has <paramref name="settled"/>, and then once. A layout for each frame of a zoom would
+    /// rasterise the artwork for each, and hold every one of them up.
+    /// </summary>
+    public void Look(FrameView window, bool settled)
+    {
+        var moved = window != _window;
+        _window = window;
+        _crop = null;
+
+        if (settled && SceneFit.Of(window, (Size.X, Size.Y)).RasterPermille != _laid)
+        {
+            Layout();
+        }
+        else if (moved)
+        {
+            Stand();
+        }
     }
 
     /// <summary>
@@ -448,16 +493,31 @@ public sealed partial class MissionScene : Control
     /// focus then, and an empty station frames itself on the dock beside it.
     /// </summary>
     /// <remarks>A scene that gives a <see cref="SceneArt.FocusY"/> is framed at that height whatever the bot does, and follows along x alone.</remarks>
-    /// <remarks>With a lane <see cref="Picked"/> it is that lane's bot, whatever it does (<see cref="StagePose.FollowedOn"/>).</remarks>
+    /// <remarks>A trip to a field is not framed by it (<see cref="FrameFor"/>).</remarks>
     public (int X, int Y)? Focus => Action is { } at ? (at.X, _art?.FocusY ?? at.Y) : null;
 
     /// <summary>
-    /// The lane whose bot a viewer follows in place of the first one out, or null to follow as ever. Only a replay sets
-    /// it, to the lane the player pressed (<c>MissionMonitorModel.PickedLane</c>): the sentence under it is about that
-    /// bot, and a viewer left on another would show one bot's work over another's reason. A lane the trip has not is
-    /// no pick.
+    /// The lane whose bot a viewer reads of in place of the first one out, or null for that one. Only a replay sets
+    /// it, to the lane the player pressed (<c>MissionMonitorModel.PickedLane</c>). It moves no camera: everybody is in the frame, and a frame that went with a press
+    /// would not be the one the trip was seen in. A lane the trip has not is no pick.
     /// </summary>
-    public int? Picked { get; set; }
+    public int? Picked
+    {
+        get => _picked;
+        set
+        {
+            if (value != _picked)
+            {
+                // At once, because a replay that is paused presents no new moment to mark it at.
+                _picked = value;
+                MarkPicked();
+            }
+        }
+    }
+
+    private int? _picked;
+
+    private readonly Pick _pick;
 
     /// <summary>The lane of the bot a viewer follows now (<see cref="StagePose.LaneOn"/>), or null before a moment is drawn.</summary>
     public int? LaneOn => FightLane ?? _pose?.LaneOn(Picked);
@@ -479,12 +539,7 @@ public sealed partial class MissionScene : Control
                 return ((int)Math.Round(covert.X), (int)Math.Round(covert.Y));
             }
 
-            if (FightFocus is { } flier)
-            {
-                return flier;
-            }
-
-            if (_pose?.FollowedOn(Picked) is { } bot)
+            if (_pose?.Followed is { } bot)
             {
                 return At(bot);
             }
@@ -494,24 +549,15 @@ public sealed partial class MissionScene : Control
     }
 
     /// <summary>
-    /// Where the rest of what a following viewer keeps in view is, in canvas units and in the order it asks for it, beside
-    /// <see cref="Focus"/>: the rock the followed miner cuts and every other miner at that rock
-    /// (<see cref="StagePose.KeptInView"/>). Empty while it cuts none. The list is the scene's own, filled again on each call.
+    /// The frame a view of <paramref name="shape"/> has at the moment presented (<see cref="TripCamera.At"/>), or null for a scene with no such camera. It is the
+    /// station's until the moment is of a craft that has arrived. Whether there is a run does not say so: a replay has its run from the launch, and a frame of the field before
+    /// anybody saw it would give the field away.
     /// </summary>
-    public IReadOnlyList<(int X, int Y)> KeptInView()
-    {
-        _keptAt.Clear();
-        if (_art is not null && _pose is not null)
-        {
-            _pose.KeptInView(_kept, Picked);
-            foreach (var leg in _kept)
-            {
-                _keptAt.Add(At(leg));
-            }
-        }
+    public (int X, int Y, int Width, int Height)? FrameFor(FrameShape shape) =>
+        _art is null ? null : _camera?.At(_presented is { FieldSeen: true } ? _workMilliTick / 1000 : null, shape);
 
-        return _keptAt;
-    }
+    /// <summary>How long the craft has been at its field at the moment presented, in milli-ticks, 0 before it is; null with no moment presented yet.</summary>
+    public long? SinceArrival => _presented is null ? null : _sinceArrival;
 
     /// <summary>
     /// Lays the scene out for one trip to <paramref name="site"/>, acted out by
@@ -549,6 +595,7 @@ public sealed partial class MissionScene : Control
 
         _art = entry.Art!;
         _places = timeline.PlacesOver(_art.Places);
+        Film(mission);
 
         // From the launch on, when the rocks of the same seed are still unseen (seeded rock field spec, Decision 9). A trip
         // to a site with no field has no seed and no background, and the launch screen's scene has no trip.
@@ -595,8 +642,13 @@ public sealed partial class MissionScene : Control
 
         Take(timeline, mission);
         _places = timeline.PlacesOver(_art.Places);
+        Film(mission);
         Layout();
     }
+
+    /// <summary>Makes the camera of a trip to a field. The corridor's craft stays next door, and its camera is about its bot alone.</summary>
+    private void Film(MissionState? mission) =>
+        _camera = mission is null || _art is not { Ghost: false } art ? null : TripCamera.Of(_timeline!, _run, _places, art.Canvas);
 
     /// <summary>Takes the trip's timeline and run, and the actors they call for, which the next <see cref="Layout"/> sizes.</summary>
     private void Take(MissionTimeline timeline, MissionState? mission)
@@ -630,7 +682,7 @@ public sealed partial class MissionScene : Control
         while (_crew.Count > lanes)
         {
             var last = _crew[^1];
-            last.Miner.Rect.QueueFree();
+            last.Miner.Node.QueueFree();
             last.Marks.QueueFree();
             last.Cargo.QueueFree();
             last.Locator.QueueFree();
@@ -641,13 +693,13 @@ public sealed partial class MissionScene : Control
         {
             var (over, lane) = (_crew[^1], new CrewLane());
             Under(over.Marks, lane.Marks);
-            Under(over.Miner.Rect, lane.Miner.Rect);
-            Under(over.Miner.Rect, lane.Cargo);
+            Under(over.Miner.Node, lane.Miner.Node);
+            Under(over.Miner.Node, lane.Cargo);
             Under(_crew[0].Locator, lane.Locator);
             _crew.Add(lane);
         }
 
-        void Under(Control above, Control added)
+        void Under(Node above, Node added)
         {
             AddChild(added);
             MoveChild(added, above.GetIndex());
@@ -817,6 +869,7 @@ public sealed partial class MissionScene : Control
     private void FallBack(string problem)
     {
         _art = null;
+        _camera = null;
         _backdrop.Bind(null);
         HideActors();
 
@@ -826,8 +879,8 @@ public sealed partial class MissionScene : Control
 
     private void HideActors()
     {
-        _craft.Rect.Visible = false;
-        _drive.Rect.Visible = false;
+        _craft.Node.Visible = false;
+        _drive.Node.Visible = false;
 
         foreach (var layer in _layers)
         {
@@ -836,7 +889,7 @@ public sealed partial class MissionScene : Control
 
         foreach (var lane in _crew)
         {
-            lane.Miner.Rect.Visible = false;
+            lane.Miner.Node.Visible = false;
             lane.Marks.Visible = false;
             lane.Cargo.Visible = false;
             lane.Locator.Visible = false;
@@ -851,34 +904,19 @@ public sealed partial class MissionScene : Control
             return;
         }
 
-        var size = ((int)Size.X, (int)Size.Y);
-
-        // The scene fits its SVG's viewBox into its own rect with the same StageGeometry.Fit, so
-        // giving it the whole control makes the fit the actors are placed through (the sidecar's
-        // canvas) the one the drawing has, provided the two canvases are equal: a scene whose
-        // sidecar canvas differs from its viewBox draws one place and stands the bot on another,
-        // which EveryShippedScene_HasASidecarCanvasEqualToItsSvgViewBox holds. Artwork that will not
-        // rasterise is found by the layout this resize causes, which falls back and drops _art, so
-        // there is nothing left here to place.
-        if (_crop is { } crop)
+        // The artwork is laid out whole, on whole pixels, at a scale rounded up, and then scaled by what little is over (Fit): the one fit the
+        // actors are placed through is then the drawing's too, provided the sidecar's canvas is the drawing's viewBox, which
+        // EveryShippedScene_HasASidecarCanvasEqualToItsSvgViewBox holds. A rect rounded up keeps the drawing's own fit from coming out a permille
+        // under. Artwork that will not rasterise is found by the layout this resize causes, which falls back and drops _art, so
+        // there is nothing left here to fit or to place.
+        _laid = FitNow().RasterPermille;
+        _scene.Size = new Vector2(Ceil(_art.Canvas.Width, _laid), Ceil(_art.Canvas.Height, _laid));
+        if (_art is null)
         {
-            // The whole canvas at the window's scale, slid so the window's corner is the control's:
-            // the clip does the cropping, and the actors and marks go through the same fit. The
-            // rect is rounded up so the art's own fit is never a permille under the actors'.
-            _fit = WindowFit(crop, size);
-            _scene.Position = new Vector2(_fit.OffsetX, _fit.OffsetY);
-            _scene.Size = new Vector2(
-                Ceil(_art.Canvas.Width, _fit.ScalePermille),
-                Ceil(_art.Canvas.Height, _fit.ScalePermille));
-        }
-        else
-        {
-            _fit = StageGeometry.Fit(_art.Canvas, size);
-            _scene.Position = Vector2.Zero;
-            _scene.Size = Size;
+            return;
         }
 
-        LookAtBackdrop();
+        Fit();
 
         foreach (var layer in _layers)
         {
@@ -892,12 +930,6 @@ public sealed partial class MissionScene : Control
         }
 
         LayOutRocks();
-
-        if (_art is null)
-        {
-            return;
-        }
-
         Dress(_craft);
         Dress(_drive);
         foreach (var lane in _crew)
@@ -911,29 +943,41 @@ public sealed partial class MissionScene : Control
     /// <summary><paramref name="actor"/>'s glyph and its rect at the scene's scale and the actor's own size.</summary>
     private void Dress(Actor actor)
     {
-        var scale = StageGeometry.Scale(_fit.ScalePermille, actor.SizePermille);
-        var side = StageGeometry.Scale(actor.Canvas, scale);
+        // An even side, so that half of it is a whole pixel and the engine has nothing to round.
+        var scale = Mathf.CeilToInt(_laid * actor.SizePermille / 1000f);
+        var side = 2 * Mathf.CeilToInt(actor.Canvas * scale / 2000f);
         actor.Rect.Size = new Vector2(side, side);
+        actor.Rect.Position = new Vector2(-side / 2, -side / 2);
         actor.Rect.Texture = MissionArtLibrary.GlyphTexture(actor.Name, scale);
     }
 
     /// <summary>
-    /// The corner of a window of the same size moved: the fit's offsets and the scene's position follow
-    /// it and the actors are stood again, and the sizes <see cref="Layout"/> worked out stay.
+    /// The window moved or changed its size: everything is fitted to it as it stands, and the actors are stood again. What <see cref="Layout"/> worked out stays.
     /// </summary>
-    private void Slide()
+    private void Stand()
     {
-        if (_art is null || _crop is not { } crop)
+        if (_art is null)
         {
             return;
         }
 
-        _fit = WindowFit(crop, ((int)Size.X, (int)Size.Y));
-        _scene.Position = new Vector2(_fit.OffsetX, _fit.OffsetY);
-        LookAtBackdrop();
+        Fit();
         _rocks.Fit = _fit;
         _rocks.QueueRedraw();
         Place();
+    }
+
+    private SceneFit FitNow() => _window is { } window
+        ? SceneFit.Of(window, (Size.X, Size.Y))
+        : SceneFit.Whole(_art!.Canvas, (Size.X, Size.Y));
+
+    /// <summary>Takes the fit of the window as it is now, and puts the artwork and the background where it has them.</summary>
+    private void Fit()
+    {
+        _fit = FitNow();
+        _artwork.Position = new Vector2(_fit.OffsetX, _fit.OffsetY);
+        _artwork.Scale = Vector2.One * (_laid > 0 ? _fit.Scale * 1000f / _laid : 1f);
+        LookAtBackdrop();
     }
 
     /// <summary>The background at the control's size, with the camera where the fit has it: the pixels the scene has been slid by.</summary>
@@ -1020,16 +1064,6 @@ public sealed partial class MissionScene : Control
         _rocks.QueueRedraw();
     }
 
-    /// <summary>The fit that shows <paramref name="crop"/> of the canvas filling a control of <paramref name="size"/>.</summary>
-    private static StageFit WindowFit((int X, int Y, int Width, int Height) crop, (int Width, int Height) size)
-    {
-        var window = StageGeometry.Fit((crop.Width, crop.Height), size);
-        return new StageFit(
-            window.ScalePermille,
-            window.OffsetX - StageGeometry.Scale(crop.X, window.ScalePermille),
-            window.OffsetY - StageGeometry.Scale(crop.Y, window.ScalePermille));
-    }
-
     private static int Ceil(int value, int permille) => (int)(((long)value * permille) + 999) / 1000;
 
     /// <summary>The glyphs and their marks at the last presented pose.</summary>
@@ -1079,7 +1113,32 @@ public sealed partial class MissionScene : Control
 
         PlaceFight();
         Read();
+        MarkPicked();
     }
+
+    /// <summary>
+    /// Stands the brackets round the flier of the lane <see cref="Picked"/>, a drone's too (trip camera spec, Decision 10), or puts them away with no pick, for one that is aboard
+    /// and for a heap that was taken. The corridor has one bot, and nobody to tell it from.
+    /// </summary>
+    private void MarkPicked()
+    {
+        (Vector2 At, float Side, Color Colour)? flier = null;
+        if (Picked is { } lane && _sceneWhole && _art is { Ghost: false })
+        {
+            flier = _fight.Visible ? _fight.Flier(lane)
+                : lane >= 0 && lane < _crew.Count && _pose?.Lane(lane).Where is { } where ? (AtExact(where), _crew[lane].Miner.Side, ShellPalette.Projection)
+                : null;
+        }
+
+        _pick.Visible = flier is not null;
+        if (flier is { } marked)
+        {
+            _pick.Mark(Stage(marked.At), Mathf.Max(LeastPickPx, marked.Side * PickSides * _fit.Scale), marked.Colour);
+        }
+    }
+
+    /// <summary>The brackets round a picked flier: how many of its own sides across, and the least pixels, under which they would lie on the flier they mark.</summary>
+    private const float PickSides = 1.4f, LeastPickPx = 16f;
 
     /// <summary>
     /// A site the craft does not enter: its ghost behind the wall, and the covert stage in front of it. The station's ring,
@@ -1092,11 +1151,12 @@ public sealed partial class MissionScene : Control
         _covert.Show(pose, (_presented?.PhasePermille ?? 0) + (_presentedSub / 1000d), _fit);
 
         var locator = _crew[0].Locator;
-        locator.Visible = _covert.Bot is not null && DomeShape.Width * _fit.ScalePermille / 1000 < LocatorPx;
+        locator.Bare = false;
+        locator.Visible = _covert.Bot is not null && DomeShape.Width * _fit.Scale < LocatorPx;
         if (locator.Visible && _covert.Bot is { } at)
         {
             _covert.HideBot();
-            locator.Position = Stage((float)at.X, (float)at.Y) - (locator.Size / 2);
+            locator.Position = Stage((float)at.X, (float)at.Y);
         }
     }
 
@@ -1124,10 +1184,10 @@ public sealed partial class MissionScene : Control
         }
 
         var landing = _places[SceneArtSerializer.Landing];
-        var radius = StationRadius * _fit.ScalePermille / 1000f;
+        var radius = StationRadius * _fit.Scale;
         _station.Centre = Stage(landing.X, landing.Y);
         _station.Radius = radius;
-        _station.Width = Mathf.Max(1f, 2f * _fit.ScalePermille / 1000f);
+        _station.Width = Mathf.Max(1f, 2f * _fit.Scale);
         _station.ArcAlpha = craft.Presence switch
         {
             CraftPresence.Awaited => 1f,
@@ -1147,14 +1207,13 @@ public sealed partial class MissionScene : Control
         }
 
         // The emitters sit on the hull's corners, which never turns; they are as lit as the hull is.
-        var hull = _craft.Rect;
         _station.Emitters.Clear();
         foreach (var (x, y) in MissionGlyphs.CraftEmitters)
         {
-            _station.Emitters.Add(hull.Position + new Vector2(x, y) * (hull.Size.X / MissionGlyphs.CraftSide));
+            _station.Emitters.Add(_craft.Node.Position + ((new Vector2(x, y) - (Vector2.One * MissionGlyphs.CraftSide / 2f)) * _fit.Scale));
         }
 
-        _station.EmitterRadius = MissionGlyphs.CraftEmitterRadius * hull.Size.X / MissionGlyphs.CraftSide;
+        _station.EmitterRadius = MissionGlyphs.CraftEmitterRadius * _fit.Scale;
         _station.EmitterAlpha = craft.Shown ? _craft.Strength / 1000f : 0f;
         _station.AllLit = craft.Presence is CraftPresence.ShiftingIn or CraftPresence.ShiftingOut;
 
@@ -1170,8 +1229,7 @@ public sealed partial class MissionScene : Control
     {
         _ghost.Idle(_spinMs, _driveAngle);
         _covert.Idle(_spinMs);
-        _drive.Rect.PivotOffset = _drive.Rect.Size / 2;
-        _drive.Rect.Rotation = (float)_driveAngle;
+        _drive.Node.Rotation = (float)_driveAngle;
         if (_station.Visible)
         {
             _station.ArcAngle = Mathf.Tau * (_spinMs % ArcLapMs) / ArcLapMs;
@@ -1220,12 +1278,13 @@ public sealed partial class MissionScene : Control
     /// </summary>
     private void Put(Actor actor, Leg? leg)
     {
-        actor.Rect.Visible = leg is not null && actor.Rect.Texture is not null;
+        actor.Node.Visible = leg is not null && actor.Rect.Texture is not null;
 
         if (leg is not null)
         {
             // Bind has checked that the trip or the sidecar places every place the timeline names.
-            actor.Rect.Position = Stage(AtExact(leg)) - (actor.Rect.Size / 2);
+            actor.Node.Position = Stage(AtExact(leg));
+            actor.Node.Scale = Vector2.One * (actor.Rect.Size.X > 0 ? actor.Side * _fit.Scale / actor.Rect.Size.X : 1f);
         }
     }
 
@@ -1242,24 +1301,22 @@ public sealed partial class MissionScene : Control
             : null;
 
     /// <summary>Draws <paramref name="actor"/> at <paramref name="heading"/> about its centre, or upright with none.</summary>
-    private static void Turn(Actor actor, double? heading)
-    {
-        actor.Rect.PivotOffset = actor.Rect.Size / 2;
-        actor.Rect.Rotation = (float)(heading ?? 0d);
-    }
+    private static void Turn(Actor actor, double? heading) => actor.Node.Rotation = (float)(heading ?? 0d);
 
     /// <summary>
     /// Gives the miner's place to its locator while the glyph is too small to read, hiding the glyph, so its marks (which follow the
-    /// glyph's visibility) go with it: a laser from a dot reads as a line from nowhere. How small is the first miner's to say for them all.
+    /// glyph's visibility) go with it: a laser from a dot reads as a line from nowhere. How small is the first miner's to say for them all, and on a <see cref="Simple"/> scene it
+    /// is always so.
     /// </summary>
     private void Locate(CrewLane lane)
     {
-        var (first, rect, locator) = (_crew[0].Miner, lane.Miner.Rect, lane.Locator);
-        locator.Visible = rect.Visible && StageGeometry.Scale(first.Canvas, StageGeometry.Scale(_fit.ScalePermille, first.SizePermille)) < LocatorPx;
+        var (first, node, locator) = (_crew[0].Miner, lane.Miner.Node, lane.Locator);
+        locator.Visible = node.Visible && (Simple || first.Side * _fit.Scale < LocatorPx);
+        locator.Bare = Simple;
         if (locator.Visible)
         {
-            rect.Visible = false;
-            locator.Position = rect.Position + (rect.Size / 2) - (locator.Size / 2);
+            node.Visible = false;
+            locator.Position = node.Position;
         }
     }
 
@@ -1273,7 +1330,7 @@ public sealed partial class MissionScene : Control
     private void Mark(int index, CrewLane lane, Leg? where, TimelineEventKind? doing, Facing? toward, double? facingAngle)
     {
         var (miner, marks) = (lane.Miner, lane.Marks);
-        marks.Visible = miner.Rect.Visible && facingAngle is not null;
+        marks.Visible = miner.Node.Visible && facingAngle is not null;
         lane.Cargo.Visible = marks.Visible;
         lane.Reading = default;
 
@@ -1289,7 +1346,7 @@ public sealed partial class MissionScene : Control
         var carried = _run is { } run && index < run.Bots.Count ? run.Carried(index, _workMilliTick) : 0;
 
         marks.Origin = Stage(0f, 0f);
-        marks.PixelScale = _fit.ScalePermille / 1000f;
+        marks.PixelScale = _fit.Scale;
         marks.Side = miner.Side;
         marks.Strength = miner.Strength / 1000f;
         marks.Dusty = Live;
@@ -1344,8 +1401,11 @@ public sealed partial class MissionScene : Control
     /// A point in scene units as <paramref name="fit"/> lands it, unrounded: the one sum the miners, the readings and the
     /// rocks (<see cref="RockField"/>) are all placed by, or a rock would stand a hair off the miner cutting it.
     /// </summary>
-    private static Vector2 Stage(StageFit fit, Vector2 point) =>
-        new(fit.OffsetX + (point.X * fit.ScalePermille / 1000f), fit.OffsetY + (point.Y * fit.ScalePermille / 1000f));
+    private static Vector2 Stage(SceneFit fit, Vector2 point)
+    {
+        var (x, y) = fit.Stage(point.X, point.Y);
+        return new Vector2(x, y);
+    }
 
     /// <summary>
     /// The first place <paramref name="timeline"/> sends an actor that <paramref name="art"/> does
@@ -1372,8 +1432,12 @@ public sealed partial class MissionScene : Control
     }
 
     /// <summary>
-    /// A glyph on the stage: the rect it is drawn in, and the projection material it is drawn through, which is its own because its tint
+    /// A glyph on the stage: the rect it is drawn in, the node that stands it, and the projection material it is drawn through, which is its own because its tint
     /// carries how strongly it is drawn and the shader discards a modulate.
+    /// <para>
+    /// The place, the turn and the zoom are the node's, about the glyph's middle, and the rect keeps the size it was rasterised for. A rect placed itself would be put on
+    /// whole pixels by the engine whenever it was not turned, and a miner flying level would hop beside its own flame.
+    /// </para>
     /// </summary>
     private sealed class Actor
     {
@@ -1386,7 +1450,11 @@ public sealed partial class MissionScene : Control
             Name = name;
             Canvas = MissionGlyphs.Side(name);
             ProjectionGlow.Apply(Rect, _glow);
+            Node.AddChild(Rect);
         }
+
+        /// <summary>What stands on the stage, whose origin is the glyph's middle.</summary>
+        public Node2D Node { get; } = new() { Visible = false };
 
         /// <summary>The glyph's name, which is both its file and its cache key.</summary>
         public string Name { get; }
@@ -1399,7 +1467,6 @@ public sealed partial class MissionScene : Control
             MouseFilter = MouseFilterEnum.Ignore,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.Scale,
-            Visible = false,
         };
 
         /// <summary>How much of that size it is drawn at, for its depth.</summary>
@@ -1435,7 +1502,7 @@ public sealed partial class MissionScene : Control
         public Cargo Cargo { get; }
 
         /// <summary>Stands in for the miner when its glyph would be smaller than <see cref="LocatorPx"/>.</summary>
-        public Locator Locator { get; } = new() { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        public Locator Locator { get; } = new() { Visible = false };
 
         /// <summary>What the miner's cargo bar is drawn from, set as it is stood (<see cref="Mark"/>).</summary>
         public LaneReading Reading { get; set; }
@@ -1739,27 +1806,69 @@ public sealed partial class MissionScene : Control
     /// <summary>
     /// The bot when it is too small to draw (<see cref="LocatorPx"/>): a lit dot inside four corner
     /// brackets, in the projection colour, so a card a few pixels across still says where the miner
-    /// is. Drawn rather than authored, because it is a size of the stage and not a drawing of the bot.
+    /// is. Drawn rather than authored, because it is a size of the stage and not a drawing of the bot. A <see cref="Node2D"/> with its middle at
+    /// its place, because the engine puts a control on whole pixels, and the dot would hop against the rocks as the picture widens.
     /// </summary>
-    private sealed partial class Locator : Control
+    private sealed partial class Locator : Node2D
     {
-        private const float Box = 10f, Arm = 3f, Dot = 1.6f;
+        private const float Box = 10f, Arm = 3f, Dot = 1.6f, BareDot = 2.4f;
 
-        public Locator()
+        private bool _bare;
+
+        /// <summary>Whether it is a dot alone, a larger one, as a card has it.</summary>
+        public bool Bare
         {
-            Size = new Vector2(Box, Box);
+            get => _bare;
+            set
+            {
+                if (value != _bare)
+                {
+                    _bare = value;
+                    QueueRedraw();
+                }
+            }
         }
 
         public override void _Draw()
         {
             var c = ShellPalette.Projection;
-            DrawCircle(Size / 2, Dot, c);
-
-            foreach (var (x, y, dx, dy) in new[] { (0f, 0f, 1f, 1f), (Box, 0f, -1f, 1f), (0f, Box, 1f, -1f), (Box, Box, -1f, -1f) })
+            DrawCircle(Vector2.Zero, Bare ? BareDot : Dot, c, antialiased: true);
+            if (Bare)
             {
-                DrawLine(new Vector2(x, y), new Vector2(x + (dx * Arm), y), c, 1f, antialiased: true);
-                DrawLine(new Vector2(x, y), new Vector2(x, y + (dy * Arm)), c, 1f, antialiased: true);
+                return;
             }
+
+            Corners(this, new Rect2(-Box / 2f, -Box / 2f, Box, Box), Arm, c, 1f);
+        }
+    }
+
+    /// <summary>The four corner brackets round the flier a replay's viewer picked (<see cref="Picked"/>), over everything: a mark under a rock's number would be no mark.</summary>
+    private sealed partial class Pick : Control
+    {
+        private (Vector2 At, float Across, Color Colour) _marked;
+
+        public void Mark(Vector2 at, float across, Color colour)
+        {
+            if (_marked != (at, across, colour))
+            {
+                _marked = (at, across, colour);
+                QueueRedraw();
+            }
+        }
+
+        public override void _Draw() => Corners(
+            this, new Rect2(_marked.At - (Vector2.One * _marked.Across / 2f), Vector2.One * _marked.Across), _marked.Across * 0.28f, _marked.Colour, 1.5f);
+    }
+
+    /// <summary>Draws the corners of <paramref name="box"/> on <paramref name="on"/>, each as two strokes <paramref name="arm"/> long.</summary>
+    private static void Corners(CanvasItem on, Rect2 box, float arm, Color colour, float width)
+    {
+        Span<Vector2> ways = [new(1f, 1f), new(-1f, 1f), new(1f, -1f), new(-1f, -1f)];
+        foreach (var way in ways)
+        {
+            var corner = box.GetCenter() - (way * box.Size / 2f);
+            on.DrawLine(corner, corner + new Vector2(way.X * arm, 0f), colour, width, antialiased: true);
+            on.DrawLine(corner, corner + new Vector2(0f, way.Y * arm), colour, width, antialiased: true);
         }
     }
 }

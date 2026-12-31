@@ -143,7 +143,7 @@ has the craft leaving from the moment the work ended; divide by a phase's length
 `StagePose.Craft` carries it, and
 every lane's bot is a miner; the corridor's is a rig, the stage's own.
 `MissionTimeline.LaneAt` says where a lane stands. A lane with no events is a bot that never leaves, and is aboard, the first
-included; `StagePose.Followed` is the one a camera follows, the first that is out. A further lane is **aboard (null) outside its
+included; `StagePose.LaneOn` is the first that is out, which a replay's sentence is about until a lane is picked. A further lane is **aboard (null) outside its
 first and last event** unless its last runs to the end of the work, because standing such a miner at its
 dock would draw it idling outside the craft for work it never did. `StagePose.Crew` is one
 `CrewPose` per lane, the first from `Bot`, `Doing` and `BotFacing` so they cannot disagree, and
@@ -378,11 +378,11 @@ does, as one sentence, `{NAME} · {DOING} · {CAUSE}`, and at VERBOSE the rows o
 - **The reasons are `MissionMonitorModel.Reasons`**, made with `Lanes` in `Open` (from the crew the mission kept,
   `SimulatedTrip.AsFlown`) and `OpenSimulation` (`SimulatedTrip.Reasons`, the copies) and cleared in `EndReplay`.
   `PickedLane` is the lane the player pressed, null until a press and cleared there too; `PickLane` ignores a lane the
-  trip has not. `StagePose.FollowedOn(lane)` and `KeptInView(beside, lane)` keep a viewer on that bot whatever it does,
-  and `LaneOn(lane)` names the lane it is on, which before any pick is the first bot out and is the bot the sentence
-  is about.
+  trip has not. `LaneOn(lane)` names the lane the sentence is about: the pick, whatever its bot does, and before any the first bot out.
+- **`TripCamera` says what a trip's picture has to hold at a tick** (`docs/superpowers/specs/2026-12-31-trip-camera-design.md`): on arrival the craft, the rocks or the ship and its drones, and whoever is out; after that it widens for a flier near
+  the edge, tick by tick, from the ticks past alone. It never asks the run about a later tick, though the run has them all, or a replay would be framed by what has not happened yet. The arithmetic is `TripFrame`'s, in `Dimenship.Shell`.
 - **`MissionMonitorModel.Said` is what stands under the lanes at a moment** (`ReplaySaid`): the bot is the pick, else
-  the lane the view says its picture is on; a pick is marked wherever the replay stands and the followed bot only
+  the first lane out, which the view hands it; a pick is marked wherever the replay stands and any other bot only
   while the line is about it; rows are given at verbose only; and with the lanes given up nothing is said. A view
   decides none of it.
 
@@ -393,11 +393,10 @@ every flier's place, turn, aim and cargo, the shots, the breaks and falls, and t
   the report words, so a picture, a lane's mark and a line are one moment. A stage that asked who was in range would one day draw a hit nobody took.
 - **A flier is turned by its thrust and its gun by its enemy** (`FlierNose`, `FlierPose.Aim`), on a retreat too. A push under a tenth of the full is rounding in a flight at top speed, and turns
   nobody.
-- **It is a function of its moment**, so a pause holds it and a scrub draws it right both ways. `LaneOn` and `LookAt` count lanes as `ReplayLanes.All` does.
-- **The Lost Freighter's drawing is three windows high**, because its drones give ground and lead a bot off a strip of one, and a viewer looks only where there is a
+- **It is a function of its moment**, so a pause holds it and a scrub draws it right both ways. `LaneOn` counts lanes as `ReplayLanes.All` does.
+- **The Lost Freighter's drawing is three windows high**, because its drones give ground and lead a bot off a strip of one, and a frame reaches only as far as there is a
   drawing (`WhoeverFightsAtTheFreighter_IsOnItsDrawing_OnEveryShippedProgram`). A longer chase asks for a taller one.
-- **A flight away from the fight leaves the picture, and a viewer does not go with it**: with nothing picked it is on a bot still in the picture, and
-  looks at the ship where the one it is on has gone.
+- **A flight away from the fight leaves the picture**: with nothing picked, a replay's sentence is about a bot still in it (`LaneOn`).
 
 **`MissionLog`** (`Missions/`) is what happened on one trip, in order: the craft's steps and every bot's legs, each at the
 vessel's tick, for debugging and analysis (#115). It is worked out from the mission's record like a replay, so it is not

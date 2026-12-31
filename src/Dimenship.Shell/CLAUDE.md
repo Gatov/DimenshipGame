@@ -10,9 +10,9 @@ cards is the shorter `WideHeight`; in grid space, origin at column 0 row 0, with
 `LaneMarginY` the room a view keeps left of and above it for routes that go round the first column
 or over the first row, which is why a route from `GraphRouting` may hold negative coordinates),
 `GraphSelection`, `FlowBands`, `SelectionHalo` (how bright a selected card's halo is, from the time since it was selected: full at the moment, falling to a steady share over `PulseMs`, so a selection pulses once and then stays lit; `PulseMs` 600 and `SteadyPermille` 600, tuned on screen), `FrameArtSerializer`, `SceneArtSerializer` (a mission scene's canvas
-and named places, with `ScenePoint.Lerp` between two of them, an optional `viewHeight` the feed's
-camera frames no taller than, and `SceneArt.WindowAtRest`, the one choice of what a scene with nobody on it is looked at for: its `ship`, else where the viewer asks, else its
-middle; a trip's rocks are the trip's own and a sidecar that lists any is refused), `StageGeometry`, `BayLayout` and
+and named places, with `ScenePoint.Lerp` between two of them, an optional `viewHeight` the corridor's
+camera and a ship at rest are framed no taller than, and `SceneArt.WindowAtRest`, the one choice of what a scene with nobody on it is looked at for: its `ship`, else where the viewer asks, else its
+middle; a trip's rocks are the trip's own and a sidecar that lists any is refused), `TripFrame` (the integer frame of a trip that holds everybody and only widens), `FrameEase` (the picture's way to it on frame time, never slower than the trip), `SceneFit` (a scene's scale and offset unrounded, for a picture that zooms; `StageFit` is the whole-permille one of a stage that stands still), `StageGeometry`, `BayLayout` and
 `ShellMath` (a meter's share of its track, worked out once). The Rift's animation
 (`docs/superpowers/specs/2026-12-14-rift-mining-animation-design.md`) adds `MissionGlyphs` (each
 glyph's square: craft and its drive 128, the miner 24, and the craft's six emitter

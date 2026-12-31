@@ -37,18 +37,16 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   is kept on the model because the snapshot's recent events are a window routine work scrolls a landing
   out of. **The log has two levels, and info is the default** (`LogLevel`, parked for the session, off on every new shell): at info it lists news alone, each line its time and `EventNews.Sentence` in `Tag`'s colour, and its VERBOSE toggle beside the filters brings back every event in the kernel's own terms with the dropped count. The same flag is the shell's one switch for a developer's readings: the status bar's `tick N` and `STRATUM N-2 (fixed)` and the schematic id after an unbuilt slot's REQUIRES show only at verbose. A schematic has no player-facing label in content, so the shell words it from what it makes (`Labels.Makes`, `Labels.Recipe` over `RecipeWords`) at either level. `event_log` stays
   registered, so a saved layout that chose it keeps it. **The featured feed (`MissionFeedView`) fills
-  its view and is never letterboxed**: the scene's window is `PointOfInterest.Frame` of the view's
-  own shape around `MissionScene.Focus` as a trip is bound, never taller than the scene's `viewHeight`
-  (the Rift's is 125 of its 300 units, so its small miner, the dust and the weights read). **After that the camera stands still
-  while the focus is a quarter of the window (`FollowMarginPermille`) inside every edge, and follows
-  only when it comes nearer one** (`PointOfInterest.Follow`, per axis, just far enough), easing there
-  by `1 - 0.5^(StepMs / 120)` of the gap per frame and snapping on a new trip: a camera that kept the
-  drone centred moved with every step it took. **What it follows is `MissionScene.Focus`.** **While the bot it follows cuts, the same rule is then asked of its
-  rock, and then of each further bot cutting that same rock** (`StagePose.KeptInView`, which is the one place the order is
-  said, through `MissionScene.KeptInView`): a bot stands 30 units off its rock, a quarter of the Rift's window, and a camera minding
-  the bot alone could stand with the rock under the header; the bots at one rock stand at most 60 units apart, inside the 62 or so between the margins, so one window holds
-  them all and never swings (`SharedRockCameraTests`). A card is still `Frame` around `Focus`, centred, because it is a still.
-  On a resize the window takes the new shape in the same frame and keeps its corner. The scene is
+  its view and is never letterboxed**. **A trip to a field is shown in one frame that holds everybody**
+  (`docs/superpowers/specs/2026-12-31-trip-camera-design.md`): the craft's station until it arrives, then the craft and all there is at the site, and wider when a bot or a drone comes
+  near its edge, up to twice as high, never closer again. `TripCamera` says what has to be held, from the ticks past alone, so a replay, a scrub and a feed opened late show the frame the
+  live feed had; `TripFrame` is the arithmetic, `MissionScene.FrameFor` hands it over, and `FrameEase` eases to it, cutting on a new trip, a jump, a new size and under reduce motion, and never because a strip came or went (`Relayout`): the verbose rows come in the frame the craft arrives. Nobody is followed. A tenth of the
+  height is kept clear at the top and at the bottom for the strips, fixed and not measured, since a strip that comes and goes would move the camera.
+  **A zoom lays nothing out** (`MissionScene.Look`): the artwork and the glyphs are scaled as they were rasterised, through one unrounded `SceneFit`, and laid out once when the camera has settled. What moves stands in a
+  `Node2D`, because Godot puts an unturned control on whole pixels, and the actors would slip against the artwork.
+  **The corridor's camera is on its one bot**: `PointOfInterest.Frame` around `MissionScene.Focus` as the trip is bound, no taller than the scene's `viewHeight`, and after that it stands still while the
+  focus is a quarter of the window (`FollowMarginPermille`) inside every edge and follows only when it comes nearer one (`PointOfInterest.Follow`), easing by `1 - 0.5^(StepMs / 120)` of the gap a frame.
+  On a resize either takes the new shape in the same frame. The scene is
   traced on as the trip is bound, and its rock actors fade in over the trace's last 150 ms. **The Rift is drawn as mining**
   (`docs/superpowers/specs/2026-12-14-rift-mining-animation-design.md`, its rocks replaced by
   `2026-12-23-seeded-rock-field-design.md`, Decision 10). **Its rocks are the bound trip's** (`MissionScene.Bind` takes the
@@ -70,16 +68,15 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the craft (those three draw in a marks layer over the actors, the flame, laser and dust under them).
   **The feed reads out each rock's kilograms and each bot's cargo** (`Readings`, `MissionScene.Read`), over every actor: each
   takes the first of its places clear of the bots at rest, the cuts, the feed's strips (`MissionScene.Covered`) and its
-  sides (`StageMarks.FirstClear`), because two bots at one rock stand a bot's width apart. A rock with no clear place shows
-  no weight, since one cut at an edge is a wrong number; a bar then takes the first in sight. All are left off when the letters
-  would be under 9 pixels. A card has no dust, puffs, field, readings or ring.
+  sides (`StageMarks.FirstClear`), because two bots at one rock stand a bot's width apart, and a weight clear of the other weights, the heaviest rock's first (`StageMarks.PlaceWeights`). A rock with no clear place shows
+  no weight, since one cut at an edge is a wrong number; a bar then takes the first in sight. A weight is never under 9 pixels, and all are left off where the miners are
+  too small to be drawn. A card has no dust, puffs, field, readings or ring.
   The craft shifts in at its station under a contracting ripple, the drive fading in before the hull,
   and out the same way reversed; a lit arc turns on the station's ring while it waits or fades behind
   the craft. On station the drive turns about once in 40 s, spinning up during a shift, and the six
   emitters pulse one after another every 3 s. The rocks' turning, the drive, the arc and the emitters
   run on the feed's frame time (`MissionScene.Live`, which only a feed is), keep going while paused, hold still under reduce motion,
-  and are still on a card. A miner under 12 pixels on screen (`MissionScene.LocatorPx`, a card under
-  about 100 square) is a locator, a lit dot in corner brackets, with no marks.
+  and are still on a card. A miner under 12 pixels on screen (`MissionScene.LocatorPx`) is a locator, a lit dot in corner brackets, with no marks.
   Its readings sit on `ShellTheme.Scrim()` strips: a header (pad, site, phase or RECORDING, the
   kilograms landed and aboard (`TripHeader.Progress`), and SITE IN then HOME IN as a `Value`, `TripClock.Countdown`), the cargo bar (`MissionProgress`'s landed of
   the hold, the trip's share at a timed site, or `TO SITE`, the way there, while a field is unseen) and a ticker of the latest news whose subject is the pad. A trip with no
@@ -87,8 +84,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   HOME IN and an empty bar over its last frame, and binding a trip clears every reading first, so
   no header or ticker outlives its trip. Together they take at most
   20% of the view's height; the bottom strip is dropped first, then the header. **A card is calm**: a
-  `MissionScene` with `Traced = false`, cropped to its own square around the focus, presented only
-  when its standing (mission, phase, kilograms landed) changes, with the phase word, a thin trip
+  `MissionScene` with `Traced = false` and `Simple = true`, which draws each bot out as a bright dot and each drone that flies as a red one, in the trip's own frame for its square, between its two strips. It is presented
+  when its standing (mission, phase, kilograms landed) changes and, for a trip to a field, every 1.5 s of frame time while the clock runs: it steps and never plays. It has the phase word, a thin trip
   bar and an attention dot (News `TextPrimary`, Waiting `StateWarn`, Trouble `StateFault`). Its side is
   the row's height, at most 180, shrinking to fit 40% of the width down to 96; below 96 it keeps its
   words only. The cards sit in a plain `Control` that the panel lays out, never a box, because a box
@@ -98,7 +95,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `TripClock.PhaseSubPermille` to `MissionScene.Present` and so to `StagePose.At`, which reads the way through an event to a
   thousandth of a phase permille (a permille of the Rift's work is about 45 ms at ×5, and a flight stood still a frame in every
   few), and `MissionScene` stands actors and their marks on `AtExact`, the leg's point unrounded, where the whole scene
-  units of `At` hopped two or three pixels at a time; the camera, a card and a rock's cut face keep whole units.
+  units of `At` hopped two or three pixels at a time; a frame's goal and a rock's cut face keep whole units.
   **A field trip is drawn on the kernel's clock, as its run flies it** (mining bot programs spec, Decision 9):
   `SiteTimelines.Rift(run)` lays one lane per bot from the run's legs and `FieldRun.Left` says what each rock has at the
   same instant (`MissionTimeline.WorkAt`), so every miner is where the kernel has it, and a
@@ -122,11 +119,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   straight over their own glyph, so a plume never covers a hull and the nearer bot covers all of the farther. A bot from
   any bay past the first is drawn at 82% size and 72% strength, by its bay and not its lane, because each bay flies at its own depth, and each miner's laser, plume, load and locator
   follow its own pose, facing and rock; a load rides home to `dock` or any `dock_{n}`. With one lane no node is added and the
-  calls are step A's. **The camera follows the first miner that is out** (`StagePose.Followed`: the first lane that is neither
-  aboard nor standing idle at its dock), for `MissionScene.Focus`, the feed's window and a card's crop alike, and with none
-  out the first as it stands, or the craft while that one is aboard. It once followed lane 0 only (Ruling TB6-1), and a first
-  bot with nothing to do held it on the craft while the second mined out of sight. The cost is that on a narrow feed or a
-  card, which is a calm still, the second miner may be out of frame while the words say `2 BOTS`.
+  calls are step A's.
   `MissionMonitorPanel.FeaturedTrip` is for the demo (its `TripFeatured` port, above). The default
   layout opens the console at about 250 pixels at 1536x864 (`ConsoleSplitOffset` 196, measured on
   screen); a saved layout keeps its own, and the demo raises it to 40% of the window while a trip
@@ -172,8 +165,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   camera holds the bot and what it films together** (`CovertActors.InView`, `PointOfInterest.Hold`), so it pans to the lab's
   door before the cleaner opens it and goes back west with her; a feed too narrow for both keeps to the bot, and a card is centred
   on it as ever.
-- **To see the trip without playing to it**: `godot --path dimenship -- --trip-stills DIR [EVERY [FROM TO [HEIGHT]]]` (a window is
-  needed; `TripStills`) saves the feed over a card, in permille of the work, at a height in pixels if one is given.
+- **To see the trip without playing to it**: `godot --path dimenship -- --trip-stills DIR [SITE] [EVERY [FROM TO [HEIGHT]]]` (a
+  window is needed; `TripStills`) saves the feed over a card, in permille of the work, at a height in pixels if one is given. A field's
+  trip (`shallow_rift`, `ship_wreck`, `lost_freighter`) is two bots' on seed 1, and with no site it is the corridor's.
 - **A fight is drawn by one layer over the scene, and the layer decides nothing** (`MissionScene.Fight.cs`; drone swarm spec, Decision 16). Everything it
   strokes is `FightStage.At`'s: the dashed ring, the drones and their numbers, the bots, each shot, each break and fall, the heaps and the dust. A
   bot is two glyphs, `hauler` turned to its nose and `turret` over it turned to its aim, and a drone is one. The
@@ -212,7 +206,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `ReplayLanes` and decides nothing: what a bot did and when is ShellModel's, every word `ReplayWords`', where a lane, a
   tick, a mark and the legend stand `ReplayLaneLayout`'s, and a tone's colour the palette's (`ShellPalette.Lane…`). It
   asks `LaneLook.ToneOf` and knows no kind of span, so another mode's kinds need no view. It draws `ReplayLanes.All`, a fight's drones under
-  its bots, and the picture follows whichever lane is picked, a drone's too.
+  its bots, and any lane may be picked, a drone's too.
   - **The lanes are the model's, handed over with the replay** (`MissionMonitorModel.Lanes`, made as a replay or a
     simulation opens and cleared with it). The view makes none: it is freed on every switch of the console's panel, and
     the replay's `Mission` is the trip at the moment on screen, which has no lanes until its end. A trip with no run,
@@ -242,14 +236,14 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   Decisions 16 and 17; variant A of `docs/art/trip-simulation/`, `reasons-built-*` as built). The view words nothing,
   works no cause out and chooses no bot: `MissionMonitorModel.Said` answers the sentence, the rows, their tones and the
   name to light (from `ReplayReasons`, every word `ReasonWords`'), and `MissionReplayView.Say` asks it again only when
-  the tick, the pick, the lane the picture is on, VERBOSE or the lanes' showing changes.
-  - **The bot is the one pressed, and before any press the one the picture follows** (`MissionMonitorModel.PickedLane`,
-    else `StagePose.LaneOn`, through `MissionFeedView.LaneOn`), so the sentence is never about a bot out of sight. Its
-    name on its lane is lit behind a pointer (`ReplayLanesView.Mark`): a pick for as long as it stands, the followed
+  the tick, the pick, the first lane out, VERBOSE or the lanes' showing changes.
+  - **The bot is the one pressed, and before any press the first one out** (`MissionMonitorModel.PickedLane`,
+    else `StagePose.LaneOn`, through `MissionFeedView.LaneOn`), so the sentence is never about a bot with nothing to do. Its
+    name on its lane is lit behind a pointer (`ReplayLanesView.Mark`): a pick for as long as it stands, any other
     bot only while there is a sentence about it.
   - **A press on a lane, on a mark or on a bot's name picks that bot** (`ReplayLanesView.LanePicked`, told to
     `PickLane`). A press on a name moves nothing, which is how another bot is asked about at the moment on screen.
-    The picture then follows the picked bot whatever it does (`MissionScene.Picked`, which only a replay sets).
+    Four corner brackets then stand round that bot or drone in the picture (`MissionScene.Picked`, which only a replay sets), and the camera does not move: everybody is in the frame already.
   - **The line has its place wherever the lanes have, and goes with them** (`ReplayLaneLayout.SentenceLine`, inside
     `HeightIn`): empty outside the work, so nothing moves when a sentence comes. It is cut at the view's width and
     never wrapped, and its tooltip is the whole of it. With the lanes given up nothing is asked, the rows included.

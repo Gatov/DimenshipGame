@@ -107,6 +107,12 @@ public sealed class ShellContext
     public required Func<int> MsPerTick { get; init; }
 
     /// <summary>
+    /// How many real milliseconds one tick lasts at the driver's speed, in a demo shell too, where <see cref="MsPerTick"/> is 0 on purpose. A trip's camera goes by
+    /// it (<see cref="Dimenship.Shell.FrameEase"/>): told 0, it would fall behind a demo hurried to ×30.
+    /// </summary>
+    public required Func<int> RunningMsPerTick { get; init; }
+
+    /// <summary>
     /// What the views have left behind, since <see cref="Zone.Show"/> frees a view when another takes its zone. Each kind
     /// states whether it speaks of the world or is the player's own, and lives beside the view that parks it. Nothing
     /// here is saved, and a property added to this class instead would outlive the world it speaks of.

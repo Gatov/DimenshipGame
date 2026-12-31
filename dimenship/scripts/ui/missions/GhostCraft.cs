@@ -25,7 +25,7 @@ public sealed partial class GhostCraft : Control
         AddChild(_near);
     }
 
-    public void Show(CraftShift craft, (int X, int Y) station, StageFit fit)
+    public void Show(CraftShift craft, (int X, int Y) station, SceneFit fit)
     {
         _shown = craft.Presence switch
         {
@@ -55,7 +55,7 @@ public sealed partial class GhostCraft : Control
         private readonly float _strength, _side;
         private readonly ShaderMaterial? _glow = ProjectionGlow.Create();
         private (int X, int Y) _station;
-        private StageFit _fit;
+        private SceneFit _fit;
         private Vector2 _stray;
         private float _drive;
 
@@ -67,7 +67,7 @@ public sealed partial class GhostCraft : Control
             ProjectionGlow.Apply(this, _glow);
         }
 
-        public void Stand((int X, int Y) station, StageFit fit) => (_station, _fit) = (station, fit);
+        public void Stand((int X, int Y) station, SceneFit fit) => (_station, _fit) = (station, fit);
 
         public void Idle(long ms, double drive, float shown)
         {
@@ -81,12 +81,12 @@ public sealed partial class GhostCraft : Control
 
         public override void _Draw()
         {
-            var scale = _fit.ScalePermille / 1000f;
+            var scale = _fit.Scale;
             var side = MissionGlyphs.CraftSide * scale;
             var at = CovertStage.StageIn(_fit, _station.X + _stray.X, _station.Y + _stray.Y);
             foreach (var (name, turn) in new[] { ("craft", 0f), ("craft_drive", _drive) })
             {
-                if (MissionArtLibrary.GlyphTexture(name, _fit.ScalePermille) is { } texture)
+                if (MissionArtLibrary.GlyphTexture(name, _fit.RasterPermille) is { } texture)
                 {
                     DrawSetTransform(at, turn, Vector2.One);
                     DrawTextureRect(texture, new Rect2(-side / 2, -side / 2, side, side), tile: false);

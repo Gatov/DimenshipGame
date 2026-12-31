@@ -73,7 +73,7 @@ public sealed partial class CovertStage : Control
     /// <summary>Everyone at the moment last shown, or null while no covert bot works: what <see cref="Idle"/> draws the bot from again.</summary>
     private CovertReading? _reading;
     private double _permille;
-    private StageFit _fit;
+    private SceneFit _fit;
     private long _idleMs;
 
     public CovertStage()
@@ -164,7 +164,7 @@ public sealed partial class CovertStage : Control
     }
 
     /// <summary>Everything here as <paramref name="pose"/> has it, <paramref name="permille"/> of the way through the work.</summary>
-    public void Show(StagePose pose, double permille, StageFit fit)
+    public void Show(StagePose pose, double permille, SceneFit fit)
     {
         (_pose, _permille, _fit) = (pose, permille, fit);
         if (_art is null)
@@ -244,7 +244,7 @@ public sealed partial class CovertStage : Control
     }
 
     /// <summary>The fit for what stands in <paramref name="clip"/>, which is drawn from its left edge and laid out as if it were not there.</summary>
-    private StageFit Inside(Control clip) => _fit with { OffsetX = _fit.OffsetX - (int)Math.Round(clip.Position.X) };
+    private SceneFit Inside(Control clip) => _fit with { OffsetX = _fit.OffsetX - (int)Math.Round(clip.Position.X) };
 
     private void DrawBot(CovertReading reading)
     {
@@ -356,18 +356,18 @@ public sealed partial class CovertStage : Control
         _mark.QueueRedraw();
     }
 
-    private float Scaled => _fit.ScalePermille / 1000f;
+    private float Scaled => _fit.Scale;
 
     private Vector2 Stage(double x, double y) => StageIn(_fit, x, y);
 
     /// <summary>A point in scene units, in control pixels and unrounded: rounded to whole ones, an actor hops.</summary>
-    internal static Vector2 StageIn(StageFit fit, double x, double y) =>
-        new((float)(fit.OffsetX + (x * fit.ScalePermille / 1000d)), (float)(fit.OffsetY + (y * fit.ScalePermille / 1000d)));
+    internal static Vector2 StageIn(SceneFit fit, double x, double y) =>
+        new((float)(fit.OffsetX + (x * fit.Scale)), (float)(fit.OffsetY + (y * fit.Scale)));
 
     /// <summary>The dome's outline on the stage, leaned.</summary>
-    private static Vector2[] Domed(double x, double y, double tilt, StageFit fit)
+    private static Vector2[] Domed(double x, double y, double tilt, SceneFit fit)
     {
-        var (middle, scale) = (StageIn(fit, x, y), fit.ScalePermille / 1000f);
+        var (middle, scale) = (StageIn(fit, x, y), fit.Scale);
         return Array.ConvertAll(Dome, p => middle + (p * scale).Rotated((float)tilt));
     }
 
@@ -393,16 +393,16 @@ public sealed partial class CovertStage : Control
     }
 
     /// <summary>A line as the scene's artwork has it, halo and all, for what a door shows only once it is open.</summary>
-    private static void Line(CanvasItem on, StageFit fit, float width, float strength, params (double X, double Y)[] points)
+    private static void Line(CanvasItem on, SceneFit fit, float width, float strength, params (double X, double Y)[] points)
     {
         var line = points.Select(p => StageIn(fit, p.X, p.Y)).ToArray();
-        var scaled = Mathf.Max(1f, width * fit.ScalePermille / 1000f);
+        var scaled = Mathf.Max(1f, width * fit.Scale);
         on.DrawPolyline(line, new Color(ShellPalette.ProjectionHalo, ShellPalette.ProjectionHalo.A * 0.6f * strength), scaled + 4f, antialiased: true);
         on.DrawPolyline(line, new Color(ShellPalette.Projection, strength), scaled, antialiased: true);
     }
 
     /// <summary>One leaf standing open: ground first, so what is behind it is hidden, then its outline, pane and handle.</summary>
-    private static void Leaf(CanvasItem on, StageFit fit, double hinge, int side, double open, double depth)
+    private static void Leaf(CanvasItem on, SceneFit fit, double hinge, int side, double open, double depth)
     {
         (double X, double Y) P(double across, double up) => DoorLeaf.At(hinge, side, open, depth, across, up);
         (double X, double Y)[] Box(double from, double to, double foot, double head) =>
@@ -413,7 +413,7 @@ public sealed partial class CovertStage : Control
         Line(on, fit, 2f, 1f, outline);
         Line(on, fit, 1f, 1f, Box(DoorLeaf.PaneFrom, DoorLeaf.PaneTo, DoorLeaf.PaneFoot, DoorLeaf.PaneHead));
         var handle = P(DoorLeaf.HandleAcross, DoorLeaf.HandleUp);
-        on.DrawArc(StageIn(fit, handle.X, handle.Y), 2f * fit.ScalePermille / 1000f, 0, Mathf.Tau, 12, ShellPalette.Projection, 1f, antialiased: true);
+        on.DrawArc(StageIn(fit, handle.X, handle.Y), 2f * fit.Scale, 0, Mathf.Tau, 12, ShellPalette.Projection, 1f, antialiased: true);
     }
 
     /// <summary>
@@ -423,9 +423,9 @@ public sealed partial class CovertStage : Control
     private sealed partial class Doorways : Control
     {
         private (double X, double Open) _lab, _stairs;
-        private StageFit _fit;
+        private SceneFit _fit;
 
-        public void Show(double labMiddle, double lab, double stairsHinge, double stairs, StageFit fit)
+        public void Show(double labMiddle, double lab, double stairsHinge, double stairs, SceneFit fit)
         {
             Visible = lab > 0 || stairs > 0;
             if (((labMiddle, lab), (stairsHinge, stairs), fit) != (_lab, _stairs, _fit))
@@ -465,9 +465,9 @@ public sealed partial class CovertStage : Control
     private sealed partial class OpenLeaf : Control
     {
         private double _hinge, _open;
-        private StageFit _fit;
+        private SceneFit _fit;
 
-        public void Show(double hinge, double open, StageFit fit)
+        public void Show(double hinge, double open, SceneFit fit)
         {
             Visible = open > 0;
             if ((hinge, open, fit) != (_hinge, _open, _fit))
@@ -513,9 +513,9 @@ public sealed partial class CovertStage : Control
     private sealed partial class Lamps : Control
     {
         private SceneLights? _lights;
-        private StageFit _fit;
+        private SceneFit _fit;
 
-        public void Show(SceneLights? lights, StageFit fit)
+        public void Show(SceneLights? lights, SceneFit fit)
         {
             if (lights != _lights || fit != _fit)
             {
@@ -528,7 +528,7 @@ public sealed partial class CovertStage : Control
         {
             foreach (var x in _lights?.At ?? Array.Empty<int>())
             {
-                Lamp(this, Domed(x, _lights!.Y + (DomeShape.Depth / 2d), 0, _fit), StageIn(_fit, x, _lights.Y), _fit.ScalePermille / 1000f, 1f);
+                Lamp(this, Domed(x, _lights!.Y + (DomeShape.Depth / 2d), 0, _fit), StageIn(_fit, x, _lights.Y), _fit.Scale, 1f);
             }
         }
     }

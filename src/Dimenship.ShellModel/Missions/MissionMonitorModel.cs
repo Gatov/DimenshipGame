@@ -270,7 +270,7 @@ public sealed class MissionMonitorModel : IParked
 
     /// <summary>
     /// The lane of <see cref="Lanes"/> whose bot the player pressed, which the replay's sentence is about, and null
-    /// until a press: a view then speaks of the bot its camera follows. It lasts until the replay ends
+    /// until a press: a view then speaks of the first bot out. It lasts until the replay ends
     /// (<see cref="EndReplay"/>) and no longer, since a lane's number says nothing about the next trip's crew.
     /// </summary>
     public int? PickedLane { get; private set; }
@@ -327,8 +327,8 @@ public sealed class MissionMonitorModel : IParked
     /// What stands under the replay's lanes at <paramref name="ticksFromLaunch"/> (trip simulation spec, Decision 17):
     /// whose sentence it is, the sentence, the rows at the log's verbose level, and the name to light.
     /// <para>
-    /// The bot is <see cref="PickedLane"/>, and before any press <paramref name="followed"/>, the lane the picture is
-    /// on (<c>StagePose.LaneOn</c>), so the line is never about a bot out of sight. A pick stays marked wherever the
+    /// The bot is <see cref="PickedLane"/>, and before any press <paramref name="followed"/>, the first lane whose bot is
+    /// out (<c>StagePose.LaneOn</c>), so the line is never about a bot with nothing to do. A pick stays marked wherever the
     /// replay stands; the followed bot is marked only while the line is about it, or a lit name would point at an
     /// empty line through every transit.
     /// </para>

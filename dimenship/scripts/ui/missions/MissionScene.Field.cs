@@ -12,20 +12,26 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class MissionScene
 {
+    /// <summary>The rocks <see cref="Read"/> is placing the weights of, and what it asks with, one for one.</summary>
+    private readonly List<Rock> _weighed = new();
+
+    private readonly List<(long Left, StageBox[] Places)> _weights = new();
+
     /// <summary>
     /// Places the feed's readings (seeded rock field spec, Decision 10): a cargo bar over each miner out of the craft, and
     /// the kilograms left under each rock. Two miners at one rock stand a bot's width apart, so the usual place of a reading
     /// is often another miner's, or the rock's own number is where one hangs its bar; each takes the first of its places
     /// that is clear of them, of the cuts under way, of the host's strips and of the control's sides
-    /// (<see cref="StageMarks.FirstClear"/>), the bars first, because a rock has four sides to choose from and a miner two. A
+    /// (<see cref="StageMarks.FirstClear"/>), the bars first, because a rock has four sides to choose from and a miner two, and then the
+    /// weights, the heaviest rock's first (<see cref="StageMarks.PlaceWeights"/>). A
     /// rock with no clear place shows no weight; a bar only has to be in sight, since crossed by something it reads still. Only miners at rest are kept clear of: one
-    /// flying past would have every number it crossed hop aside.
+    /// flying past would have every number it crossed hop aside. Where the miners are too small to draw there are no readings: a bar over a dot has nobody to be of.
     /// </summary>
     private void Read()
     {
-        var scale = _fit.ScalePermille / 1000f;
-        var letters = Math.Min(MostWeightPx, Mathf.RoundToInt(WeightSize * scale));
-        _readings.Visible = Live && _rocks.Visible && _sceneWhole && letters >= LeastWeightPx;
+        var scale = _fit.Scale;
+        var letters = Math.Clamp(Mathf.RoundToInt(WeightSize * scale), LeastWeightPx, MostWeightPx);
+        _readings.Visible = Live && _rocks.Visible && _sceneWhole && _crew[0].Miner.Side * scale >= LocatorPx;
 
         if (!_readings.Visible)
         {
@@ -83,6 +89,8 @@ public sealed partial class MissionScene
         }
 
         _readings.LetterSize = letters;
+        _weighed.Clear();
+        _weights.Clear();
 
         foreach (var rock in _rocks.Rocks)
         {
@@ -94,17 +102,23 @@ public sealed partial class MissionScene
             }
 
             var (width, centre, away) = (_readings.WidthOf(rock), Stage(rock.At), (rock.Whole + 3f) * scale);
-            ReadOnlySpan<StageBox> places =
-            [
-                new(centre.X - (width / 2f), centre.Y + away, width, letters),
-                new(centre.X - (width / 2f), centre.Y - away - letters, width, letters),
-                new(centre.X + away, centre.Y - (letters / 2f), width, letters),
-                new(centre.X - away - width, centre.Y - (letters / 2f), width, letters),
-            ];
+            var places = rock.Places;
+            places[0] = new(centre.X - (width / 2f), centre.Y + away, width, letters);
+            places[1] = new(centre.X - (width / 2f), centre.Y - away - letters, width, letters);
+            places[2] = new(centre.X + away, centre.Y - (letters / 2f), width, letters);
+            places[3] = new(centre.X - away - width, centre.Y - (letters / 2f), width, letters);
+            _weighed.Add(rock);
+            _weights.Add((rock.WeightOf, places));
+        }
 
-            if (StageMarks.FirstClear(places, taken[..held], room) is >= 0 and var place)
+        Span<int> placed = stackalloc int[_weights.Count];
+        StageMarks.PlaceWeights(_weights, taken[..held], room, placed);
+        for (var i = 0; i < placed.Length; i++)
+        {
+            if (placed[i] >= 0)
             {
-                rock.WeightAt = new Vector2(places[place].X, places[place].Y);
+                var at = _weighed[i].Places[placed[i]];
+                _weighed[i].WeightAt = new Vector2(at.X, at.Y);
             }
         }
 
@@ -145,6 +159,9 @@ public sealed partial class MissionScene
         /// <summary>The weight's width in pixels at a letter size, measured once for each text and size.</summary>
         public (int Letters, float Pixels)? WeightWidth { get; set; }
 
+        /// <summary>Where its weight may be written, best first, filled by <see cref="Read"/>, which runs every frame and would otherwise make these each time.</summary>
+        public StageBox[] Places { get; } = new StageBox[4];
+
         /// <summary>The top left corner of the weight in the control's pixels, or null for one with no place in sight.</summary>
         public Vector2? WeightAt { get; set; }
     }
@@ -172,7 +189,7 @@ public sealed partial class MissionScene
         public List<Rock> Rocks { get; } = new();
 
         /// <summary>How scene units land in this control's pixels.</summary>
-        public StageFit Fit { get; set; }
+        public SceneFit Fit { get; set; }
 
         /// <summary>Frame milliseconds of turning, which <see cref="RockSpin.Angle"/> reads.</summary>
         public long SpinMs { get; set; }
@@ -191,7 +208,7 @@ public sealed partial class MissionScene
 
         public override void _Draw()
         {
-            var scale = Fit.ScalePermille / 1000f;
+            var scale = Fit.Scale;
             var view = new Rect2(Vector2.Zero, Size);
 
             if (Ring is { } ring)

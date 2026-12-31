@@ -20,12 +20,6 @@ public sealed partial class MissionScene
     /// <summary>The lane a viewer is on in a fight, a drone's too when the player picked it, and null in any other trip.</summary>
     private int? FightLane => Fight is { } fight && Canvas is { } canvas ? fight.LaneOn(Picked, _sinceArrival, canvas) : null;
 
-    /// <summary>Where a viewer of the fight looks (<see cref="FightStage.LookAt"/>), in canvas units, or null with no fight or with it aboard, when the craft is to be looked at.</summary>
-    private (int X, int Y)? FightFocus =>
-        Fight is { } fight && Canvas is { } canvas && fight.LookAt(fight.LaneOn(Picked, _sinceArrival, canvas), _sinceArrival, canvas) is { } at
-            ? ((int)(at.X / 1000), (int)(at.Y / 1000))
-            : null;
-
     /// <summary>
     /// The fight at the presented moment, over the scene and the craft. It goes by the time since the craft arrived and not by the work alone: the
     /// last fall of a trip ends its work, and its ring would never be seen.
@@ -41,7 +35,9 @@ public sealed partial class MissionScene
         _fight.Stage = fight;
         _fight.Pose = fight.At(_sinceArrival);
         _fight.Fit = _fit;
+        _fight.RasterPermille = _laid;
         _fight.Reads = Live;
+        _fight.Simple = Simple;
         _fight.QueueRedraw();
     }
 
@@ -73,16 +69,22 @@ public sealed partial class MissionScene
 
         public FightPose? Pose { get; set; }
 
-        public StageFit Fit { get; set; }
+        public SceneFit Fit { get; set; }
+
+        /// <summary>The scale the scene was last laid out at, which the glyphs are rasterised at: asked for at the scale of each frame, a zoom would make them anew all the way.</summary>
+        public int RasterPermille { get; set; }
 
         /// <summary>Whether each drone's number and each bot's cargo are written: in a feed, whose report names them, and not on a card.</summary>
         public bool Reads { get; set; }
 
-        private float PerUnit => Fit.ScalePermille / 1000f;
+        /// <summary>Whether who still flies is a dot, and no shot or flash is drawn (<see cref="MissionScene.Simple"/>).</summary>
+        public bool Simple { get; set; }
+
+        private float PerUnit => Fit.Scale;
 
         public override void _Draw()
         {
-            if (Stage is not { } stage || Pose is not { } pose || Fit.ScalePermille <= 0)
+            if (Stage is not { } stage || Pose is not { } pose || Fit.Scale <= 0f)
             {
                 return;
             }
@@ -102,6 +104,11 @@ public sealed partial class MissionScene
                 }
             }
 
+            if (Simple)
+            {
+                return;
+            }
+
             foreach (var shot in pose.Shots)
             {
                 DrawShot(shot);
@@ -111,6 +118,26 @@ public sealed partial class MissionScene
             {
                 DrawFlash(flash);
             }
+        }
+
+        /// <summary>
+        /// The flier of <paramref name="lane"/> as it is drawn, in scene units and its own colour: the bots' lanes and then the drones', as a replay counts them. Null for a lane the
+        /// trip has not, a bot aboard and a heap taken whole, which are not drawn at all.
+        /// </summary>
+        public (Vector2 At, float Side, Color Colour)? Flier(int lane)
+        {
+            if (Pose is not { } pose || lane < 0 || lane >= pose.Bots.Count + pose.Drones.Count)
+            {
+                return null;
+            }
+
+            var drone = lane >= pose.Bots.Count;
+            var flier = drone ? pose.Drones[lane - pose.Bots.Count] : pose.Bots[lane];
+            var down = flier.Doing == FlierDoing.Down;
+            return flier.Doing == FlierDoing.Aboard || (drone && down && flier.FullPermille <= 0)
+                ? null
+                : (new Vector2(flier.At.X / 1000f, flier.At.Y / 1000f), drone ? DroneSide : BotSide,
+                    down ? ShellPalette.Wreck : drone ? ShellPalette.Drone : ShellPalette.Projection);
         }
 
         /// <summary>How far the drones see everybody, broken into dashes: a border somebody watches and nothing that stands there.</summary>
@@ -143,6 +170,11 @@ public sealed partial class MissionScene
             var colour = down ? ShellPalette.Wreck : ShellPalette.Projection;
             DrawFlier("hauler", bot, BotSide, colour);
 
+            if (Simple && !down)
+            {
+                return;
+            }
+
             // The gun is over the hull and turns by itself, since the hull points where it is pushed.
             DrawGlyph("turret", On(bot.At), bot.Aim is { } aim ? (float)Math.Atan2(aim.Y, aim.X) : Heading(bot.Nose), BotSide * PerUnit, colour);
 
@@ -157,11 +189,15 @@ public sealed partial class MissionScene
             DrawRect(new Rect2(corner, width * bot.FullPermille / 1000f, height), bot.FullPermille >= 1000 ? ShellPalette.StateOk : ShellPalette.Projection);
         }
 
-        /// <summary>One flier turned to its nose, or a dot in its colour where the glyph would be too small to tell from another.</summary>
+        /// <summary>One flier turned to its nose, or a dot in its colour where the glyph would be too small to tell from another, and on a card.</summary>
         private void DrawFlier(string glyph, FlierPose flier, float side, Color colour)
         {
             var at = On(flier.At);
-            if (!DrawGlyph(glyph, at, Heading(flier.Nose), side * PerUnit, colour))
+            if (Simple && flier.Doing != FlierDoing.Down)
+            {
+                DrawCircle(at, 2.4f, colour, antialiased: true);
+            }
+            else if (!DrawGlyph(glyph, at, Heading(flier.Nose), side * PerUnit, colour))
             {
                 const float reach = 3f;
                 DrawTextureRect(SoftDots.Speck, new Rect2(at - new Vector2(reach, reach), new Vector2(reach, reach) * 2f), false, colour);
@@ -171,7 +207,7 @@ public sealed partial class MissionScene
         /// <summary>Draws a glyph <paramref name="pixels"/> across, and answers whether it did: one too small to be read, or with no drawing, is left out.</summary>
         private bool DrawGlyph(string glyph, Vector2 at, float heading, float pixels, Color colour)
         {
-            if (pixels < LocatorPx || MissionArtLibrary.GlyphTexture(glyph, (int)(pixels * 1000f / MissionGlyphs.MinerSide)) is not { } texture)
+            if (pixels < LocatorPx || MissionArtLibrary.GlyphTexture(glyph, Raster(pixels)) is not { } texture)
             {
                 return false;
             }
@@ -181,6 +217,9 @@ public sealed partial class MissionScene
             DrawSetTransform(Vector2.Zero);
             return true;
         }
+
+        /// <summary>The scale to rasterise a glyph at that is now <paramref name="pixels"/> across, in permille of the square a bot is drawn in.</summary>
+        private int Raster(float pixels) => Mathf.CeilToInt(pixels / PerUnit * RasterPermille / MissionGlyphs.MinerSide);
 
         /// <summary>The way a flier is turned, part way from one tick's thrust to the next by the shorter way round.</summary>
         private static float Heading(FlierNose nose) => (float)StageMarks.Turn(

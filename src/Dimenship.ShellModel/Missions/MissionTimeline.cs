@@ -347,8 +347,8 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
         : default;
 
     /// <summary>
-    /// The lane a viewer follows: the first whose bot is out, and the first of all when none is. A camera that kept to the
-    /// first lane whatever its bot did stood on one with nothing to do while the other mined out of sight.
+    /// The first lane whose bot is out, and the first of all when none is. A viewer that kept to the
+    /// first lane whatever its bot did would tell of one with nothing to do while the other mined.
     /// <para>
     /// A bot is out at work when it is not aboard and not standing idle at its dock, which is the one hold of a crew's that
     /// faces nothing (a hover faces its rock).
@@ -375,48 +375,10 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
     public Leg? Followed => Lane(FollowedLane).Where;
 
     /// <summary>
-    /// Where the bot of <paramref name="lane"/> is, whatever it does, null while it is aboard; with no lane, or one the
-    /// trip has not, <see cref="Followed"/>. A replay's sentence is about the bot the player picked
-    /// (<c>MissionMonitorModel.PickedLane</c>), and a viewer left on the first bot out would show another bot's work
-    /// under it.
-    /// </summary>
-    public Leg? FollowedOn(int? lane) => Lane(LaneOn(lane)).Where;
-
-    /// <summary>
-    /// The lane <see cref="FollowedOn"/> is on: <paramref name="lane"/> when the trip has it, else the lane a viewer
-    /// follows by itself. A replay's sentence asks this and not the first lane, so before any pick it is about the bot
-    /// in the picture, which is the first one out.
+    /// The lane a viewer reads of: <paramref name="lane"/> when the trip has it, else the first whose bot is out. A replay's
+    /// sentence asks this and not the first lane, so before any pick it is about a bot that is doing something.
     /// </summary>
     public int LaneOn(int? lane) => lane is { } picked && picked >= 0 && picked <= (FurtherCrew?.Count ?? 0) ? picked : FollowedLane;
-
-    /// <summary>
-    /// Fills <paramref name="beside"/> with what a following viewer keeps in view beside <see cref="Followed"/>, in the
-    /// order it asks for them: the rock that bot is cutting, then every other bot cutting the same one. Nothing while it
-    /// cuts none.
-    /// </summary>
-    /// <remarks>
-    /// The rock, because a miner works 20 metres off it, a quarter of the Rift's window, and a camera that minded the miner
-    /// alone could stand with the rock under the header; the others, because two bots at one rock are one thing to watch
-    /// and may stand on opposite sides of it. Into the caller's own list, since a camera asks every frame. With a lane
-    /// <paramref name="picked"/>, the same beside that lane's bot (<see cref="FollowedOn"/>).
-    /// </remarks>
-    public void KeptInView(List<Leg> beside, int? picked = null)
-    {
-        ArgumentNullException.ThrowIfNull(beside);
-        beside.Clear();
-        var followed = LaneOn(picked);
-        if (CutBy(followed) is not { } rock)
-            return;
-
-        beside.Add(new Leg(rock, rock, 0));
-        for (var lane = 0; lane <= (FurtherCrew?.Count ?? 0); lane++)
-        {
-            if (lane != followed && CutBy(lane) == rock)
-                beside.Add(Lane(lane).Where!);
-        }
-
-        string? CutBy(int lane) => Lane(lane) is { Doing: TimelineEventKind.Cut, Facing: { } facing } ? facing.Toward : null;
-    }
 
     /// <summary>
     /// Equal when every member is, the further crew compared pose by pose. A member added to the

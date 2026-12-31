@@ -116,6 +116,7 @@ public sealed partial class ShellRoot : Control
             TickPhase = () => _driver.TickPhase,
             TickPhasePermille = TickPhasePermille,
             MsPerTick = MsPerTick,
+            RunningMsPerTick = RunningMsPerTick,
         };
 
         RegisterPanels();
@@ -226,7 +227,9 @@ public sealed partial class ShellRoot : Control
     /// 7). A demo shell is one that has a <see cref="DemoHost"/>, which outlives its overlay, so the trip after the
     /// last beat is not suddenly paced.
     /// </summary>
-    private int MsPerTick() => _demo is not null ? 0 : 1000 / _driver.RunningSpeed;
+    private int MsPerTick() => _demo is not null ? 0 : RunningMsPerTick();
+
+    private int RunningMsPerTick() => 1000 / _driver.RunningSpeed;
 
     public override void _UnhandledInput(InputEvent @event) => _actions.Handle(@event);
 

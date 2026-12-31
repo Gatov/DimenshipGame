@@ -115,6 +115,30 @@ public class StageMarksTests
         Assert.That(StageMarks.FirstClear([Under, Over], [], new StageBox(-100, -25, 200, 50)), Is.EqualTo(-1));
     });
 
+    private static int[] Weights((long Left, StageBox[] Places)[] rocks, params StageBox[] taken)
+    {
+        var placed = new int[rocks.Length];
+        StageMarks.PlaceWeights(rocks, taken, Room, placed);
+        return placed;
+    }
+
+    /// <summary>In a wide frame two rocks' numbers want one place, and the rock with the most in it is the one worth reading of.</summary>
+    [Test]
+    public void OfTwoWeightsForOnePlace_TheHeavierRockKeepsItsNumber() =>
+        Assert.That(Weights([(100, [Under]), (900, [Under])]), Is.EqualTo(new[] { -1, 0 }));
+
+    [Test]
+    public void ALighterRock_TakesItsNextPlace_BeforeItGoesWithout() =>
+        Assert.That(Weights([(100, [Under, Over]), (900, [Under])]), Is.EqualTo(new[] { 1, 0 }));
+
+    [Test]
+    public void TwoAlike_AreTakenInTheirOrder() =>
+        Assert.That(Weights([(500, [Under]), (500, [Under])]), Is.EqualTo(new[] { 0, -1 }));
+
+    [Test]
+    public void AWeight_KeepsClearOfABotAndInsideTheRoom() =>
+        Assert.That(Weights([(500, [Under, new StageBox(90, 0, 30, 10), Over])], new StageBox(10, 25, 10, 10)), Is.EqualTo(new[] { 2 }));
+
     private static double Deg(double degrees) => degrees * Math.PI / 180d;
 
     [TestCase(0, 1000)]

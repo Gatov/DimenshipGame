@@ -15,19 +15,19 @@ namespace Dimenship.Ui;
 /// The Missions panel's featured feed: one pad's trip as a <see cref="MissionScene"/> filling the
 /// whole view, with its readings laid over it on scrim strips (mission monitor spec, Decision 3).
 /// <para>
-/// <b>The scene fills the view and follows the action; it is never letterboxed.</b> The window shown
-/// is <see cref="PointOfInterest.Frame"/> of the view's own shape around the scene's
-/// <see cref="MissionScene.Focus"/>, so a tall console pans along the scene's whole height and a short
-/// one is a full-width slice around the drone. A fitted scene was rejected by the owner's mock: in
-/// the default console it used a third of the width and the readings sat on the art. A new trip
-/// (<see cref="MissionScene.Bind"/>) snaps the window centred on the focus, because easing in from
-/// the last trip's rock would pan across a scene the player never saw. After that <b>the camera
-/// stands still while the focus is comfortably in view</b> and follows only when it comes within
-/// <see cref="FollowMarginPermille"/> of an edge (<see cref="PointOfInterest.Follow"/>, the owner's
-/// direction): a camera that kept the drone centred moved with every step it took. It eases toward
-/// where it follows to, closing 1 - 0.5^(step / <see cref="EaseHalfLifeMs"/>) of the gap per frame
-/// of <see cref="FrameClock"/> time, so a focus passing from the bot to the craft is a pan and never
-/// a cut.
+/// <b>The scene fills the view and is never letterboxed.</b> A fitted scene was rejected by the owner's mock: in
+/// the default console it used a third of the width and the readings sat on the art.
+/// </para>
+/// <para>
+/// <b>A trip to a field is shown in one frame that holds everybody</b> (trip camera spec): taken as the craft arrives, widened when somebody comes near its edge,
+/// never closed in, and eased to (<see cref="FrameEase"/>). It follows nobody: with more than one bot out, a camera on one of them shows whatever stands around it and pans whenever another
+/// takes its place.
+/// </para>
+/// <para>
+/// The corridor's camera is on its one bot. Its window is <see cref="PointOfInterest.Frame"/> of the view's own shape around <see cref="MissionScene.Focus"/>, snapped there for a new
+/// trip, and after that it stands still while the bot is comfortably in view and goes after it only when it comes within
+/// <see cref="FollowMarginPermille"/> of an edge (<see cref="PointOfInterest.Follow"/>), closing 1 - 0.5^(step / <see cref="EaseHalfLifeMs"/>) of the gap per frame
+/// of <see cref="FrameClock"/> time.
 /// </para>
 /// <para>
 /// <b>The readings are thin and never beside the picture.</b> A header (pad, site, phase word, what has landed
@@ -45,7 +45,13 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class MissionFeedView : Control
 {
-    /// <summary>The camera's half-life toward its target, in frame milliseconds: a pan of a few hundred.</summary>
+    /// <summary>
+    /// How much of the view's height a trip's frame leaves clear at the top and at the bottom, in permille (trip camera spec, Decision 3). Fixed, and not the strips measured: one that
+    /// comes and goes would move the camera.
+    /// </summary>
+    private const int StripPermille = 100;
+
+    /// <summary>The half-life of the corridor's camera toward its target, in frame milliseconds: a pan of a few hundred.</summary>
     public const int EaseHalfLifeMs = 120;
 
     /// <summary>
@@ -168,12 +174,20 @@ public sealed partial class MissionFeedView : Control
     private bool _hasScene;
 
     /// <summary>
-    /// The window's corner in canvas units, unrounded so a slow ease still moves; null until a presented
+    /// The corridor's: the window's corner in canvas units, unrounded so a slow ease still moves; null until a presented
     /// moment of the trip is framed, and until then every frame takes its target whole. Kept any sooner, it
     /// would be the dock's (where a trip not yet presented rests), and the camera would then ease from there
     /// to the drone, a pan across a scene just opened.
     /// </summary>
     private (double X, double Y)? _camera;
+
+    /// <summary>
+    /// The camera of a trip to a field on its way to the frame it is given (<see cref="MissionScene.FrameFor"/>), and the time since the arrival at the last moment it was
+    /// given one for. Null for a trip not yet seen at any moment, whose first frame is taken whole.
+    /// </summary>
+    private readonly FrameEase _ease = new();
+
+    private long? _framedAt;
 
     /// <summary>The moment, and the whole tick of its phase, that <see cref="Readings"/> were last worked out for.</summary>
     private (TripMoment Moment, long? PhaseTick)? _shown;
@@ -329,8 +343,7 @@ public sealed partial class MissionFeedView : Control
     }
 
     /// <summary>
-    /// The lane whose bot the viewer follows in place of the first one out (<see cref="MissionScene.Picked"/>); null,
-    /// which is every live feed, follows as ever.
+    /// The lane whose bot or drone is marked in the picture (<see cref="MissionScene.Picked"/>); null, which is every live feed, marks nobody.
     /// </summary>
     public int? Picked
     {
@@ -430,8 +443,12 @@ public sealed partial class MissionFeedView : Control
     /// the craft's shift is timed in real seconds, <paramref name="msPerTick"/> a tick (<see cref="CraftShift.At"/>), and a
     /// <paramref name="msPerTick"/> of 0, which is a demo shell, draws the kernel's moment as it is.
     /// </para>
+    /// <para>
+    /// <paramref name="runningMsPerTick"/> is the real length of a tick at the speed the trip is played at, a demo's too: the camera must keep up with
+    /// the bots there as anywhere (<see cref="FrameEase"/>).
+    /// </para>
     /// </summary>
-    public void Frame(double delta, long tick, int subTickPermille, int msPerTick)
+    public void Frame(double delta, long tick, int subTickPermille, int msPerTick, int runningMsPerTick)
     {
         if (_mission is null || _site is null)
         {
@@ -465,7 +482,7 @@ public sealed partial class MissionFeedView : Control
             }
         }
 
-        Camera(FrameClock.StepMs(delta));
+        Camera(FrameClock.StepMs(delta), runningMsPerTick);
     }
 
     private void Bind(MissionState mission)
@@ -474,6 +491,7 @@ public sealed partial class MissionFeedView : Control
         _shown = null;
         _ended = false;
         _camera = null;
+        _framedAt = null;
 
         // Every reading is the new trip's from here, or nothing: a header, bar or ticker left over
         // from the last trip (perhaps another pad's) would describe a craft that is not on screen.
@@ -495,7 +513,7 @@ public sealed partial class MissionFeedView : Control
         }
 
         // A scene bound into a view already sized frames itself now, before its first frame draws.
-        Camera(0);
+        Camera(0, 0);
     }
 
     /// <summary>
@@ -609,12 +627,34 @@ public sealed partial class MissionFeedView : Control
     private string Title(StratumId site, string word) => $"{_padWord} · {Labels.Site(site)} · {word}";
 
     /// <summary>
-    /// Moves the window one frame of <paramref name="stepMs"/> toward the frame around the focus.
-    /// Its size is the view's shape at once, and only its corner eases, so a resize never shows a
-    /// window of the wrong shape and a drag of the console does not swim. A step of zero takes the
-    /// target's size at once and keeps the corner (a resize); a new trip takes the target whole.
+    /// Moves the camera by one frame of <paramref name="stepMs"/>. A trip to a field eases to the frame it is given (trip camera spec, Decision 6), and takes it whole where nobody
+    /// watched it get there: at the first moment of a trip, a moment that was jumped to, and under reduce motion. The corridor's window follows its bot: its size is the
+    /// view's shape at once, and only its corner eases.
     /// </summary>
-    private void Camera(long stepMs) => _scene.Crop = Window(stepMs) ?? _scene.Crop;
+    private void Camera(long stepMs, int msPerTick)
+    {
+        if (!_hasScene || _scene.FrameFor(Shape) is not { } frame)
+        {
+            _scene.Crop = Window(stepMs) ?? _scene.Crop;
+            return;
+        }
+
+        var now = _scene.SinceArrival;
+        if (_framedAt is not { } was || now is not { } at || FieldReveal.IsJump(was, at) || Settings.Current.Graphics.ReduceMotion)
+        {
+            _ease.Cut(frame);
+        }
+        else
+        {
+            _ease.Step(frame, stepMs, msPerTick);
+        }
+
+        _framedAt = now;
+        _scene.Look(_ease.At!.Value, _ease.Settled);
+    }
+
+    /// <summary>The view as a frame is worked out for it: a tenth of its height at the top and at the bottom is kept clear for the strips, whatever they come to.</summary>
+    private FrameShape Shape => new((int)Size.X, (int)Size.Y, StripPermille, StripPermille);
 
     /// <summary>
     /// The window <see cref="Camera"/> shows after one frame of <paramref name="stepMs"/>, with the
@@ -637,11 +677,6 @@ public sealed partial class MissionFeedView : Control
             target = _scene.InView is { } span
                 ? PointOfInterest.Hold(canvas, current, focus, span, FollowMarginPermille)
                 : PointOfInterest.Follow(canvas, current, focus, FollowMarginPermille);
-
-            // And then to the rock the bot cuts and each bot cutting it beside the one followed, by the same rule. All of them
-            // stand within 60 units of one another, less than the 62 or so between the margins of the Rift's window, so the
-            // last one asked for never pushes another out and the camera has one place to stand.
-            target = PointOfInterest.Follow(canvas, target, _scene.KeptInView(), FollowMarginPermille);
 
             var share = 1d - Math.Pow(0.5d, stepMs / (double)EaseHalfLifeMs);
             x = at.X + ((target.X - at.X) * share);
@@ -677,7 +712,22 @@ public sealed partial class MissionFeedView : Control
     /// </summary>
     private void Relayout()
     {
-        _scene.SetShape(Size, Window(0) ?? _scene.Crop);
+        if (_hasScene && _scene.FrameFor(Shape) is { } frame)
+        {
+            // Whole and not eased to: a drag of the console would otherwise swim after the pointer. Only for a new size, since a strip that
+            // came or went changes nothing in the frame, and the verbose rows come in the very frame the craft arrives: a cut there would
+            // take away the opening.
+            if (_scene.Size != Size)
+            {
+                _ease.Cut(frame);
+                _scene.SetShape(Size, frame);
+            }
+        }
+        else
+        {
+            _scene.SetShape(Size, Window(0) ?? _scene.Crop);
+        }
+
         _problem.Size = Size;
 
         var reckoned = Size.Y + _beside;

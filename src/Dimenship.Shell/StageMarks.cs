@@ -122,6 +122,41 @@ public static class StageMarks
         return -1;
     }
 
+    /// <summary>
+    /// Which of its places the weight of each of <paramref name="rocks"/> is written at, into <paramref name="placed"/>, -1 for one left out. The rock with the most left
+    /// chooses first, and the first in the list of two alike: a weight keeps its size while the frame widens, so numbers come to stand where others do, and of two
+    /// the one to lose is the one that says less. What one takes, no other is written over.
+    /// </summary>
+    public static void PlaceWeights(
+        IReadOnlyList<(long Left, StageBox[] Places)> rocks, ReadOnlySpan<StageBox> taken, StageBox room, Span<int> placed)
+    {
+        const int waiting = -2;
+        Span<StageBox> held = stackalloc StageBox[taken.Length + rocks.Count];
+        taken.CopyTo(held);
+        var count = taken.Length;
+        placed = placed[..rocks.Count];
+        placed.Fill(waiting);
+
+        for (var turn = 0; turn < rocks.Count; turn++)
+        {
+            var next = -1;
+            for (var i = 0; i < rocks.Count; i++)
+            {
+                if (placed[i] == waiting && (next < 0 || rocks[i].Left > rocks[next].Left))
+                {
+                    next = i;
+                }
+            }
+
+            var places = rocks[next].Places;
+            placed[next] = FirstClear(places, held[..count], room);
+            if (placed[next] >= 0)
+            {
+                held[count++] = places[placed[next]];
+            }
+        }
+    }
+
     /// <summary>The way a rock's face looks at the miner cutting it, whose mouth is on the line between their centres.</summary>
     internal static float Face((float X, float Y) rock, (float X, float Y) mouth) => MathF.Atan2(mouth.Y - rock.Y, mouth.X - rock.X);
 

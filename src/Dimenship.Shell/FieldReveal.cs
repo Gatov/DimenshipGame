@@ -34,6 +34,9 @@ public sealed class FieldReveal
     /// <summary>Milli-ticks from the arrival to the last moment drawn, 0 for any before it.</summary>
     private long _sinceArrival;
 
+    /// <summary>Whether a moment drawn after another, both in milli-ticks from the arrival, is one nobody watched the trip come to: a scrub, or a demo's jump.</summary>
+    public static bool IsJump(long fromMilliTick, long toMilliTick) => Math.Abs(toMilliTick - fromMilliTick) > WatchedMilliTicks;
+
     /// <summary>How far the reveal has got: 0 while the field is unseen, 1000 once every rock is there.</summary>
     public int Permille => _arrived ? (int)(_ms * 1000 / DurationMs) : 0;
 
@@ -45,7 +48,7 @@ public sealed class FieldReveal
     /// </summary>
     public void Present(bool arrived, long sinceArrival, bool follows)
     {
-        if (!follows || (arrived && Math.Abs(sinceArrival - _sinceArrival) > WatchedMilliTicks))
+        if (!follows || (arrived && IsJump(_sinceArrival, sinceArrival)))
         {
             _arrived = arrived;
             _ms = arrived ? DurationMs : 0;

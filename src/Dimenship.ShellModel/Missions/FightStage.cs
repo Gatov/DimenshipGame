@@ -187,22 +187,6 @@ public sealed class FightStage
         return flying.Where(b => IsOn(canvas, b.At)).Concat(flying).Concat(bots).Select(b => b.Bot).FirstOrDefault();
     }
 
-    /// <summary>
-    /// Where a viewer on <paramref name="lane"/> looks: at its flier, at the ship once that has left the picture, or null for one that is aboard, which
-    /// leaves a viewer on the craft.
-    /// </summary>
-    public StagePoint? LookAt(int lane, long milliTick, (int Width, int Height) canvas)
-    {
-        if (lane < 0 || lane >= Lanes)
-        {
-            return null;
-        }
-
-        var all = At(milliTick);
-        var pose = lane < all.Bots.Count ? all.Bots[lane] : all.Drones[lane - all.Bots.Count];
-        return pose.Doing == FlierDoing.Aboard ? null : IsOn(canvas, pose.At) ? pose.At : Ship;
-    }
-
     private static bool IsOn((int Width, int Height) canvas, StagePoint at) =>
         at.X >= 0 && at.Y >= 0 && at.X <= canvas.Width * 1000L && at.Y <= canvas.Height * 1000L;
 

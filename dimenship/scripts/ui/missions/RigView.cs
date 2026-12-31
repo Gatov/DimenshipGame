@@ -24,7 +24,7 @@ public sealed partial class RigView : Control
     private readonly ShaderMaterial? _glow;
 
     private IReadOnlyList<PlacedPart> _placed = Array.Empty<PlacedPart>();
-    private StageFit _fit;
+    private SceneFit _fit;
 
     /// <summary>A view of the parts of <paramref name="art"/> named in <paramref name="parts"/>.</summary>
     public RigView(RigArt art, params string[] parts)
@@ -36,7 +36,7 @@ public sealed partial class RigView : Control
         ProjectionGlow.Apply(this, _glow);
     }
 
-    public void Show(IReadOnlyList<PlacedPart> placed, StageFit fit, Color tint)
+    public void Show(IReadOnlyList<PlacedPart> placed, SceneFit fit, Color tint)
     {
         Visible = tint.A > 0.004f;
         _placed = placed;
@@ -49,8 +49,8 @@ public sealed partial class RigView : Control
     {
         // Each piece is rasterised on a scale of its own, so the halo is set in its pixels to come out the width it has on
         // the scene's lines. A halo of another width is how the eye would find the light that is not one.
-        var shown = _fit.ScalePermille * _art.ScalePermille / 1000;
-        var scale = shown / 1000f;
+        var scale = _fit.Scale * _art.ScalePermille / 1000f;
+        var shown = (int)MathF.Ceiling(scale * 1000f);
 
         foreach (var placed in _placed)
         {

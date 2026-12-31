@@ -22,6 +22,11 @@ public class RockLookTests
         Assert.That(RockLook.Radius(0), Is.Zero);
     }
 
+    [TestCase(0, 0)]
+    [TestCase(533_000, 7)]
+    [TestCase(533_001_000, 71)]
+    public void ARocksReach_IsItsRadiusRoundedUp(long left, int reach) => Assert.That(RockLook.Reach(left), Is.EqualTo(reach));
+
     [Test]
     public void TheSameSeedAndNumber_AreTheSameRock_AndAnotherSeedsAreOthers()
     {

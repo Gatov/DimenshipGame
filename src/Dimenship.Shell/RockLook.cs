@@ -27,6 +27,9 @@ public static class RockLook
     public static float Radius(long milliUnits) =>
         milliUnits <= 0 ? 0f : UnitRadius * MathF.Cbrt(milliUnits / 1000f / UnitKilograms);
 
+    /// <summary><see cref="Radius"/> in whole scene units, rounded up: how far a frame that holds the rock has to reach.</summary>
+    public static int Reach(long milliUnits) => (int)MathF.Ceiling(Radius(milliUnits));
+
     /// <summary>
     /// The number rock <paramref name="rock"/> of the field grown from <paramref name="fieldSeed"/> turns by
     /// (<see cref="RockSpin"/>) and takes its shape from. A function of the seed and the number alone, so a replay's rocks
