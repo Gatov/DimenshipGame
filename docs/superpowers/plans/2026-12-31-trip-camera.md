@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Built, Tasks 1 to 10. Task 11 (the demo) waits for the owner's word.
+Status: Built. The demo rehearsed clean with it, 2026-12-31. The Medium and Slow tests and `replay-diff.sh` are owed.
 
 **Goal:** a trip's feed keeps every bot and drone in frame with a camera that opens on arrival and only ever widens, and a pad's card shows the whole trip.
 
