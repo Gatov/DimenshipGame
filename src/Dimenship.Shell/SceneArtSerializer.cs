@@ -14,8 +14,9 @@ namespace Dimenship.Shell;
 /// ships' scenes for what is shown of them with nobody there. A trip to a field is framed by who is there (<see cref="TripFrame"/>) and never asks.
 /// </param>
 /// <param name="Ghost">
-/// Whether the craft stays in the stratum next door and is only seen through (<c>craft: "ghost"</c>), in place of standing
-/// at its station. The scene's to say, because it is about the place: nothing the player owns may stand in the corridor.
+/// Whether the craft shows as little as it ever does, two faint copies behind the scene's lines and no ring (<c>craft: "ghost"</c>), in
+/// place of holding station half there, as it does wherever a scene says nothing (World Rules §4.2). The scene's to say, because it is
+/// about the place: nothing the player owns may stand in the corridor.
 /// </param>
 /// <param name="FocusY">
 /// The height a viewer's window is centred on, or null to follow the action's own. The corridor sets it: its bot works at

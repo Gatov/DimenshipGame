@@ -71,7 +71,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   sides (`StageMarks.FirstClear`), because two bots at one rock stand a bot's width apart, and a weight clear of the other weights, the heaviest rock's first (`StageMarks.PlaceWeights`). A rock with no clear place shows
   no weight, since one cut at an edge is a wrong number; a bar then takes the first in sight. A weight is never under 9 pixels, and all are left off where the miners are
   too small to be drawn. A card has no dust, puffs, field, readings or ring.
-  The craft shifts in at its station under a contracting ripple, the drive fading in before the hull,
+  **The craft is never wholly there** (`docs/superpowers/specs/2026-12-31-craft-half-there-design.md`): the hull and the drive are drawn at
+  `CraftCopy.Hull`'s strength and never move, because the docks, the lights and the flights are placed by them, and `_echo` drifts behind them. The corner
+  lights read how far the hull has shifted in (`_hullIn`) and never how strongly it is drawn, or they would dim with it. To compare stills of either, run with `--fixed-fps 60`: the drift is on frame time.
+  The craft shifts in at its station under a contracting ripple, the drive fading in before the hull and its echo,
   and out the same way reversed; a lit arc turns on the station's ring while it waits or fades behind
   the craft. On station the drive turns about once in 40 s, spinning up during a shift, and the six
   emitters pulse one after another every 3 s. The rocks' turning, the drive, the arc and the emitters

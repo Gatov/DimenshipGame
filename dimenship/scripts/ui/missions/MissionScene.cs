@@ -27,7 +27,7 @@ namespace Dimenship.Ui;
 /// <para>
 /// The scene is a <see cref="LaserArt"/> with its own projection material, and each glyph is drawn through one of its own
 /// (<see cref="Actor"/>), whose tint carries how strongly it is drawn: a miner's by its depth, and the craft's hull and its
-/// drive as each fades in while it shifts. The rocks, the dust, the lasers and the readings are stroked in their own colours, with no
+/// drive as each fades in while it shifts, to <see cref="CraftCopy.Hull"/>'s strength and never to full, since the craft is never wholly there. The rocks, the dust, the lasers and the readings are stroked in their own colours, with no
 /// material, because that shader paints everything one tint a node. Every colour is <see cref="ShellPalette"/>'s.
 /// </para>
 /// <para>

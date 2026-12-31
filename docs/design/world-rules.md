@@ -239,6 +239,14 @@ moved" Draft (2026-12-22, from the review: the pull is anchored to the pad, so a
 - **The craft always comes back.** A trip can fail; the craft and its pad are never lost. *Settled (2026-12-15).*
 - **Its crew can be lost, and with them the cargo already aboard.** A failed trip can cost every machine it carried,
   and the craft comes back empty. *Settled (2026-12-15).*
+- **The craft is never wholly there.** Part of it stays with its pad, and how much of it shows depends on the place. *Settled (the owner,
+  2026-12-31).*
+  - That is why the pull always has hold of it, and why nobody at a site shoots at it. *Draft.*
+  - What leaves the craft is wholly there: a bot, and the ore it cuts, are as solid as the place they are in. So a bot can be lost where
+    the craft cannot. *Draft.*
+  - They cross at the ring round the craft's station. In a building the ring is the ripple a bot flies out of. *Draft.*
+  - In a guarded place the craft shows least, as in the corridor outside Varn's lab. *Draft.*
+  - It does not say why Ilan cannot ride a craft, which stays open (section 9, question 1).
 - **A pad's craft is upgraded with its pad.** How much it carries and how many bots are the pad's. *Settled.*
 - **The craft does not fly to the site.** It is shifted there and holds station; at a field, the bots fly from it to
   the rocks. *Settled.*
@@ -404,6 +412,7 @@ For the team. A writer can skip this section.
 | Rule | Held by | Or |
 |---|---|---|
 | A craft always returns; crew and cargo can be lost | GDD §5.12 | Bots are lost only in a fight, and only with their whole crew: `FieldRun.Lost`, the mission's `Lost` |
+| The craft is never wholly there | `MissionScene` and `GhostCraft` draw it: a dimmed hull with an echo, or two faint copies where a scene's sidecar says `craft: "ghost"` | The simulation knows nothing of it: that drones do not shoot at a craft is the swarm's own rule |
 | A trip is counted in ship seconds (one tick is one ship second) | `TripClock.TripLength`; `strata.json` `transitTicks`, `workTicks` | |
 | The Shallow Rift is 6 to 16 rocks 40 to 300 m out, new each trip, and holds more than one hold | `strata.json`, `shallow_rift`: the rules a field is grown by (`FieldRules`) | |
 | The two places to fight, their swarms and the drones' programs | `strata.json`, `ship_wreck` and `lost_freighter`; `programs.json`, `swarmPrograms` | What the numbers were tuned to is in `balance.md`, *Fights* |
@@ -423,6 +432,7 @@ For the team. A writer can skip this section.
 
 ## 11. Revision notes
 
+- 2026-12-31: §4.2 and §10: the craft is never wholly there (`docs/superpowers/specs/2026-12-31-craft-half-there-design.md`, Decision 1).
 - 2026-12-29, later: new §4.4 (coordinates go stale), and §2.5, §2.7, §8 and §10: the vessel's computer searches the faster strata for lost ships, and
   a trip to a ship wreck goes to one it found (`docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md`, Decisions 1, 6 and 7).
 - 2026-12-29: the lost ship of §2.7 is called the ship wreck (the owner).
