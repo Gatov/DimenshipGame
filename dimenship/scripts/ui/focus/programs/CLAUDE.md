@@ -36,7 +36,8 @@ and tested in `src/Dimenship.ShellModel/Programs/` (`ProgramScreen`, `ProgramEdi
 - **The line under `RUN BY` ends with the model's `TacticsNote`** for a fighter's program, after whatever else it says; a refusal alone stands there without it.
 - **The right column shows BLOCKS or WORDS** (`FacilityPalette`; `docs/superpowers/specs/2026-12-31-program-words-design.md`), which one
   being `ProgramScreen.ShowsWords`. `WordList` draws `ProgramWords.For` and is never dragged from. A palette entry and a placed block say what they
-  mean under the pointer (`BlockView.Means`, after the block's fault if it has one), wrapped by `ShellTheme.Tip`, since the engine's tooltip never wraps.
+  mean under the pointer (`BlockView.Means`, after the block's fault if it has one), wrapped by `ShellTheme.Tip`, since the engine's tooltip never wraps. A list says what is
+  picked in it itself (`SlotList`): it stops the mouse, and the engine asks nothing behind it.
 - **A target's stages are its own list, drawn under it a step in** (`docs/superpowers/specs/2026-12-21-target-picker-design.md`).
   `EmitAction` follows a `TARGET` row with `EmitBody` over `ProgramPath.Stages`, so a `WHERE` or `SORT BY` row drags,
   drops, selects and shows REMOVE as any step does, and an empty list keeps its strip. A stage lands only in a target's

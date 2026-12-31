@@ -35,7 +35,8 @@ not, since the language has nothing to add to an item's name.
 ### 2. A block says what it means under the pointer
 
 A block of the palette says its word's sentence. A block in a program says that and a sentence for what is picked in it, so `min(need, n)` is explained on the
-line that says it. What stops the program from running is said first.
+line that says it. What stops the program from running is said first. A list on a block says what is picked in it
+by itself, since the pointer over a list never reaches the block behind it.
 
 ### 3. The list is read off the blocks
 

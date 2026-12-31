@@ -22,8 +22,8 @@ public sealed record ProgramWordGroup(string Title, IReadOnlyList<ProgramWord> W
 /// <c>need</c> read as what storage is short of, and <c>min</c> stood only inside a list the player had to open first.
 /// <para>
 /// The list is read off <see cref="ProgramBlocks"/> and is no list of its own, so a word is on it exactly when a program of the kind may say it, and
-/// one the vessel has yet to find is on neither. A word with no sentence throws here, which a test over every shipped kind of program turns into a
-/// failure before a player meets it.
+/// one the vessel has yet to find is on neither. A word of the language with no sentence throws here, and a kind or a property of content with none
+/// reads empty; a test over the whole language and the shipped catalog turns either into a failure before a player meets it.
 /// </para>
 /// <para>
 /// An example is a program's own steps, printed by <see cref="RuleText"/> and held by a test to what <see cref="ProgramCheck"/> takes: written out as
@@ -66,28 +66,65 @@ public static class ProgramWords
     /// What a block in a program says under the pointer: the word's own sentence, then one for each word picked in its lists. The sentence of
     /// <c>min(need, n)</c> is on the very line that says it, where the player who reads it wants to know.
     /// </summary>
-    public static string About(RuleStep step, ProgramFor program, ContentCatalog catalog)
+    /// <param name="slots">The block's controls (<see cref="ProgramBlocks.Slots"/>), which alone say what is picked on it: a second look through the step's fields would miss a new one.</param>
+    public static string About(RuleStep step, ProgramFor program, IReadOnlyList<BlockSlot> slots, ContentCatalog catalog)
     {
-        ArgumentNullException.ThrowIfNull(catalog);
-        var picked = step switch
-        {
-            SetJob job => $"{SizeWord(job.Size.Kind)}: {Means(job.Size.Kind)}",
-            TakeOrderedWork work => $"{SizeWord(work.Size.Kind)}: {Means(work.Size.Kind)}",
-            SetTarget target => Named(target.Kind.Value, Means(target.Kind)),
-            Branch { If: AnyMatches any } => Named(any.Kind.Value, Means(any.Kind)),
-            SetTactics { Tactic: var flown } => catalog.Tactic(flown) is { } tactic ? Named(tactic.Label, Means(tactic.Maneuver)) : "",
-            WhereNumber where => Named(where.Property, OfProperty(where.Property)),
-            WhereTag tag => Named(tag.Property, OfProperty(tag.Property)),
-            SortBy sort => Named(sort.Property, OfProperty(sort.Property)),
-            _ => "",
-        };
-        return picked.Length == 0 ? Means(step, program) : $"{Means(step, program)}\n\n{picked}";
-
-        static string Named(string word, string means) => means.Length == 0 ? "" : $"{word}: {means}";
+        ArgumentNullException.ThrowIfNull(slots);
+        return string.Join("\n\n", slots.Select(s => Picked(s, catalog)).Where(said => said.Length > 0).Prepend(Means(step, program)));
     }
 
+    /// <summary>What is picked in a list, with its word before it, or empty for a control that needs none (<see cref="Means(SlotUse, string, ContentCatalog)"/>).</summary>
+    public static string Picked(BlockSlot slot, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(slot);
+        return Means(slot.Use, slot.Value, catalog) is { Length: > 0 } means
+            ? $"{Word(slot.Use, slot.Options.First(o => o.Id == slot.Value))}: {means}"
+            : string.Empty;
+    }
+
+    /// <summary>
+    /// What one choice in a list means, or empty where there is nothing to say: an item has a name of its own, a number is a number, and what a
+    /// comparison or an order does is read off it. The one place that says so, for the list and for every block.
+    /// </summary>
+    public static string Means(SlotUse use, string choice, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        return use switch
+        {
+            SlotUse.Size => Means(Enum.Parse<SizeKind>(choice)),
+            SlotUse.Unit => Means(Enum.Parse<SizeUnit>(choice)),
+            SlotUse.Kind => OfKind(choice),
+            SlotUse.Property => OfProperty(choice),
+            SlotUse.Tactic => catalog.Tactic(new TacticId(choice)) is { } tactic ? Means(tactic.Maneuver) : string.Empty,
+            SlotUse.Range =>
+                "How far off the tactic is flown, as a share of the weapon's best range, which is the furthest a whole shot lands. At best range is the same as 100 %.",
+            SlotUse.Item or SlotUse.Comparison or SlotUse.Amount or SlotUse.Number or SlotUse.Percent or SlotUse.Order or SlotUse.Tag => string.Empty,
+            _ => throw new ArgumentOutOfRangeException(nameof(use), use, "A control nobody has explained."),
+        };
+    }
+
+    /// <summary>
+    /// How a choice is written on the list. As its option reads, but for the ones that read as part of a line: <c>min(need,</c> has its number and its
+    /// bracket in the controls after it.
+    /// </summary>
+    public static string Word(SlotUse use, SlotOption choice)
+    {
+        ArgumentNullException.ThrowIfNull(choice);
+        return use switch
+        {
+            SlotUse.Size when choice.Id == nameof(SizeKind.UpToNeed) => $"{choice.Label} n)",
+            SlotUse.Unit => Word(Enum.Parse<SizeUnit>(choice.Id)),
+            SlotUse.Range => RangeWord,
+            _ => choice.Label,
+        };
+    }
+
+    private const string RangeWord = $"at [n] {RuleText.OfBestRange}";
+
+    private static string Word(SizeUnit unit) => unit == SizeUnit.FullRuns ? RuleText.FullRuns(1) : "pieces or kg";
+
     /// <summary>What a kind of target is, or empty for one of content nobody has explained.</summary>
-    public static string Means(TargetKindId kind) => kind.Value switch
+    private static string OfKind(string kind) => kind switch
     {
         "rock" => "A rock of the field with something left to cut.",
         "enemy" => "A drone that is not down yet.",
@@ -99,7 +136,7 @@ public static class ProgramWords
     /// What a property of a target is, or empty for one of content nobody has explained. By its id and in code, as the engine works each of them
     /// out by its id in code: what a property means is what is worked out, and no catalog edit changes that.
     /// </summary>
-    public static string OfProperty(string property) => property switch
+    private static string OfProperty(string property) => property switch
     {
         "distance" => "How far it is from the bot, in metres.",
         "locks" => "How many other bots of the crew have it as their target. 0 is one that nobody else is going for.",
@@ -153,15 +190,15 @@ public static class ProgramWords
         _ => throw new ArgumentOutOfRangeException(nameof(size), size, "A size nobody has explained."),
     };
 
-    private static string SizeWord(SizeKind size) => size switch
+    private static string Means(SizeUnit unit) => unit switch
     {
-        SizeKind.Exactly => "exactly",
-        SizeKind.UpToNeed => "min(need, n)",
-        SizeKind.All => "all",
-        _ => throw new ArgumentOutOfRangeException(nameof(size), size, "A size with no words."),
+        SizeUnit.FullRuns => "As much of the product as the machine makes in one run. A smaller run takes just as long.",
+        SizeUnit.Amount => "The product itself, counted or weighed, in place of full runs.",
+        _ => throw new ArgumentOutOfRangeException(nameof(unit), unit, "A unit nobody has explained."),
     };
 
-    private static string Means(Maneuver maneuver) => maneuver switch
+    /// <summary>What a tactic of this maneuver does.</summary>
+    public static string Means(Maneuver maneuver) => maneuver switch
     {
         Maneuver.HeadOn => "Closes to the weapon's best range and holds it there.",
         Maneuver.Circle => "Flies round the target at the weapon's best range.",
@@ -177,6 +214,12 @@ public static class ProgramWords
     private sealed class Listing(ProgramFor program, WorldSnapshot snapshot, ContentCatalog catalog)
     {
         private readonly IReadOnlyList<ProgramBlock> _blocks = ProgramBlocks.For(program, snapshot, catalog);
+        private readonly IReadOnlyList<TargetKind> _kinds = ProgramBlocks.KindsFor(program, catalog);
+
+        /// <summary>Every control on the blocks. A fresh block's lists offer all that may be picked in them, so the words nobody sees until a list is opened are here.</summary>
+        private IReadOnlyList<BlockSlot> Controls => _controls ??= _blocks.SelectMany(b => ProgramBlocks.Slots(b.Step, program, snapshot, catalog)).ToList();
+
+        private IReadOnlyList<BlockSlot>? _controls;
 
         public IReadOnlyList<ProgramWordGroup> Groups()
         {
@@ -185,11 +228,12 @@ public static class ProgramWords
             Add("QUESTIONS", _blocks.Where(b => b.Step is Branch).Select(Of));
             Add("ACTIONS", _blocks.Where(b => b.Step is not (Branch or TargetStage or ExitProgram)).Select(Of));
             Add("SIZES", Sizes());
-            Add("PICKING A TARGET", _blocks.Where(b => b.Step is TargetStage).Select(Of).Concat(Kinds()).Concat(Properties()));
-            Add("TACTICS", Tactics());
+            Add("PICKING A TARGET", _blocks.Where(b => b.Step is TargetStage).Select(Of)
+                .Concat(Choices(SlotUse.Kind, kind => Nearest(new TargetKindId(kind)))).Concat(Properties()));
+            Add("TACTICS", Choices(SlotUse.Tactic, tactic => new SetTactics(new TacticId(tactic))).Concat(Range()));
             Add("COMPARING", new[]
             {
-                Word("<  <=  =  !=  >=  >", "Less than, at most, equal to, not equal to, at least, more than.", Full()),
+                Word(string.Join("  ", Enum.GetValues<Comparison>().Select(RuleText.Symbol)), "Less than, at most, equal to, not equal to, at least, more than.", Full()),
             });
             return groups;
 
@@ -219,41 +263,40 @@ public static class ProgramWords
             Means(block.Step, program),
             Shown(block.Step));
 
+        /// <summary>What the lists of one sort offer, each choice once.</summary>
+        private IEnumerable<ProgramWord> Choices(SlotUse use, Func<string, RuleStep> shows) => Controls
+            .Where(c => c.Use == use)
+            .SelectMany(c => c.Options)
+            .DistinctBy(o => o.Id)
+            .Select(o => Word(ProgramWords.Word(use, o), Means(use, o.Id, catalog), shows(o.Id)));
+
         private IEnumerable<ProgramWord> Sizes()
         {
-            var sizes = Options(SlotUse.Size).Select(o => Enum.Parse<SizeKind>(o.Id)).Distinct().Order().ToList();
-            foreach (var size in sizes)
+            foreach (var size in Choices(SlotUse.Size, id => Enum.Parse<SizeKind>(id) switch
             {
-                yield return Word(SizeWord(size), Means(size), size switch
-                {
-                    SizeKind.All => new TakeOrderedWork(JobSize.All),
-                    SizeKind.UpToNeed => Make(new JobSize(size, SizeUnit.FullRuns, 10)),
-                    _ => Make(JobSize.FullRuns(2)),
-                });
+                SizeKind.All => new TakeOrderedWork(JobSize.All),
+                SizeKind.UpToNeed => Make(new JobSize(SizeKind.UpToNeed, SizeUnit.FullRuns, 10)),
+                _ => Make(JobSize.FullRuns(2)),
+            }))
+            {
+                yield return size;
             }
 
-            if (sizes.Count > 0)
+            // Not off the lists: queued work is sized in full runs too, and with no list to pick another unit from.
+            if (_blocks.Any(b => b.Step is TakeOrderedWork))
             {
-                yield return Word(
-                    "full run", "As much of the product as the machine makes in one run. A smaller run takes just as long.",
-                    new TakeOrderedWork(JobSize.FullRuns(1)));
+                yield return Word(ProgramWords.Word(SizeUnit.FullRuns), Means(SizeUnit.FullRuns), new TakeOrderedWork(JobSize.FullRuns(1)));
             }
 
-            if (Product is { } made && Options(SlotUse.Unit).Any(o => o.Id == nameof(SizeUnit.Amount)))
+            if (Product is { } made)
             {
-                yield return Word(
-                    "pieces or kg", "The product itself, counted or weighed, in place of full runs.",
-                    Make(new JobSize(SizeKind.Exactly, SizeUnit.Amount, Some(made))));
+                yield return Word(ProgramWords.Word(SizeUnit.Amount), Means(SizeUnit.Amount), Make(new JobSize(SizeKind.Exactly, SizeUnit.Amount, Some(made))));
             }
         }
 
-        private IEnumerable<ProgramWord> Kinds() => TargetKinds()
-            .Select(k => Word(k.Label.ToLowerInvariant(), Means(k.Id), Nearest(k.Id)));
-
         /// <summary>What the vessel may ask of each kind it may name, each once: a rock and a heap of scrap have one load between them.</summary>
-        private IEnumerable<ProgramWord> Properties() => TargetKinds()
-            .SelectMany(k => ProgramBlocks.Slots(new WhereNumber(TargetProperties.Locks.Id, Comparison.LessThan, 1), program, snapshot, catalog, k)[0].Options
-                .Select(o => (Kind: k, Property: k.Property(o.Id)!)))
+        private IEnumerable<ProgramWord> Properties() => _kinds
+            .SelectMany(k => ProgramBlocks.PropertiesFor(k, snapshot, catalog).Select(p => (Kind: k, Property: p)))
             .DistinctBy(p => p.Property.Id)
             .Select(p => Word(p.Property.Label, OfProperty(p.Property.Id), new SetTarget(p.Kind.Id, new[] { Asking(p.Property) })));
 
@@ -262,32 +305,17 @@ public static class ProgramWords
             : property.Id == TargetProperties.Locks.Id ? new WhereNumber(property.Id, Comparison.LessThan, 1)
             : new SortBy(property.Id, property.Unit == "kg" ? SortOrder.High : SortOrder.Low);
 
-        private IEnumerable<ProgramWord> Tactics()
+        /// <summary>The number on a tactic, once it may be said. From the tactics and not off the lists: a fresh block has the first tactic, which need not hold a range.</summary>
+        private IEnumerable<ProgramWord> Range()
         {
-            var tactics = Options(SlotUse.Tactic).Select(o => catalog.Tactic(new TacticId(o.Id))!).ToList();
-            foreach (var tactic in tactics)
+            if (ProgramBlocks.MaySay(ProgramFinds.TacticRange, snapshot, catalog) && Tactics.FirstOrDefault(t => t.Range is not null) is { Range: { } range } held)
             {
-                yield return Word(tactic.Label.ToLowerInvariant(), Means(tactic.Maneuver), new SetTactics(tactic.Id));
-            }
-
-            if (tactics.Find(t => ProgramBlocks.Slots(new SetTactics(t.Id), program, snapshot, catalog).Any(s => s.Use == SlotUse.Range)) is { Range: { } range } held)
-            {
-                yield return Word(
-                    $"at [n] {RuleText.OfBestRange}",
-                    "How far off the tactic is flown, as a share of the weapon's best range, which is the furthest a whole shot lands. At best range is the same as 100 %.",
-                    new SetTactics(held.Id, range.Least));
+                yield return Word(RangeWord, Means(SlotUse.Range, ProgramBlocks.AtAShareOfIt, catalog), new SetTactics(held.Id, range.Least));
             }
         }
 
-        /// <summary>What a list on any of the blocks offers. The words in a list are the ones a player does not see until it is opened.</summary>
-        private IEnumerable<SlotOption> Options(SlotUse use) => _blocks
-            .SelectMany(b => ProgramBlocks.Slots(b.Step, program, snapshot, catalog))
-            .Where(s => s.Use == use)
-            .SelectMany(s => s.Options);
-
-        private IReadOnlyList<TargetKind> TargetKinds() =>
-            _blocks.Any(b => b.Step is SetTarget) ? Options(SlotUse.Kind).DistinctBy(o => o.Id).Select(o => catalog.TargetKind(new TargetKindId(o.Id))!).ToList()
-            : Array.Empty<TargetKind>();
+        private IEnumerable<TacticDefinition> Tactics =>
+            ProgramBlocks.TacticsFor(program, catalog).Where(t => ProgramBlocks.MaySay(ProgramFinds.Of(t.Id), snapshot, catalog));
 
         private ItemId? Product => _blocks.Select(b => b.Step).OfType<SetJob>().FirstOrDefault()?.Product;
 
@@ -314,13 +342,13 @@ public static class ProgramWords
             ReturnToCraft => When(new FactHolds(Fact.CarriesCargo), step, new ExitProgram()),
             DropTarget when _blocks.FirstOrDefault(b => b.Step is Branch { If: TargetDistanceIs }) is { Step: Branch far } => far with { Then = new[] { step } },
             ExitProgram => Full(),
-            WhereNumber or SortBy => new SetTarget(TargetKinds()[0].Id, new[] { (TargetStage)step, new SortBy(TargetProperties.Distance.Id, SortOrder.Low) }),
+            WhereNumber or SortBy => new SetTarget(_kinds[0].Id, new[] { (TargetStage)step, new SortBy(TargetProperties.Distance.Id, SortOrder.Low) }),
             _ => step,
         };
 
         /// <summary>The plainest thing a program of this kind does.</summary>
         private RuleStep Act() =>
-            program.IsBot ? TargetKinds() is [var kind, ..] ? Nearest(kind.Id) : new ReturnToCraft()
+            program.IsBot ? _kinds is [var kind, ..] ? Nearest(kind.Id) : new ReturnToCraft()
             : program.Facility == FacilityType.MissionDock ? new UnloadThis()
             : new TakeOrderedWork(JobSize.FullRuns(1));
 
@@ -338,7 +366,7 @@ public static class ProgramWords
 
         /// <summary>How a bot leaves a fight: by the tactic for it where it may say one.</summary>
         private RuleStep Leave() =>
-            Options(SlotUse.Tactic).Select(o => catalog.Tactic(new TacticId(o.Id))).FirstOrDefault(t => t?.Maneuver == Maneuver.Retreat) is { } retreat
+            Tactics.FirstOrDefault(t => t.Maneuver == Maneuver.Retreat) is { } retreat
                 ? new SetTactics(retreat.Id)
                 : new ReturnToCraft();
 

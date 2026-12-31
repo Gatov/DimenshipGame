@@ -95,8 +95,8 @@ public static class ProgramBlocks
     private static readonly IReadOnlyList<SlotOption> TagComparisons =
         new[] { Comparison.Equal, Comparison.NotEqual }.Select(c => new SlotOption(c.ToString(), RuleText.Symbol(c))).ToList();
 
-    private const string AtBestRange = "best";
-    private const string AtAShareOfIt = "share";
+    internal const string AtBestRange = "best";
+    internal const string AtAShareOfIt = "share";
 
     private static readonly IReadOnlyList<SlotOption> Ranges = new[] { new SlotOption(AtBestRange, "at best range"), new SlotOption(AtAShareOfIt, "at") };
 
@@ -106,7 +106,7 @@ public static class ProgramBlocks
     };
 
     /// <summary>The kinds a program's purpose lists, in its order, which its TARGET offers and nothing else.</summary>
-    private static IReadOnlyList<TargetKind> KindsFor(ProgramFor program, ContentCatalog catalog) =>
+    internal static IReadOnlyList<TargetKind> KindsFor(ProgramFor program, ContentCatalog catalog) =>
         program.Purpose is { } purpose && catalog.Purpose(purpose) is { } work
             ? work.Targets.Select(catalog.TargetKind).OfType<TargetKind>().ToList()
             : Array.Empty<TargetKind>();
@@ -121,8 +121,12 @@ public static class ProgramBlocks
     }
 
     /// <summary>Whether a program may say it now: it needs no finding, or the vessel has found it.</summary>
-    private static bool MaySay(FindId id, WorldSnapshot snapshot, ContentCatalog catalog) =>
+    internal static bool MaySay(FindId id, WorldSnapshot snapshot, ContentCatalog catalog) =>
         snapshot.Finds.Contains(id) || !ProgramFinds.All(catalog).Contains(id);
+
+    /// <summary>What a stage may ask of a kind now: the engine's properties and the kind's own, less what is still to be found. For no kind, the engine's alone.</summary>
+    internal static IEnumerable<TargetProperty> PropertiesFor(TargetKind? kind, WorldSnapshot snapshot, ContentCatalog catalog) =>
+        TargetProperties.Of(kind).Where(p => kind is null || MaySay(ProgramFinds.Of(kind.Id, p.Id), snapshot, catalog));
 
     /// <summary>What the vessel has found and no program of the player's says yet. None without story locks, where nothing was ever found.</summary>
     private static IReadOnlyList<FindId> Untried(WorldSnapshot snapshot, ContentCatalog catalog) =>
@@ -519,8 +523,8 @@ public static class ProgramBlocks
         // Every property for a where that may be asked now, and the numbers only for a sort.
         private string Property(string now, bool numbersOnly = false) => Pick(
             SlotUse.Property, "", now,
-            Offering(now, TargetProperties.Of(within)
-                .Where(p => (!numbersOnly || p.Type == PropertyType.Number) && (within is null || MaySay(ProgramFinds.Of(within.Id, p.Id), snapshot, catalog))).Select(p => new SlotOption(p.Id, p.Label))));
+            Offering(now, PropertiesFor(within, snapshot, catalog)
+                .Where(p => !numbersOnly || p.Type == PropertyType.Number).Select(p => new SlotOption(p.Id, p.Label))));
 
         // Locks are a plain count of a crew's bots; a property in kg or m is boxed in whole units, as an amount is.
         private long StageAmount(WhereNumber where)
@@ -570,7 +574,7 @@ public static class ProgramBlocks
     }
 
     /// <summary>How a size is picked, with its number, if it has one, in the control after it.</summary>
-    private static string SizeWords(SizeKind kind) => kind switch
+    internal static string SizeWords(SizeKind kind) => kind switch
     {
         SizeKind.Exactly => "exactly",
         SizeKind.UpToNeed => "min(need,",

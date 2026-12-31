@@ -24,9 +24,10 @@ public static class SlotControl
     /// <summary>
     /// A control of a facility's block. It holds nothing: what is picked goes to <paramref name="changed"/>, as the id
     /// for a list or the number for a number, and the rules answer what the control then shows.
+    /// <paramref name="means"/> is what is picked in a list means, said by the list itself: it stops the mouse, so what its block says is never seen over it.
     /// <paramref name="typing"/> says a number is being typed and not yet given.
     /// </summary>
-    public static Control Build(BlockSlot slot, Action<string?, long> changed, Action typing)
+    public static Control Build(BlockSlot slot, string means, Action<string?, long> changed, Action typing)
     {
         // Transparent to the mouse, so a press on the words between two slots falls through to the
         // block and starts a drag. Only the slot's own control takes a press.
@@ -40,7 +41,7 @@ public static class SlotControl
 
         row.AddChild(slot.Options.Count == 0
             ? Number(slot.Min, slot.Max, slot.Number, slot.Unit, amount => changed(null, amount), typing)
-            : Choice(slot.Options, slot.Value, id => changed(id, 0)));
+            : Choice(slot.Options, slot.Value, means, id => changed(id, 0)));
 
         if (slot.Trail.Length > 0)
         {
@@ -80,9 +81,9 @@ public static class SlotControl
     /// an item the program names even when nothing new may name it, since a program naming something that has gone is
     /// precisely the thing the player has to see.
     /// </summary>
-    private static Control Choice(IReadOnlyList<SlotOption> options, string stored, Action<string> picked)
+    private static Control Choice(IReadOnlyList<SlotOption> options, string stored, string means, Action<string> picked)
     {
-        var button = new OptionButton { FocusMode = Control.FocusModeEnum.All };
+        var button = new SlotList { FocusMode = Control.FocusModeEnum.All, TooltipText = means };
         foreach (var option in options)
         {
             button.AddItem(option.Label);

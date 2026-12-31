@@ -1,4 +1,4 @@
-using Dimenship.Core.Content;
+using System.Collections.Generic;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.ShellModel.Programs;
@@ -8,9 +8,9 @@ namespace Dimenship.Ui;
 
 /// <summary>
 /// The column beside a program's rules, which shows one of two things. BLOCKS is what a kind of facility has, questions first, each a drag source (facility
-/// programs spec, Decision 9), all in one list: there are a dozen at most, and a block behind a tab is one the player has to know about to find. WORDS is
-/// what every word of the language means (<see cref="WordList"/>; program words spec), beside the blocks and not among them, because a dozen
-/// sentences between them would put the block wanted off the screen.
+/// programs spec, Decision 9), all in one list: they are few, and a block behind a tab is one the player has to know about to find. WORDS is
+/// what every word of the language means (<see cref="WordList"/>; program words spec), beside the blocks and not among them, because sentences
+/// between them would put the block wanted off the screen.
 /// </summary>
 public sealed partial class FacilityPalette : VBoxContainer
 {
@@ -23,13 +23,13 @@ public sealed partial class FacilityPalette : VBoxContainer
 
     private Label _title = null!;
     private Label _hint = null!;
-    private Button _showBlocks = null!;
-    private Button _showWords = null!;
+    private ChoiceButtons _choice = null!;
     private ScrollContainer _blocks = null!;
     private VBoxContainer _rows = null!;
     private WordList _words = null!;
 
-    private string _for = string.Empty;
+    /// <summary>The words not drawn yet, or null. Drawn once they are looked at, since most of what this column holds would otherwise be made for nobody.</summary>
+    private IReadOnlyList<ProgramWordGroup>? _undrawn;
 
     public FacilityPalette(ProgramScreen screen)
     {
@@ -39,13 +39,15 @@ public sealed partial class FacilityPalette : VBoxContainer
     public override void _Ready()
     {
         AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        var choice = new HBoxContainer();
-        choice.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
-        _showBlocks = Choice("BLOCKS", words: false);
-        choice.AddChild(_showBlocks);
-        _showWords = Choice("WORDS", words: true);
-        choice.AddChild(_showWords);
-        AddChild(choice);
+        _choice = new ChoiceButtons(caption: null, marks: true)
+        {
+            Chosen = i =>
+            {
+                _screen.ShowsWords = i == 1;
+                Show();
+            },
+        };
+        AddChild(_choice);
 
         _title = ShellTheme.Text(string.Empty, ShellTheme.Caption);
         AddChild(_title);
@@ -64,15 +66,15 @@ public sealed partial class FacilityPalette : VBoxContainer
 
         _words = new WordList();
         AddChild(_words);
-        Show(_screen.ShowsWords);
     }
 
-    public void Refresh(ProgramFor type, WorldSnapshot snapshot, ContentCatalog catalog)
+    /// <summary>Draws the column for the kind of program on screen.</summary>
+    public void Refresh(WorldSnapshot snapshot)
     {
-        _for = RuleText.Kind(type).ToUpperInvariant();
+        var type = _screen.Type!.Value;
         ShellTheme.Clear(_rows);
 
-        foreach (var block in ProgramBlocks.For(type, snapshot, catalog))
+        foreach (var block in ProgramBlocks.For(type, snapshot, _screen.Catalog))
         {
             _rows.AddChild(new PaletteEntry(
                 block.Step is Branch ? BlockKind.Condition : BlockKind.Action,
@@ -83,28 +85,24 @@ public sealed partial class FacilityPalette : VBoxContainer
                 () => new BlockDragData { Block = block }));
         }
 
-        _words.Refresh(ProgramWords.For(type, snapshot, catalog));
-        Show(_screen.ShowsWords);
+        _undrawn = ProgramWords.For(type, snapshot, _screen.Catalog);
+        Show();
     }
 
-    private void Show(bool words)
+    private void Show()
     {
-        _screen.ShowsWords = words;
+        var words = _screen.ShowsWords;
+        if (words && _undrawn is { } groups)
+        {
+            _words.Refresh(groups);
+            _undrawn = null;
+        }
+
         CustomMinimumSize = new Vector2(words ? WordsWidth : BlocksWidth, 0);
         _blocks.Visible = !words;
         _words.Visible = words;
-        _title.Text = $"{(words ? "WORDS" : "BLOCKS")} FOR {_for}";
+        _title.Text = $"{(words ? "WORDS" : "BLOCKS")} FOR {RuleText.Kind(_screen.Type!.Value).ToUpperInvariant()}";
         _hint.Text = words ? "What each word means, and a few lines that use it." : "Drag a block into a rule. Point at one to read what it does.";
-
-        // A press on the one shown lifts it, and nothing else would press it again.
-        _showBlocks.SetPressedNoSignal(!words);
-        _showWords.SetPressedNoSignal(words);
-    }
-
-    private Button Choice(string text, bool words)
-    {
-        var button = Ladder.Button(text, () => Show(words));
-        button.ToggleMode = true;
-        return button;
+        _choice.Refresh(new[] { ("BLOCKS", !words), ("WORDS", words) });
     }
 }

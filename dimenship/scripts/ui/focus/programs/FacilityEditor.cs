@@ -92,7 +92,7 @@ public sealed partial class FacilityEditor : HSplitContainer
 
         if (afresh)
         {
-            _palette.Refresh(type, snapshot, _screen.Catalog);
+            _palette.Refresh(snapshot);
             AddRules();
         }
 

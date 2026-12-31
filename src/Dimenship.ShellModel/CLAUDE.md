@@ -272,7 +272,7 @@ A pad's blocks begin with `if this carries cargo`, its own hold's answer (`Fact.
 Storage and not the pad. Each block carrying the step it drops, and the controls on a step (`Slots`, changed by `With`, both
 one walk of the step: a control is one call in `ProgramBlocks.Walk`, and a new one is written there alone), offering products and sources of unlocked recipes only (`WorldSnapshot.UnlockedRecipes`)
 but always what the program already names. **`ProgramWords`** is what each word means (`docs/superpowers/specs/2026-12-31-program-words-design.md`): `For` is the WORDS list, read off
-`ProgramBlocks` so that it holds what the player may say now and nothing to be found; `Means` is a step's sentence and `About` adds one for what is picked in it. **A new word, choice, tactic, kind or
+`ProgramBlocks` so that it holds what the player may say now and nothing to be found; `Means` is a step's sentence, or a choice's in a list, and `About` is a step's with one for each choice its controls show. **A new word, choice, tactic, kind or
 property needs a sentence there**, or `ProgramWordsTests` fails; its example is a step printed by `RuleText` and held to `ProgramCheck`, never a string. **`ProgramScreen`** is the screen's state, kept by the shell across a view change:
 the facility or the bots' purpose picked (`PickPurpose(purpose)`: one with programs is `Purpose`, and RUN, worded GIVE TO ALL, sends
 `SetNewBotProgram` and a `SetBotProgram` for each bot of the purpose in a hangar that keeps another; `KeptAway` names the ones in none,

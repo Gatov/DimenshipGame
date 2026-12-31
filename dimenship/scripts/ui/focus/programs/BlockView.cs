@@ -86,7 +86,7 @@ public sealed partial class BlockView : PanelContainer
     /// <summary>
     /// What the block means, said under the pointer (<c>ProgramWords</c>). A fault is said before it: what stops the program from running is wanted first.
     /// </summary>
-    public string Means { get; init; } = string.Empty;
+    public required string Means { get; init; }
 
     /// <summary>What picking this row up carries. Null on a row that cannot be picked up, such as an <c>ELSE</c>.</summary>
     public Func<BlockDragData>? Drag { get; init; }
@@ -161,7 +161,7 @@ public sealed partial class BlockView : PanelContainer
         ApplyChrome();
     }
 
-    private void ApplyTip() => TooltipText = string.Join("\n\n", new[] { _fault ?? string.Empty, Means }.Where(said => said.Length > 0));
+    private void ApplyTip() => TooltipText = _fault is null ? Means : $"{_fault}\n\n{Means}";
 
     public override Control _MakeCustomTooltip(string forText) => ShellTheme.Tip(forText);
 

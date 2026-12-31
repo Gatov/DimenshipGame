@@ -279,7 +279,7 @@ public sealed partial class FacilityCanvas : ScrollContainer
         var path = ProgramPath.At(list, index);
         var view = new BlockView(BlockKind.Action, ProgramBlocks.Keyword(step), Slots(path), words: Words(step))
         {
-            Means = About(step),
+            Means = About(path),
             Drag = () => new BlockDragData { Path = path },
             Drops = (data, down) => down > 0.5f
                 ? Into(data, list, index + 1, DropHint.After)
@@ -316,7 +316,7 @@ public sealed partial class FacilityCanvas : ScrollContainer
             var then = ProgramPath.List(at, ProgramPath.Then);
             var header = new BlockView(kind, leads ? "IF" : "ELSE IF", Slots(at), words: Words(branch))
             {
-                Means = About(branch),
+                Means = About(at),
                 Drag = leads ? () => new BlockDragData { Path = at } : null,
                 Drops = (data, down) => data.Block?.Step is Branch { If: var question } && (!leads || down is > Edge and < 1 - Edge)
                     ? _screen.Draft!.CanAsk(at, question)
@@ -385,7 +385,7 @@ public sealed partial class FacilityCanvas : ScrollContainer
     }
 
     private IReadOnlyList<Control> Slots(string path) =>
-        _slots[path] = Read(path).Select((slot, i) => SlotControl.Build(slot, (value, number) => Pick(path, i, value, number), Typing)).ToList();
+        _slots[path] = Read(path).Select((slot, i) => SlotControl.Build(slot, ProgramWords.Picked(slot, _screen.Catalog), (value, number) => Pick(path, i, value, number), Typing)).ToList();
 
     private void Pick(string path, int slot, string? value, long number)
     {
@@ -436,7 +436,8 @@ public sealed partial class FacilityCanvas : ScrollContainer
     private string? Words(RuleStep step) =>
         ProgramBlocks.Plain(step, _screen.Catalog) is { Length: > 0 } words ? words : null;
 
-    private string About(RuleStep step) => ProgramWords.About(step, _screen.Type!.Value, _screen.Catalog);
+    private string About(string path) =>
+        ProgramWords.About(ProgramPath.Step(_screen.Draft!.Rules, path)!, _screen.Type!.Value, Read(path), _screen.Catalog);
 
     private Control Remove(string path) => Ladder.SmallButton("REMOVE", () => Change(e => e.Remove(path)));
 
