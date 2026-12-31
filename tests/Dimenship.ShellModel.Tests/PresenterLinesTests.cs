@@ -51,11 +51,11 @@ public class PresenterLinesTests
 
         var twenty = SimulatedFights.Fly(field, SimulatedTrip.AsFlown(field).Select(c => c with { Program = written }).ToList(), Vessel.Catalog);
 
-        Assert.That((twenty.Flown.Won, twenty.Totals.Won, twenty.Flown.Broken, twenty.Totals.Broken), Is.EqualTo((12, 20, 0, 10)));
-        Assert.That(PresenterLines.All.Select(l => l.Words), Has.Some.Contains("Twelve wins of twenty as they were. Twenty of twenty now. And ten broken parts where there were none"));
+        Assert.That((twenty.Flown.Won, twenty.Totals.Won, twenty.Flown.Broken, twenty.Totals.Broken), Is.EqualTo((11, 18, 3, 10)));
+        Assert.That(PresenterLines.All.Select(l => l.Words), Has.Some.Contains("Eleven wins of twenty as they were. Eighteen now. And ten broken parts where there were three"));
         var down = Enumerable.Range(0, first.Run!.Drones.Count).Count(drone => first.Run.DroneDownAt(drone) is not null);
-        Assert.That((down, first.Run.Drones.Count), Is.EqualTo((3, 4)));
-        Assert.That(PresenterLines.All.Select(l => l.Words), Has.Some.StartsWith("Three drones down, one left"));
+        Assert.That((down, first.Run.Drones.Count), Is.EqualTo((2, 3)));
+        Assert.That(PresenterLines.All.Select(l => l.Words), Has.Some.StartsWith("Two drones down, one left"));
     }
 
     [Test]
@@ -69,11 +69,11 @@ public class PresenterLinesTests
     [Test]
     public void ALineIsFound_ByItsBeatAndHowTheMovesWordsBegin()
     {
-        var removed = PresenterLines.At("fix_fighters", "press REMOVE on IF armour is < 30 %");
+        var lowered = PresenterLines.At("fix_fighters", "type 15 over the 30 in IF armour is < 30 %");
 
-        Assert.That(removed?.Words, Is.EqualTo("So I take that line out."));
-        Assert.That(PresenterLines.At("fix_fighters", null)?.Words, Does.StartWith("Three drones down"), "with no step, the glass's");
-        Assert.That(PresenterLines.At("ship_wreck", "press REMOVE on IF armour is < 30 %"), Is.Null);
+        Assert.That(lowered?.Words, Is.EqualTo("So I lower it. Fifteen."));
+        Assert.That(PresenterLines.At("fix_fighters", null)?.Words, Does.StartWith("Two drones down"), "with no step, the glass's");
+        Assert.That(PresenterLines.At("ship_wreck", "type 15 over the 30 in IF armour is < 30 %"), Is.Null);
         Assert.That(PresenterLines.At("fix_fighters", "open Programs"), Is.Null);
     }
 

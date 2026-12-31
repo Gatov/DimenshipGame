@@ -1,6 +1,6 @@
 {
   "saveVersion": 22,
-  "contentVersion": "0.13.0",
+  "contentVersion": "0.14.0",
   "savedAtTick": 0,
   "state": {
     "scenarioId": "campaign",
@@ -9,10 +9,10 @@
       "autoPauseOnCriticalAlert": false
     },
     "randomStreams": [
-      11400714819323198576,
-      4354685564936845445,
-      15755400384260043930,
-      8709371129873690799
+      11400714819323198989,
+      4354685564936845858,
+      15755400384260044343,
+      8709371129873691212
     ],
     "vessel": {
       "hold": "resource_storage",

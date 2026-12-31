@@ -37,7 +37,7 @@ namespace Dimenship.ShellModel.Demo;
 /// </para>
 /// <para>
 /// <c>fix_fighters</c> teaches the second (<c>2026-12-30-pgc-demo-fights-design.md</c>, Decision 5): a fight is lost, the replay says which rule sent the
-/// bots home, twenty simulated swarms say what the rule costs, and the crew that flies without it wins. It is the concept of the game in one sequence:
+/// bots home, twenty simulated swarms say what the rule costs, and the crew that flies with its number lowered wins. It is the concept of the game in one sequence:
 /// <i>I cannot go there, so I send machines; they fail; I find out why; I fix it.</i> It runs why, change, try, fly
 /// (<c>2026-12-27-demo-shows-why-and-tries-it-design.md</c>). Two of those steps are suggested and never hold the beat, because a tool is offered and a
 /// lesson is required, and they tick on what only the shell knows (<see cref="Facts"/>).
@@ -60,7 +60,7 @@ namespace Dimenship.ShellModel.Demo;
 /// <para>
 /// <b>None of the fights can fail for good</b> (computer scans spec, Decision 11): a crew that is lost is built again, from metal the safe Rift always
 /// has, and another scan finds another place. Nor does a fight that was won end the lesson before it began: the briefing says so in other words
-/// (<see cref="Beat.OtherBodies"/>), and the rule costs a crew eight fights of twenty whichever swarm it met.
+/// (<see cref="Beat.OtherBodies"/>), and the rule costs a crew seven fights in the simulation's twenty.
 /// </para>
 /// <para>
 /// The campaign goes on past it, into the month before the first hearing (<c>docs/design/story.md</c> section 3.6, item 1). <c>second_miner</c> asks for the
@@ -113,9 +113,9 @@ public static class PublisherDemo
     private const string FightHint = "LAUNCH to COMBAT with both. If the coordinates have run out, scan again.";
     private const string AskFightHint = "On EVENTS, press REPLAY on the fight's line. Then press the lane of the bot that left first, where it turns back.";
     private const string OwnFighterHint = "On Programs, pick Fighting drones under BOTS and change a block: that makes your copy, and the fighters in the hangar keep it.";
-    private const string StayHint = "Click IF armour is < 30 %, press REMOVE beside it, then press APPLY.";
+    private const string StayHint = "In IF armour is < 30 %, type 15 over the 30, then press APPLY.";
     private const string TryFightHint = "Press SIMULATE, then RUN SIMULATION. Nothing is sent.";
-    private const string FightAgainHint = "LAUNCH to COMBAT with both. If nobody comes home, build again and scan again.";
+    private const string FightAgainHint = "LAUNCH to COMBAT with both. If a part is broken, press REPAIR on Robotics first. If nobody comes home, build again and scan again.";
 
     // What the lesson's briefing says after its first sentences, which are of the fight just flown.
     private const string TheLogsSay = "I was not there. But every bot keeps a log, and it says which of my rules it followed.";
@@ -333,8 +333,8 @@ public static class PublisherDemo
     /// before the glass rises over it. A constant and not a site's or a
     /// scenario's, because the wait exists only in the demo; the campaign's lag is the evidence spec's, not yet built.
     /// <para>
-    /// Measured on the playthrough (<see cref="DemoPlaythrough"/>): the lead goes in at tick 1053 and the second fight's crew is home at 1896, 843 on. A
-    /// presenter adds <see cref="PresenterTicks"/> (820), so 843 plus 820 plus 30 to spare, rounded up to ten, is 1700, which is 340 seconds at the demo's ×5
+    /// Measured on the playthrough (<see cref="DemoPlaythrough"/>): the lead goes in at tick 1053 and the second fight's crew is home at 1906, 853 on. A
+    /// presenter adds <see cref="PresenterTicks"/> (820), so 853 plus 820 leaves 27 to spare of 1700, which is 340 seconds at the demo's ×5
     /// and much of it fast-forwarded: a quicker presenter presses F8 once the report is read. A slower one gets her reply during the trip: its line ticks, and
     /// the glass waits for the craft, since the trip is a step of the same beat. A content change that moves the gap moves this by hand, and
     /// <c>ThePlaythrough_BringsTheTaughtCrewHome_BeforeMarasReply</c> fails until it does.

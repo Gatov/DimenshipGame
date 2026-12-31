@@ -109,7 +109,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   two-bot trip on Nearest Rock leaves two to eight), while the
   header, report and footer together fit 45% of the view's height, and until the pad's next trip. A report too long for that leaves out its middle and counts
   it (`ReportLine.LeftOut`, `3 MORE LINES`), keeping its first line and its end, where a fight's bill stands; it was hidden whole, which hid the longest fights. Its first line sets the trip
-  beside the last to the same site with as many bots (`MissionMonitorModel.Compared`: `HOME IN 2:34. LAST TRIP WITH 2 BOTS: 3:08`),
+  beside the last to the same site with as many bots (`MissionMonitorModel.Compared`: `HOME IN 2:51. LAST TRIP WITH 2 BOTS: 3:15`),
   and is absent on a first trip and in a replay (`MissionMonitorModel.LiveReportOf`). **The feed is a reconstruction and says so**: `RECONSTRUCTED FROM BOT LOGS` stands in the
   header of a view at least 640 wide, because only logs cross between strata while a craft is out and a recording comes home
   with the bot (`docs/design/world-rules.md` §4.3), which is why the scene is a drawing and no video. There is no beat queue: the departure and landing are the kernel's own

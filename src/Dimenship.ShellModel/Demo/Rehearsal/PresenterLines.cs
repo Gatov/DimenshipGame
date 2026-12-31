@@ -44,11 +44,11 @@ public static class PresenterLines
         new("prepare", "press CONFIRM ASSEMBLE", "The computer looks for a wreck, the miner flies, the factory copies my fighter. Three orders, and the ship works by itself."),
         new("ship_wreck", null, "Now something that fights back."),
         new("ship_wreck", "watch the fight", "I gave my orders before they left. From here I can only watch."),
-        new("fix_fighters", null, "Three drones down, one left, and they came home with nothing. I was not there, so I ask."),
+        new("fix_fighters", null, "Two drones down, one left, and they came home with nothing. I was not there, so I ask."),
         new("fix_fighters", "press the lane", "Go home if armour is under thirty percent. They were not beaten. I told them to run."),
-        new("fix_fighters", "press REMOVE", "So I take that line out."),
-        new("fix_fighters", "read the twenty fights", "Before I risk them again, the computer flies twenty swarms. Twelve wins of twenty as they were. Twenty of twenty now. And ten broken parts where there were none: it has a price, and I see it before I pay it."),
-        new("fix_fighters", "press CONFIRM LAUNCH", "The same bots, the same guns, one line less."),
+        new("fix_fighters", "type 15", "So I lower it. Fifteen."),
+        new("fix_fighters", "read the twenty fights", "Before I risk them again, the computer flies twenty swarms. Eleven wins of twenty as they were. Eighteen now. And ten broken parts where there were three: it has a price, and I see it before I pay it."),
+        new("fix_fighters", "press CONFIRM LAUNCH", "The same bots, the same guns, one number lower."),
         new("fix_fighters", "read the fight's report", "They won. And they bring back more than metal: the way the drones fly. My fighters can learn it."),
     };
 

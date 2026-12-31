@@ -317,9 +317,12 @@ public static class DemoPlaythrough
                 ("take UNLOAD this", e => e.Insert(ProgramPath.List(ProgramPath.At(body, 0), ProgramPath.Then), 0, new UnloadThis())));
         }
 
-        // Fighting drones picked under BOTS and the first step on armour taken out, the shipped program's IF armour is < 30 %.
-        void TeachFighters() => Teach(screen => screen.PickPurpose(Combat), ("remove IF armour is < 30 %", e =>
-            e.Remove(ProgramPath.All(e.Rules).First(s => s.Step is Branch { If: ArmourIs }).Path)));
+        // Fighting drones picked under BOTS and the number of the first step on armour lowered, the shipped program's IF armour is < 30 %.
+        void TeachFighters() => Teach(screen => screen.PickPurpose(Combat), ("type 15 over the 30 in IF armour is < 30 %", e =>
+        {
+            var (path, step) = ProgramPath.All(e.Rules).First(s => s.Step is Branch { If: ArmourIs });
+            e.SetCondition(path, (ArmourIs)((Branch)step).If with { Percent = HurtFighter.LeastArmour });
+        }));
 
         // Mining picked under BOTS and its target given a stage above SORT BY distance. The first edit copies
         // the built-in and gives the miners the copy; the second lesson's is an edit of that copy.

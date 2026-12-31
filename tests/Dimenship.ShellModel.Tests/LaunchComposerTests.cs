@@ -1181,9 +1181,9 @@ public class LaunchComposerTests
         Assert.That(TripWords.Fast(trip, 5), Is.EqualTo("2:00 AT ×5"));
         Assert.That(
             TripWords.FightLine("1 BOT", trip, swarm, "SCRAP"),
-            Is.EqualTo("1 BOT · DANGEROUS · 3 TO 4 DRONES · RECALLED AFTER 10:00 · HAUL WHAT SCRAP IT CAN"));
-        Assert.That(TripWords.FightDetail(swarm, "SCRAP", 10_200), Is.EqualTo("3 TO 4 DRONES\nEXPIRES IN 2:50:00"));
-        Assert.That(TripWords.FightDetail(swarm, "SCRAP", null), Is.EqualTo("3 TO 4 DRONES\nHAULS SCRAP"));
+            Is.EqualTo("1 BOT · DANGEROUS · 3 DRONES · RECALLED AFTER 10:00 · HAUL WHAT SCRAP IT CAN"));
+        Assert.That(TripWords.FightDetail(swarm, "SCRAP", 10_200), Is.EqualTo("3 DRONES\nEXPIRES IN 2:50:00"));
+        Assert.That(TripWords.FightDetail(swarm, "SCRAP", null), Is.EqualTo("3 DRONES\nHAULS SCRAP"));
     }
 
     [Test]

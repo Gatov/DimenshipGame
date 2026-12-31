@@ -1,18 +1,18 @@
 {
   "saveVersion": 22,
-  "contentVersion": "0.13.0",
-  "savedAtTick": 1473,
+  "contentVersion": "0.14.0",
+  "savedAtTick": 1466,
   "state": {
     "scenarioId": "campaign",
     "clock": {
-      "tick": 1473,
+      "tick": 1466,
       "autoPauseOnCriticalAlert": false
     },
     "randomStreams": [
-      1284627076620700463,
-      4354685564936845445,
-      15755400384260043930,
-      8709371129873690799
+      1284627076620700876,
+      4354685564936845858,
+      15755400384260044343,
+      8709371129873691212
     ],
     "vessel": {
       "hold": "resource_storage",
@@ -31,7 +31,7 @@
             },
             {
               "item": "hydrogen",
-              "amount": 472400
+              "amount": 469600
             },
             {
               "item": "mission_dock_construction_unit",
@@ -65,7 +65,7 @@
           "stock": [
             {
               "item": "hydrogen",
-              "amount": 6800
+              "amount": 9600
             }
           ]
         },
@@ -177,8 +177,8 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 27,
-            "measured": 593,
+            "head": 26,
+            "measured": 596,
             "working": [
               10,
               10,
@@ -206,8 +206,8 @@
               10,
               10,
               10,
+              6,
               10,
-              3,
               10,
               10,
               10,
@@ -700,8 +700,8 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 27,
-            "measured": 593,
+            "head": 26,
+            "measured": 596,
             "working": [
               0,
               0,
@@ -791,8 +791,8 @@
               10,
               10,
               10,
+              6,
               10,
-              3,
               10,
               10,
               10,
@@ -1749,8 +1749,8 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 27,
-            "measured": 593,
+            "head": 26,
+            "measured": 596,
             "working": [
               0,
               0,
@@ -1840,8 +1840,8 @@
               10,
               10,
               10,
+              6,
               10,
-              3,
               10,
               10,
               10,
@@ -3323,8 +3323,8 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 12,
-            "measured": 597,
+            "head": 11,
+            "measured": 600,
             "working": [
               0,
               0,
@@ -3400,7 +3400,7 @@
               10,
               10,
               10,
-              7,
+              10,
               10,
               10,
               10,
@@ -4804,7 +4804,7 @@
           "lotsDone": 24,
           "runLots": 1,
           "runAwaitingDeposit": false,
-          "ticksDoneThisRun": 33,
+          "ticksDoneThisRun": 26,
           "movedQuantity": 0,
           "loadedQuantity": 0,
           "enqueuedAtTick": 0,
@@ -5023,8 +5023,8 @@
           "runLots": 0,
           "runAwaitingDeposit": false,
           "ticksDoneThisRun": 0,
-          "movedQuantity": 472400,
-          "loadedQuantity": 473200,
+          "movedQuantity": 469600,
+          "loadedQuantity": 470400,
           "enqueuedAtTick": 0,
           "firstStartedAtTick": 61,
           "purpose": "None",
@@ -5574,7 +5574,7 @@
             "HM-K8"
           ],
           "destination": "dock_a_hold",
-          "fieldSeed": 14864131916307323096
+          "fieldSeed": 6037451993656656097
         },
         {
           "id": 2,
@@ -5638,7 +5638,7 @@
           "phase": "Delivered",
           "dock": "dock_a",
           "departedAtTick": 1053,
-          "arrivesAtTick": 1306,
+          "arrivesAtTick": 1305,
           "manifest": [
             {
               "item": "hauler",
@@ -5729,7 +5729,7 @@
             "HM-K8"
           ],
           "destination": "dock_a_hold",
-          "fieldSeed": 12639537484793787257
+          "fieldSeed": 13221469496774598244
         },
         {
           "id": 4,
@@ -5738,7 +5738,7 @@
           "phase": "Delivered",
           "dock": "dock_a",
           "departedAtTick": 1353,
-          "arrivesAtTick": 1473,
+          "arrivesAtTick": 1466,
           "manifest": [
             {
               "item": "hauler",
@@ -5988,7 +5988,7 @@
             "HF-B3"
           ],
           "destination": "dock_a_hold",
-          "fieldSeed": 7376403325717771796
+          "fieldSeed": 9916305825995184913
         }
       ]
     },
@@ -7101,7 +7101,7 @@
           }
         },
         {
-          "tick": 1306,
+          "tick": 1305,
           "category": "Logistics",
           "code": "ExpeditionReturned",
           "subject": "dock_a",
@@ -7234,7 +7234,7 @@
           }
         },
         {
-          "tick": 1473,
+          "tick": 1466,
           "category": "Logistics",
           "code": "ExpeditionReturned",
           "subject": "dock_a",

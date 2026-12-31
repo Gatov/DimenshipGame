@@ -140,6 +140,21 @@ public partial class Autopilot : Node
     }
 
     /// <summary>
+    /// Says once a beat that the computer's own mouse moved over the window. A click cannot be lost to it (<see cref="PresenterHands.ClickAt"/>), but a drag still
+    /// can, and a run that stopped should say whether a hand was on the mouse. The pad's drag moves that mouse itself, so its beat says it too.
+    /// </summary>
+    public override void _Input(InputEvent @event)
+    {
+        if (@event is InputEventMouseMotion { Device: not PresenterHands.Device } && _lastGlance?.BeatId is { } beat && beat != _mouseSeenIn)
+        {
+            _mouseSeenIn = beat;
+            GD.Print($"rehearsal: the computer's own mouse moved in {beat}");
+        }
+    }
+
+    private string? _mouseSeenIn;
+
+    /// <summary>
     /// Sizes the window to <c>--resolution WxH</c> if the run was given one. The engine's own switch
     /// is applied first and then overwritten at startup by the settings' window size (the
     /// player's chosen resolution, 1920x1080 by default), so a rehearsal asked for 1280x720 would
@@ -256,7 +271,7 @@ public partial class Autopilot : Node
                 ];
 
             // The fighters' lesson as its hints tell it: scan, why, change, try, fly. The scan comes first since it takes a minute, and the rest is done
-            // under it. The fight is played again from its line of the log and the bot that ran asked why, where it turned back. Then the line taken out,
+            // under it. The fight is played again from its line of the log and the bot that ran asked why, where it turned back. Then its number lowered,
             // and twenty swarms flown against it, whose totals are left up to be read. Then the same crew: the launch screen opens with the crew last
             // sent, so nothing is picked. Then the wait for Mara's reply, fast-forwarded.
             case "fix_fighters":
@@ -269,8 +284,7 @@ public partial class Autopilot : Node
                     new("read why it left", ReadAndGoOn),
                     Press("open Programs", "Programs"),
                     ClickWhen("click Fighting drones under BOTS", () => PanelSaying<ListRow>("Fighting drones")),
-                    ClickWhen("click IF armour is < 30 %", () => CapOf("IF")),
-                    new("press REMOVE on IF armour is < 30 %", RemoveTheLine),
+                    new("type 15 over the 30 in IF armour is < 30 %", () => TypeOver("IF", 30, 15)),
                     Press("press APPLY", "APPLY"),
                     Press("press SIMULATE", SimulationWords.Simulate),
                     new("see the simulation's setup settle", () => WaitToSettle(SimulationSetupScreen)),
@@ -522,22 +536,24 @@ public partial class Autopilot : Node
     /// <summary>A block standing in the program, by the word on its cap.</summary>
     private BlockView? InProgram(string cap) => PanelSaying<BlockView>(cap);
 
-    /// <summary>The cap itself, for a click that selects the block: its middle is where its lists and numbers stand, and a click there opens one.</summary>
-    private Label? CapOf(string cap) =>
-        InProgram(cap)?.FindChildren("*", "Label", true, false).OfType<Label>()
-            .FirstOrDefault(label => label.IsVisibleInTree() && string.Equals(label.Text, cap, StringComparison.OrdinalIgnoreCase));
-
-    /// <summary>REMOVE on the selected block. What shows it was taken is one IF fewer in the program.</summary>
-    private async Task<string?> RemoveTheLine()
+    /// <summary>
+    /// Types <paramref name="to"/> over the number <paramref name="from"/> of the first block with this cap. The number is found by what it says, since a block may have
+    /// several, and what shows it was taken is the box saying the new one once Enter has given it: a box still being typed into says the old one.
+    /// </summary>
+    private async Task<string?> TypeOver(string cap, int from, int to)
     {
-        var caps = Hands.All<Control>("PanelContainer").OfType<BlockView>().Count(block => Says(block, "IF"));
-        if (await Hands.Until(() => Hands.Button("REMOVE"), PresenterHands.UiWaitMs) is not { } remove)
+        var box = await Hands.Until(
+            () => InProgram(cap)?.FindChildren("*", "SpinBox", true, false).OfType<NumberBox>().FirstOrDefault(number => number.IsVisibleInTree() && (int)number.Value == from),
+            PresenterHands.UiWaitMs);
+        if (box is null)
         {
             return NotOnScreen;
         }
 
-        await ClickAndPause(remove);
-        return Hands.All<Control>("PanelContainer").OfType<BlockView>().Count(block => Says(block, "IF")) < caps ? null : "the line is still there";
+        await Hands.Click(box.GetLineEdit());
+        await Hands.TypeOver(to.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        await Hands.Pause(_pace.ActionMs);
+        return InProgram(cap)?.FindChildren("*", "SpinBox", true, false).OfType<NumberBox>().Any(number => (int)number.Value == to) == true ? null : "the number did not change";
     }
 
     /// <summary>

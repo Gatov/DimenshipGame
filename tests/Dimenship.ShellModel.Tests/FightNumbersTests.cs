@@ -49,13 +49,16 @@ public class FightNumbersTests
         Rules = Basic.Rules.Select(r => r.Name == "Go home" ? r with { Body = r.Body.Skip(1).ToArray() } : r).ToArray(),
     };
 
+    /// <summary>Basic Fighter with one number changed: it goes home under 15 % of armour where it shipped with 30.</summary>
+    private static readonly FacilityProgram FleesUnder15 = Fights.FleeingUnder(Basic, 15);
+
     /// <summary>Basic Fighter without a line that leaves at all.</summary>
     private static readonly FacilityProgram NeverLeaves = Fights.ToTheEnd;
 
     private static readonly ConcurrentDictionary<(StratumId, FittingId, FacilityProgram, int, int), IReadOnlyList<Fight>> Flown = new();
 
-    /// <summary>One fight's outcome: how many drones it met, whether they all fell, what the crew is left with, and whether anything broke or anybody is gone.</summary>
-    private sealed record Fight(int Drones, bool Won, long Metal, bool Unhurt, int BotsLost);
+    /// <summary>One fight's outcome: how many drones it met, whether they all fell, how many did not, what the crew is left with, and whether anything broke or anybody is gone.</summary>
+    private sealed record Fight(int Drones, int Left, bool Won, long Metal, bool Unhurt, int BotsLost);
 
     private static StratumDefinition Site(string id) => Catalog.Stratum(new StratumId(id))!;
 
@@ -78,7 +81,7 @@ public class FightNumbersTests
         var trip = Fights.Over(run) with { Bots = Enumerable.Range(1, bots).Select(n => new BotId(n)).ToArray(), Builds = Enumerable.Repeat(build, bots).ToArray() };
         var bill = FightBill.Of(trip, Catalog)!;
         return new Fight(
-            run.Drones.Count, !run.Lost && Enumerable.Range(0, run.Drones.Count).All(d => run.DroneDownAt(d) is not null),
+            run.Drones.Count, Enumerable.Range(0, run.Drones.Count).Count(d => run.DroneDownAt(d) is null), !run.Lost && Enumerable.Range(0, run.Drones.Count).All(d => run.DroneDownAt(d) is not null),
             MetalIn(bill.Landed) - MetalIn(bill.Repair) - (bill.BotsLost * ANewBot(build)), bill.Repair.Count == 0 && bill.BotsLost == 0, bill.BotsLost);
     }
 
@@ -140,7 +143,7 @@ public class FightNumbersTests
     [Test]
     public void NoOneLineChangedInBasicFighter_IsBestAtBothSites()
     {
-        var changed = new[] { Flying("circle"), Flying("break_distance"), Stays, NeverLeaves };
+        var changed = new[] { Flying("circle"), Flying("break_distance"), FleesUnder15, Stays, NeverLeaves };
 
         foreach (var (gun, program) in new[] { PulseGun, RailGun }.SelectMany(gun => changed.Select(p => (gun, p))))
         {
@@ -281,14 +284,23 @@ public class FightNumbersTests
         }
     }
 
-    /// <summary>The first fight finds a player who has written nothing.</summary>
+    /// <summary>
+    /// The first fight finds a player who has written nothing, and is what they learn to write by (<c>2026-12-31-three-drones-and-a-lower-line-design.md</c>): it is lost
+    /// more often than won, by one drone and with nobody lost, and one number lowered in the shipped program wins it. Lost by more it would ask for a better gun, and
+    /// won at once it would ask for nothing.
+    /// </summary>
     [Test]
-    public void TheFirstFight_IsWonWithNothingWritten()
+    public void TheFirstFight_IsLostByOneDroneWithNothingWritten_AndWonByALowerArmourLine()
     {
-        var first = BySize(Wreck, Fly(Wreck, Basic)).Fewest;
+        var first = Fly(Wreck, Basic);
+        var lost = first.Where(f => !f.Won).ToList();
+        var lowered = Fly(Wreck, FleesUnder15);
 
-        Assert.That(first.Sum(f => f.BotsLost), Is.Zero);
-        Assert.That(Won(first), Is.AtLeast(95));
+        Assert.That(first.Concat(lowered).Select(f => f.Drones), Is.All.EqualTo(3));
+        Assert.That(first.Concat(lowered).Sum(f => f.BotsLost), Is.Zero);
+        Assert.That(Won(first), Is.InRange(25, 50));
+        Assert.That(100 * lost.Count(f => f.Left == 1) / lost.Count, Is.AtLeast(85), "lost by one drone");
+        Assert.That(Won(lowered), Is.AtLeast(85));
     }
 
     /// <summary>With every gun, some fights stay open to the best program that ships, or the better gun would end the writing of programs.</summary>

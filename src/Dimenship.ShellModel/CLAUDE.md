@@ -39,10 +39,10 @@ pad runs in the snapshot, and played by `DemoPlaythrough` through `ProgramScreen
 **While Mara checks, three beats tell a fight lost and mended**: `prepare` (DIRECTIVE 6: the scan, a miner's trip and a second fighter, all at once),
 `ship_wreck` (7: the fight they run from) and `fix_fighters` (8: every fighter keeps a program of the player's that no longer goes home at 30 % armour,
 `PublisherDemo.StaysInTheFight`, and a crew on it comes home with scrap). What the first fight is, is the campaign's `startSeed` and the program the fighters
-ship with, and `DemoFightsTests` holds it. **A beat's body may depend on the world** (`Beat.OtherBodies`, read by `BodyOn(snapshot)`), since a player of the campaign may win that
+ship with, and `DemoFightsTests` holds it. The seed draws the rock fields too, so another one moves the mining trips and the miners' lessons. **A beat's body may depend on the world** (`Beat.OtherBodies`, read by `BodyOn(snapshot)`), since a player of the campaign may win that
 fight, and `prepare` **records two story flags as its briefing closes** (`recon`, `ship_wreck`), as the lawyer's chat records its one.
 After the demo come the campaign's lessons of the miners: `second_miner` (9, the slow trip of two), `tune_miners` (10, `2026-12-24-demo-teaches-the-miners-design.md`: the
-bots' target leaves rocks under a bot's load, `LeavesSmallRocks`, and the same crew of two flies home in 2:34 where it took 3:08) and `share_field` (11, mining bot programs
+bots' target leaves rocks under a bot's load, `LeavesSmallRocks`, and the same crew of two flies home in 2:51 where it took 3:15) and `share_field` (11, mining bot programs
 spec, Decision 10: a target that skips a taken rock). The lessons ask a program of the roster (`OwnMinerPrograms`, `OwnFighterPrograms`) and not of what a new bot starts on.
 **`fix_fighters` and `tune_miners` have two suggested steps each, which never hold them back**: a replay asked why, and a simulation that tries the lesson
 (`2026-12-27-demo-shows-why-and-tries-it-design.md`, Decision 2); `DemoPlaythrough` plays both through their models unless told `tools: false`.
@@ -186,7 +186,7 @@ individuals spec, Decisions 4 and 5): `BotsFor(bay)` are the free ones with a to
 that gives its bot another of `ProgramsFor(bay)`, sent at once and remembered by the bot and not by the bay. A bay starts on the bot
 that last flew from it to a site of this kind off this pad, when that bot is home, and else on the first free one in roster order;
 the crew's size is the last trip's. **At a fight nothing is flown behind the glass and nothing is promised** (drone swarm spec, Decisions 1 and 17):
-`TripWords` words the work by the site's limit, says `DANGEROUS` and the range the drones are drawn from (`3 TO 4 DRONES`, `ScanWords.Drones`), and names neither
+`TripWords` words the work by the site's limit, says `DANGEROUS` and the range the drones are drawn from (`3 TO 5 DRONES`, `ScanWords.Drones`), and names neither
 how many this trip meets nor an amount of scrap, which is that
 number in kilograms. No crew is measured against another there, since the quicker one is the one that wins. The command names the bays that hold a bot (`Bays`), so a bot left alone in bay 2 flies from bay 2, and the report's names and
 the scene's dock are that bay's. At a field the estimate is the range the bays would make over twenty fixed sample fields (`TripSamples.Fly`, seeds 1
