@@ -108,9 +108,11 @@ public sealed partial class TripStills : Control
             };
             var milli = ((ends - length) * 1000) + (length * permille);
             feed.Show("DOCK A", mission, Array.Empty<ReportLine>(), null, null);
-            for (var i = 0; i < 12; i++)
+
+            // Until the camera is where it is going: fewer, and the picture is of the way there.
+            for (var i = 0; i < 60; i++)
             {
-                feed.Frame(0.1, milli / 1000, (int)(milli % 1000), 0);
+                feed.Frame(0.1, milli / 1000, (int)(milli % 1000), 0, 0);
             }
 
             card.Show(new MonitorFeed(new FeedKey(Dock), mission, FeedAttention.None), milli / 1000);

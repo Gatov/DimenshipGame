@@ -194,7 +194,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
     {
         if (_last is not null && _feed.IsVisibleInTree())
         {
-            _feed.Frame(delta, _last.Tick, _context.TickPhasePermille(), _context.MsPerTick());
+            _feed.Frame(delta, _last.Tick, _context.TickPhasePermille(), _context.MsPerTick(), _context.RunningMsPerTick());
         }
     }
 

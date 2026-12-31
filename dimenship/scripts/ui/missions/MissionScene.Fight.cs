@@ -20,12 +20,6 @@ public sealed partial class MissionScene
     /// <summary>The lane a viewer is on in a fight, a drone's too when the player picked it, and null in any other trip.</summary>
     private int? FightLane => Fight is { } fight && Canvas is { } canvas ? fight.LaneOn(Picked, _sinceArrival, canvas) : null;
 
-    /// <summary>Where a viewer of the fight looks (<see cref="FightStage.LookAt"/>), in canvas units, or null with no fight or with it aboard, when the craft is to be looked at.</summary>
-    private (int X, int Y)? FightFocus =>
-        Fight is { } fight && Canvas is { } canvas && fight.LookAt(fight.LaneOn(Picked, _sinceArrival, canvas), _sinceArrival, canvas) is { } at
-            ? ((int)(at.X / 1000), (int)(at.Y / 1000))
-            : null;
-
     /// <summary>
     /// The fight at the presented moment, over the scene and the craft. It goes by the time since the craft arrived and not by the work alone: the
     /// last fall of a trip ends its work, and its ring would never be seen.

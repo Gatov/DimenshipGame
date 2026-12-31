@@ -282,13 +282,12 @@ public sealed class FightStageTests
         Assert.That(stage.LaneOn(null, after, Scene), Is.EqualTo(1), "one that is down has nothing more to show");
         Assert.That(stage.LaneOn(0, after, Scene), Is.EqualTo(0), "but a pick stands");
         Assert.That(stage.LaneOn(2, after, Scene), Is.EqualTo(2));
-        Assert.That(stage.LookAt(2, after, Scene), Is.EqualTo(On(run.DronePlace(0, after))));
         Assert.That(stage.LaneOn(2 + run.Drones.Count, after, Scene), Is.EqualTo(1), "a lane the trip has not is no pick");
     }
 
     /// <summary>
-    /// Nothing stops a bot that breaks distance, and the drawing ends. A viewer that went with it would stand at the edge over empty space while the
-    /// other bot fights on, or over the drones that are still there.
+    /// Nothing stops a bot that breaks distance, and the drawing ends. A sentence that stayed with it would be about a bot out of the picture while the
+    /// other fights on in it.
     /// </summary>
     [Test]
     public void ABotThatHasLeftThePicture_IsFollowedNoFurther()
@@ -300,20 +299,9 @@ public sealed class FightStageTests
         var left = Enumerable.Range(0, (int)gone.Pair.WorkTicks).First(t => !Seen(gone.Pair, 0, t) && Seen(gone.Pair, 1, t) && gone.Pair.LegAt(1, t * 1000L).Kind == LegKind.Engage);
         Assert.That(pair.LaneOn(null, left * 1000L, Scene), Is.EqualTo(1), "the one still in the picture");
         Assert.That(pair.LaneOn(0, left * 1000L, Scene), Is.EqualTo(0), "but a pick stands");
-        Assert.That(pair.LookAt(0, left * 1000L, Scene), Is.EqualTo(pair.Ship), "and with it gone the ship is looked at");
 
         var last = Enumerable.Range(0, (int)gone.Alone.WorkTicks).First(t => !Seen(gone.Alone, 0, t));
         Assert.That(alone.LaneOn(null, last * 1000L, Scene), Is.EqualTo(0), "nobody else to be about");
-        Assert.That(alone.LookAt(0, last * 1000L, Scene), Is.EqualTo(alone.Ship));
-        Assert.That(alone.LookAt(0, (last - 1) * 1000L, Scene), Is.EqualTo(On(gone.Alone.Place(0, (last - 1) * 1000L))));
-    }
-
-    [Test]
-    public void ACrewAboard_LeavesAViewerOnTheCraft()
-    {
-        var run = Fights.Trips.First(t => !t.Run.Lost).Run;
-
-        Assert.That(Stage(run).LookAt(0, run.WorkTicks * 1000, Scene), Is.Null);
     }
 
     [Test]

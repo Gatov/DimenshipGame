@@ -173,11 +173,6 @@ public sealed partial class MissionScene : Control
     /// <summary>How far the bound trip's field has come into sight, which is all of it unless its arrival is being watched.</summary>
     private readonly FieldReveal _reveal = new();
 
-    /// <summary>What <see cref="KeptInView"/> fills on each call, kept so that a camera asking every frame makes no list.</summary>
-    private readonly List<Leg> _kept = new();
-
-    private readonly List<(int X, int Y)> _keptAt = new();
-
     /// <summary>The rocks' fade last set, by the trace and by the reveal, in permille, so an unchanged one is not set again.</summary>
     private (int Traced, int Revealed) _rockShown = (-1, -1);
 
@@ -197,6 +192,12 @@ public sealed partial class MissionScene : Control
     /// on again, so the jump is never seen.
     /// </summary>
     private long _spinMs;
+
+    /// <summary>
+    /// The camera of the bound trip to a field (trip camera spec), or null for the corridor, whose camera follows its bot, and for a scene bound with no trip.
+    /// Made with the run it is worked out from, and so again as the craft arrives (<see cref="Reveal"/>).
+    /// </summary>
+    private TripCamera? _camera;
 
     private StratumDefinition? _site;
     private MissionTimeline? _timeline;
@@ -484,14 +485,13 @@ public sealed partial class MissionScene : Control
     /// focus then, and an empty station frames itself on the dock beside it.
     /// </summary>
     /// <remarks>A scene that gives a <see cref="SceneArt.FocusY"/> is framed at that height whatever the bot does, and follows along x alone.</remarks>
-    /// <remarks>With a lane <see cref="Picked"/> it is that lane's bot, whatever it does (<see cref="StagePose.FollowedOn"/>).</remarks>
+    /// <remarks>A trip to a field is not framed by it (<see cref="FrameFor"/>).</remarks>
     public (int X, int Y)? Focus => Action is { } at ? (at.X, _art?.FocusY ?? at.Y) : null;
 
     /// <summary>
-    /// The lane whose bot a viewer follows in place of the first one out, or null to follow as ever. Only a replay sets
-    /// it, to the lane the player pressed (<c>MissionMonitorModel.PickedLane</c>): the sentence under it is about that
-    /// bot, and a viewer left on another would show one bot's work over another's reason. A lane the trip has not is
-    /// no pick.
+    /// The lane whose bot a viewer reads of in place of the first one out, or null for that one. Only a replay sets
+    /// it, to the lane the player pressed (<c>MissionMonitorModel.PickedLane</c>). It moves no camera: everybody is in the frame, and a frame that went with a press
+    /// would not be the one the trip was seen in. A lane the trip has not is no pick.
     /// </summary>
     public int? Picked { get; set; }
 
@@ -515,12 +515,7 @@ public sealed partial class MissionScene : Control
                 return ((int)Math.Round(covert.X), (int)Math.Round(covert.Y));
             }
 
-            if (FightFocus is { } flier)
-            {
-                return flier;
-            }
-
-            if (_pose?.FollowedOn(Picked) is { } bot)
+            if (_pose?.Followed is { } bot)
             {
                 return At(bot);
             }
@@ -530,24 +525,15 @@ public sealed partial class MissionScene : Control
     }
 
     /// <summary>
-    /// Where the rest of what a following viewer keeps in view is, in canvas units and in the order it asks for it, beside
-    /// <see cref="Focus"/>: the rock the followed miner cuts and every other miner at that rock
-    /// (<see cref="StagePose.KeptInView"/>). Empty while it cuts none. The list is the scene's own, filled again on each call.
+    /// The frame a view of <paramref name="shape"/> has at the moment presented (<see cref="TripCamera.At"/>), or null for a scene with no such camera. It is the
+    /// station's until the moment is of a craft that has arrived. Whether there is a run does not say so: a replay has its run from the launch, and a frame of the field before
+    /// anybody saw it would give the field away.
     /// </summary>
-    public IReadOnlyList<(int X, int Y)> KeptInView()
-    {
-        _keptAt.Clear();
-        if (_art is not null && _pose is not null)
-        {
-            _pose.KeptInView(_kept, Picked);
-            foreach (var leg in _kept)
-            {
-                _keptAt.Add(At(leg));
-            }
-        }
+    public (int X, int Y, int Width, int Height)? FrameFor(FrameShape shape) =>
+        _art is null ? null : _camera?.At(_presented is { FieldSeen: true } ? _workMilliTick / 1000 : null, shape);
 
-        return _keptAt;
-    }
+    /// <summary>How long the craft has been at its field at the moment presented, in milli-ticks, 0 before it is; null with no moment presented yet.</summary>
+    public long? SinceArrival => _presented is null ? null : _sinceArrival;
 
     /// <summary>
     /// Lays the scene out for one trip to <paramref name="site"/>, acted out by
@@ -585,6 +571,7 @@ public sealed partial class MissionScene : Control
 
         _art = entry.Art!;
         _places = timeline.PlacesOver(_art.Places);
+        Film(mission);
 
         // From the launch on, when the rocks of the same seed are still unseen (seeded rock field spec, Decision 9). A trip
         // to a site with no field has no seed and no background, and the launch screen's scene has no trip.
@@ -631,8 +618,13 @@ public sealed partial class MissionScene : Control
 
         Take(timeline, mission);
         _places = timeline.PlacesOver(_art.Places);
+        Film(mission);
         Layout();
     }
+
+    /// <summary>Makes the camera of a trip to a field. The corridor's craft stays next door, and its camera is about its bot alone.</summary>
+    private void Film(MissionState? mission) =>
+        _camera = mission is null || _art is not { Ghost: false } art ? null : TripCamera.Of(_timeline!, _run, _places, art.Canvas);
 
     /// <summary>Takes the trip's timeline and run, and the actors they call for, which the next <see cref="Layout"/> sizes.</summary>
     private void Take(MissionTimeline timeline, MissionState? mission)
@@ -853,6 +845,7 @@ public sealed partial class MissionScene : Control
     private void FallBack(string problem)
     {
         _art = null;
+        _camera = null;
         _backdrop.Bind(null);
         HideActors();
 

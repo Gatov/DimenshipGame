@@ -104,26 +104,6 @@ public static class PointOfInterest
         return (Math.Clamp(x, 0, Math.Max(0, canvas.Width - window.Width)), followed.Y, window.Width, window.Height);
     }
 
-    /// <summary>
-    /// <see cref="Follow((int, int), (int, int, int, int), (int, int), int)"/> for each of <paramref name="points"/> in
-    /// turn. All of them end up in view, and the camera with one place to stand, only while the farthest two apart are nearer
-    /// than the band between the margins: any farther, and each would push the last one out again
-    /// (<c>SharedRockCameraTests</c>). With no points the window stays where it is.
-    /// </summary>
-    public static (int X, int Y, int Width, int Height) Follow(
-        (int Width, int Height) canvas,
-        (int X, int Y, int Width, int Height) window,
-        IReadOnlyList<(int X, int Y)> points,
-        int marginPermille)
-    {
-        for (var i = 0; i < points.Count; i++)
-        {
-            window = Follow(canvas, window, points[i], marginPermille);
-        }
-
-        return window;
-    }
-
     /// <summary>One axis of <c>Follow</c>: the window's start, moved only to keep the focus a margin inside.</summary>
     private static int Along(int start, int length, int focus, int margin)
     {

@@ -467,9 +467,9 @@ public sealed partial class MissionReplayView : VBoxContainer
             }
         }
 
-        // Before the frame, so the picture turns to a bot just pressed in the frame that says its sentence.
+        // Before the frame, so the picture marks a bot just pressed in the frame that says its sentence.
         _feed.Picked = _model?.PickedLane;
-        _feed.Frame(delta, replay.Tick, replay.SubTickPermille, replay.MsPerTick);
+        _feed.Frame(delta, replay.Tick, replay.SubTickPermille, replay.MsPerTick, replay.MsPerTick);
         Say(replay);
 
         // Asked of the scrub each frame: the row's buttons come and go, and the scrub's ends with them.
