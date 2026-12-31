@@ -393,11 +393,10 @@ every flier's place, turn, aim and cargo, the shots, the breaks and falls, and t
   the report words, so a picture, a lane's mark and a line are one moment. A stage that asked who was in range would one day draw a hit nobody took.
 - **A flier is turned by its thrust and its gun by its enemy** (`FlierNose`, `FlierPose.Aim`), on a retreat too. A push under a tenth of the full is rounding in a flight at top speed, and turns
   nobody.
-- **It is a function of its moment**, so a pause holds it and a scrub draws it right both ways. `LaneOn` and `LookAt` count lanes as `ReplayLanes.All` does.
-- **The Lost Freighter's drawing is three windows high**, because its drones give ground and lead a bot off a strip of one, and a viewer looks only where there is a
+- **It is a function of its moment**, so a pause holds it and a scrub draws it right both ways. `LaneOn` counts lanes as `ReplayLanes.All` does.
+- **The Lost Freighter's drawing is three windows high**, because its drones give ground and lead a bot off a strip of one, and a frame reaches only as far as there is a
   drawing (`WhoeverFightsAtTheFreighter_IsOnItsDrawing_OnEveryShippedProgram`). A longer chase asks for a taller one.
-- **A flight away from the fight leaves the picture, and a viewer does not go with it**: with nothing picked it is on a bot still in the picture, and
-  looks at the ship where the one it is on has gone.
+- **A flight away from the fight leaves the picture**: with nothing picked, a replay's sentence is about a bot still in it (`LaneOn`).
 
 **`MissionLog`** (`Missions/`) is what happened on one trip, in order: the craft's steps and every bot's legs, each at the
 vessel's tick, for debugging and analysis (#115). It is worked out from the mission's record like a replay, so it is not

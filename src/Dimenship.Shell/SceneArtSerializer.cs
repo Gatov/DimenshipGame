@@ -10,8 +10,8 @@ namespace Dimenship.Shell;
 /// <param name="Places">Every named place, by the id a timeline uses for it.</param>
 /// <param name="ViewHeight">
 /// The tallest window of the canvas a viewer shows, in canvas units, or null for the whole height
-/// (<see cref="PointOfInterest.Frame"/>). The Rift sets it so a small miner is seen close
-/// (<c>2026-12-14-rift-mining-animation-design.md</c>, Decision 2); the corridor does not.
+/// (<see cref="PointOfInterest.Frame"/>). The corridor sets it for its camera, and the
+/// ships' scenes for what is shown of them with nobody there. A trip to a field is framed by who is there (<see cref="TripFrame"/>) and never asks.
 /// </param>
 /// <param name="Ghost">
 /// Whether the craft stays in the stratum next door and is only seen through (<c>craft: "ghost"</c>), in place of standing

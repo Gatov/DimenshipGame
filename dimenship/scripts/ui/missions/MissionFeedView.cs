@@ -343,8 +343,7 @@ public sealed partial class MissionFeedView : Control
     }
 
     /// <summary>
-    /// The lane whose bot the viewer follows in place of the first one out (<see cref="MissionScene.Picked"/>); null,
-    /// which is every live feed, follows as ever.
+    /// The lane whose bot or drone is marked in the picture (<see cref="MissionScene.Picked"/>); null, which is every live feed, marks nobody.
     /// </summary>
     public int? Picked
     {
@@ -715,9 +714,14 @@ public sealed partial class MissionFeedView : Control
     {
         if (_hasScene && _scene.FrameFor(Shape) is { } frame)
         {
-            // Whole and not eased to: a drag of the console would otherwise swim after the pointer.
-            _ease.Cut(frame);
-            _scene.SetShape(Size, frame);
+            // Whole and not eased to: a drag of the console would otherwise swim after the pointer. Only for a new size, since a strip that
+            // came or went changes nothing in the frame, and the verbose rows come in the very frame the craft arrives: a cut there would
+            // take away the opening.
+            if (_scene.Size != Size)
+            {
+                _ease.Cut(frame);
+                _scene.SetShape(Size, frame);
+            }
         }
         else
         {

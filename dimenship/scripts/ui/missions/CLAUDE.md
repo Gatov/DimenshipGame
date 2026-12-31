@@ -40,7 +40,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   its view and is never letterboxed**. **A trip to a field is shown in one frame that holds everybody**
   (`docs/superpowers/specs/2026-12-31-trip-camera-design.md`): the craft's station until it arrives, then the craft and all there is at the site, and wider when a bot or a drone comes
   near its edge, up to twice as high, never closer again. `TripCamera` says what has to be held, from the ticks past alone, so a replay, a scrub and a feed opened late show the frame the
-  live feed had; `TripFrame` is the arithmetic, `MissionScene.FrameFor` hands it over, and `FrameEase` eases to it, cutting on a new trip, a jump, a resize and under reduce motion. Nobody is followed. A tenth of the
+  live feed had; `TripFrame` is the arithmetic, `MissionScene.FrameFor` hands it over, and `FrameEase` eases to it, cutting on a new trip, a jump, a new size and under reduce motion, and never because a strip came or went (`Relayout`): the verbose rows come in the frame the craft arrives. Nobody is followed. A tenth of the
   height is kept clear at the top and at the bottom for the strips, fixed and not measured, since a strip that comes and goes would move the camera.
   **A zoom lays nothing out** (`MissionScene.Look`): the artwork and the glyphs are scaled as they were rasterised, through one unrounded `SceneFit`, and laid out once when the camera has settled. What moves stands in a
   `Node2D`, because Godot puts an unturned control on whole pixels, and the actors would slip against the artwork.

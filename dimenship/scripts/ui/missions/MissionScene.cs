@@ -908,9 +908,14 @@ public sealed partial class MissionScene : Control
         // actors are placed through is then the drawing's too, provided the sidecar's canvas is the drawing's viewBox, which
         // EveryShippedScene_HasASidecarCanvasEqualToItsSvgViewBox holds. A rect rounded up keeps the drawing's own fit from coming out a permille
         // under. Artwork that will not rasterise is found by the layout this resize causes, which falls back and drops _art, so
-        // there is nothing left here to place.
+        // there is nothing left here to fit or to place.
         _laid = FitNow().RasterPermille;
         _scene.Size = new Vector2(Ceil(_art.Canvas.Width, _laid), Ceil(_art.Canvas.Height, _laid));
+        if (_art is null)
+        {
+            return;
+        }
+
         Fit();
 
         foreach (var layer in _layers)
@@ -925,12 +930,6 @@ public sealed partial class MissionScene : Control
         }
 
         LayOutRocks();
-
-        if (_art is null)
-        {
-            return;
-        }
-
         Dress(_craft);
         Dress(_drive);
         foreach (var lane in _crew)
@@ -1157,7 +1156,7 @@ public sealed partial class MissionScene : Control
         if (locator.Visible && _covert.Bot is { } at)
         {
             _covert.HideBot();
-            locator.Position = Stage((float)at.X, (float)at.Y) - (locator.Size / 2);
+            locator.Position = Stage((float)at.X, (float)at.Y);
         }
     }
 
@@ -1317,7 +1316,7 @@ public sealed partial class MissionScene : Control
         if (locator.Visible)
         {
             node.Visible = false;
-            locator.Position = node.Position - (locator.Size / 2);
+            locator.Position = node.Position;
         }
     }
 
@@ -1503,7 +1502,7 @@ public sealed partial class MissionScene : Control
         public Cargo Cargo { get; }
 
         /// <summary>Stands in for the miner when its glyph would be smaller than <see cref="LocatorPx"/>.</summary>
-        public Locator Locator { get; } = new() { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        public Locator Locator { get; } = new() { Visible = false };
 
         /// <summary>What the miner's cargo bar is drawn from, set as it is stood (<see cref="Mark"/>).</summary>
         public LaneReading Reading { get; set; }
@@ -1807,9 +1806,10 @@ public sealed partial class MissionScene : Control
     /// <summary>
     /// The bot when it is too small to draw (<see cref="LocatorPx"/>): a lit dot inside four corner
     /// brackets, in the projection colour, so a card a few pixels across still says where the miner
-    /// is. Drawn rather than authored, because it is a size of the stage and not a drawing of the bot.
+    /// is. Drawn rather than authored, because it is a size of the stage and not a drawing of the bot. A <see cref="Node2D"/> with its middle at
+    /// its place, because the engine puts a control on whole pixels, and the dot would hop against the rocks as the picture widens.
     /// </summary>
-    private sealed partial class Locator : Control
+    private sealed partial class Locator : Node2D
     {
         private const float Box = 10f, Arm = 3f, Dot = 1.6f, BareDot = 2.4f;
 
@@ -1829,21 +1829,16 @@ public sealed partial class MissionScene : Control
             }
         }
 
-        public Locator()
-        {
-            Size = new Vector2(Box, Box);
-        }
-
         public override void _Draw()
         {
             var c = ShellPalette.Projection;
-            DrawCircle(Size / 2, Bare ? BareDot : Dot, c, antialiased: true);
+            DrawCircle(Vector2.Zero, Bare ? BareDot : Dot, c, antialiased: true);
             if (Bare)
             {
                 return;
             }
 
-            Corners(this, new Rect2(Vector2.Zero, Size), Arm, c, 1f);
+            Corners(this, new Rect2(-Box / 2f, -Box / 2f, Box, Box), Arm, c, 1f);
         }
     }
 

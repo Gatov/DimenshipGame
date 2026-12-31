@@ -11,7 +11,7 @@ namespace Dimenship.Ui;
 
 /// <summary>
 /// A feed of the Missions panel that is not featured, as a square card in the gallery (mission
-/// monitor spec, Decision 4): a pad's card is its scene cropped to the point of interest, as a still,
+/// monitor spec, Decision 4): a pad's card is its scene in the trip's own frame, everybody in it (trip camera spec), as a still, or the corridor's cropped to its bot,
 /// with the phase word and a thin progress bar at its foot and an attention mark in its corner; the
 /// events card is the count of events since the log was last featured and the latest line.
 /// <para>
