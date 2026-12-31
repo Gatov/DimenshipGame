@@ -26,15 +26,19 @@ public sealed partial class GhostCraft : Control
         }
     }
 
-    /// <summary>Stands the copies at <paramref name="station"/>, <paramref name="shown"/> of the way in, from 0 to 1.</summary>
-    public void Show(float shown, (int X, int Y) station, SceneFit fit)
+    /// <summary>
+    /// Stands the copies at <paramref name="station"/>, <paramref name="shown"/> of the way in, from 0 to 1. Their textures are of the scale the
+    /// scene was last laid out at, <paramref name="rasterPermille"/>, and not of <paramref name="fit"/>'s: a zoom goes through a new scale every
+    /// frame, and would draw the craft's file anew on its way.
+    /// </summary>
+    public void Show(float shown, (int X, int Y) station, SceneFit fit, int rasterPermille)
     {
         _shown = shown;
         Visible = _shown > 0f;
 
         foreach (var copy in _copies)
         {
-            copy.Stand(station, fit);
+            copy.Stand(station, fit, rasterPermille);
         }
 
         Idle(0, 0);
@@ -58,6 +62,7 @@ public sealed partial class GhostCraft : Control
         private readonly ShaderMaterial? _glow = ProjectionGlow.Create();
         private (int X, int Y) _station;
         private SceneFit _fit;
+        private int _rasterPermille;
         private Vector2 _stray;
         private float _drive;
 
@@ -68,7 +73,7 @@ public sealed partial class GhostCraft : Control
             ProjectionGlow.Apply(this, _glow);
         }
 
-        public void Stand((int X, int Y) station, SceneFit fit) => (_station, _fit) = (station, fit);
+        public void Stand((int X, int Y) station, SceneFit fit, int rasterPermille) => (_station, _fit, _rasterPermille) = (station, fit, rasterPermille);
 
         public void Idle(long ms, double drive, float shown)
         {
@@ -86,7 +91,7 @@ public sealed partial class GhostCraft : Control
             var at = CovertStage.StageIn(_fit, _station.X + _stray.X, _station.Y + _stray.Y);
             foreach (var (name, turn) in new[] { ("craft", 0f), ("craft_drive", _drive) })
             {
-                if (MissionArtLibrary.GlyphTexture(name, _fit.RasterPermille) is { } texture)
+                if (MissionArtLibrary.GlyphTexture(name, _rasterPermille) is { } texture)
                 {
                     DrawSetTransform(at, turn, Vector2.One);
                     DrawTextureRect(texture, new Rect2(-side / 2, -side / 2, side, side), tile: false);

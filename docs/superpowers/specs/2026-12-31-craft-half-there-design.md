@@ -53,7 +53,7 @@ place.** *Settled (the owner, 2026-12-31).* Under it, as Draft:
 - That is why the pull always has hold of it, and why nobody at a site shoots at it.
 - **What leaves the craft is wholly there.** A bot, and the ore it cuts, are as solid as the place they are in.
 - **They cross at the ring** round the craft's station. In a building the ring is the ripple the bot flies out of.
-- In a guarded place the craft shows least.
+- Inside a watched building the craft shows least. (It first said "in a guarded place", which the wrecks are too, and there it shows as it always does.)
 
 It does not answer why Ilan cannot ride a craft (§9, question 1), which stays open.
 

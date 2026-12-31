@@ -5,7 +5,7 @@ namespace Dimenship.Shell;
 /// from its station, as pure functions of elapsed frame milliseconds, so the drift is tested without an engine and a card or
 /// a feed under reduce motion, which stay at 0, show the copies apart and still.
 /// <para>
-/// Two copies are drawn wherever a craft is: drifting against each other they read as a thing in two places, where one faint
+/// Two copies are drawn of a craft at every site: drifting against each other they read as a thing in two places, where one faint
 /// copy alone reads as a craft that is switched off.
 /// </para>
 /// </summary>

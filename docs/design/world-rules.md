@@ -245,7 +245,8 @@ moved" Draft (2026-12-22, from the review: the pull is anchored to the pad, so a
   - What leaves the craft is wholly there: a bot, and the ore it cuts, are as solid as the place they are in. So a bot can be lost where
     the craft cannot. *Draft.*
   - They cross at the ring round the craft's station. In a building the ring is the ripple a bot flies out of. *Draft.*
-  - In a guarded place the craft shows least, as in the corridor outside Varn's lab. *Draft.*
+  - Inside a watched building the craft shows least, as in the corridor outside Varn's lab. Out in the void, a wreck with drones round it
+    included, it shows as it always does. *Draft.*
   - It does not say why Ilan cannot ride a craft, which stays open (section 9, question 1).
 - **A pad's craft is upgraded with its pad.** How much it carries and how many bots are the pad's. *Settled.*
 - **The craft does not fly to the site.** It is shifted there and holds station; at a field, the bots fly from it to

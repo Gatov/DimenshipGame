@@ -1162,7 +1162,7 @@ public sealed partial class MissionScene : Control
             CraftPresence.ShiftingOut => 1f - (pose.Craft.Permille / 1000f),
             _ => pose.Craft.Shown ? 1f : 0f,
         };
-        _ghost.Show(shown, _art!.Places[SceneArtSerializer.Landing], _fit);
+        _ghost.Show(shown, _art!.Places[SceneArtSerializer.Landing], _fit, _laid);
         _covert.Visible = true;
         _covert.Show(pose, (_presented?.PhasePermille ?? 0) + (_presentedSub / 1000d), _fit);
 
@@ -1192,7 +1192,7 @@ public sealed partial class MissionScene : Control
 
         _hullIn = Math.Clamp((shift - 400) * 1000 / 600, 0, 1000);
         _driveIn = Math.Clamp(shift * 1000 / 600, 0, 1000);
-        _echo.Show(craft.Shown ? _hullIn / 1000f : 0f, _art!.Places[SceneArtSerializer.Landing], _fit);
+        _echo.Show(craft.Shown ? _hullIn / 1000f : 0f, _art!.Places[SceneArtSerializer.Landing], _fit, _laid);
 
         _station.Visible = craft.StationAwake;
         if (!_station.Visible)
@@ -1223,7 +1223,7 @@ public sealed partial class MissionScene : Control
                 : (radius * (1f + (0.6f * (shift - 700) / 300f)), 0.8f * (1f - ((shift - 700) / 300f)));
         }
 
-        // The emitters sit on the hull's corners, which never turns; they are as lit as the hull is.
+        // The emitters sit on the hull's corners, which never turns; they are as lit as the hull has come in (_hullIn), and never as dim as it is drawn.
         _station.Emitters.Clear();
         foreach (var (x, y) in MissionGlyphs.CraftEmitters)
         {
