@@ -41,6 +41,7 @@ public sealed partial class MissionScene
         _fight.Stage = fight;
         _fight.Pose = fight.At(_sinceArrival);
         _fight.Fit = _fit;
+        _fight.RasterPermille = _laid;
         _fight.Reads = Live;
         _fight.QueueRedraw();
     }
@@ -73,16 +74,19 @@ public sealed partial class MissionScene
 
         public FightPose? Pose { get; set; }
 
-        public StageFit Fit { get; set; }
+        public SceneFit Fit { get; set; }
+
+        /// <summary>The scale the scene was last laid out at, which the glyphs are rasterised at: asked for at the scale of each frame, a zoom would make them anew all the way.</summary>
+        public int RasterPermille { get; set; }
 
         /// <summary>Whether each drone's number and each bot's cargo are written: in a feed, whose report names them, and not on a card.</summary>
         public bool Reads { get; set; }
 
-        private float PerUnit => Fit.ScalePermille / 1000f;
+        private float PerUnit => Fit.Scale;
 
         public override void _Draw()
         {
-            if (Stage is not { } stage || Pose is not { } pose || Fit.ScalePermille <= 0)
+            if (Stage is not { } stage || Pose is not { } pose || Fit.Scale <= 0f)
             {
                 return;
             }
@@ -171,7 +175,7 @@ public sealed partial class MissionScene
         /// <summary>Draws a glyph <paramref name="pixels"/> across, and answers whether it did: one too small to be read, or with no drawing, is left out.</summary>
         private bool DrawGlyph(string glyph, Vector2 at, float heading, float pixels, Color colour)
         {
-            if (pixels < LocatorPx || MissionArtLibrary.GlyphTexture(glyph, (int)(pixels * 1000f / MissionGlyphs.MinerSide)) is not { } texture)
+            if (pixels < LocatorPx || MissionArtLibrary.GlyphTexture(glyph, Raster(pixels)) is not { } texture)
             {
                 return false;
             }
@@ -181,6 +185,9 @@ public sealed partial class MissionScene
             DrawSetTransform(Vector2.Zero);
             return true;
         }
+
+        /// <summary>The scale to rasterise a glyph at that is now <paramref name="pixels"/> across, in permille of the square a bot is drawn in.</summary>
+        private int Raster(float pixels) => Mathf.CeilToInt(pixels / PerUnit * RasterPermille / MissionGlyphs.MinerSide);
 
         /// <summary>The way a flier is turned, part way from one tick's thrust to the next by the shorter way round.</summary>
         private static float Heading(FlierNose nose) => (float)StageMarks.Turn(

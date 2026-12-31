@@ -23,7 +23,7 @@ public sealed partial class MissionScene
     /// </summary>
     private void Read()
     {
-        var scale = _fit.ScalePermille / 1000f;
+        var scale = _fit.Scale;
         var letters = Math.Min(MostWeightPx, Mathf.RoundToInt(WeightSize * scale));
         _readings.Visible = Live && _rocks.Visible && _sceneWhole && letters >= LeastWeightPx;
 
@@ -172,7 +172,7 @@ public sealed partial class MissionScene
         public List<Rock> Rocks { get; } = new();
 
         /// <summary>How scene units land in this control's pixels.</summary>
-        public StageFit Fit { get; set; }
+        public SceneFit Fit { get; set; }
 
         /// <summary>Frame milliseconds of turning, which <see cref="RockSpin.Angle"/> reads.</summary>
         public long SpinMs { get; set; }
@@ -191,7 +191,7 @@ public sealed partial class MissionScene
 
         public override void _Draw()
         {
-            var scale = Fit.ScalePermille / 1000f;
+            var scale = Fit.Scale;
             var view = new Rect2(Vector2.Zero, Size);
 
             if (Ring is { } ring)
