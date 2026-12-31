@@ -28,19 +28,19 @@ public class PublisherDemoTests
 
         Assert.That(beats.Select(b => b.Id), Is.EqualTo(new[]
         {
-            "intro", "build_pad", "extraction_bot", "rift", "automate_pad", "lawyer", "evidence_bot", "watch", "lead", "answer", "prepare", "tune_miners", "reply",
-            "share_field", "scan", "ship_wreck",
+            "intro", "build_pad", "rift", "automate_pad", "lawyer", "evidence_bot", "watch", "lead", "answer", "prepare", "ship_wreck", "fix_fighters", "reply",
+            "second_miner", "tune_miners", "share_field",
         }));
         Assert.That(beats.Select(b => b.Kind), Is.EqualTo(new[]
         {
-            BeatKind.Plate, BeatKind.Directive, BeatKind.Directive, BeatKind.Directive, BeatKind.Directive, BeatKind.Chat,
-            BeatKind.Directive, BeatKind.Directive, BeatKind.Plate, BeatKind.Chat, BeatKind.Directive, BeatKind.Directive, BeatKind.Chat,
+            BeatKind.Plate, BeatKind.Directive, BeatKind.Directive, BeatKind.Directive, BeatKind.Chat,
+            BeatKind.Directive, BeatKind.Directive, BeatKind.Plate, BeatKind.Chat, BeatKind.Directive, BeatKind.Directive, BeatKind.Directive, BeatKind.Chat,
             BeatKind.Directive, BeatKind.Directive, BeatKind.Directive,
         }));
         Assert.That(beats.Where(b => b.Kind == BeatKind.Directive).Select(b => b.Kicker),
             Is.EqualTo(Enumerable.Range(1, 11).Select(n => $"DIRECTIVE {n}")));
         Assert.That(beats.Where(b => b.Kind != BeatKind.Directive).Select(b => b.Kicker), Is.All.Empty);
-        Assert.That(beats.Select(b => b.Objectives.Count), Is.EqualTo(new[] { 0, 1, 1, 4, 2, 0, 3, 3, 0, 0, 3, 6, 0, 3, 2, 2 }));
+        Assert.That(beats.Select(b => b.Objectives.Count), Is.EqualTo(new[] { 0, 1, 4, 2, 0, 3, 3, 0, 0, 5, 2, 7, 0, 3, 5, 3 }));
     }
 
     [Test]
@@ -49,7 +49,7 @@ public class PublisherDemoTests
         Assert.That(PublisherDemo.Beats.Single(b => b.Id == "build_pad").Body, Is.EqualTo(new[]
         {
             "The Dimenship left unfinished. At home, gravity made every hull section a crane job, and each one took weeks. Out here they weigh nothing, and the machinery aboard can finish the work.",
-            "First the essentials: a Launch Pad, because nothing leaves without one.",
+            "First the essentials: a Launch Pad, because nothing leaves without one. One mining bot was finished before I ran. It is waiting in the hangar.",
         }));
         Assert.That(PublisherDemo.Beats.Single(b => b.Id == "evidence_bot").Body, Is.EqualTo(new[]
         {
@@ -59,15 +59,14 @@ public class PublisherDemoTests
     }
 
     /// <summary>
-    /// The wait's briefing is read one beat before her reply, so it may promise only what the reply brings: an answer, and
-    /// no new request.
+    /// The wait's briefing speaks of her answer, so it may promise only what the reply brings: an answer, and no new request.
     /// </summary>
     [Test]
     public void TheWaitsBriefing_PromisesAnAnswer_AndNoNewRequest()
     {
         Assert.That(PublisherDemo.Beats.Single(b => b.Id == "prepare").Body, Is.EqualTo(new[]
         {
-            "Mara is putting the lead to the cleaner, at home. Her answer takes time there, and far more of it here. Build up while you wait: mine, and assemble bots. The pad unloads itself now.",
+            "Her answer takes time at home, and far more of it here. So the ship works. The miner can fly again, and Central Computing can search the news of a faster stratum for a ship that was lost. If it finds one, I want two armed bots, and I have one.",
         }));
     }
 
@@ -82,6 +81,7 @@ public class PublisherDemoTests
         var story = string.Join(' ', document.Replace("*", "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
         var told = PublisherDemo.Beats.Where(b => b.Kind == BeatKind.Plate).SelectMany(b => b.Body)
+            .Concat(PublisherDemo.Beats.SelectMany(b => b.OtherBodies).SelectMany(o => o.Body))
             .Concat(PublisherDemo.Beats.Where(b => b.Chat is not null).SelectMany(b => b.Chat!.Lines).Select(l => l.Words));
 
         Assert.That(told.Where(words => !story.Contains(words)), Is.Empty);
@@ -106,16 +106,16 @@ public class PublisherDemoTests
             return (beat.Id, PublisherDemo.DemoIsOver(director));
         });
 
-        Assert.That(over.Where(b => b.Item2).Select(b => b.Id), Is.EqualTo(new[] { "share_field", "scan", "ship_wreck" }), "the reply is the demo's");
+        Assert.That(over.Where(b => b.Item2).Select(b => b.Id), Is.EqualTo(new[] { "second_miner", "tune_miners", "share_field" }), "the reply is the demo's");
         Assert.That(RehearsalTargets.D1[^1].BeatIds, Is.EqualTo(new[] { "reply" }));
     }
 
     [Test]
-    public void TheMinersLesson_IsTheStorysWords_AndHoldsMarasReply()
+    public void TheMinersLesson_IsTheStorysWords()
     {
         var lesson = PublisherDemo.Beats.Single(b => b.Id == "tune_miners");
 
-        Assert.That((lesson.Kicker, lesson.Title), Is.EqualTo(("DIRECTIVE 8", "Teach the miners to leave small rocks")));
+        Assert.That((lesson.Kicker, lesson.Title), Is.EqualTo(("DIRECTIVE 10", "Teach the miners to leave small rocks")));
         Assert.That(lesson.Body, Is.EqualTo(new[]
         {
             "Two miners should have been quicker than that. Play the trip again and ask a bot why it flew where it did. A bot carries 1,600 kg: teach them to leave any rock that holds less, and try it on the same rocks before you send them.",
@@ -127,14 +127,13 @@ public class PublisherDemoTests
             ("It leaves rocks too small to fill a bot", "Drag WHERE into the target above SORT BY, set it to load >= 1600 kg, then press APPLY.", false),
             ("Try it on the same rocks", "Press SIMULATE, under the replay or on Central Computing, then RUN SIMULATION. Nothing is sent.", false),
             ("Two miners fly it and come home", "LAUNCH with two bots. Each flies the program it keeps.", false),
-            ("Mara's reply arrives", null, true),
         }));
 
         var document = File.ReadAllText(Path.Combine(TestContext.CurrentContext.TestDirectory, "story.md"));
         var story = string.Join(' ', document.Replace("*", "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         Assert.That(
             lesson.Body.Concat(lesson.Objectives.Select(o => o.Text)).Concat(lesson.Objectives.Select(o => o.Hint).OfType<string>()).Where(words => !story.Contains(words)),
-            Is.EqualTo(new[] { "Mara's reply arrives" }), "her line is the clock's and no step of the lesson");
+            Is.Empty);
     }
 
     /// <summary>The load the lesson speaks of is the catalog's, and so is the heaviest rock it must let through.</summary>
@@ -258,7 +257,7 @@ public class PublisherDemoTests
     {
         var lesson = PublisherDemo.Beats.Single(b => b.Id == "share_field");
 
-        Assert.That((lesson.Kicker, lesson.Title), Is.EqualTo(("DIRECTIVE 9", "Teach the miners to share the field")));
+        Assert.That((lesson.Kicker, lesson.Title), Is.EqualTo(("DIRECTIVE 11", "Teach the miners to share the field")));
         Assert.That(lesson.Body, Is.EqualTo(new[]
         {
             "The miners leave the small rocks now, but both still go for the same one. When it runs out under them they split what is left, and each flies home part empty. One should look for a rock nobody has taken.",
@@ -277,51 +276,100 @@ public class PublisherDemoTests
     }
 
     /// <summary>
-    /// The campaign's way to its first fight (computer scans spec, Decision 11). Each lesson opens what it teaches as its briefing is
-    /// closed, by a flag something in the content waits for: any other is one the kernel refuses, and the lesson then asks for what is not there.
+    /// The wait opens the scan and everything of a fight as its briefing is closed, by flags something in the content waits for: any other is one the
+    /// kernel refuses, and the beats then ask for what is not there. Both at once, because the copy of the fighter needs the weapon open while the scan runs.
     /// </summary>
     [Test]
-    public void TheCampaign_GoesOnToAScan_AndTheShipWreck()
+    public void TheWait_OpensTheScan_AndTheFight()
     {
-        var after = PublisherDemo.Beats.SkipWhile(b => b.Id != "share_field").Skip(1).ToList();
-
-        Assert.That(after.Select(b => (b.Id, b.Kicker, b.Title, b.RecordsFlag)), Is.EqualTo(new (string, string, string, string?)[]
+        Assert.That(PublisherDemo.Beats.Where(b => b.RecordsFlags.Count > 0).Select(b => (b.Id, string.Join(' ', b.RecordsFlags))), Is.EqualTo(new[]
         {
-            ("scan", "DIRECTIVE 10", "Find a ship wreck", "recon"),
-            ("ship_wreck", "DIRECTIVE 11", "Take the ship wreck", "ship_wreck"),
+            ("lawyer", LawyerRequest.Flag), ("prepare", "recon ship_wreck"),
         }));
-        Assert.That(after.Select(b => StoryLock.IsWaitedFor(b.RecordsFlag!, Vessel.Catalog)), Is.All.True);
-        Assert.That(after.Select(b => b.Art), Is.All.EqualTo(new[] { "missions/scenes/ship_wreck.svg" }));
+        Assert.That(BeatOf("prepare").RecordsFlags.Select(flag => StoryLock.IsWaitedFor(flag, Vessel.Catalog)), Is.All.True);
+    }
+
+    private static string TheStory { get; } = string.Join(' ', File.ReadAllText(Path.Combine(TestContext.CurrentContext.TestDirectory, "story.md"))
+        .Replace("*", "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    /// <summary>Every word a directive puts on the glass, which the story document writes first.</summary>
+    private static IEnumerable<string> Told(Beat beat) => beat.Body.Append(beat.Title)
+        .Concat(beat.OtherBodies.SelectMany(o => o.Body)).Concat(beat.Objectives.SelectMany(o => new[] { o.Text, o.Hint })).OfType<string>();
+
+    [Test]
+    public void TheFightsDirectives_AreTheStorysWords()
+    {
+        var (prepare, wreck, fix) = (BeatOf("prepare"), BeatOf("ship_wreck"), BeatOf("fix_fighters"));
+
+        Assert.That(new[] { prepare, wreck, fix }.Select(b => (b.Kicker, b.Title)), Is.EqualTo(new[]
+        {
+            ("DIRECTIVE 6", "While Mara checks"), ("DIRECTIVE 7", "Take the ship wreck"), ("DIRECTIVE 8", "Find out why they ran"),
+        }));
+        Assert.That(prepare.Objectives.Select(o => (o.Text, o.Hint)), Is.EqualTo(new (string, string?)[]
+        {
+            ("Central Computing is scanning", "Click Central Computing and press SCAN FOR SITES."),
+            ("The miner is sent out again", "LAUNCH on Launch Pad 1: MINING, the Shallow Rift, one bot."),
+            ("Two bots carry a weapon", "Open Robotics and press NEW BOT. Beside COPY OF, press your fighter's name, then ASSEMBLE and CONFIRM ASSEMBLE."),
+            ("A ship wreck is found", "The scan uses micro-cores nothing else needs. If it waits, hold an order."),
+            ("The craft is home", null),
+        }));
+        Assert.That(wreck.Body, Is.EqualTo(new[] { "A small ship that never had a crew, and its own drones guard it. There is metal in them. Send both fighters." }));
+        Assert.That(wreck.Objectives.Select(o => (o.Text, o.Hint)), Is.EqualTo(new (string, string?)[]
+        {
+            ("The fighters are sent to the ship wreck", "LAUNCH to COMBAT with both. If the coordinates have run out, scan again."),
+            ("The craft is home", null),
+        }));
+        Assert.That(fix.Objectives.Select(o => (o.Text, o.Hint, o.Suggested, o.Awaited)), Is.EqualTo(new (string, string?, bool, bool)[]
+        {
+            ("Central Computing scans for another place to fight", "Click Central Computing and press SCAN FOR SITES.", false, false),
+            ("See why they came home", "On EVENTS, press REPLAY on the fight's line. Then press the lane of the bot that left first, where it turns back.", true, false),
+            ("Every fighter keeps a program of yours",
+                "On Programs, pick Fighting drones under BOTS and change a block: that makes your copy, and the fighters in the hangar keep it.", false, false),
+            ("It fights on down to 15 % armour", "Click IF armour is < 30 %, press REMOVE beside it, then press APPLY.", false, false),
+            ("Try it on twenty swarms", "Press SIMULATE, then RUN SIMULATION. Nothing is sent.", true, false),
+            ("A crew comes home with scrap", "LAUNCH to COMBAT with both. If nobody comes home, build again and scan again.", false, false),
+            ("Mara's reply arrives", null, false, true),
+        }));
+
+        Assert.That(new[] { prepare, wreck, fix, BeatOf("second_miner") }.SelectMany(Told).Where(words => !TheStory.Contains(words)),
+            Is.EqualTo(new[] { "Mara's reply arrives" }), "her line is the clock's and no step of the lesson");
+        Assert.That(new[] { wreck, fix }.Select(b => b.Art), Is.All.EqualTo(new[] { "missions/scenes/ship_wreck.svg" }));
+    }
+
+    /// <summary>
+    /// The lesson's briefing speaks of the fight just flown, and a player of the campaign may have flown another than the demo's. It counts the drones
+    /// left only where one was, says nothing came home only where nothing did, and after a fight that was won it does not say they ran.
+    /// </summary>
+    [Test]
+    public void TheLessonsBriefing_SaysHowTheFightWent()
+    {
+        var world = new Vessel().Engine.Snapshot;
+        static bool Won(FieldRun run) => FightTotals.Of(new[] { run }).Won == 1;
+        static int Left(FieldRun run) => Enumerable.Range(0, run.Drones.Count).Count(drone => run.DroneDownAt(drone) is null);
+        string Said(string how, Func<FieldRun, bool> which)
+        {
+            // No shipped program goes for scrap while a drone still flies, and a player's may: the shipped rules with Gather above Fight.
+            var greedy = Fights.Fighter with { Rules = new[] { "Go home", "Gather", "Fight" }.Select(name => Fights.Fighter.Rules.Single(r => r.Name == name)).ToArray() };
+            var run = new[] { Fights.Fighter, greedy }
+                .SelectMany(program => Enumerable.Range(1, 200).Select(seed => Fights.Fly((ulong)seed, Fights.Crew(program, program)))).FirstOrDefault(which);
+            Assert.That(run, Is.Not.Null, $"fixture: no fight {how}");
+            return BeatOf("fix_fighters").BodyOn(world with { Missions = new[] { Fights.Over(run!) } }).Single();
+        }
+
+        Assert.That(Said("left one drone", run => !run.Lost && Left(run) == 1 && !run.LandedScrap), Is.EqualTo(
+            "One drone was left, and they came home with nothing. I was not there. But every bot keeps a log, and it says which of my rules it followed."));
+        Assert.That(Said("left two", run => !run.Lost && Left(run) == 2 && !run.LandedScrap), Does.StartWith("They came home with nothing. I was not there."));
+        Assert.That(Said("was left with scrap aboard", run => !run.Lost && Left(run) > 0 && run.LandedScrap), Does.StartWith("They came home early. I was not there."));
+        Assert.That(Said("was won", Won), Is.EqualTo(
+            "They won. But one of my rules sends a bot home as soon as its armour is low, and the next swarm may be bigger. Before I trust them with it, I want to see what that rule costs."));
     }
 
     [Test]
-    public void TheScansLessons_AreTheStorysWords()
+    public void OneConstant_LeavesTheSecondFightOut()
     {
-        var (scan, wreck) = (BeatOf("scan"), BeatOf("ship_wreck"));
-
-        Assert.That(scan.Body, Is.EqualTo(new[]
-        {
-            "In a faster stratum more time has passed, and its news remembers ships that were lost. Central Computing can search it for one and work out where it drifts.",
-        }));
-        Assert.That(scan.Objectives.Select(o => (o.Text, o.Hint, o.Suggested)), Is.EqualTo(new (string, string?, bool)[]
-        {
-            ("Central Computing is scanning", "Click Central Computing and press SCAN FOR SITES.", false),
-            ("A ship wreck is found", "The scan uses micro-cores nothing else needs. If it waits, hold an order.", false),
-        }));
-        Assert.That(wreck.Body, Is.EqualTo(new[]
-        {
-            "A small ship that never had a crew, and its own drones guard it. The coordinates get worse with time, but there is time enough to build two armed bots (each a Hauler for Fighting drones).",
-        }));
-        Assert.That(wreck.Objectives.Select(o => (o.Text, o.Hint, o.Suggested)), Is.EqualTo(new (string, string?, bool)[]
-        {
-            ("Two bots carry a weapon", "Open Robotics and press NEW BOT, then HAULER. Press AUTO FIT and choose Fighting drones, then press ASSEMBLE and CONFIRM ASSEMBLE. Do it twice.", false),
-            ("A crew comes home from the ship wreck", "LAUNCH to COMBAT with both. If nobody comes home, build again and scan for another wreck.", false),
-        }));
-
-        var document = File.ReadAllText(Path.Combine(TestContext.CurrentContext.TestDirectory, "story.md"));
-        var story = string.Join(' ', document.Replace("*", "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        var told = new[] { scan, wreck }.SelectMany(b => b.Body.Append(b.Title).Concat(b.Objectives.SelectMany(o => new[] { o.Text, o.Hint! })));
-        Assert.That(told.Where(words => !story.Contains(words)), Is.Empty);
+        var steps = BeatOf("fix_fighters").Objectives;
+        Assert.That(new[] { steps[0].Suggested, steps[5].Suggested }, Is.All.EqualTo(!PublisherDemo.SecondFightRequired));
+        Assert.That(PublisherDemo.SecondFightRequired, Is.True, "until the owner has played it by hand (Decision 12)");
     }
 
     /// <summary>Which steps of a beat hold on this vessel now.</summary>
@@ -329,8 +377,9 @@ public class PublisherDemoTests
         BeatOf(beat).Objectives.Select(o => o.Done(new DemoState(engine.Snapshot))).ToArray();
 
     /// <summary>
-    /// A step must last once it holds (<see cref="DemoDirector"/>). A scan is under way for ten minutes and then is not, and what it found is
-    /// good for one trip: a lesson that asked for either would stand still for a player who was quick.
+    /// A step must last once it holds (<see cref="DemoDirector"/>). A scan is under way for a while and then is not, and what it found is
+    /// good for one trip: a beat that asked for either would stand still for a player who was quick. The lesson's scan is for another place, so there a used
+    /// location is none.
     /// </summary>
     [Test]
     public void TheScansSteps_LastOnceTheyHold()
@@ -338,35 +387,37 @@ public class PublisherDemoTests
         var vessel = new Vessel();
         var engine = vessel.Engine;
         var dock = new ExecutorId("dock_a");
+        var scan = Vessel.Catalog.Computers.Single().Scan!.WorkTicks;
         vessel.Commission(dock);
         vessel.PutInHangar(Fights.Build);
         engine.Advance(1);
-        Assert.That(Steps("scan", engine), Is.EqualTo(new[] { false, false }));
+        (bool Scanning, bool Found, bool Another) Scans() => (Steps("prepare", engine)[0], Steps("prepare", engine)[3], Steps("fix_fighters", engine)[0]);
+        Assert.That(Scans(), Is.EqualTo((false, false, false)));
 
         Assert.That(engine.Execute(new StartScan()), Is.InstanceOf<CommandAccepted>());
-        Assert.That(Steps("scan", engine), Is.EqualTo(new[] { true, false }), "from the press, before the scan has worked a tick");
+        Assert.That(Scans(), Is.EqualTo((true, false, true)), "from the press, before the scan has worked a tick");
 
-        void Holds(LocationStanding standing)
+        void Holds(LocationStanding standing, bool another)
         {
             Assert.That((engine.Snapshot.Location?.Standing, engine.Snapshot.Computer?.Scan), Is.EqualTo(((LocationStanding?)standing, (ScanReading?)null)), "fixture");
-            Assert.That(Steps("scan", engine), Is.EqualTo(new[] { true, true }), $"{standing}");
+            Assert.That(Scans(), Is.EqualTo((true, true, another)), $"{standing}");
         }
 
-        engine.Advance(600);
-        Holds(LocationStanding.Good);
+        engine.Advance(scan);
+        Holds(LocationStanding.Good, another: true);
         Launches.Send(engine, dock, Fights.ShipWreck);
-        Holds(LocationStanding.Taken);
+        Holds(LocationStanding.Taken, another: true);
         Missions.AdvanceUntilAllHome(engine);
-        Holds(LocationStanding.Used);
+        Holds(LocationStanding.Used, another: false);
 
         Assert.That(engine.Execute(new StartScan()), Is.InstanceOf<CommandAccepted>());
-        engine.Advance(600 + Fights.Site.Scan!.GoodForTicks);
-        Holds(LocationStanding.Obsolete);
+        engine.Advance(scan + Fights.Site.Scan!.GoodForTicks);
+        Holds(LocationStanding.Obsolete, another: false);
     }
 
     /// <summary>
-    /// The fight's lesson asks for two bots with a weapon that a launch could take, and for a crew that came home: one the drones brought
-    /// down leaves it open, and the player builds again (Decision 11).
+    /// The wait asks for two bots with a weapon that a launch could take, and the fight for a crew that came home: one the drones brought
+    /// down leaves it open, and the player builds again.
     /// </summary>
     [Test]
     public void TheFightsSteps_AskForTwoFightersAboard_AndACrewHome()
@@ -375,23 +426,25 @@ public class PublisherDemoTests
         vessel.PutInHangar(Runs.MinerBuild);
         vessel.PutInHangar(Fights.Build);
         vessel.Tick();
-        Assert.That(Steps("ship_wreck", vessel.Engine), Is.EqualTo(new[] { false, false }), "a miner carries no weapon");
+        Assert.That(Steps("prepare", vessel.Engine)[2], Is.False, "a miner carries no weapon");
 
         vessel.PutInHangar(Fights.Far);
         vessel.Tick();
-        Assert.That(Steps("ship_wreck", vessel.Engine), Is.EqualTo(new[] { true, false }), "any weapon will do");
+        Assert.That(Steps("prepare", vessel.Engine)[2], Is.True, "any weapon will do");
+        Assert.That(Steps("ship_wreck", vessel.Engine), Is.EqualTo(new[] { false, false }));
 
         var snapshot = vessel.Engine.Snapshot;
-        bool Home(bool lost)
+        bool[] Flown(bool lost)
         {
             var trip = Fights.Over(Fights.Trips.First(t => t.Run.Lost == lost).Run);
-            return BeatOf("ship_wreck").Objectives[1].Done(new DemoState(snapshot with { Missions = new[] { trip } }));
+            return BeatOf("ship_wreck").Objectives.Select(o => o.Done(new DemoState(snapshot with { Missions = new[] { trip } }))).ToArray();
         }
 
-        Assert.That((Home(lost: true), Home(lost: false)), Is.EqualTo((false, true)));
+        Assert.That(Flown(lost: true), Is.EqualTo(new[] { true, false }));
+        Assert.That(Flown(lost: false), Is.EqualTo(new[] { true, true }));
 
         var away = snapshot.Bots.Select(b => b.Build == Fights.Far ? b with { Factory = new ExecutorId("factory_a"), Hangar = null } : b).ToList();
-        Assert.That(BeatOf("ship_wreck").Objectives[0].Done(new DemoState(snapshot with { Bots = away })), Is.False, "one at a factory cannot be launched");
+        Assert.That(BeatOf("prepare").Objectives[2].Done(new DemoState(snapshot with { Bots = away })), Is.False, "one at a factory cannot be launched");
     }
 
     private static FacilityProgram Targeting(params TargetStage[] stages) => new(new ProgramId("user:1"), "Mine", ProgramFor.OfPurpose(Runs.Mining), new[]
@@ -461,41 +514,6 @@ public class PublisherDemoTests
     }
 
     /// <summary>
-    /// Played to the campaign's end, the lesson ticks its steps in order, and the trip it asks for splits no rock, where the
-    /// trip that left the small ones split one. Not that it lands sooner: the two fly two fields, and a preference for a
-    /// free rock is worth a few seconds, less than one field differs from the next.
-    /// </summary>
-    [Test]
-    [Category("Slow")]
-    public void TheCampaign_TeachesSpreadOut_AfterMarasReply()
-    {
-        var engine = new Vessel(Vessel.Campaign).Engine;
-        var director = PublisherDemo.CreateDirector();
-        var first = new long?[3];
-
-        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, director, campaign: true,
-            beforeObserve: (d, state) =>
-            {
-                if (d.Current.Id != "share_field")
-                    return;
-                for (var i = 0; i < first.Length; i++)
-                    first[i] ??= d.Current.Objectives[i].Done(state) ? state.Snapshot.Tick : null;
-            });
-
-        Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"stuck on {director.Current.Id}");
-        Assert.That(transitions, Has.One.EndsWith("share_field -> scan"));
-        Assert.That(transitions[^1], Does.EndWith("ship_wreck -> finished"));
-        Assert.That(first, Has.All.Not.Null);
-        Assert.That(first[0], Is.LessThanOrEqualTo(first[1]));
-        Assert.That(first[1], Is.LessThan(first[2]), "the trip lands after the program is written");
-
-        var crews = engine.Snapshot.Missions.Where(m => m.Site.Value == "shallow_rift" && m.Run is { Bots.Count: 2 }).ToList();
-        Assert.That(crews, Has.Count.GreaterThanOrEqualTo(3), "the fighters after it may take more trips for their metal");
-        Assert.That(crews[1].Run!.Report.Select(n => n.Kind), Does.Contain(RunNoteKind.Split), "leaving small rocks, both still went for one and split it");
-        Assert.That(crews[2].Run!.Report.Select(n => n.Kind), Does.Not.Contain(RunNoteKind.Split));
-    }
-
-    /// <summary>
     /// A chat beat is its chat and the drawing beside it, and nothing else: the words are the chat's, so a body beside
     /// them would be a second copy nobody draws.
     /// </summary>
@@ -525,20 +543,32 @@ public class PublisherDemoTests
         Assert.That(PublisherDemo.Beats.Where(b => b.Id != "lead").Select(b => b.CloseText), Is.All.Null);
     }
 
+    /// <summary>What the campaign asks for once Mara has the case: the slow trip of two that the miners' lesson then explains. It speaks of her wait no more.</summary>
     [Test]
-    public void TheWaitsWork_IsASecondBot_AndACrewsTripHome()
+    public void TheCampaign_AsksForASecondMiner_AndACrewsTripHome()
     {
-        var prepare = PublisherDemo.Beats.Single(b => b.Id == "prepare");
+        var beat = BeatOf("second_miner");
 
-        Assert.That(prepare.Kicker, Is.EqualTo("DIRECTIVE 7"));
-        Assert.That(prepare.Art, Is.EqualTo(new[] { "demo/launch_pad.svg" }));
-        Assert.That(prepare.Objectives.Select(o => o.Text), Is.EqualTo(new[]
+        Assert.That((beat.Kicker, beat.Title), Is.EqualTo(("DIRECTIVE 9", "Send two miners to the Rift")));
+        Assert.That(beat.Body, Is.EqualTo(new[]
+        {
+            "Mara has the case, and the hearing is a month away out here. Metal is what I can make of a month. Build a second miner and send both to the Rift.",
+        }));
+        Assert.That(beat.Art, Is.EqualTo(new[] { "demo/launch_pad.svg" }));
+        Assert.That(beat.Objectives.Select(o => o.Text), Is.EqualTo(new[]
         {
             "A second extraction bot is assembled", "Two bots sent to the Shallow Rift", "The craft is home",
         }));
-        Assert.That(PublisherDemo.Beats.Where(b => b.Objectives.Any(o => o.Suggested)).Select(b => b.Id), Is.EqualTo(new[] { "tune_miners" }),
-            "the miners' lesson alone offers tools; nothing here is suggested");
+        Assert.That(PublisherDemo.Beats.Where(b => b.Objectives.Any(o => o.Suggested)).Select(b => b.Id), Is.EqualTo(new[] { "fix_fighters", "tune_miners" }),
+            "the two lessons alone offer tools; nothing here is suggested");
         Assert.That(PublisherDemo.Beats.SelectMany(b => b.Objectives).Where(o => o.Awaited).Select(o => o.Text), Is.EqualTo(new[] { "Mara's reply arrives" }));
+    }
+
+    /// <summary>A player who tries 20 % finds the step still open, and only its words can say why.</summary>
+    [Test]
+    public void TheLessonsStep_NamesTheArmourItAsksFor()
+    {
+        Assert.That(PublisherDemo.Beats.Single(b => b.Id == "fix_fighters").Objectives.Select(o => o.Text), Has.One.Contains($"down to {HurtFighter.LeastArmour} %"));
     }
 
     [Test]
@@ -564,7 +594,7 @@ public class PublisherDemoTests
     public void TheOneBotRiftTrip_NeverTicksTheCrewLine()
     {
         var vessel = new Vessel();
-        var prepare = PublisherDemo.Beats.Single(b => b.Id == "prepare");
+        var prepare = BeatOf("second_miner");
         var crew = prepare.Objectives.Single(o => o.Text == "Two bots sent to the Shallow Rift");
         var home = prepare.Objectives.Single(o => o.Text == "The craft is home");
         var rift = Vessel.Catalog.Strata.Single(s => s.Id.Value == "shallow_rift");
@@ -581,6 +611,10 @@ public class PublisherDemoTests
         var oneBotAfter = Trip(2, 1_000, 1, MissionPhase.Delivered);
         var twoBotsAfter = Trip(3, 1_000, 2, MissionPhase.Working);
 
+        var again = BeatOf("prepare").Objectives;
+        Assert.That((again[1].Done(With(oneBotBefore)), again[4].Done(With(oneBotBefore))), Is.EqualTo((false, false)), "the wait asks for a trip after the lead");
+        Assert.That((again[1].Done(With(oneBotBefore, oneBotAfter)), again[4].Done(With(oneBotBefore, oneBotAfter))), Is.EqualTo((true, true)));
+
         Assert.That(crew.Done(With(oneBotBefore)), Is.False);
         Assert.That(crew.Done(With(twoBotsBefore)), Is.False);
         Assert.That(crew.Done(With(oneBotBefore, oneBotAfter)), Is.False);
@@ -588,17 +622,6 @@ public class PublisherDemoTests
         Assert.That(crew.Done(With(oneBotBefore, twoBotsAfter)), Is.True);
         Assert.That(home.Done(With(oneBotBefore, twoBotsAfter)), Is.False);
         Assert.That(home.Done(With(oneBotBefore, twoBotsAfter with { Phase = MissionPhase.Delivered })), Is.True);
-    }
-
-    [Test]
-    public void InTheDemo_OnlyTheLawyersChatRecordsAStoryFlag_AndItIsHerRequest()
-    {
-        // Campaign has the story's locks on, and the day-behind site waits for this flag: acknowledging her
-        // chat is what opens it, as the same chat on the campaign's glass does on its first close. Another flag
-        // before the demo's end would open a screen of the campaign's in front of a publisher.
-        Assert.That(
-            PublisherDemo.Beats.Take(PublisherDemo.DemoBeatCount).Where(b => b.RecordsFlag is not null).Select(b => (b.Id, b.RecordsFlag)),
-            Is.EqualTo(new[] { ("lawyer", (string?)LawyerRequest.Flag) }));
     }
 
     /// <summary>Every step the player does names its screen; one with none is waited for.</summary>
@@ -609,8 +632,8 @@ public class PublisherDemoTests
 
         Assert.That(none, Is.EqualTo(new[]
         {
-            ("rift", "The craft is home"), ("watch", "The craft is home"), ("prepare", "The craft is home"), ("tune_miners", "Mara's reply arrives"),
-            ("scan", "A ship wreck is found"),
+            ("rift", "The craft is home"), ("watch", "The craft is home"), ("prepare", "A ship wreck is found"), ("prepare", "The craft is home"),
+            ("ship_wreck", "The craft is home"), ("fix_fighters", "Mara's reply arrives"), ("second_miner", "The craft is home"),
         }));
         Assert.That(
             PublisherDemo.Beats.SelectMany(b => b.Objectives).Select(o => o.Screen).OfType<StepScreen>().Where(s => s.Kind == StepScreenKind.Programs),
@@ -621,7 +644,6 @@ public class PublisherDemoTests
     /// The first directive that asks for a kind of bot says which it is, by the frame and the purpose the Robotics screen
     /// offers. The labels are the catalog's, so renaming one there fails here; the directives after it use the name alone.
     /// </summary>
-    [TestCase("extraction_bot", "An extraction bot", "hauler", "mining")]
     [TestCase("evidence_bot", "An evidence bot", "surveyor", "evidence")]
     public void ABotsFirstDirective_SaysWhichItIs_InTheScreensWords(string beat, string name, string frame, string purpose)
     {
@@ -632,41 +654,35 @@ public class PublisherDemoTests
     }
 
     /// <summary>
-    /// The lesson of the first fight is the first to ask for a fighter, so it says which bot that is as the two before it do, in its body
-    /// since its title is the wreck's. Its hint is walked on the Robotics screen, word by word, so a label renamed in the catalog fails here
-    /// and does not send the player to look for a choice that is gone.
+    /// The second fighter and the second miner are copies of the bots the vessel began with. Each hint is walked on the Robotics screen, word by word, so a
+    /// button renamed there fails here and does not send the player to look for a choice that is gone.
     /// </summary>
     [Test]
-    public void TheFirstFight_SaysWhichBotToBuild_InTheScreensWords()
+    public void TheCopiesHints_AreInTheScreensWords()
     {
-        var (hauler, combat) = (new ItemId("hauler"), new PurposeId("combat"));
-        var (f, p) = (Vessel.Catalog.Item(hauler)!.Label, Vessel.Catalog.Purpose(combat)!.Label);
-
-        Assert.That(BeatOf("ship_wreck").Body.Single(), Does.EndWith($"to build two armed bots (each a {f} for {p})."));
-
-        var (_, robotics) = AtRobotics();
+        var (vessel, robotics) = AtRobotics();
+        vessel.PutInHangar(Runs.MinerBuild);
+        vessel.PutInHangar(Fights.Build);
+        vessel.Tick();
+        robotics.See(vessel.Engine.Snapshot);
         robotics.NewBot();
-        var frame = robotics.Card!.Frames.Single(c => c.Frame == hauler).Label;
-        robotics.UseFrame(hauler);
-        var purpose = robotics.AutoFits.Single(a => a.Id == combat).Label;
-        Assert.That(robotics.AutoFit(combat), Is.True, "AUTO FIT arms it");
+        Assert.That(robotics.Card!.Copies, Has.Count.EqualTo(2), "both stand beside COPY OF");
+        robotics.CopyOf(vessel.Engine.Snapshot.Bots[1].Id);
         var button = robotics.Card!.Strip.Button!;
 
-        Assert.That(BeatOf("ship_wreck").Objectives[0].Hint, Is.EqualTo(
-            $"Open Robotics and press {RoboticsScreen.NewBotName}, then {frame}. Press {CardWords.AutoFit} and choose {purpose}, "
-            + $"then press {button.Text} and {button.Confirm}. Do it twice."));
+        Assert.That(BeatOf("prepare").Objectives[2].Hint, Is.EqualTo(
+            $"Open Robotics and press {RoboticsScreen.NewBotName}. Beside {CardWords.CopyOf}, press your fighter's name, then {button.Text} and {button.Confirm}."));
+        Assert.That(BeatOf("second_miner").Hint, Does.StartWith(
+            $"Open Robotics and press {RoboticsScreen.NewBotName}. Beside {CardWords.CopyOf}, press your miner's name, then press {button.Text} and {button.Confirm}."));
     }
 
     [Test]
     public void TheBotBeatsAndTheWatch_SayWhatToPress()
     {
-        Assert.That(BeatOf("extraction_bot").Objectives.Single().Text, Is.EqualTo("An extraction bot is assembled"));
-        Assert.That(BeatOf("extraction_bot").Hint, Is.EqualTo(
-            "Open Robotics and press NEW BOT, then HAULER. Press AUTO FIT and choose Mining rocks, then press ASSEMBLE and CONFIRM ASSEMBLE."));
         Assert.That(BeatOf("evidence_bot").Objectives.Select(o => o.Text), Is.EqualTo(new[] { "The camera is fitted", "The camouflage is fitted", "An evidence bot is assembled" }));
         Assert.That(BeatOf("evidence_bot").Hint, Is.EqualTo(
             "Open Robotics and press NEW BOT, then SURVEYOR. Press the TOOL box and fit the High-Res Evidence Camera, then the DEFENSE box and fit the Camouflage. Then press ASSEMBLE and CONFIRM ASSEMBLE."));
-        Assert.That(BeatOf("prepare").Hint, Is.EqualTo(
+        Assert.That(BeatOf("second_miner").Hint, Is.EqualTo(
             "Open Robotics and press NEW BOT. Beside COPY OF, press your miner's name, then press ASSEMBLE and CONFIRM ASSEMBLE. Then LAUNCH on Launch Pad 1: MINING, the Shallow Rift, put a bot in bay 2, CONFIRM LAUNCH."));
         Assert.That(BeatOf("watch").Body.Single(), Does.EndWith("The bot will hang there as one more ceiling light from 01:59 to 02:29."));
 
@@ -882,25 +898,25 @@ public class PublisherDemoTests
         vessel.Tick();
         var filming = vessel.Engine.Snapshot;
         Assert.That(new[] { Done("evidence_bot", 2, filming), Done("watch", 0, filming) }, Is.All.True, "a Hauler with the camera");
-        Assert.That(new[] { Done("extraction_bot", 0, filming), Done("rift", 0, filming) }, Is.All.False);
+        Assert.That(Done("rift", 0, filming), Is.False);
 
         vessel.PutInHangar(Runs.Set(Runs.Mining, SurveyorFrame));
         vessel.Tick();
         var one = vessel.Engine.Snapshot;
-        Assert.That(new[] { Done("extraction_bot", 0, one), Done("rift", 0, one) }, Is.All.True, "a Surveyor with the laser");
-        Assert.That(Done("prepare", 0, one), Is.False, "the other Hauler is no second miner");
+        Assert.That(Done("rift", 0, one), Is.True, "a Surveyor with the laser");
+        Assert.That(Done("second_miner", 0, one), Is.False, "the other Hauler is no second miner");
 
         vessel.PutInHangar(Runs.Set(Runs.Mining, SurveyorFrame));
         vessel.Tick();
-        Assert.That(Done("prepare", 0, vessel.Engine.Snapshot), Is.True);
+        Assert.That(Done("second_miner", 0, vessel.Engine.Snapshot), Is.True);
 
         var miners = vessel.Engine.Snapshot.Bots.Where(b => b.Purpose == Runs.Mining).Select(b => b.Id).ToList();
         Assert.That(
             vessel.Engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Runs.RiftId, miners)),
             Is.InstanceOf<CommandAccepted>());
         vessel.Tick();
-        Assert.That(Done("prepare", 1, vessel.Engine.Snapshot), Is.True, "a crew of two Surveyors");
-        Assert.That(Done("prepare", 0, vessel.Engine.Snapshot), Is.True, "and both are still the vessel's");
+        Assert.That(Done("second_miner", 1, vessel.Engine.Snapshot), Is.True, "a crew of two Surveyors");
+        Assert.That(Done("second_miner", 0, vessel.Engine.Snapshot), Is.True, "and both are still the vessel's");
         Assert.That(Done("rift", 0, vessel.Engine.Snapshot), Is.False, "but neither is in the hangar");
     }
 
@@ -930,7 +946,7 @@ public class PublisherDemoTests
 
         shown.AddRange(Vessel.Catalog.Strata.SelectMany(s => new[] { s.Label, s.Label.ToUpperInvariant(), s.Kind.ToString().ToUpperInvariant() }));
         shown.AddRange(vessel.Engine.Snapshot.Executors.Select(e => e.Label));
-        shown.AddRange(new[] { ProgramFor.OfPurpose(Runs.Mining), FacilityType.MissionDock }
+        shown.AddRange(new[] { ProgramFor.OfPurpose(Runs.Mining), ProgramFor.OfPurpose(Fights.Fighting), FacilityType.MissionDock }
             .SelectMany(type => ProgramBlocks.For(type, vessel.Engine.Snapshot, Vessel.Catalog)).Select(b => b.Keyword));
         shown.AddRange(new[] { "SORT BY", "WHERE" });
 
@@ -939,7 +955,7 @@ public class PublisherDemoTests
 
         // Worded by the views alone: the rail's titles, the pad's and a slot's commands, the launch screen's button, the
         // Programs screen's list and buttons, and the Missions panel's log card and the link on a trip's line of it.
-        shown.AddRange(new[] { "Robotics", "Programs", "BUILD", "LAUNCH", "CONFIRM LAUNCH", "UNLOAD TO HOLD", "PROGRAM: EMPTY", "BOTS", "+ ADD RULE", "APPLY", "EVENTS", "REPLAY" });
+        shown.AddRange(new[] { "Robotics", "Programs", "BUILD", "LAUNCH", "CONFIRM LAUNCH", "UNLOAD TO HOLD", "PROGRAM: EMPTY", "BOTS", "+ ADD RULE", "APPLY", "REMOVE", "EVENTS", "REPLAY" });
 
         foreach (var beat in PublisherDemo.Beats)
         {
@@ -963,10 +979,10 @@ public class PublisherDemoTests
         var lawyer = PublisherDemo.Beats.Single(b => b.Id == "lawyer");
         var engine = new Vessel(Vessel.Campaign).Engine;
 
-        Assert.That(lawyer.FlagToRecord(engine.Snapshot), Is.EqualTo(LawyerRequest.Flag));
+        Assert.That(lawyer.FlagsToRecord(engine.Snapshot), Is.EqualTo(new[] { LawyerRequest.Flag }));
         engine.Execute(new RecordStoryFlag(LawyerRequest.Flag));
         engine.Advance(1);
-        Assert.That(lawyer.FlagToRecord(engine.Snapshot), Is.Null);
+        Assert.That(lawyer.FlagsToRecord(engine.Snapshot), Is.Empty);
     }
 
     [Test]
@@ -1027,7 +1043,7 @@ public class PublisherDemoTests
     [Test]
     public void TheDemo_PlaysThroughOnTheShippedVessel()
     {
-        var engine = new Vessel().Engine;
+        var engine = new Vessel(Vessel.Campaign).Engine;
         var director = PublisherDemo.CreateDirector();
         var firstDone = new Dictionary<(string Beat, int Objective), long>();
 
@@ -1080,11 +1096,10 @@ public class PublisherDemoTests
     /// bot to reach the hold (4.4 s at x5 in the live rehearsal, none at a fixed 30 fps, where no
     /// tick landed in that frame).
     /// </summary>
-    [TestCase("extraction_bot", "hauler")]
     [TestCase("evidence_bot", "surveyor")]
     public void ABotBeatsObjective_StillHolds_TheTickAfterItFirstHolds(string beatId, string bot)
     {
-        var engine = new Vessel().Engine;
+        var engine = new Vessel(Vessel.Campaign).Engine;
         var director = PublisherDemo.CreateDirector();
         try
         {
@@ -1223,7 +1238,7 @@ public class PublisherDemoTests
         vessel.Tick();
         vessel.Engine.Execute(new SetRoomProgram(LessonPad, Written(vessel, FacilityType.MissionDock, UnloadRule(UnloadCargo))));
         var director = PublisherDemo.CreateDirector();
-        director.Restore(new DirectorMemory(4));
+        director.Restore(new DirectorMemory(PublisherDemo.Beats.ToList().FindIndex(b => b.Id == "automate_pad")));
 
         Assert.That(director.Current.Id, Is.EqualTo("automate_pad"));
         Assert.That(director.Observe(vessel.Engine.Snapshot), Is.False, "its briefing is still read");
@@ -1237,10 +1252,10 @@ public class PublisherDemoTests
     /// would turn one press that will not land into a demo standing still.
     /// </summary>
     [Test]
-    public void TuneMiners_HasSixSteps_TwoOfThemSuggested()
+    public void TheMinersLesson_HasFiveSteps_TwoOfThemSuggested()
     {
         var lesson = BeatOf("tune_miners");
-        Assert.That(lesson.Objectives.Select(o => o.Suggested), Is.EqualTo(new[] { true, false, false, true, false, false }));
+        Assert.That(lesson.Objectives.Select(o => o.Suggested), Is.EqualTo(new[] { true, false, false, true, false }));
 
         var snapshot = new Vessel().Engine.Snapshot;
         bool Done(int step, ShellFacts facts) => lesson.Objectives[step].Done(new DemoState(snapshot, 0, facts));
@@ -1248,15 +1263,30 @@ public class PublisherDemoTests
             Is.EqualTo((false, true, false)));
         Assert.That((Done(3, default), Done(3, new ShellFacts(TriedLesson: true)), Done(3, new ShellFacts(CameraFitted: true, AskedWhy: true))),
             Is.EqualTo((false, true, false)));
-        Assert.That(lesson.HintedObjectives(new bool[6]), Is.EqualTo(new[] { 0, 1 }), "at the start the replay's hint and the program's");
-        Assert.That(lesson.HintedObjectives(new[] { false, true, true, false, false, false }), Is.EqualTo(new[] { 3, 4 }), "after the edit the simulation's and the launch's");
-        Assert.That(lesson.HintedObjectives(new[] { false, true, true, false, true, false }), Is.Empty, "her line has none, and nothing stands in for it");
+        Assert.That(lesson.HintedObjectives(new bool[5]), Is.EqualTo(new[] { 0, 1 }), "at the start the replay's hint and the program's");
+        Assert.That(lesson.HintedObjectives(new[] { false, true, true, false, false }), Is.EqualTo(new[] { 3, 4 }), "after the edit the simulation's and the launch's");
+    }
+
+    /// <summary>The fighters' lesson, by the same rule: its two tools never hold it, and each hint comes when its step is the next to do.</summary>
+    [Test]
+    public void TheFightersLesson_HasSevenSteps_AndItsToolsAreSuggested()
+    {
+        var lesson = BeatOf("fix_fighters");
+        var snapshot = new Vessel().Engine.Snapshot;
+        bool Done(int step, ShellFacts facts) => lesson.Objectives[step].Done(new DemoState(snapshot, 0, facts));
+
+        Assert.That((Done(1, default), Done(1, new ShellFacts(AskedFightWhy: true)), Done(1, new ShellFacts(AskedWhy: true, TriedFight: true))), Is.EqualTo((false, true, false)));
+        Assert.That((Done(4, default), Done(4, new ShellFacts(TriedFight: true)), Done(4, new ShellFacts(TriedLesson: true, AskedFightWhy: true))), Is.EqualTo((false, true, false)));
+        Assert.That(lesson.HintedObjectives(new bool[7]), Is.EqualTo(new[] { 0 }), "the scan first, since it takes a minute");
+        Assert.That(lesson.HintedObjectives(new[] { true, false, false, false, false, false, false }), Is.EqualTo(new[] { 1, 2 }));
+        Assert.That(lesson.HintedObjectives(new[] { true, false, true, true, false, false, false }), Is.EqualTo(new[] { 4, 5 }));
+        Assert.That(lesson.HintedObjectives(new[] { true, false, true, true, false, true, false }), Is.Empty, "her line has none, and nothing stands in for it");
     }
 
     [Test]
     public void TheBriefingsHint_IsEveryStepsHint_InOrder()
     {
-        foreach (var lesson in new[] { "automate_pad", "tune_miners", "share_field", "scan", "ship_wreck" }.Select(BeatOf))
+        foreach (var lesson in new[] { "automate_pad", "fix_fighters", "tune_miners", "share_field" }.Select(BeatOf))
         {
             Assert.That(lesson.Hint, Is.EqualTo(string.Join(' ', lesson.Objectives.Select(o => o.Hint).OfType<string>())), lesson.Id);
         }
@@ -1351,5 +1381,128 @@ public class PublisherDemoTests
         missions.CloseReplay();
 
         Assert.That(Facts(missions), Is.EqualTo(new ShellFacts(AskedWhy: true, TriedLesson: true)), "any one of the simulations run will do");
+    }
+
+    private static FacilityProgram Shipped(string id) => Vessel.Catalog.Program(new ProgramId(id))!;
+
+    /// <summary>Basic Fighter as a player's copy, its rule Go home turned by <paramref name="turn"/>.</summary>
+    private static FacilityProgram GoingHome(Func<IReadOnlyList<RuleStep>, IEnumerable<RuleStep>> turn) => Fights.Fighter with
+    {
+        Id = new ProgramId("user:5"),
+        Rules = Fights.Fighter.Rules.Select(r => r.Name == "Go home" ? r with { Body = turn(r.Body).ToArray() } : r).ToArray(),
+    };
+
+    /// <summary>The lesson done as its hint says: the first line of Go home taken out.</summary>
+    private static FacilityProgram Staying { get; } = GoingHome(body => body.Skip(1));
+
+    private static readonly RuleStep[] Retreats = { new SetTactics(new TacticId("retreat")), new ExitProgram() };
+
+    /// <summary>
+    /// The lesson's step is ticked by what a hurt bot does and not by how the program says it (spec, Decision 5), so a player who writes the
+    /// same thing another way, or keeps a line for the very end as the shipped Stand Off does, is not told they are wrong.
+    /// </summary>
+    [Test]
+    public void AProgramStaysInTheFight_WhenAHurtBotDoes_HoweverItIsWritten()
+    {
+        RuleStep Under(int percent) => new Branch(new ArmourIs(Comparison.LessThan, percent), Retreats, null);
+        FacilityProgram First(RuleStep step) => GoingHome(body => body.Skip(1).Prepend(step));
+
+        Assert.That(HurtFighter.StaysInTheFight(Fights.Fighter), Is.False, "as it ships");
+        Assert.That(HurtFighter.StaysInTheFight(Staying), Is.True, "the line taken out");
+        Assert.That(HurtFighter.StaysInTheFight(First(Under(10))), Is.True);
+        Assert.That(HurtFighter.StaysInTheFight(First(Under(15))), Is.True);
+        Assert.That(HurtFighter.StaysInTheFight(First(Under(16))), Is.False);
+        Assert.That(HurtFighter.StaysInTheFight(First(new Branch(new ArmourIs(Comparison.GreaterOrEqual, 30), new RuleStep[] { new ExitProgram() }, Retreats))), Is.False,
+            "the same retreat said the other way round");
+        Assert.That(HurtFighter.StaysInTheFight(First(Retreats[0])), Is.False, "at any armour, as nothing after it sets another tactic");
+        Assert.That(HurtFighter.StaysInTheFight(Shipped("stand_off")), Is.True, "it goes home under 15 %, and it wins");
+    }
+
+    /// <summary>A bot told to fly home when hurt leaves the fight as surely as one told to retreat, and one that then takes an enemy again does not.</summary>
+    [Test]
+    public void ABotSentToTheCraftWhenHurt_LeavesTheFight()
+    {
+        RuleStep Under(params RuleStep[] then) => new Branch(new ArmourIs(Comparison.LessThan, 30), then, null);
+
+        Assert.That(HurtFighter.StaysInTheFight(GoingHome(body => body.Skip(1).Prepend(Under(new ReturnToCraft(), new ExitProgram())))), Is.False);
+        Assert.That(HurtFighter.StaysInTheFight(GoingHome(body => body.Skip(1).Prepend(Under(new ReturnToCraft())))), Is.True, "Fight, below it, takes a target where there is none");
+    }
+
+    [Test]
+    public void ASimulationOfTheTaughtCrew_IsTheTry()
+    {
+        var (_, field) = Fights.Home(Fights.Build, Fights.Build);
+        var flown = SimulatedTrip.AsFlown(field);
+        bool Tries(params FacilityProgram[] programs) =>
+            PublisherDemo.TriesTheFight(SimulatedFights.Fly(field, flown.Zip(programs, (copy, program) => copy with { Program = program }).ToList(), Vessel.Catalog).Trips[0]);
+
+        Assert.That(Tries(Staying, Staying), Is.True);
+        Assert.That(Tries(Staying, Fights.Fighter), Is.False, "one copy still runs");
+        Assert.That(Tries(Fights.Fighter, Fights.Fighter), Is.False);
+
+        var (_, rocks, miners) = AFieldACrewFound();
+        Assert.That(PublisherDemo.TriesTheFight(SimulatedTrip.Fly(rocks, miners, Vessel.Catalog)), Is.False, "a miner has no armour to run at, and no fight");
+    }
+
+    [Test]
+    public void TheFightsFacts_AreReadOffTheMissionsModel()
+    {
+        var (engine, field) = Fights.Home(Fights.Build, Fights.Build);
+        var missions = new MissionMonitorModel(LaunchPads.Of(engine.Snapshot));
+        ShellFacts Facts() => PublisherDemo.Facts(Vessel.Catalog, engine.Snapshot, null, missions);
+
+        missions.Open(field.Trip, Vessel.Catalog, engine.Snapshot);
+        missions.PickLane(0);
+        Assert.That(Facts(), Is.EqualTo(new ShellFacts(AskedFightWhy: true)));
+
+        var taught = SimulatedTrip.AsFlown(field).Select(copy => copy with { Program = Staying }).ToList();
+        missions.OpenSimulation(SimulatedFights.Fly(field, taught, Vessel.Catalog).Trips[0], engine.Snapshot, Vessel.Catalog);
+        missions.CloseReplay();
+        Assert.That(Facts(), Is.EqualTo(new ShellFacts(AskedFightWhy: true, TriedFight: true)));
+    }
+
+    /// <summary>
+    /// The fight that ends the lesson is one flown on the player's own changed program that brought scrap home, wherever the swarm was: after a fight
+    /// won, the next scan may find another kind of place (spec, Decision 6).
+    /// </summary>
+    [Test]
+    public void ATaughtFight_IsOneThatLandedScrap_OnAProgramThatStays()
+    {
+        var world = new Vessel().Engine.Snapshot;
+        var freighter = Vessel.Catalog.Stratum(new StratumId("lost_freighter"))!;
+        MissionState Flown(StratumDefinition site, Func<FieldRun, bool> which, params FacilityProgram[] programs)
+        {
+            var run = Enumerable.Range(1, 60).Select(seed => FieldRun.Of(site, Runs.Dock, Fights.Crew(programs), Vessel.Catalog, (ulong)seed)).First(which);
+            return Fights.Over(run) with { Site = site.Id, Crew = programs };
+        }
+
+        bool Taught(MissionState trip) => PublisherDemo.TaughtFights(world with { Missions = new[] { trip } }).Any();
+        bool Paid(FieldRun run) => run.LandedScrap;
+
+        Assert.That(Taught(Flown(Fights.Site, Paid, Staying, Staying)), Is.True);
+        Assert.That(Taught(Flown(freighter, Paid, Staying, Staying)), Is.True);
+        Assert.That(Taught(Flown(Fights.Site, run => !run.Lost && !run.LandedScrap, Fights.Fighter, Fights.Fighter) with { Crew = new[] { Staying, Staying } }), Is.False, "nothing landed");
+        Assert.That(Taught(Flown(Fights.Site, Paid, Fights.Fighter, Fights.Fighter)), Is.False, "a fight won on the shipped program");
+        Assert.That(Taught(Flown(Fights.Site, Paid, Staying, Fights.Fighter)), Is.False, "half a crew");
+        Assert.That(Taught(Flown(Fights.Site, Paid, Shipped("stand_off"), Shipped("stand_off"))), Is.False, "a program that stays, and nobody wrote it");
+        Assert.That(Taught(Flown(Fights.Site, Paid, Staying, Staying) with { Phase = MissionPhase.Inbound }), Is.False, "not home yet");
+    }
+
+    /// <summary>Two fighters are taught by one program or by two of the player's, and one still on a shipped program is not.</summary>
+    [Test]
+    public void EveryFighterAboardKeepsAProgramOfThePlayers_OrNoneCounts()
+    {
+        var vessel = new Vessel();
+        vessel.PutInHangar(Fights.Build);
+        vessel.PutInHangar(Fights.Build);
+        vessel.Engine.Advance(1);
+        var written = ((CommandAccepted)vessel.Engine.Execute(new AddProgram(ProgramFor.OfPurpose(Fights.Fighting), "Stay", Staying.Rules))).Program!.Value;
+        IEnumerable<ProgramId> Own() => PublisherDemo.OwnFighterPrograms(vessel.Engine.Snapshot).Select(p => p.Id);
+
+        Assert.That(Own(), Is.Empty);
+        Give(vessel.Engine, 1, written);
+        Assert.That(Own(), Is.Empty, "the other still runs");
+        Give(vessel.Engine, 2, written);
+        Assert.That(Own(), Is.EqualTo(new[] { written }));
     }
 }

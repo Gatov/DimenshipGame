@@ -36,11 +36,8 @@ public sealed record BeatEntered(string BeatId, SimulationEngine Engine, DemoDir
 /// <c>PlaceOrder</c> of the engine's plan for the same request and UNLOAD an <c>UnloadPad</c>, where they were
 /// an <c>OrderGoal</c> and a transfer per item. <b>A launch, a program and a bot go through their screens' own models</b>, and a
 /// press a model does not take stops the run by the press's name, so the demo cannot be finished here by a path no player
-/// has. No beat's text, aim or trip changed. The rooms run the
-/// shipped default program, a batch of one, so the evidence bot's 28 runs of Technical Materials are
-/// called, made and sent home one at a time, and that beat takes 709 ticks where the plan's streamed legs
-/// took 406; the build is quicker (146 ticks, from 205) and the first bot a little slower (128, from
-/// 121), and the crew is home 33 ticks before the latest the reply allows.
+/// has. The rooms run the
+/// shipped default program, a batch of one, so what a bot is made from is called, made and sent home one run at a time.
 /// </para>
 /// </summary>
 public static class DemoPlaythrough
@@ -54,7 +51,6 @@ public static class DemoPlaythrough
     private static readonly PurposeId Mining = new("mining");
     private static readonly PurposeId Evidence = new("evidence");
     private static readonly PurposeId Combat = new("combat");
-    private static readonly StratumId ShipWreck = new("ship_wreck");
 
     /// <summary>
     /// The most ticks one run plays: two hours, well past the presenter's path of under one, so a
@@ -80,33 +76,34 @@ public static class DemoPlaythrough
     /// from tick zero, so a resumed run gets the same budget as a fresh one.
     /// </para>
     /// <para>
-    /// While Mara checks (<c>prepare</c>) the run does as the hint words it: ASSEMBLE a copy of the extraction bot and launch
-    /// both to the Shallow Rift with the second in bay 2. The pad unloads the craft itself, by the program of
-    /// <c>automate_pad</c>. Then <c>tune_miners</c>: the miners' program edited on the Programs screen's own model,
-    /// its target given <c>where load &gt;= 1600 kg</c> and applied, and the same two bots launched on it.
+    /// While Mara checks (<c>prepare</c>) the run does as the hints word it, all three at once: SCAN FOR SITES, the miner to the Shallow Rift, and ASSEMBLE
+    /// a copy of the fighter. The pad unloads the craft itself, by the program of <c>automate_pad</c>. In <c>ship_wreck</c> both fighters are launched
+    /// together. Then <c>fix_fighters</c>: a scan for another place, the fighters' program edited on the Programs screen's own model, its first step
+    /// removed and applied, and the same two bots launched on it.
     /// </para>
     /// <para>
     /// Round that edit it uses the lesson's two tools (demo shows why spec, Decisions 1 and 7), each through the model
-    /// its screen stands on: before it, the two-bot trip's replay opened on the Missions model and a bot's lane picked;
-    /// after it, a simulation set up on that trip's field as the setup opens, run and handed to the Missions model.
+    /// its screen stands on: before it, the fight's replay opened on the Missions model and the lane of the bot that left first picked;
+    /// after it, a simulation set up on that trip's field as the setup opens, run and handed to the Missions model. The miners' lesson has the same two.
     /// Neither takes a tick, so every trip and transition is on the tick it was. A simulation does hold micro-cores while it is
     /// open (micro-cores spec, Decision 6), so it is opened and closed by the kernel's commands as the shell does it, and a
     /// demo whose computer has no room for one there fails here and not in front of the publisher. <paramref name="tools"/>
     /// false leaves both out, which is how a test holds that the beat ends without them.
     /// </para>
     /// <para>
+    /// <b>A crew that is lost is the same position as before its bots were built</b>, with a used location, and coordinates that ran out are the same as none,
+    /// so in either beat of a fight the run scans, mines, builds and launches again by the moves it already has.
+    /// </para>
+    /// <para>
     /// The publisher's demo ends at Mara's reply (<see cref="PublisherDemo.DemoEnds"/>), so the run stops as the director
-    /// leaves it, the next beat on its briefing and never entered, and the last line is <c>reply -&gt; share_field</c>:
+    /// leaves it, the next beat on its briefing and never entered, and the last line is <c>reply -&gt; second_miner</c>:
     /// the checkpoints are the demo's thirteen and no more. <paramref name="campaign"/> true plays on to the campaign's
-    /// end. In <c>share_field</c> the same program's target is given <c>sort by locks low first</c> above its sort by
-    /// distance and applied, then two bots are launched on it through the launch screen. In <c>scan</c> SCAN FOR SITES is pressed. In
-    /// <c>ship_wreck</c> two Haulers are assembled with AUTO FIT, Fighting drones, and launched together. <b>A crew that is lost
-    /// is the same position as before the first was built</b>, with a used location, so the run scans, mines, builds and launches again by
-    /// the moves it already has.
+    /// end: in <c>second_miner</c> a copy of the miner and both launched, in <c>tune_miners</c> the miners' target given <c>where load &gt;= 1600 kg</c>, and in
+    /// <c>share_field</c> <c>sort by locks low first</c> above its sort by distance, two bots launched on each.
     /// </para>
     /// <para>
     /// <paramref name="pressed"/> is called with the beat's id and each press the Robotics and the Programs screens took, in
-    /// order, and with <c>REPLAY</c>, <c>PICK</c>, <c>SIMULATE</c> and <c>RUN SIMULATION</c> for the lesson's tools.
+    /// order, and with <c>REPLAY</c>, <c>PICK</c>, <c>SIMULATE</c> and <c>RUN SIMULATION</c> for a lesson's tools.
     /// </para>
     /// </summary>
     /// <exception cref="InvalidOperationException">A command the presenter would press was refused, or a screen's model would not take a press; the message is the reason.</exception>
@@ -122,7 +119,6 @@ public static class DemoPlaythrough
     {
         var rift = catalog.Stratum(Rift) ?? throw new ArgumentException($"The catalog has no site '{Rift}'.", nameof(catalog));
         var corridor = catalog.Stratum(DayBehind) ?? throw new ArgumentException($"The catalog has no site '{DayBehind}'.", nameof(catalog));
-        var wreck = catalog.Stratum(ShipWreck) ?? throw new ArgumentException($"The catalog has no site '{ShipWreck}'.", nameof(catalog));
 
         var transitions = new List<string>();
         var endTick = engine.Snapshot.Tick + TickLimit;
@@ -136,7 +132,7 @@ public static class DemoPlaythrough
         BotDesign? draft = null;
 
         // The Missions panel's model, one for the run as the shell parks one for the world, over the vessel's pads as
-        // the panel makes it. It is asked what the overlay asks it: whether a crew was asked why, and what was simulated.
+        // the panel makes it. It is asked what the overlay asks it: whether a crew or a fight was asked why, and what was simulated.
         var missions = new MissionMonitorModel(LaunchPads.Of(engine.Snapshot));
         ShellFacts Facts() => PublisherDemo.Facts(catalog, engine.Snapshot, draft, missions);
 
@@ -176,11 +172,14 @@ public static class DemoPlaythrough
                 Step(() => director.Observe(engine.Snapshot, Facts()));
                 if (director.Stage == DirectorStage.Briefing)
                 {
-                    // The acknowledge records the beat's story flag first, as the overlay's does, so
+                    // The acknowledge records the beat's story flags first, as the overlay's does, so
                     // the lawyer's plate opens the day-behind site before the evidence bot's beat is entered.
-                    if (director.Current.FlagToRecord(engine.Snapshot) is { } flag
-                        && engine.Execute(new RecordStoryFlag(flag)) is CommandRefused refused)
-                        throw Stopped($"the kernel refused the story flag '{flag}': {refused.Reason}");
+                    foreach (var flag in director.Current.FlagsToRecord(engine.Snapshot))
+                    {
+                        if (engine.Execute(new RecordStoryFlag(flag)) is CommandRefused refused)
+                            throw Stopped($"the kernel refused the story flag '{flag}': {refused.Reason}");
+                    }
+
                     Step(director.Acknowledge);
                 }
 
@@ -204,7 +203,7 @@ public static class DemoPlaythrough
         // demo by a path the screen does not take. The press waits while the screen has no command,
         // which is while the site's bot is not free in the hangar (a bot still held for the plan that
         // made it is not), and the screen's CONFIRM LAUNCH stands disabled.
-        // The wait's crew trip goes through it too: the screen opens with the crew last sent, one bot,
+        // A crew's trip goes through it too: the screen opens with the crew last sent, one bot,
         // and the presenter puts the second in bay 2 (bays count from 1), the first bot its picker lists. It
         // lists none while the second bot is not free in the hangar, and then nothing is pressed, as CONFIRM
         // LAUNCH would have launched one.
@@ -277,10 +276,23 @@ public static class DemoPlaythrough
         static (string, Func<RoboticsScreen, bool>) OnFrame(string step, ItemId frame) =>
             (step, s => { s.UseFrame(frame); return s.Draft?.Build.Frame == frame; });
 
-        // A Hauler fitted for a purpose; the words are the ones AUTO FIT lists it by.
-        void AssembleHauler(PurposeId purpose, string words) => Assemble(
-            OnFrame("take HAULER", Hauler),
-            ($"take AUTO FIT, {words}", s => s.AutoFit(purpose)));
+        // A copy of the first bot aboard for a purpose, on the program that one keeps.
+        void AssembleCopy(PurposeId purpose, string words) => Assemble((words, s =>
+        {
+            if (engine.Snapshot.Bots.FirstOrDefault(b => b.Purpose == purpose) is not { } first)
+                return false;
+            s.CopyOf(first.Id);
+            return s.Draft?.Build == first.Build.Repaired();
+        }));
+
+        // One more fighter: a copy while there is one to copy, and else a Hauler by AUTO FIT, whose words are the ones it lists the purpose by.
+        void AssembleFighter()
+        {
+            if (engine.Snapshot.Bots.Any(b => b.Purpose == Combat))
+                AssembleCopy(Combat, "take COPY OF the first fighter");
+            else
+                Assemble(OnFrame("take HAULER", Hauler), ("take AUTO FIT, Fighting drones", s => s.AutoFit(Combat)));
+        }
 
         // Whether the hold is short of what one more fighter takes: something it lacks that nobody aboard would make, by the
         // plan ASSEMBLE shows. More of it then comes only from the Rift.
@@ -296,14 +308,6 @@ public static class DemoPlaythrough
             ("open the DEFENSE box", s => { s.PickSocket("defense"); return s.Choices.Count > 0; }),
             ("fit the Camouflage", s => s.Take(new FittingId("camouflage"))));
 
-        void AssembleSecondMiner() => Assemble(("take COPY OF the first miner", s =>
-        {
-            if (engine.Snapshot.Bots.FirstOrDefault(b => b.Purpose == Mining) is not { } first)
-                return false;
-            s.CopyOf(first.Id);
-            return s.Draft?.Build == first.Build;
-        }));
-
         void AutomatePad()
         {
             var body = ProgramPath.List(ProgramPath.Rule(0), ProgramPath.Body);
@@ -312,6 +316,10 @@ public static class DemoPlaythrough
                 ("take IF this carries cargo", e => e.Insert(body, 0, new Branch(new FactHolds(Fact.CarriesCargo), Array.Empty<RuleStep>(), null))),
                 ("take UNLOAD this", e => e.Insert(ProgramPath.List(ProgramPath.At(body, 0), ProgramPath.Then), 0, new UnloadThis())));
         }
+
+        // Fighting drones picked under BOTS and the first step on armour taken out, the shipped program's IF armour is < 30 %.
+        void TeachFighters() => Teach(screen => screen.PickPurpose(Combat), ("remove IF armour is < 30 %", e =>
+            e.Remove(ProgramPath.All(e.Rules).First(s => s.Step is Branch { If: ArmourIs }).Path)));
 
         // Mining picked under BOTS and its target given a stage above SORT BY distance. The first edit copies
         // the built-in and gives the miners the copy; the second lesson's is an edit of that copy.
@@ -322,25 +330,28 @@ public static class DemoPlaythrough
             e.Insert(ProgramPath.List(path, ProgramPath.Stages), above, stage);
         }));
 
-        // The trip the miners' lesson asks about and tries again: the crew's trip, home.
-        MissionState CrewHome(string step) =>
-            CrewTrip(engine.Snapshot) is { Phase: MissionPhase.Delivered } home
-                ? home
-                : throw NotTaken("Missions", step, "no crew is home from the Shallow Rift");
+        // The trip a lesson asks about and tries again: the miners' crew, or the last fight, home.
+        MissionState TripHome(string step)
+        {
+            var trip = director.Current.Id == "fix_fighters" ? LastFight(engine.Snapshot) : CrewTrip(engine.Snapshot);
+            return trip is { Phase: MissionPhase.Delivered } ? trip : throw NotTaken("Missions", step, "no crew is home from the trip the lesson is about");
+        }
 
         // Why: REPLAY on the trip's line of the log, then a press on a bot's lane. The model takes both or the run stops.
         void AskWhy()
         {
             const string open = "open a crew's REPLAY";
-            missions.Open(CrewHome(open), catalog, engine.Snapshot);
-            if (missions.Replay is null || missions.Lanes is null)
+            var fight = director.Current.Id == "fix_fighters";
+            missions.Open(TripHome(open), catalog, engine.Snapshot);
+            if (missions.Replay is null || missions.Lanes is not { } lanes)
                 throw NotTaken("Missions", open, "the trip has no replay with lanes");
             Pressed("REPLAY");
             Settle();
 
-            missions.PickLane(0);
-            if (missions.PickedLane != 0 || !missions.AskedACrewWhy)
-                throw NotTaken("Missions", "pick a bot on the replay's lanes", "the pick was not taken as asking a crew");
+            var lane = fight ? PublisherDemo.FirstToLeave(lanes) : 0;
+            missions.PickLane(lane);
+            if (missions.PickedLane != lane || !(fight ? missions.AskedAFightWhy : missions.AskedACrewWhy))
+                throw NotTaken("Missions", "pick a bot on the replay's lanes", "the pick was not taken as asking the crew");
             Pressed("PICK");
             Settle();
         }
@@ -351,7 +362,7 @@ public static class DemoPlaythrough
         void TryIt()
         {
             Press(new OpenSimulation());
-            var setup = new SimulationComposer(catalog, engine.Snapshot, new SimulationSetup(), CrewHome("open SIMULATE").Id);
+            var setup = new SimulationComposer(catalog, engine.Snapshot, new SimulationSetup(), TripHome("open SIMULATE").Id);
             Pressed("SIMULATE");
             if (setup.Trip is not { } trip)
                 throw NotTaken("simulation's setup", "RUN SIMULATION", setup.Words.NothingAboard);
@@ -362,13 +373,39 @@ public static class DemoPlaythrough
             Press(new CloseSimulation());
         }
 
+        MissionState? LastFight(WorldSnapshot snapshot) => snapshot.Missions.LastOrDefault(m => m.Phase == MissionPhase.Delivered && m.Run?.Swarm is not null);
+
+        // The place to fight has to be found, or found again: its trip is over, or its time ran out.
+        bool NeedsAScan(WorldSnapshot snapshot) =>
+            snapshot.Computer?.Scan is null && snapshot.Location?.Standing is not (LocationStanding.Good or LocationStanding.Taken);
+
+        // One move towards two fighters at the place the scan finds. A crew that was lost is built again from what the Rift brings, and
+        // the site is the location's own, since a won fight may lead the next scan to another.
+        void SendFighters(WorldSnapshot snapshot)
+        {
+            if (PublisherDemo.Fighters(snapshot) < PublisherDemo.CrewOfTwo && ShortOfAFighter(snapshot))
+            {
+                if (PadIdle(snapshot) && PublisherDemo.Miners(snapshot) is > 0 and var miners)
+                    Launch(rift, bots: Math.Min(miners, 2));
+            }
+            else if (PublisherDemo.Fighters(snapshot) < PublisherDemo.CrewOfTwo)
+            {
+                if (!BotOrder.UnderWay(snapshot, catalog, Combat))
+                    AssembleFighter();
+            }
+            else if (snapshot.Location is { Standing: LocationStanding.Good } location && PadIdle(snapshot))
+            {
+                Launch(catalog.Stratum(location.Site)!, bots: PublisherDemo.CrewOfTwo);
+            }
+        }
+
         // The pad is free for a crew: nothing of its own is under way, and its program has emptied its hold, which a launch
         // needs for what the next trip brings.
         bool PadIdle(WorldSnapshot snapshot) =>
             PadMissions.For(snapshot, Pad).UnderWay is null
             && snapshot.Storage(PadHold)?.Items.All(i => i.Amount == 0) != false;
 
-        // While Mara checks: the crew's Rift trip, by the objective's own rule.
+        // The two miners' Rift trip, by the objective's own rule.
         MissionState? CrewTrip(WorldSnapshot snapshot) =>
             PublisherDemo.CrewTrips(snapshot, director.LeadSubmittedAt).LastOrDefault();
 
@@ -388,10 +425,6 @@ public static class DemoPlaythrough
                     case "build_pad" when snapshot.Executor(Pad) is { Built: false } pad
                                           && ConstructionProgress.ActiveOrder(snapshot, Pad) is null:
                         Press(new PlaceOrder(engine.PlanOrder(ConstructionOrder.For(catalog, pad)!.Request)));
-                        break;
-
-                    case "extraction_bot" when !director.Ticks[0] && !BotOrder.UnderWay(snapshot, catalog, Mining):
-                        AssembleHauler(Mining, "Mining rocks");
                         break;
 
                     case "evidence_bot" when !director.Ticks[2] && !BotOrder.UnderWay(snapshot, catalog, Evidence):
@@ -417,20 +450,55 @@ public static class DemoPlaythrough
                         Launch(corridor);
                         break;
 
-                    // While Mara checks: a second extraction bot, then both to the Rift. Nothing unloads them
-                    // here: the pad's own program does, which is what the lesson was for.
-                    case "prepare" when CrewTrip(snapshot) is null
-                                        && PublisherDemo.Miners(snapshot) < 2:
-                        if (!BotOrder.UnderWay(snapshot, catalog, Mining))
-                            AssembleSecondMiner();
+                    // While Mara checks: the scan, the miner and the second fighter, on one tick, since none waits for another. Nothing
+                    // unloads the craft here: the pad's own program does, which is what the lesson was for.
+                    case "prepare":
+                        if (snapshot.Location is null && snapshot.Computer?.Scan is null)
+                            Press(new StartScan());
+                        if (!PublisherDemo.RiftTrips(engine.Snapshot, director.LeadSubmittedAt).Any() && PadIdle(engine.Snapshot))
+                            Launch(rift);
+                        if (PublisherDemo.Fighters(engine.Snapshot) < PublisherDemo.CrewOfTwo && !BotOrder.UnderWay(engine.Snapshot, catalog, Combat))
+                            AssembleFighter();
                         break;
 
-                    case "prepare" when CrewTrip(snapshot) is null:
-                        Launch(rift, bots: 2);
+                    case "ship_wreck" when NeedsAScan(snapshot):
+                        Press(new StartScan());
+                        break;
+
+                    case "ship_wreck":
+                        SendFighters(snapshot);
+                        break;
+
+                    // The scan first, because it takes a minute, and none once the lesson's fight is home.
+                    case "fix_fighters" when !PublisherDemo.TaughtFights(snapshot).Any() && NeedsAScan(snapshot):
+                        Press(new StartScan());
                         break;
 
                     // Why, change, try: one move of the run, since a replay and a simulation take no tick. The replay is
                     // asked before the edit and the simulation run after it.
+                    case "fix_fighters" when !director.Ticks[3]:
+                        if (tools)
+                            AskWhy();
+                        TeachFighters();
+                        if (tools)
+                            TryIt();
+                        break;
+
+                    case "fix_fighters" when !PublisherDemo.TaughtFights(snapshot).Any():
+                        SendFighters(snapshot);
+                        break;
+
+                    // The campaign goes on: a second miner, then both to the Rift.
+                    case "second_miner" when CrewTrip(snapshot) is null && PublisherDemo.Miners(snapshot) < 2:
+                        if (!BotOrder.UnderWay(snapshot, catalog, Mining))
+                            AssembleCopy(Mining, "take COPY OF the first miner");
+                        break;
+
+                    case "second_miner" when CrewTrip(snapshot) is null && PadIdle(snapshot):
+                        Launch(rift, bots: 2);
+                        break;
+
+                    // The miners' lesson, by the same moves.
                     case "tune_miners" when !director.Ticks[2]:
                         if (tools)
                             AskWhy();
@@ -450,31 +518,6 @@ public static class DemoPlaythrough
 
                     case "share_field" when !PublisherDemo.SharedFieldTrips(snapshot).Any() && PadIdle(snapshot):
                         Launch(rift, bots: 2);
-                        break;
-
-                    case "scan" when snapshot.Computer?.Scan is null && snapshot.Location is null:
-                        Press(new StartScan());
-                        break;
-
-                    // The wreck has to be found again: its trip is over and nobody came home, or its time ran out. The scan
-                    // runs beside the building.
-                    case "ship_wreck" when snapshot.Computer?.Scan is null
-                                           && snapshot.Location?.Standing is not (LocationStanding.Good or LocationStanding.Taken):
-                        Press(new StartScan());
-                        break;
-
-                    case "ship_wreck" when PublisherDemo.Fighters(snapshot) < PublisherDemo.CrewOfTwo && ShortOfAFighter(snapshot):
-                        if (PadIdle(snapshot))
-                            Launch(rift, bots: 2);
-                        break;
-
-                    case "ship_wreck" when PublisherDemo.Fighters(snapshot) < PublisherDemo.CrewOfTwo:
-                        if (!BotOrder.UnderWay(snapshot, catalog, Combat))
-                            AssembleHauler(Combat, "Fighting drones");
-                        break;
-
-                    case "ship_wreck" when snapshot.Location?.Standing == LocationStanding.Good && PadIdle(snapshot):
-                        Launch(wreck, bots: PublisherDemo.CrewOfTwo);
                         break;
                 }
             }

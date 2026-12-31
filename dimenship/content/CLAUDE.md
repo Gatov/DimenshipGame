@@ -12,7 +12,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   starts under the director, and `default_vessel`, labelled *Sandbox*. Scenario ids are
   unique across files, because a save names its scenario by id.
 - **A scenario may take another's vessel whole with `basedOn`** instead of copying it, which would
-  drift. Beside it only `id`, `label`, `notes`, `intro`, `storyLocks` and `unfinished` are allowed, one level only. The
+  drift. Beside it only `id`, `label`, `notes`, `intro` and what is the campaign's are allowed: `storyLocks`, `unfinished`, `bots` (which replace
+  the base's) and `startSeed` (which is never taken from the base). One level only. The
   linker resolves it into an ordinary `Scenario`, so nothing downstream knows. A scenario may carry an
   `intro`: optional, plain, length-checked text the kernel never reads, carried for the shell's
   campaign intro. Each paragraph is `{ text, art? }`, at most four; `art` names a drawing, never a
@@ -29,7 +30,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   opens every site and behaves as it did before them (its saves carry the two fields, `storyLocks` and
   `storyFlags`, which moved the replay SHA lines once). In Campaign the Native Strata a day behind waits for
   `lawyer_request` while the Rift has no `unlock`, and **the demo's lawyer chat records it as it is
-  acknowledged** (`Beat.RecordsFlag`, asked through `Beat.FlagToRecord` by the overlay, through the
+  acknowledged** (`Beat.RecordsFlags`, asked through `Beat.FlagsToRecord` by the overlay, through the
   `DemoPorts.RecordStoryFlag` port, and by `DemoPlaythrough` alike), so Investigation is dashed on the
   holoscreen through the Rift's trip and opens for the evidence bot's beat. The checkpoints are
   recorded on `campaign`, and from `06-evidence_bot` on they hold the flag. A malformed `unlock` is a collected loader error naming

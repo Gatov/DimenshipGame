@@ -207,31 +207,25 @@ public sealed partial class ReplayLanesView : Control
     private Vector2 MidLane(int lane, long at, int count) => Pip(lane, at, count) + new Vector2(0f, ReplayLaneLayout.LaneHeight(count) / 2f);
 
     /// <summary>
-    /// Where mark <paramref name="mark"/> of lane <paramref name="lane"/> stands, both from 0: on the lane's top edge,
-    /// where its pip is drawn. Null with no lanes shown, or for a lane or a mark they do not hold. For the rehearsal,
-    /// whose press on a lane is a real click at a place: one it worked out from numbers of its own would go on pressing
-    /// where a lane once stood.
+    /// The place on the lane <paramref name="which"/> names where its bot turned back: the first tick of its
+    /// retreat that a press takes for the lane and for no mark, by the test a press is put to (<see cref="MarkAt"/>). Null with no lanes shown, and where
+    /// that bot never retreated. For the rehearsal, whose press on a lane is a real click at a place: one it worked out from numbers of its own would go on
+    /// pressing where a lane once stood.
     /// </summary>
-    public Vector2? PlaceOfMark(int lane, int mark) =>
-        Shown is { } lanes && lane >= 0 && lane < lanes.All.Count && mark >= 0 && mark < lanes.All[lane].Marks.Count
-            ? Pip(lane, lanes.All[lane].Marks[mark].At, lanes.All.Count)
-            : null;
-
-    /// <summary>
-    /// The place on lane <paramref name="lane"/> nearest before its mark <paramref name="mark"/> that a press takes for
-    /// the lane and for no mark, by the test a press is put to (<see cref="MarkAt"/>), down to the start of the work.
-    /// Null where <see cref="PlaceOfMark"/> is, and with no such place. For the rehearsal's press on what the bot was
-    /// doing before it chose: a count of ticks is a few pixels in a narrow window, and a press that near is a second
-    /// press on the mark.
-    /// </summary>
-    public Vector2? PlaceBeforeMark(int lane, int mark)
+    public Vector2? PlaceOfRetreat(Func<ReplayLanes, int> which)
     {
-        if (Shown is not { } lanes || PlaceOfMark(lane, mark) is null)
+        if (Shown is not { } lanes)
         {
             return null;
         }
 
-        for (var tick = lanes.All[lane].Marks[mark].At - 1; tick >= lanes.WorkStart; tick--)
+        var lane = which(lanes);
+        if (lanes.All[lane].Spans.FirstOrDefault(span => span.Kind == LaneKind.Retreating) is not { } retreat)
+        {
+            return null;
+        }
+
+        for (var tick = retreat.Start; tick < retreat.End; tick++)
         {
             var place = MidLane(lane, tick, lanes.All.Count);
             if (MarkAt(place) is null)

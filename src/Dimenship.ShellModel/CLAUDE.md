@@ -32,28 +32,31 @@ press never acts on a sentence the player did not read. `StoryArt.PathOf` turns 
 demo's art library loads (`intro_1` is `demo/intro_1.svg`), one rule for both so a scenario's
 campaign intro and the demo draw one picture per sentence. `Demo/` holds the director (publisher demo spec D5): `Beat` and `Objective` are data,
 `DemoDirector` walks a beat list and ticks objectives off a `DemoState` (Briefing, then Tracking,
-then Finished), and `PublisherDemo.Beats` is the demo's thirteen beats (`2026-12-19-demo-wins-mara-over-design.md`, and
-`automate_pad`, the first program a player writes, from `2026-12-20-first-program-lesson-design.md`: ticked by the program the
-pad runs in the snapshot, and played by `DemoPlaythrough` through `ProgramScreen`, so a step the screen refuses fails the run; and
-`tune_miners`, DIRECTIVE 8, from `2026-12-24-demo-teaches-the-miners-design.md`: the bots' target leaves rocks under a bot's
-load, `PublisherDemo.LeavesSmallRocks`, and the same crew of two flies home in 2:29 where it took 3:37; **two of its six
-steps are suggested and never hold it back**, a crew's replay asked why and a simulation that tries the lesson,
-`2026-12-27-demo-shows-why-and-tries-it-design.md`, Decision 2, and `DemoPlaythrough` plays both through their models unless told `tools: false`),
-and after them the campaign's `share_field`, DIRECTIVE 9 (mining bot programs spec, Decision 10: every miner aboard keeps
-a program of the player's whose target skips a taken rock, and two bots fly it; both lessons ask it of the roster, `OwnMinerPrograms`,
-and not of what a new bot starts on), and then the two that lead to the first fight (`2026-12-29-computer-scans-for-sites-design.md`, Decision 11): `scan`,
-DIRECTIVE 10, and `ship_wreck`, DIRECTIVE 11, **each recording as its briefing closes the story flag of what it asks for** (`recon`, `ship_wreck`), as the
-lawyer's chat does and no other beat. Their steps ask for a location and never for a good one, and for a crew delivered, so a scan that has ended, a location used or run
+then Finished), and `PublisherDemo.Beats` is the demo's thirteen beats (`2026-12-19-demo-wins-mara-over-design.md`, and since
+`2026-12-30-pgc-demo-fights-design.md` two fights where the miners' lesson was; `automate_pad`, the first program a player writes, is from
+`2026-12-20-first-program-lesson-design.md`: ticked by the program the
+pad runs in the snapshot, and played by `DemoPlaythrough` through `ProgramScreen`, so a step the screen refuses fails the run).
+**While Mara checks, three beats tell a fight lost and mended**: `prepare` (DIRECTIVE 6: the scan, a miner's trip and a second fighter, all at once),
+`ship_wreck` (7: the fight they run from) and `fix_fighters` (8: every fighter keeps a program of the player's that no longer goes home at 30 % armour,
+`PublisherDemo.StaysInTheFight`, and a crew on it comes home with scrap). What the first fight is, is the campaign's `startSeed` and the program the fighters
+ship with, and `DemoFightsTests` holds it. **A beat's body may depend on the world** (`Beat.OtherBodies`, read by `BodyOn(snapshot)`), since a player of the campaign may win that
+fight, and `prepare` **records two story flags as its briefing closes** (`recon`, `ship_wreck`), as the lawyer's chat records its one.
+After the demo come the campaign's lessons of the miners: `second_miner` (9, the slow trip of two), `tune_miners` (10, `2026-12-24-demo-teaches-the-miners-design.md`: the
+bots' target leaves rocks under a bot's load, `LeavesSmallRocks`, and the same crew of two flies home in 2:34 where it took 3:08) and `share_field` (11, mining bot programs
+spec, Decision 10: a target that skips a taken rock). The lessons ask a program of the roster (`OwnMinerPrograms`, `OwnFighterPrograms`) and not of what a new bot starts on.
+**`fix_fighters` and `tune_miners` have two suggested steps each, which never hold them back**: a replay asked why, and a simulation that tries the lesson
+(`2026-12-27-demo-shows-why-and-tries-it-design.md`, Decision 2); `DemoPlaythrough` plays both through their models unless told `tools: false`.
+Steps ask for a location and never for a good one, and for a crew delivered, so a scan that has ended, a location used or run
 out and a crew lost leave no beat standing still. All in a straight line: each
 is entered once, so a beat's index is all a checkpoint needs to name it. **The publisher's demo ends at the reply**
 (`PublisherDemo.DemoEnds`, `DemoBeatCount` thirteen, `DemoIsOver`): the overlay's glance reads finished there, so the
 rehearsal's autopilot stops, the checkpoints are the thirteen, and `DemoPlaythrough.Run` stops there unless asked for the
-campaign (`campaign: true`), which edits the bot's target on `ProgramScreen` and launches two through the composer, then scans, assembles two fighters and sends them; a lost crew is
-the same position as none, read off the snapshot, so it scans, mines and builds again (`ACrewLostAtTheShipWreck_IsBuiltAgain_AndSentToTheNextOne`). `DemoState` is
+campaign (`campaign: true`), which builds the second miner and plays both of the miners' lessons. A lost crew of fighters is
+the same position as none, read off the snapshot, so it scans, mines and builds again (`ACrewLostAtTheShipWreck_IsBuiltAgain_AndTheLessonEnds`). `DemoState` is
 the snapshot and what the kernel cannot say: the tick the lead went to Mara (`LeadSubmittedAt`) and the shell's facts, one
 `ShellFacts` (`PublisherDemo.Facts`, handed to `Observe` and `WouldTick` by the caller): whether a camera is fitted, and camouflage, since a bot
-still on the Robotics screen is in no snapshot, and whether a crew's replay was asked why and a simulation tried the lesson
-(`MissionMonitorModel.AskedACrewWhy` and `Simulated`, asked of the trip that was run through `TriesTheLesson` and never of what the
+still on the Robotics screen is in no snapshot, and whether a crew's or a fight's replay was asked why and a simulation tried the lesson of either
+(`MissionMonitorModel.AskedACrewWhy`, `AskedAFightWhy` and `Simulated`, asked of the trip that was run through `TriesTheLesson` and `TriesTheFight` and never of what the
 bots keep now), since no snapshot says either. **A fact is remembered once true for as long as its world is open**, so the step
 lasts as every step must; a jump opens another world and forgets it, and no save or checkpoint holds one. A new thing only the shell
 knows is a member of `ShellFacts`, never another parameter. The camera is true of
@@ -94,7 +97,7 @@ read and never acted on), `RehearsalLog` (fed one glance per frame of frame time
 presenter is waiting on the game), `RehearsalReport` (the log judged against `RehearsalTargets.D1`, the
 specs' eleven beat-time rows summing to 10:00, set from a rehearsal, under `RehearsalLimits.Spec`: under ten minutes, no still
 screen over 3 s, and a briefing from its third appearance revealed in `GlassMotion.Total(GlassPace.Later,
-hasArt: true)` plus 200 ms), `PresenterPace.Calm` (the autopilot's pauses; `Video`, slower, for a recording, by `--rehearse-pace video`) and `RehearsalArguments` (the
+hasArt: true)` plus 200 ms), `PresenterPace.Calm` (the autopilot's pauses; `Video`, slower, for a recording, by `--rehearse-pace video`; `Talk`, which speaks `PresenterLines` into a `SubtitleTrack`, by `talk`) and `RehearsalArguments` (the
 switch's parse). A report is Markdown in the invariant culture, and carries the exit code.
 Plan 5's mission animation rules live here as well, in `Missions/`, which names nothing of `Demo/`. `TripClock.Of` turns
 a mission, its site and a tick (plus the driver's sub-tick share, in permille) into a `TripMoment`:
@@ -436,7 +439,7 @@ Decisions 1 to 12) flies virtual copies of the player's bots over a field a past
   named, and `SimulationWordsTests` fails on a word that says COPY outside the band's sentences.
 - **`MissionMonitorModel.Simulation` is set and cleared with `Replay` in one place** (`EndReplay`), so a real trip's
   replay never plays under the word SIMULATION. One simulation is open and none is listed. **The model remembers that a
-  crew's replay was asked why and every simulation run** (`AskedACrewWhy`, `Simulated`), for the world and through
+  crew's or a fight's replay was asked why and every simulation run** (`AskedACrewWhy`, `AskedAFightWhy`, `Simulated`), for the world and through
   `EndReplay`, because the demo's director asks both and a step must last once it holds; no view shows either.
 
 **The computer** (`Computing/`; `docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md`, Decisions 6 and 9)

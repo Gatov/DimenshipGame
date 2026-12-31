@@ -463,7 +463,7 @@ public sealed record ScenarioFile
 
     /// <summary>
     /// Another scenario whose vessel this one takes whole. Beside it a scenario may give only its
-    /// own id, label, notes, intro, storyLocks and unfinished; every vessel field is refused at link.
+    /// own id, label, notes, intro, storyLocks, unfinished, bots and startSeed; every vessel field is refused at link.
     /// </summary>
     public string? BasedOn { get; init; }
 
@@ -480,6 +480,12 @@ public sealed record ScenarioFile
     /// beside <c>basedOn</c>, as <c>storyLocks</c> is.
     /// </summary>
     public UnfinishedDto? Unfinished { get; init; }
+
+    /// <summary>
+    /// Optional, 1 or more: the seed a new game of this scenario starts on, in place of the one every game starts on. Allowed beside
+    /// <c>basedOn</c>, as <c>storyLocks</c> is: which swarms a campaign meets first is the campaign's.
+    /// </summary>
+    public long? StartSeed { get; init; }
 
     public long? EnergyCapacity { get; init; }
 
@@ -502,7 +508,7 @@ public sealed record ScenarioFile
 
     public IReadOnlyList<ScenarioTransferDto>? InitialTransfers { get; init; }
 
-    /// <summary>Optional: the bots the vessel opens with, one entry each. A vessel field, so never beside <c>basedOn</c>.</summary>
+    /// <summary>Optional: the bots the campaign opens with, one entry each. Allowed beside <c>basedOn</c>, where it replaces the base's.</summary>
     public IReadOnlyList<ScenarioBotDto>? Bots { get; init; }
 
     public string? Notes { get; init; }

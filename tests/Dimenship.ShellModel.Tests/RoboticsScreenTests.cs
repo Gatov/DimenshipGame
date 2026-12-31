@@ -69,6 +69,38 @@ public class RoboticsScreenTests
 
     private BotState Bot(BotId id) => Engine.Snapshot.Bots.Single(b => b.Id == id);
 
+    /// <summary>The campaign's fighter is aboard before the story reaches fights: it is seen, and nothing on its card offers a part of one or sends it away.</summary>
+    [Test]
+    public void AFighterTheStoryKeepsBack_IsOnTheRoster_AndItsCardOffersNothingOfAFight()
+    {
+        _vessel = new Vessel(Vessel.Scenario with { StoryLocks = true });
+        _vessel.Commission(DockA);
+        _vessel.Put(Engine.State.Vessel.Hold, Metal, 5_000_000);
+        _vessel.PutInHangar(Runs.MinerBuild);
+        _vessel.PutInHangar(Runs.Set(new PurposeId("combat"), Hauler));
+        Engine.Advance(1);
+        _screen = new RoboticsScreen(Vessel.Catalog, Engine.Execute, Engine.PlanOrder);
+        See();
+
+        _screen.Pick(Second);
+
+        Assert.That(_screen.Roster, Has.Count.EqualTo(2));
+        Assert.That(Card, Is.Not.Null);
+        Assert.That(_screen.AutoFits.Select(p => p.Id.Value), Does.Not.Contain("combat"));
+        foreach (var socket in Bot(Second).Build.Sockets)
+        {
+            _screen.PickSocket(socket.Socket);
+            var offered = _screen.Choices.Select(c => c.Fitting).OfType<FittingId>().Where(f => f != socket.Fitting).Select(f => Vessel.Catalog.Fitting(f)!);
+            Assert.That(offered.Where(f => StoryLock.ClosedBy(f, Vessel.Catalog, true, Array.Empty<string>()) is not null), Is.Empty, socket.Socket);
+        }
+
+        _screen.AutoFit(Runs.Mining);
+        Assert.That(_screen.Press(), Is.False);
+        Assert.That(_screen.Press(), Is.False);
+        Assert.That(Engine.Snapshot.Orders, Is.Empty);
+        Assert.That(Card.Strip.Refusal, Is.EqualTo("Pulse Gun Mk1 is closed until the story reaches it."), "and it says why");
+    }
+
     /// <summary>NEW BOT has the middle of the screen only while there is no bot, no order for one and no design.</summary>
     [Test]
     public void NothingYet_IsNoBot_NoOrder_AndNoDraft()

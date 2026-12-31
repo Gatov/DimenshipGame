@@ -5,9 +5,11 @@ using System.Linq;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
+using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Ui;
+using Dimenship.ShellModel.Computing;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using Dimenship.ShellModel.Robotics;
@@ -22,8 +24,12 @@ namespace Dimenship.Rehearsal;
 /// words. The reason is the move's because only the move knows it: a move that failed for a reason of
 /// its own once read "not on screen" when the caller supplied the reason, which sends whoever reads
 /// the report looking for a missing button that was there and pressed.
+/// <para>
+/// <paramref name="Skips"/> is a move that takes the picture away from what is being said of it, F8 above all, so a presenter who speaks finishes the
+/// sentence first.
+/// </para>
 /// </summary>
-public sealed record PresenterMove(string Step, Func<Task<string?>> Act);
+public sealed record PresenterMove(string Step, Func<Task<string?>> Act, bool Skips = false);
 
 /// <summary>
 /// Plays the publisher demo by itself, the way a presenter would, and measures it. It is a node on
@@ -74,7 +80,20 @@ public partial class Autopilot : Node
     /// beat's moves again.
     /// </summary>
     private string? _actedBeat;
+
+    /// <summary>
+    /// The frame time so far, in seconds, summed whole and rounded only when it is read. A movie's frames are 33.3 ms, and rounding each one ran the clock
+    /// a hundredth slow, which is six seconds of subtitles at the end of ten minutes.
+    /// </summary>
+    private double _seconds;
+
     private long _clockMs;
+
+    /// <summary>What a movie of this run had already drawn when the autopilot came to be, so a subtitle is timed from the video's first frame.</summary>
+    private long _drawnBeforeMs;
+
+    /// <summary>The presenter's words as they are said, at a pace that speaks (<see cref="PresenterPace.Speaks"/>).</summary>
+    private readonly SubtitleTrack _subtitles = new();
 
     /// <summary>
     /// The last glance taken of a live overlay. The overlay frees itself when the last beat is
@@ -98,6 +117,7 @@ public partial class Autopilot : Node
 
     public override void _Ready()
     {
+        _drawnBeforeMs = (long)(Engine.GetProcessFrames() * GetProcessDeltaTime() * 1000);
         _ = Run();
     }
 
@@ -108,7 +128,8 @@ public partial class Autopilot : Node
     /// </summary>
     public override void _Process(double delta)
     {
-        _clockMs += (long)Math.Round(delta * 1000);
+        _seconds += delta;
+        _clockMs = (long)(_seconds * 1000);
 
         var overlay = FindOverlay();
         if (overlay is not null)
@@ -176,11 +197,6 @@ public partial class Autopilot : Node
                     FastForward(),
                 ];
 
-            case "extraction_bot":
-                return Assemble(
-                    ClickWhen("press HAULER", () => Choice(CardWords.Frame, "HAULER")),
-                    new("press AUTO FIT and choose Mining rocks", () => AutoFit("Mining rocks")));
-
             case "evidence_bot":
                 // The camera and the camouflage before ASSEMBLE, which would make the bot without them. A click on its row only highlights it.
                 return Assemble(
@@ -210,53 +226,62 @@ public partial class Autopilot : Node
                     Press("press + ADD RULE", "+ ADD RULE"),
                     new("drag IF this carries cargo into the rule", () => DragIntoTheGap("this carries cargo")),
                     new("drag UNLOAD this into the IF", () => DragIntoTheGap("this")),
-                    Press("press APPLY", "APPLY"),
+
+                    // The lawyer's messages begin as the program is applied.
+                    Press("press APPLY", "APPLY") with { Skips = true },
                 ];
 
             case "watch":
                 return Launch("INVESTIGATION", "NATIVE STRATA · A DAY BEHIND");
 
-            // While Mara checks: a crew of two at the Rift, on the program the bots came with. The beat ends as the
-            // craft lands, so the wait for it is the loop's own.
+            // While Mara checks: the scan, the miner and the second fighter, given one after another, and none of them waited for until all three
+            // are under way (demo fights spec, Decision 3).
             case "prepare":
                 return
                 [
-                    // The miner is the first bot the demo made, so its name is the first beside COPY OF.
-                    .. Assemble(ClickWhen("press the first miner's name beside COPY OF", () => Choice(CardWords.CopyOf))),
-                    new("wait for the second bot to be whole", () => WaitForObjective("prepare", "A second extraction bot")),
-                    .. Launch("MINING", "SHALLOW RIFT",
-                        ClickLabel("click bay 2's ADD A BOT", "ADD A BOT"),
-                        new("pick the second Hauler for bay 2", () => PickInBayPicker("Hauler"))),
+                    .. ScanForSites(),
+                    .. Launch("MINING", "SHALLOW RIFT"),
+                    .. Assemble(ClickWhen("press the fighter's name beside COPY OF", () => Fighter() is { } name ? Choice(CardWords.CopyOf, name) : null)),
+                    new("fast-forward (F8) until all three are done", FastForwardOutOf, Skips: true),
                 ];
 
-            // The miners' lesson as its hints tell it: why, try, fly. The crew's trip is played again from its line of the
-            // log and a bot asked why, at a mark and at the moment before it. Then the lesson, and a simulation of it over
-            // the same rocks: its setup's two times and its replay are each left up to be read. Then the same crew on it:
-            // the launch screen opens with the crew last sent, so nothing is picked. Its typical trip and the report's two
-            // times are what the lesson bought, so each is left up too. Then the wait for Mara's reply, fast-forwarded.
-            case "tune_miners":
+            // The first bay is filled with the first fighter as the screen opens. The beat ends as the craft lands, so the wait for it is the loop's own.
+            case "ship_wreck":
                 return
                 [
+                    .. Launch("COMBAT", "SHIP WRECK",
+                        ClickLabel("click bay 2's ADD A BOT", "ADD A BOT"),
+                        new("pick the second fighter for bay 2", () => PickInBayPicker("Hauler"))),
+                    new("watch the fight", () => Pause(WatchTripMs)),
+                ];
+
+            // The fighters' lesson as its hints tell it: scan, why, change, try, fly. The scan comes first since it takes a minute, and the rest is done
+            // under it. The fight is played again from its line of the log and the bot that ran asked why, where it turned back. Then the line taken out,
+            // and twenty swarms flown against it, whose totals are left up to be read. Then the same crew: the launch screen opens with the crew last
+            // sent, so nothing is picked. Then the wait for Mara's reply, fast-forwarded.
+            case "fix_fighters":
+                return
+                [
+                    .. ScanForSites(),
                     new("click the EVENTS card", ShowTheEvents),
-                    new("press REPLAY on the crew's trip in the log", PressReplay),
-                    new("press the first mark on the first bot's lane", PressTheFirstMark),
-                    new("press the lane before the mark", PressBeforeTheMark),
-                    new("read why the bot flew there", ReadAndGoOn),
+                    new("press REPLAY on the fight in the log", PressReplay),
+                    new("press the lane where the first bot turned back", PressWhereTheFirstTurnedBack),
+                    new("read why it left", ReadAndGoOn),
                     Press("open Programs", "Programs"),
-                    ClickWhen("click Mining rocks under BOTS", () => PanelSaying<ListRow>("Mining rocks")),
-                    new("drag WHERE above SORT BY", DragWhereAboveSortBy),
-                    new("set WHERE to load", () => PickInBlock("WHERE", "load")),
-                    new("type 1600 kg", () => TypeInBlock("WHERE", "1600")),
+                    ClickWhen("click Fighting drones under BOTS", () => PanelSaying<ListRow>("Fighting drones")),
+                    ClickWhen("click IF armour is < 30 %", () => CapOf("IF")),
+                    new("press REMOVE on IF armour is < 30 %", RemoveTheLine),
                     Press("press APPLY", "APPLY"),
                     Press("press SIMULATE", SimulationWords.Simulate),
                     new("see the simulation's setup settle", () => WaitToSettle(SimulationSetupScreen)),
-                    new("read the setup's two times", ReadAndGoOn),
+                    new("read the twenty fights", ReadAndGoOn),
                     new("press RUN SIMULATION", RunSimulation),
                     new("watch the simulation", ReadAndGoOn),
-                    .. Launch("MINING", "SHALLOW RIFT", new PresenterMove("read the typical trip", ReadAndGoOn)),
-                    new("wait for the craft to land (the pad unloads it)", WaitForTheCraft),
-                    new("read the report's two times", ReadAndGoOn),
-                    new("fast-forward (F8) to Mara's reply", FastForwardOutOf),
+                    new("wait for the scan's coordinates", WaitForTheCoordinates, Skips: true),
+                    .. Launch("COMBAT", "SHIP WRECK"),
+                    new("wait for the craft to land", WaitForTheCraft),
+                    new("read the fight's report", ReadAndGoOn),
+                    new("fast-forward (F8) to Mara's reply", FastForwardOutOf, Skips: true),
                 ];
 
             default:
@@ -320,29 +345,65 @@ public partial class Autopilot : Node
     }
 
     /// <summary>
-    /// A press on the first mark of the first bot's lane, and the lesson's first step ticking on it, which is how the
+    /// A press on the lane of the bot that left the fight first, where it turned back, and the lesson's step for it ticking, which is how the
     /// press shows as one that asked a bot why: a press that missed the lanes would move nothing and tick nothing.
     /// </summary>
-    private async Task<string?> PressTheFirstMark()
+    private async Task<string?> PressWhereTheFirstTurnedBack()
     {
-        if (LanesOnScreen() is not { } view || view.PlaceOfMark(0, 0) is not { } mark)
+        if (LanesOnScreen() is not { } view || view.PlaceOfRetreat(PublisherDemo.FirstToLeave) is not { } turned)
         {
-            return "the first bot's lane has no mark";
+            return "no lane shows a bot turning back";
         }
 
-        var asked = ObjectiveOf(MinersLesson, "See why");
-        await Hands.ClickAt(view, mark);
-        if (!await Hands.Until(() => Ticked(MinersLesson, asked), PresenterHands.UiWaitMs))
+        var asked = ObjectiveOf(FightersLesson, "See why");
+        await Hands.ClickAt(view, turned);
+        if (!await Hands.Until(() => Ticked(FightersLesson, asked), PresenterHands.UiWaitMs))
         {
-            return "the press did not tick the lesson's first step";
+            return "the press did not tick the lesson's step for it";
         }
 
         await Hands.Pause(_pace.ActionMs);
         return null;
     }
 
-    /// <summary>The miners' lesson, whose two offered steps the autopilot holds its presses to.</summary>
-    private const string MinersLesson = "tune_miners";
+    /// <summary>The fighters' lesson, whose offered steps the autopilot holds its presses to.</summary>
+    private const string FightersLesson = "fix_fighters";
+
+    /// <summary>The name of the fighter that was aboard from the start, as the COPY OF row has it.</summary>
+    private string? Fighter() => Vessel()?.Bots.FirstOrDefault(bot => bot.Purpose == new PurposeId("combat"))?.Name;
+
+    /// <summary>
+    /// SCAN FOR SITES on Central Computing. The button is off while a scan is under way, so a press that was not taken leaves it as it was and the
+    /// move says so, where the beat would wait for a find that is not coming.
+    /// </summary>
+    private List<PresenterMove> ScanForSites() =>
+    [
+        .. FitTheGraph(),
+        ClickLabel("click the Central Computing card", "Central Computing"),
+        Press("press SCAN FOR SITES", ScanWords.Scan),
+        new("see the scan under way", async () =>
+            await Hands.Until(() => Vessel()?.Computer?.Scan is not null, PresenterHands.UiWaitMs) ? null : "no scan began"),
+    ];
+
+    /// <summary>
+    /// The wreck the lesson's scan was for, found. It ends while the lesson is talked through, or a little after, and then F8 runs the rest of it: a
+    /// launch with no coordinates is one the launch screen does not offer.
+    /// </summary>
+    private async Task<string?> WaitForTheCoordinates()
+    {
+        bool Found() => Vessel()?.Location is { Standing: LocationStanding.Good };
+        if (Found())
+        {
+            return null;
+        }
+
+        if (await FastForward().Act() is { } stopped)
+        {
+            return stopped;
+        }
+
+        return await WaitOnTheGame(Found, "no coordinates");
+    }
 
     /// <summary>The place on <paramref name="beatId"/>'s checklist of the step whose words start with <paramref name="startsWith"/>, or -1.</summary>
     private static int ObjectiveOf(string beatId, string startsWith) =>
@@ -352,27 +413,6 @@ public partial class Autopilot : Node
     /// <summary>Whether step <paramref name="index"/> of <paramref name="beatId"/> has ticked on the checklist on screen. A step the beat has not (-1) never has.</summary>
     private bool Ticked(string beatId, int index) =>
         FindOverlay()?.Glance is { } glance && glance.BeatId == beatId && index >= 0 && glance.Ticked(index);
-
-    /// <summary>
-    /// A press on the first bot's lane just left of its first mark: what the bot was doing when it chose. Where that is
-    /// is the lanes' to say (<c>ReplayLanesView.PlaceBeforeMark</c>), by the test they put a press to.
-    /// </summary>
-    private async Task<string?> PressBeforeTheMark()
-    {
-        if (LanesOnScreen() is not { } view || view.PlaceOfMark(0, 0) is null)
-        {
-            return "the first bot's lane has no mark";
-        }
-
-        if (view.PlaceBeforeMark(0, 0) is not { } place)
-        {
-            return "no place on the lane left of its first mark is clear of a mark";
-        }
-
-        await Hands.ClickAt(view, place);
-        await Hands.Pause(_pace.ActionMs);
-        return null;
-    }
 
     /// <summary>
     /// The launch holoscreen that stands under <paramref name="name"/>. A launch's and the simulation's setup are one
@@ -397,14 +437,14 @@ public partial class Autopilot : Node
             return NotOnScreen;
         }
 
-        var tried = ObjectiveOf(MinersLesson, "Try it");
+        var tried = ObjectiveOf(FightersLesson, "Try it");
         await Hands.Click(run);
         if (!await Hands.Until(() => SimulationSetupScreen() is not { } screen || screen.IsQueuedForDeletion(), PresenterHands.UiWaitMs))
         {
             return "the simulation's setup stayed open";
         }
 
-        if (!await Hands.Until(() => Ticked(MinersLesson, tried), PresenterHands.UiWaitMs))
+        if (!await Hands.Until(() => Ticked(FightersLesson, tried), PresenterHands.UiWaitMs))
         {
             return "the simulation did not tick the lesson's step for it";
         }
@@ -482,9 +522,23 @@ public partial class Autopilot : Node
     /// <summary>A block standing in the program, by the word on its cap.</summary>
     private BlockView? InProgram(string cap) => PanelSaying<BlockView>(cap);
 
-    /// <summary>The first control of the engine class <paramref name="engineClass"/> on a block standing in the program.</summary>
-    private T? OnBlock<T>(string cap, string engineClass) where T : Control =>
-        InProgram(cap)?.FindChildren("*", engineClass, true, false).OfType<T>().FirstOrDefault();
+    /// <summary>The cap itself, for a click that selects the block: its middle is where its lists and numbers stand, and a click there opens one.</summary>
+    private Label? CapOf(string cap) =>
+        InProgram(cap)?.FindChildren("*", "Label", true, false).OfType<Label>()
+            .FirstOrDefault(label => label.IsVisibleInTree() && string.Equals(label.Text, cap, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>REMOVE on the selected block. What shows it was taken is one IF fewer in the program.</summary>
+    private async Task<string?> RemoveTheLine()
+    {
+        var caps = Hands.All<Control>("PanelContainer").OfType<BlockView>().Count(block => Says(block, "IF"));
+        if (await Hands.Until(() => Hands.Button("REMOVE"), PresenterHands.UiWaitMs) is not { } remove)
+        {
+            return NotOnScreen;
+        }
+
+        await ClickAndPause(remove);
+        return Hands.All<Control>("PanelContainer").OfType<BlockView>().Count(block => Says(block, "IF")) < caps ? null : "the line is still there";
+    }
 
     /// <summary>
     /// Drags the palette's block of these words into the program's one empty list. An <c>if</c> fills the rule and opens a
@@ -505,85 +559,6 @@ public partial class Autopilot : Node
         await Hands.Drag(block, place);
         await Hands.Pause(_pace.ActionMs);
         return IsInstanceValid(place) && place.IsVisibleInTree() ? "the block did not land" : null;
-    }
-
-    /// <summary>The miners' lesson's drag: WHERE let go on the upper half of the target's SORT BY, which puts it above.</summary>
-    private async Task<string?> DragWhereAboveSortBy()
-    {
-        if (await Hands.Until(() => InPalette("WHERE"), PresenterHands.UiWaitMs) is not { } block)
-        {
-            return "no WHERE among the blocks";
-        }
-
-        if (await Hands.Until(() => InProgram("SORT BY"), PresenterHands.UiWaitMs) is not { } sort)
-        {
-            return "no SORT BY in the program";
-        }
-
-        await Hands.Drag(block, sort, down: 0.25f);
-        await Hands.Pause(_pace.ActionMs);
-        return InProgram("WHERE") is null ? "the WHERE did not land" : null;
-    }
-
-    /// <summary>
-    /// Clicks <paramref name="opener"/>, then picks <paramref name="option"/> in the menu it opens: the arrows go to the option and
-    /// Enter takes it, which is the one way to an item of a menu that is a window of its own. The option is looked for once the
-    /// menu is open, because some are filled as they open.
-    /// </summary>
-    private async Task<string?> PickInMenu(Control opener, PopupMenu menu, string whose, string option)
-    {
-        await Hands.Click(opener);
-        if (!await Hands.Until(() => menu.Visible, PresenterHands.UiWaitMs))
-        {
-            return $"{whose} did not open";
-        }
-
-        var wanted = Enumerable.Range(0, menu.ItemCount).FirstOrDefault(i => menu.GetItemText(i) == option, -1);
-        if (wanted < 0)
-        {
-            return $"{whose} has no \"{option}\"";
-        }
-
-        await Hands.Pause(_pace.ActionMs);
-        for (var press = 0; press <= menu.ItemCount && menu.GetFocusedItem() != wanted; press++)
-        {
-            await Hands.Key(Key.Down);
-        }
-
-        await KeyAndPause(Key.Enter);
-        return null;
-    }
-
-    /// <summary>Picks <paramref name="option"/> in the first list of a block.</summary>
-    private async Task<string?> PickInBlock(string cap, string option)
-    {
-        if (await Hands.Until(() => OnBlock<OptionButton>(cap, "OptionButton"), PresenterHands.UiWaitMs) is not { } list)
-        {
-            return $"no list on the {cap} block";
-        }
-
-        if (await PickInMenu(list, list.GetPopup(), $"the {cap} block's list", option) is { } stopped)
-        {
-            return stopped;
-        }
-
-        return OnBlock<OptionButton>(cap, "OptionButton") is { } now
-            && now.GetItemText(now.Selected) == option ? null : $"the {cap} block does not say \"{option}\"";
-    }
-
-    /// <summary>Types a number over the one in a block, and Enter, which is what gives it.</summary>
-    private async Task<string?> TypeInBlock(string cap, string number)
-    {
-        if (await Hands.Until(() => OnBlock<SpinBox>(cap, "SpinBox"), PresenterHands.UiWaitMs) is not { } box)
-        {
-            return $"no number on the {cap} block";
-        }
-
-        await Hands.Click(box.GetLineEdit());
-        await Hands.TypeOver(number);
-        await KeyAndPause(Key.Enter);
-        return OnBlock<SpinBox>(cap, "SpinBox") is { } now
-            && now.Value.ToString("0", CultureInfo.InvariantCulture) == number ? null : $"the {cap} block does not say {number}";
     }
 
     /// <summary>
@@ -613,7 +588,7 @@ public partial class Autopilot : Node
         return $"still on {beat} after {MaxFastForwardPresses} presses";
     }
 
-    private const int MaxFastForwardPresses = 5;
+    private const int MaxFastForwardPresses = 6;
 
     /// <summary>
     /// Presses Space if the status bar reads PAUSED, as a presenter would on seeing the game stop
@@ -644,10 +619,15 @@ public partial class Autopilot : Node
     /// <summary>Opens the base graph and selects Launch Pad 1, the way a presenter does: the graph is given focus by a click on a card first, so that F fits it.</summary>
     private List<PresenterMove> SelectPad() =>
     [
+        .. FitTheGraph(),
+        ClickLabel("click the Launch Pad 1 card", "Launch Pad 1"),
+    ];
+
+    private List<PresenterMove> FitTheGraph() =>
+    [
         Press("open the Base Graph", "Base Graph"),
         ClickLabel("click the Resource Storage card", "Resource Storage"),
         PressKey("fit the graph (F)", Key.F),
-        ClickLabel("click the Launch Pad 1 card", "Launch Pad 1"),
     ];
 
     /// <summary>
@@ -665,22 +645,6 @@ public partial class Autopilot : Node
             box.IsVisibleInTree()
             && box.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.Text.StartsWith(kind, StringComparison.OrdinalIgnoreCase)));
 
-    /// <summary>AUTO FIT for a purpose, and the tool box filled by it, which is how a purpose taken shows.</summary>
-    private async Task<string?> AutoFit(string purpose)
-    {
-        if (await Hands.Until(() => Hands.Button(CardWords.AutoFit) as MenuButton, PresenterHands.UiWaitMs) is not { } button)
-        {
-            return NotOnScreen;
-        }
-
-        if (await PickInMenu(button, button.GetPopup(), CardWords.AutoFit, purpose) is { } stopped)
-        {
-            return stopped;
-        }
-
-        return SocketOnStage("TOOL") is { } tool && !Says(tool, "EMPTY") ? null : $"{CardWords.AutoFit} left the tool socket empty";
-    }
-
     /// <summary>
     /// A new bot as a presenter builds one: NEW BOT, then <paramref name="design"/>, ASSEMBLE and its confirming press, then
     /// the wait: F8, or at a pace that watches its waits, ×5 with the Base Graph open, because Robotics
@@ -696,22 +660,6 @@ public partial class Autopilot : Node
         FastForward(),
         .. (_pace.WatchesWaits ? new[] { Press("open the Base Graph to watch the wait", "Base Graph") } : []),
     ];
-
-    /// <summary>
-    /// Waits on the game until the objective of <paramref name="beatId"/> whose words start with
-    /// <paramref name="startsWith"/> has ticked, read off the glance's checklist. A wait the hands cannot see on screen,
-    /// and the only one the autopilot reads off the checklist, because the second bot's work and the launch's
-    /// press share one beat.
-    /// </summary>
-    private Task<string?> WaitForObjective(string beatId, string startsWith)
-    {
-        var index = ObjectiveOf(beatId, startsWith);
-        return index < 0
-            ? Task.FromResult<string?>($"no objective \"{startsWith}\" in {beatId}")
-            : WaitOnTheGame(
-                () => Ticked(beatId, index) || (FindOverlay()?.Glance is { } moved && moved.BeatId != beatId),
-                $"\"{startsWith}\" did not tick");
-    }
 
     /// <summary>
     /// A launch the way a presenter makes one: the pad's LAUNCH in the inspector opens the launch
@@ -861,7 +809,7 @@ public partial class Autopilot : Node
     /// keeps the clock at ×5 while it runs.
     /// </summary>
     private PresenterMove FastForward() =>
-        _pace.WatchesWaits ? new("run the wait at ×5", RunAtDemoSpeed) : PressKey("fast-forward (F8)", Key.F8);
+        _pace.WatchesWaits ? new("run the wait at ×5", RunAtDemoSpeed) : PressKey("fast-forward (F8)", Key.F8) with { Skips = true };
 
     /// <summary>Presses ×5 on the status bar unless it is already the speed, which disables its button.</summary>
     private async Task<string?> RunAtDemoSpeed()
@@ -998,9 +946,32 @@ public partial class Autopilot : Node
     {
         var readMs = glance.Plate ? _pace.ReadPlateMs : _pace.ReadBriefingMs;
 
+        await Say(PresenterLines.At(glance.BeatId, null));
         await Hands.Pause(readMs);
+        await UntilSaid();
         await Hands.Key(Key.Enter);
         return await WaitForChange(glance);
+    }
+
+    /// <summary>Says a line, once the one before it has been said; nothing for no line, and at a pace that does not speak.</summary>
+    private async Task Say(PresenterLine? line)
+    {
+        if (line is null || !_pace.Speaks)
+        {
+            return;
+        }
+
+        await UntilSaid();
+        _subtitles.Say(line, _drawnBeforeMs + _clockMs);
+    }
+
+    /// <summary>Waits for the line being said to end. The presenter's own time, as a pause to read is, and never a wait on the game.</summary>
+    private async Task UntilSaid()
+    {
+        while (_drawnBeforeMs + _clockMs < _subtitles.BusyUntilMs)
+        {
+            await Hands.NextFrame();
+        }
     }
 
     /// <summary>Runs a beat's moves once, then waits for the game to move on.</summary>
@@ -1016,8 +987,23 @@ public partial class Autopilot : Node
             }
 
             _actedBeat = glance.BeatId;
+
+            // A line whose move was renamed would be left out of the video and missed by nobody, since the rest of the run is sound.
+            if (_pace.Speaks && PresenterLines.All.FirstOrDefault(line =>
+                    line.BeatId == glance.BeatId && line.Step is { } step && !moves.Any(move => move.Step.StartsWith(step, StringComparison.Ordinal))) is { } unsaid)
+            {
+                _log.Stop($"say \"{unsaid.Words}\"", $"no move of {glance.BeatId} begins with \"{unsaid.Step}\"");
+                return false;
+            }
+
             foreach (var move in moves)
             {
+                if (move.Skips)
+                {
+                    await UntilSaid();
+                }
+
+                await Say(PresenterLines.At(glance.BeatId, move.Step));
                 if (await move.Act() is { } reason)
                 {
                     _log.Stop(move.Step, reason);
@@ -1149,6 +1135,10 @@ public partial class Autopilot : Node
                     : _arguments.OutDir;
                 Directory.CreateDirectory(dir);
                 File.WriteAllText(Path.Combine(dir, "report.md"), markdown, new UTF8Encoding(false));
+                if (_pace.Speaks)
+                {
+                    File.WriteAllText(Path.Combine(dir, "subtitles.srt"), _subtitles.ToSrt(), new UTF8Encoding(false));
+                }
             }
             catch (Exception exception)
             {

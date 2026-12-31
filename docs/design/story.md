@@ -121,9 +121,12 @@ and are not shown.
 *The Dimenship left unfinished. At home, gravity made every hull section a crane job, and each one took weeks. Out here they
 weigh nothing, and the machinery aboard can finish the work.*
 
-*First the essentials: a Launch Pad, because nothing leaves without one.*
+*First the essentials: a Launch Pad, because nothing leaves without one. One mining bot was finished before I ran. It is
+waiting in the hangar.*
 
-### Beat 3 — Send it to the Shallow Rift (the briefing)
+A fighter waits beside it from the first minute (the owner, 2026-12-30). Nobody speaks of it until the story opens fights.
+
+### Beat 2 — Send it to the Shallow Rift (the briefing)
 
 *Launch the bot to the Shallow Rift and bring the Matter Mix into the hold.*
 
@@ -131,14 +134,14 @@ weigh nothing, and the machinery aboard can finish the work.*
 
 The second paragraph says why a trip is a drawing and not a film (World Rules §4.3).
 
-### Beat 4 — Teach the pad to unload itself (the briefing)
+### Beat 3 — Teach the pad to unload itself (the briefing)
 
 *Do I have to do this every time? Maybe I should automate it. The pad can run a program.*
 
 It comes straight after the player has first unloaded the craft by hand (the owner, 2026-12-20). The program asks before it acts:
 *if this carries cargo*, *unload this* (the owner, 2026-12-24).
 
-### Beat 5 — the lawyer (a chat that plays by itself)
+### Beat 4 — the lawyer (a chat that plays by itself)
 
 Drawing: `lawyer.svg`, Mara standing full length in a high-collared long coat, belted, and riding boots, her hair up in a
 bun, reading the message on a tablet in her hand. Traced from the owner's reference, and still a figure and not a likeness:
@@ -164,7 +167,7 @@ Ruta got her cart through, that does not give the answer away; Ruta's answer the
 led to it. "Alone" stays the headline everywhere, and the door is how she proves it, so a player who misses the mop in the
 drawing still follows the story. The mission animation does not show the door: the lead's still drawing does.
 
-### Beat 6 — Assemble the evidence bot (the briefing: his idea)
+### Beat 5 — Assemble the evidence bot (the briefing: his idea)
 
 *She won't take my word. But one stratum runs a day behind home, and there that night hasn't happened yet. A machine of mine
 could be in that corridor at 02:14 and film who really walks it.*
@@ -172,7 +175,7 @@ could be in that corridor at 02:14 and film who really walks it.*
 *The frame comes with nothing to film with and nothing to hide it. Fit the camera, and the camouflage that makes it pass
 for a ceiling light, then have the factory make it.*
 
-### Beat 7 — the lead (one sentence; the button reads SUBMIT TO MARA)
+### Beat 6 — the lead (one sentence; the button reads SUBMIT TO MARA)
 
 *In a stratum a day behind home, my bot watched that night again: Ruta Lind walked the corridor
 at 02:14, alone, and wedged the stairwell door open with her mop. Mara can ask her how she got through.* Drawing:
@@ -185,7 +188,7 @@ The plate's button reads *SUBMIT TO MARA* rather than CONTINUE. There is no choi
 player never sends a guess, and the press confirms what the mission made certain (the owner,
 2026-12-14).
 
-### Beat 7 — Mara's first answer (a chat, straight after SUBMIT TO MARA)
+### Beat 6 — Mara's first answer (a chat, straight after SUBMIT TO MARA)
 
 | Who | Words |
 |---|---|
@@ -194,24 +197,61 @@ player never sends a guess, and the press confirms what the mission made certain
 
 Meant at about 02:30, home time, once the craft is home.
 
-A directive then asks the player to build up while she checks (a second bot, a crew at the Rift), and ends *The pad unloads itself now.*
+### Beat 7 — While Mara checks (the briefing)
 
-### Beat 9 — Teach the miners to leave small rocks (the briefing)
-
-*Two miners should have been quicker than that. Play the trip again and ask a bot why it flew where it did. A bot carries
-1,600 kg: teach them to leave any rock that holds less, and try it on the same rocks before you send them.*
+*Her answer takes time at home, and far more of it here. So the ship works. The miner can fly again, and Central Computing can search
+the news of a faster stratum for a ship that was lost. If it finds one, I want two armed bots, and I have one.*
 
 | Step | Hint under it |
 |---|---|
-| See why the last trip was slow (suggested) | On EVENTS, press REPLAY on the trip's line. Then press a mark on a bot's lane, or the lane. |
-| Every miner keeps a program of yours | On Programs, pick Mining rocks under BOTS and change a block: that makes your copy, and the miners in the hangar keep it. |
-| It leaves rocks too small to fill a bot | Drag WHERE into the target above SORT BY, set it to load >= 1600 kg, then press APPLY. |
-| Try it on the same rocks (suggested) | Press SIMULATE, under the replay or on Central Computing, then RUN SIMULATION. Nothing is sent. |
-| Two miners fly it and come home | LAUNCH with two bots. Each flies the program it keeps. |
+| Central Computing is scanning | Click Central Computing and press SCAN FOR SITES. |
+| The miner is sent out again | LAUNCH on Launch Pad 1: MINING, the Shallow Rift, one bot. |
+| Two bots carry a weapon | Open Robotics and press NEW BOT. Beside COPY OF, press your fighter's name, then ASSEMBLE and CONFIRM ASSEMBLE. |
+| A ship wreck is found | The scan uses micro-cores nothing else needs. If it waits, hold an order. |
+| The craft is home | |
 
-The briefing no longer names the fault: the slow trip's replay does (HM-K8 AND HM-B3 SPLIT ROCK 1: 500 AND 200 KG), and the
-simulation's setup says what the change is worth on those rocks (THIS FIELD 2:50 · AS FLOWN 3:37). The two suggested steps
-never hold the beat. The trip's report then compares: HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37. Mara's reply comes on her own
+All of it at once: the pad unloads the miner by the program of beat 3, and the scan runs meanwhile (the owner, 2026-12-30). Why a computer can find
+such a place, and why its coordinates go stale, is World Rules §4.4 and section 3.6.
+
+### Beat 8 — Take the ship wreck (the briefing)
+
+*A small ship that never had a crew, and its own drones guard it. There is metal in them. Send both fighters.*
+
+| Step | Hint under it |
+|---|---|
+| The fighters are sent to the ship wreck | LAUNCH to COMBAT with both. If the coordinates have run out, scan again. |
+| The craft is home | |
+
+They come home with nothing, and nobody is lost.
+
+### Beat 9 — Find out why they ran (the briefing)
+
+*One drone was left, and they came home with nothing. I was not there. But every bot keeps a log, and it says which of my rules it followed.*
+
+It speaks of the fight just flown, and a player of the campaign may have flown another. After one that was won:
+
+*They won. But one of my rules sends a bot home as soon as its armour is low, and the next swarm may be bigger. Before I trust them
+with it, I want to see what that rule costs.*
+
+After any other that brought nothing, its first sentence counts no drones:
+
+*They came home with nothing. I was not there. But every bot keeps a log, and it says which of my rules it followed.*
+
+And after one that was left with something aboard:
+
+*They came home early. I was not there. But every bot keeps a log, and it says which of my rules it followed.*
+
+| Step | Hint under it |
+|---|---|
+| Central Computing scans for another place to fight | Click Central Computing and press SCAN FOR SITES. |
+| See why they came home (suggested) | On EVENTS, press REPLAY on the fight's line. Then press the lane of the bot that left first, where it turns back. |
+| Every fighter keeps a program of yours | On Programs, pick Fighting drones under BOTS and change a block: that makes your copy, and the fighters in the hangar keep it. |
+| It fights on down to 15 % armour | Click IF armour is < 30 %, press REMOVE beside it, then press APPLY. |
+| Try it on twenty swarms (suggested) | Press SIMULATE, then RUN SIMULATION. Nothing is sent. |
+| A crew comes home with scrap | LAUNCH to COMBAT with both. If nobody comes home, build again and scan again. |
+
+They were not beaten. He told them to run. The simulation says what the change is worth, 12 fights won of twenty as flown and 20 with the line gone, and what it
+costs, ten broken parts where there were none. The two suggested steps never hold the beat. Mara's reply comes on her own
 clock, and the glass waits for the craft.
 
 ### Beat 10 — Mara's reply (a chat; the demo ends on it)
@@ -343,11 +383,39 @@ and the owner's to write.
 ### 3.6 Later: the month before the first hearing (the owner, 2026-12-19; begun)
 
 It extends the demo past Mara's reply. The demo as section 2 tells it, and the evidence bot's mission (#95), came first. **Item 1's
-first step and item 3's scan and first fight are built**, as DIRECTIVES 9, 10 and 11. The rest is not.
+first steps are built**, as DIRECTIVES 9, 10 and 11, **and so is item 3's scan and first fight**, which the demo itself tells since 2026-12-30 (section 2,
+beats 7 to 9). The rest is not.
 
-1. **Better mining bots.** The player makes the extraction bots work better; #96 gives them programs. This first step is
-   built (`docs/superpowers/specs/2026-12-20-mining-bot-programs-design.md`, Decision 10): DIRECTIVE 9, straight after
-   Mara's reply, where the publisher's demo stops. Its briefing:
+1. **Better mining bots.** The player makes the extraction bots work better; #96 gives them programs. The first steps are
+   built, straight after Mara's reply, where the publisher's demo stops. DIRECTIVE 9 makes the slow trip the next one explains:
+
+   **Send two miners to the Rift**
+
+   *Mara has the case, and the hearing is a month away out here. Metal is what I can make of a month. Build a second miner and send both to the
+   Rift.*
+
+   Its steps: *A second extraction bot is assembled*, *Two bots sent to the Shallow Rift*, *The craft is home*.
+
+   DIRECTIVE 10 (`docs/superpowers/specs/2026-12-24-demo-teaches-the-miners-design.md`), which was the demo's lesson until the fights took its place:
+
+   **Teach the miners to leave small rocks**
+
+   *Two miners should have been quicker than that. Play the trip again and ask a bot why it flew where it did. A bot carries
+   1,600 kg: teach them to leave any rock that holds less, and try it on the same rocks before you send them.*
+
+   | Step | Hint under it |
+   |---|---|
+   | See why the last trip was slow (suggested) | On EVENTS, press REPLAY on the trip's line. Then press a mark on a bot's lane, or the lane. |
+   | Every miner keeps a program of yours | On Programs, pick Mining rocks under BOTS and change a block: that makes your copy, and the miners in the hangar keep it. |
+   | It leaves rocks too small to fill a bot | Drag WHERE into the target above SORT BY, set it to load >= 1600 kg, then press APPLY. |
+   | Try it on the same rocks (suggested) | Press SIMULATE, under the replay or on Central Computing, then RUN SIMULATION. Nothing is sent. |
+   | Two miners fly it and come home | LAUNCH with two bots. Each flies the program it keeps. |
+
+   The briefing no longer names the fault: the slow trip's replay does (HM-K8 AND HM-B3 SPLIT ROCK 1: 1,000 AND 716 KG), and the
+   simulation's setup says what the change is worth on those rocks (THIS FIELD 2:26 · AS FLOWN 3:08). The two suggested steps
+   never hold the beat. The trip's report then compares: HOME IN 2:34. LAST TRIP WITH 2 BOTS: 3:08.
+
+   And DIRECTIVE 11 (`docs/superpowers/specs/2026-12-20-mining-bot-programs-design.md`, Decision 10):
 
    **Teach the miners to share the field**
 
@@ -364,40 +432,18 @@ first step and item 3's scan and first fight are built**, as DIRECTIVES 9, 10 an
    and the stages that pick one, and a sort by locks before distance sends the second miner to a free rock. A where that
    skips a taken rock does as well on the Rift and also ticks the step.
 
-   The payoff is the trip's report: the trip flown while Mara checked, on the program that leaves small rocks, says HM-K8 AND
-   HM-B3 SPLIT ROCK 2: 982 AND 800 KG, and the same field flown with this lesson's program has no such line.
+   The payoff is the trip's report: the trip of DIRECTIVE 10, on the program that leaves small rocks, says HM-K8 AND
+   HM-B3 SPLIT ROCK 2: 1,055 AND 1,000 KG, and the same field flown with this lesson's program has no such line.
 2. **The ship's AI is upgraded.** She is introduced as a small hologram somewhere on the screen. Section 3.2 drafts her as
    Lyra.
 3. **The computer scans for ships that were lost, and the first fight is what it finds** (the owner, 2026-12-29;
    `docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md`, Decisions 1 and 11). This is what the story called
    Recon. No craft flies and no bot goes: Central Computing searches the news of a *faster* stratum, where more time has passed, from
    aboard. It does not wait for the AI's upgrade (item 2). What it finds is one place, whose coordinates go stale (World Rules
-   §4.4) and are good for one trip. No voice speaks of it, since the AI is not introduced yet. It is built, as two directives straight after
-   DIRECTIVE 9. The first, DIRECTIVE 10:
+   §4.4) and are good for one trip. No voice speaks of it, since the AI is not introduced yet. It is built, as
+   beats 7 to 9 of the demo (section 2). A computer cannot be asked for it before Mara checks the lead.
 
-   **Find a ship wreck**
-
-   *In a faster stratum more time has passed, and its news remembers ships that were lost. Central Computing can search it for one
-   and work out where it drifts.*
-
-   | Step | Hint under it |
-   |---|---|
-   | Central Computing is scanning | Click Central Computing and press SCAN FOR SITES. |
-   | A ship wreck is found | The scan uses micro-cores nothing else needs. If it waits, hold an order. |
-
-   And DIRECTIVE 11, which opens the place, the weapons and the armour:
-
-   **Take the ship wreck**
-
-   *A small ship that never had a crew, and its own drones guard it. The coordinates get worse with time, but there is time enough to
-   build two armed bots (each a Hauler for Fighting drones).*
-
-   | Step | Hint under it |
-   |---|---|
-   | Two bots carry a weapon | Open Robotics and press NEW BOT, then HAULER. Press AUTO FIT and choose Fighting drones, then press ASSEMBLE and CONFIRM ASSEMBLE. Do it twice. |
-   | A crew comes home from the ship wreck | LAUNCH to COMBAT with both. If nobody comes home, build again and scan for another wreck. |
-
-   Neither can fail for good: the Rift is always there and always safe, and a scan can always be run again. The words are drafts for the
+   None of it can fail for good: the Rift is always there and always safe, and a scan can always be run again. The words are drafts for the
    owner.
 4. **Scavenging** sends scavenger and battle bots to what the scans find. Not designed.
 
@@ -551,3 +597,6 @@ these are the ones that would change the most if the owner answers differently:
 - 2026-12-29: section 3.6's Recon becomes a scan the vessel's computer runs from aboard, and no longer waits for the AI's upgrade. The
   campaign gains DIRECTIVES 10 and 11 after DIRECTIVE 9: the scan, and the first fight at the ship wreck it finds. Scavenging is an item of its
   own. The publisher's demo still ends on the reply, and no sentence of it changes.
+- 2026-12-30: the demo flies two fights. A miner and a fighter are aboard from the start, so the directive that assembled an extraction bot goes; beats 7, 8 and 9
+  are the wait, the ship wreck and the program that made them run, and the miners' lesson moves behind Mara's reply, into section 3.6, as DIRECTIVE 10. The words of
+  DIRECTIVES 10 and 11 of 2026-12-29 are told again there (`docs/superpowers/specs/2026-12-30-pgc-demo-fights-design.md`, Decisions 2, 7 and 8).

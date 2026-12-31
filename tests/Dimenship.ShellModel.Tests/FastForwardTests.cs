@@ -23,12 +23,12 @@ public class FastForwardTests
 
     /// <summary>
     /// The shipped vessel at the first tick the presenter's path shows a rift mission still
-    /// Preparing: the pad built, the bot made and loaded, the craft launched. It is reached by
+    /// Preparing: the pad built, the miner loaded, the craft launched. It is reached by
     /// playing the demo and stopping the play-through the moment its observation sees the launch.
     /// </summary>
     private static SimulationEngine WithARiftLaunched(Core.Content.Scenario? opening = null)
     {
-        var engine = new Vessel(opening ?? Vessel.Scenario).Engine;
+        var engine = Missions.WithTheCampaignsMiner(new Vessel(opening ?? Vessel.Scenario)).Engine;
         try
         {
             DemoPlaythrough.Run(engine, Vessel.Catalog, PublisherDemo.CreateDirector(),
@@ -90,7 +90,7 @@ public class FastForwardTests
     /// <summary>The shipped vessel the tick the rift craft is home, before anything is unloaded.</summary>
     private static (SimulationEngine Engine, DemoDirector Director) WithTheRiftCraftHome()
     {
-        var engine = new Vessel().Engine;
+        var engine = Missions.WithTheCampaignsMiner(new Vessel()).Engine;
         var director = PublisherDemo.CreateDirector();
         try
         {
@@ -235,6 +235,57 @@ public class FastForwardTests
 
         Assert.That(now.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase)), Is.True);
         Assert.That(FastForward.WaitEnded(before, now), Is.False);
+    }
+
+    private static bool ScanUnderWay(WorldSnapshot snapshot) => snapshot.Computer?.Scan is not null;
+
+    private static void StartAScan(SimulationEngine engine)
+    {
+        Assert.That(engine.Execute(new StartScan()), Is.InstanceOf<CommandAccepted>());
+        Assert.That(engine.Snapshot.Computer!.Scan, Is.Not.Null, "fixture");
+    }
+
+    /// <summary>The wait for a place to fight in is a scan's, with nothing being made and no craft away.</summary>
+    [Test]
+    public void FastForward_RunsAScan_ToItsEnd()
+    {
+        var engine = new Vessel().Engine;
+        engine.Advance(1);
+        StartAScan(engine);
+        var takes = engine.Snapshot.Computer!.Scan!.WorkTicks;
+        Assert.That(FastForward.SomethingUnderWay(engine.Snapshot), Is.True);
+
+        var ticks = FastForward.Run(() => engine.Snapshot, () => engine.Advance(1), _ => false);
+
+        Assert.That(engine.Snapshot.Location, Is.Not.Null, "it found its site");
+        Assert.That((ScanUnderWay(engine.Snapshot), ticks), Is.EqualTo((false, takes)), "and it stopped on the tick it did");
+    }
+
+    /// <summary>As for an order: the trip is the wait the press was for, and a scan that ends on the way must not stand the craft still.</summary>
+    [Test]
+    public void AScanEndingWhileACraftIsAway_DoesNotEndTheWait()
+    {
+        var engine = WithARiftLaunched();
+        var before = engine.Snapshot;
+        var scanning = before with { Computer = before.Computer! with { Scan = new ScanReading(299, 300, true) } };
+
+        Assert.That(FastForward.WaitEnded(scanning, before), Is.False);
+        var home = before with { Missions = Array.Empty<MissionState>() };
+        Assert.That(FastForward.WaitEnded(scanning with { Missions = home.Missions }, home), Is.True, "and with no craft away it does");
+    }
+
+    /// <summary>A scan with no micro-cores does nothing until a room gives some up, and a press waiting for it would run the whole hour.</summary>
+    [Test]
+    public void AScanThatStandsStill_IsNotWaitedFor()
+    {
+        WorldSnapshot Scanning(bool runs)
+        {
+            var snapshot = new Vessel().Engine.Snapshot;
+            return snapshot with { Computer = snapshot.Computer! with { Scan = new ScanReading(100, 300, runs) } };
+        }
+
+        Assert.That(FastForward.SomethingUnderWay(Scanning(runs: true)), Is.True);
+        Assert.That(FastForward.SomethingUnderWay(Scanning(runs: false)), Is.False);
     }
 
     [Test]

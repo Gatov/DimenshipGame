@@ -1127,6 +1127,50 @@ public class MissionMonitorModelTests
         Assert.That(model.AskedACrewWhy, Is.False);
     }
 
+    /// <summary>
+    /// The demo asks a fight why and the campaign after it asks two miners, and each pick is remembered for as long as the world is open: one that
+    /// answered both would tick the miners' step before they had flown.
+    /// </summary>
+    [Test]
+    public void APickOnAFightsReplay_AsksAFight_AndNoMiners()
+    {
+        var (engine, _) = Fights.Home(Fights.Build, Fights.Build);
+        var model = NewModel();
+        model.Open(engine.Snapshot.Missions.Single(), Vessel.Catalog, engine.Snapshot);
+        Assert.That(model.AskedAFightWhy, Is.False, "opening a replay asks nobody anything");
+
+        model.PickLane(0);
+        model.CloseReplay();
+
+        Assert.That((model.AskedAFightWhy, model.AskedACrewWhy), Is.EqualTo((true, false)));
+    }
+
+    [Test]
+    public void APickOnTheMinersReplay_AsksNoFight()
+    {
+        var (vessel, model, home) = AfterATripOfTwo();
+        OpenReplay(model, home, vessel);
+
+        model.PickLane(0);
+
+        Assert.That((model.AskedAFightWhy, model.AskedACrewWhy), Is.EqualTo((false, true)));
+    }
+
+    /// <summary>A fight of one bot has a rule that sent it home as a pair's has.</summary>
+    [Test]
+    public void APickOnOneFightersReplay_AsksAFight_AndASimulationsDoesNot()
+    {
+        var (engine, field) = Fights.Home(Fights.Build);
+        var model = NewModel();
+        model.OpenSimulation(SimulatedFights.Fly(field, SimulatedTrip.AsFlown(field), Vessel.Catalog).Trips[0], engine.Snapshot, Vessel.Catalog);
+        model.PickLane(0);
+        Assert.That((model.PickedLane, model.AskedAFightWhy), Is.EqualTo(((int?)0, false)), "what copies would do is no answer to why the real ones left");
+
+        model.Open(engine.Snapshot.Missions.Single(), Vessel.Catalog, engine.Snapshot);
+        model.PickLane(0);
+        Assert.That(model.AskedAFightWhy, Is.True);
+    }
+
     [Test]
     public void APickThatNamesNoLane_IsNotRemembered()
     {

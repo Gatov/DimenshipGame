@@ -1350,9 +1350,10 @@ public sealed partial class JsonContentSource
     }
 
     /// <summary>
-    /// A scenario's <c>unfinished</c> applied to its linked vessel, or null when it is refused
-    /// (unfinished vessel spec, Decision 6). It is a campaign's and not a vessel's, which is why it is
-    /// allowed beside <c>basedOn</c>. A file that leaves it out keeps the base's.
+    /// What a scenario says of its campaign and not of its vessel, applied to the linked vessel, or null when any of it is refused: its
+    /// <c>unfinished</c> (unfinished vessel spec, Decision 6), its <c>bots</c> and its <c>startSeed</c>
+    /// (<c>docs/superpowers/specs/2026-12-30-pgc-demo-fights-design.md</c>, Decisions 1 and 6). That is why each is allowed beside
+    /// <c>basedOn</c>. A file that leaves out the first two keeps the base's; a list of bots given replaces it.
     /// <para>
     /// Applied to the linked record, after the vessel's own rules have passed, rather than inside
     /// <see cref="VesselLink"/>: a based scenario has no storages or routes of its own to check
@@ -1361,15 +1362,16 @@ public sealed partial class JsonContentSource
     /// </summary>
     private static Scenario? WithCampaign(ContentCatalog catalog, Scenario scenario, ScenarioFile file, ContentFields read)
     {
-        if (file.Unfinished is null)
-        {
-            return scenario;
-        }
+        var before = read.Faults;
+        var bots = file.Bots is null ? scenario.Bots : LinkBots(catalog, scenario, file.Bots, read);
+        var seed = file.StartSeed is null ? null : read.Positive(file.StartSeed, "startSeed");
+        var unfinished = file.Unfinished is null
+            ? scenario.Unfinished
+            : LinkUnfinished(catalog, scenario, file.Unfinished, ItemAcceptance.For(catalog, scenario.Facilities), file.BasedOn, read);
 
-        var acceptance = ItemAcceptance.For(catalog, scenario.Facilities);
-        return LinkUnfinished(catalog, scenario, file.Unfinished, acceptance, file.BasedOn, read) is { } unfinished
-            ? scenario with { Unfinished = unfinished }
-            : null;
+        return read.Faults > before || bots is null
+            ? null
+            : scenario with { Bots = bots, StartSeed = (ulong?)seed, Unfinished = unfinished };
     }
 
     /// <summary>
@@ -1591,8 +1593,8 @@ public sealed partial class JsonContentSource
     /// A scenario that names another's vessel instead of authoring one: the Introduction is the
     /// shipped vessel with an intro. It takes the base's vessel whole and gives only its own id,
     /// label, intro and <c>storyLocks</c> (the campaign's, not the vessel's), so nothing downstream (the seeder, the engine, a save, the replay harness)
-    /// knows it was based on anything. Its <c>unfinished</c>, the campaign's
-    /// too, is applied afterwards by <see cref="WithCampaign"/> over the base's own, which comes with the
+    /// knows it was based on anything. Its <c>unfinished</c>, <c>bots</c> and <c>startSeed</c>, the campaign's
+    /// too, are applied afterwards by <see cref="WithCampaign"/>, the first over the base's own, which comes with the
     /// vessel: the bare slots are how the default vessel opens, and a copy of the list per scenario would
     /// drift as a copy of the vessel would. The base's intro and story locks are not taken.
     /// <para>
@@ -1655,7 +1657,6 @@ public sealed partial class JsonContentSource
         ("sinks", file.Sinks is not null),
         ("unlockedSchematics", file.UnlockedSchematics is not null),
         ("initialTransfers", file.InitialTransfers is not null),
-        ("bots", file.Bots is not null),
     };
 
     /// <summary>

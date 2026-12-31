@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
@@ -121,7 +122,7 @@ public class ShippedScenarioTests
             .Any(i => i.Id == DefaultVessel.Hauler && i.Amount >= SimulationEngine.WholeConstructionUnit);
 
     [Test]
-    public void Campaign_IsTheDefaultVessel_WithTheStorysLocksOn()
+    public void Campaign_IsTheDefaultVessel_WithTheStorysLocksOn_TwoBotsAboard_AndASeedOfItsOwn()
     {
         var campaign = Shipped.Scenarios.Single(s => s.Id == "campaign");
         var sandbox = Shipped.DefaultVessel;
@@ -137,6 +138,12 @@ public class ShippedScenarioTests
         Assert.That(campaign.Routes, Is.EqualTo(sandbox.Routes));
         Assert.That(campaign.UnlockedSchematics, Is.EqualTo(sandbox.UnlockedSchematics));
         Assert.That(campaign.InitialTransfers, Is.EqualTo(sandbox.InitialTransfers));
+
+        // What the demo needs from its first minute is the campaign's alone, so Sandbox opens as it always did (spec 2026-12-30, Decisions 1 and 6).
+        Assert.That(campaign.Bots.Select(b => (b.Hangar.Value, b.Build)), Is.EqualTo(new[] { "mining", "combat" }
+            .Select(purpose => ("hangar", Shipped.Catalog.Purpose(new PurposeId(purpose))!.BasicSet(new ItemId("hauler"))!))));
+        Assert.That(campaign.StartSeed, Is.Not.Null);
+        Assert.That((sandbox.Bots.Count, sandbox.StartSeed), Is.EqualTo((0, (ulong?)null)));
     }
 
     [Test]

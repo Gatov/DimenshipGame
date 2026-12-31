@@ -886,7 +886,7 @@ public class LaunchComposerTests
         for (var scan = 0; scan == 0 || (scan < 2 && vessel.Engine.Snapshot.Location?.Site != ShipWreck); scan++)
         {
             Assert.That(vessel.Engine.Execute(new StartScan()), Is.InstanceOf<CommandAccepted>());
-            vessel.Engine.Advance(600);
+            vessel.Engine.Advance(Vessel.Catalog.Computer(vessel.Engine.Snapshot.Computer!.Model)!.Scan!.WorkTicks);
         }
 
         Assert.That(vessel.Engine.Snapshot.Location?.Site, Is.EqualTo(ShipWreck), "fixture");

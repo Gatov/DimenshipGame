@@ -127,4 +127,66 @@ public class ScenarioBotLoaderTests
         Assert.That(Tree(Digger, Digger, Digger).Load().Errors, Is.Empty);
         AssertOnlyError(Tree(Digger, Digger, Digger, Digger, Digger), "bots[3]", "at most 3 bots");
     }
+
+    private const string Based = "scenarios/based.json";
+
+    /// <summary>The tree with a second scenario on the vessel of the first, which opens with <paramref name="aboard"/>.</summary>
+    private static MemoryContentFileSystem WithBased(string fields, params string[] aboard) =>
+        Tree(aboard)
+            .Edit(ContentTree.Manifest, "\"scenarios\": [ \"vessel.json\" ]", "\"scenarios\": [ \"vessel.json\", \"based.json\" ]")
+            .Write(Based, $"{{ \"id\": \"based\", \"label\": \"Based\", \"basedOn\": \"vessel\"{fields} }}");
+
+    private static Scenario Load(MemoryContentFileSystem tree, string id)
+    {
+        var result = tree.Load();
+        Assert.That(result.Errors, Is.Empty, Report(result));
+        return result.Scenarios.Single(s => s.Id == id);
+    }
+
+    private static void AssertBasedRefused(string fields, string path, string says)
+    {
+        var result = WithBased(fields).Load();
+
+        Assert.That(result.Errors.Select(e => (e.File, e.Path)), Is.EqualTo(new[] { (Based, path) }), Report(result));
+        Assert.That(result.Errors.Single().Message, Does.Contain(says));
+    }
+
+    /// <summary>A campaign's bots are its own: read into the vessel it takes, they would stand in the Sandbox's hangar too.</summary>
+    [Test]
+    public void BotsBesideBasedOn_AreAboardThatScenario_AndNotItsBase()
+    {
+        var tree = WithBased($", \"bots\": [ {Digger} ]");
+
+        Assert.That(Load(tree, "based").Bots, Is.EqualTo(new[] { new ScenarioBot(new StorageId("hangar"), Fitted) }));
+        Assert.That(Load(tree, "vessel").Bots, Is.Empty);
+    }
+
+    [Test]
+    public void ABasedScenarioWithNoBots_KeepsItsBases_AndOneWithItsOwnReplacesThem()
+    {
+        Assert.That(Load(WithBased("", Digger, Digger), "based").Bots, Has.Count.EqualTo(2));
+        Assert.That(Load(WithBased($", \"bots\": [ {Digger} ]", Digger, Digger), "based").Bots, Has.Count.EqualTo(1));
+        Assert.That(Load(WithBased(", \"bots\": []", Digger), "based").Bots, Is.Empty);
+    }
+
+    [Test]
+    public void ABotBesideBasedOn_IsHeldToTheBasesHangar()
+    {
+        AssertBasedRefused($", \"bots\": [ {Digger.Replace("\"hangar\": \"hangar\"", "\"hangar\": \"hold\"")} ]", "bots[0].hangar", "'hold' is no dock's hangar");
+        AssertBasedRefused($", \"bots\": [ {string.Join(", ", Enumerable.Repeat(Digger, 5))} ]", "bots[3]", "at most 3 bots");
+    }
+
+    [Test]
+    public void AStartSeed_IsTheScenariosOwn_OnAVesselOfItsOwnOrBased()
+    {
+        var tree = WithBased(", \"startSeed\": 91").Edit(ContentTree.Scenario, "\"sinks\":", "\"startSeed\": 7,\n  \"sinks\":");
+
+        Assert.That(Load(tree, "vessel").StartSeed, Is.EqualTo(7ul));
+        Assert.That(Load(tree, "based").StartSeed, Is.EqualTo(91ul));
+        Assert.That(Load(WithBased(""), "based").StartSeed, Is.Null);
+    }
+
+    [TestCase("0")]
+    [TestCase("-3")]
+    public void AStartSeedOfZeroOrLess_IsRefused(string seed) => AssertBasedRefused($", \"startSeed\": {seed}", "startSeed", "has to be positive");
 }

@@ -36,7 +36,7 @@ public class ComputerSizeTests
 
     /// <summary>
     /// The demo runs on one computer with nothing spent on it but its own work, so a wait there is a beat that takes longer than it
-    /// was planned to. Its last beat opens at the tick it did before there was a limit.
+    /// was planned to. Its last beat opens at the tick <c>TheDemo_PlaysThrough_WithNoCheckpointsTickMoved</c> has.
     /// </summary>
     [Test]
     public void NoBeatOfTheDemo_WaitsForCores()
@@ -51,6 +51,6 @@ public class ComputerSizeTests
                 .Select(e => $"{director.Current.Id}: {e.Id} at tick {seen.Snapshot.Tick}")));
 
         Assert.That(waited, Is.Empty);
-        Assert.That(last, Is.EqualTo(2_153));
+        Assert.That(last, Is.EqualTo(2_753));
     }
 }

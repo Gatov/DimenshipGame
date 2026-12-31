@@ -26,8 +26,8 @@ public static class FastForward
 
     /// <summary>
     /// Whether anything is in progress that fast-forward could wait out: a mission anywhere from
-    /// Preparing through Unloading, an order still Active and not held, or an unloading or other
-    /// standing-free work that has an end.
+    /// Preparing through Unloading, an order still Active and not held, a scan at work, or an unloading or
+    /// other standing-free work that has an end.
     /// <para>
     /// A held order is left out: it makes nothing until the player releases it, so a press waiting for
     /// it to finish would run the whole <see cref="Cap"/> for nothing.
@@ -36,11 +36,18 @@ public static class FastForward
     public static bool SomethingUnderWay(WorldSnapshot snapshot) =>
         snapshot.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase))
         || Running(snapshot).Any()
+        || ScanWorks(snapshot)
         || WorkWithAnEnd(snapshot).Any();
 
     /// <summary>The orders under way: active and not held (room programs spec, Decision 2).</summary>
     private static IEnumerable<OrderReading> Running(WorldSnapshot snapshot) =>
         snapshot.Orders.Where(o => o.State == OrderState.Active && !o.Held);
+
+    /// <summary>
+    /// Whether the computer scans and has the micro-cores for it. A scan that stands still is left out as a held order is: nothing says when
+    /// a room will give the cores up, and a press waiting for it could run the whole <see cref="Cap"/>.
+    /// </summary>
+    private static bool ScanWorks(WorldSnapshot snapshot) => snapshot.Computer?.Scan is { Runs: true };
 
     /// <summary>
     /// The unfinished tasks no order owns, and whose script ends: a pad's unloading
@@ -72,10 +79,10 @@ public static class FastForward
 
     /// <summary>
     /// Whether a wait that was on in <paramref name="before"/> has finished in <paramref name="now"/>:
-    /// a mission that was under way is not any more, or an order that was under way is not,
+    /// a mission that was under way is not any more, or an order that was under way is not, a scan has found its site,
     /// or an unloading or other work that had an end has finished, and no craft is away.
     /// <para>
-    /// An order finishing is ignored while any mission is under way in <paramref name="now"/>. A
+    /// An order or a scan finishing is ignored while any mission is under way in <paramref name="now"/>. A
     /// fast-forward goes through a wait (publisher demo spec, D4), and a trip is the wait the
     /// presenter pressed it for. The presenter's scripted path has no order running when a craft
     /// leaves, but a presenter who orders something just before launching does: that order finishes
@@ -95,6 +102,9 @@ public static class FastForward
             return false;
 
         if (Running(before).Any(o => now.Order(o.Id) is not { State: OrderState.Active }))
+            return true;
+
+        if (ScanWorks(before) && now.Computer?.Scan is null)
             return true;
 
         // A task the registry has retired out of the snapshot's window is finished too. The earlier

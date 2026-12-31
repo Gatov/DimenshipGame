@@ -1,6 +1,6 @@
 {
   "saveVersion": 22,
-  "contentVersion": "0.12.0",
+  "contentVersion": "0.13.0",
   "savedAtTick": 0,
   "state": {
     "scenarioId": "campaign",
@@ -9,10 +9,10 @@
       "autoPauseOnCriticalAlert": false
     },
     "randomStreams": [
-      8036039093687733525,
-      990009839301380394,
-      12390724658624578879,
-      5344695404238225748
+      11400714819323198576,
+      4354685564936845445,
+      15755400384260043930,
+      8709371129873690799
     ],
     "vessel": {
       "hold": "resource_storage",
@@ -35,7 +35,12 @@
           "id": "hangar",
           "archetype": "hangar",
           "nameOverride": "Hangar",
-          "stock": []
+          "stock": [
+            {
+              "item": "hauler",
+              "amount": 2000
+            }
+          ]
         },
         {
           "id": "extractor_buffer",
@@ -4774,9 +4779,92 @@
       "missions": []
     },
     "bots": {
-      "nextBotId": 0,
-      "serials": [],
-      "bots": [],
+      "nextBotId": 2,
+      "serials": [
+        {
+          "letters": "HF",
+          "last": 1
+        },
+        {
+          "letters": "HM",
+          "last": 1
+        }
+      ],
+      "bots": [
+        {
+          "id": 1,
+          "build": {
+            "frame": "hauler",
+            "sockets": [
+              {
+                "socket": "tool",
+                "fitting": "mining_laser_mk1",
+                "broken": false
+              },
+              {
+                "socket": "thruster",
+                "fitting": "standard_thruster",
+                "broken": false
+              },
+              {
+                "socket": "power",
+                "fitting": "power_core_mk1",
+                "broken": false
+              },
+              {
+                "socket": "sensor",
+                "broken": false
+              },
+              {
+                "socket": "defense",
+                "broken": false
+              }
+            ]
+          },
+          "letters": "HM",
+          "serial": 1,
+          "name": "HM-K8",
+          "program": "nearest_rock",
+          "hangar": "hangar"
+        },
+        {
+          "id": 2,
+          "build": {
+            "frame": "hauler",
+            "sockets": [
+              {
+                "socket": "tool",
+                "fitting": "pulse_gun_mk1",
+                "broken": false
+              },
+              {
+                "socket": "thruster",
+                "fitting": "standard_thruster",
+                "broken": false
+              },
+              {
+                "socket": "power",
+                "fitting": "power_core_mk1",
+                "broken": false
+              },
+              {
+                "socket": "sensor",
+                "broken": false
+              },
+              {
+                "socket": "defense",
+                "fitting": "armour_plate_mk1",
+                "broken": false
+              }
+            ]
+          },
+          "letters": "HF",
+          "serial": 1,
+          "name": "HF-K8",
+          "program": "basic_fighter",
+          "hangar": "hangar"
+        }
+      ],
       "homebound": []
     },
     "alerts": {

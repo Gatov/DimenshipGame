@@ -349,7 +349,7 @@ public class ComputingReportTests
     {
         var vessel = new Vessel();
         Assert.That(vessel.Engine.Execute(new StartScan()), Is.InstanceOf<CommandAccepted>());
-        vessel.Engine.Advance(258);
+        vessel.Engine.Advance(129);
 
         var report = ReportOf(vessel);
         Assert.That(report.Researching.State, Is.EqualTo("SCANNING 43%"));
@@ -358,7 +358,7 @@ public class ComputingReportTests
         Assert.That(reading.Facilities + reading.Programs + reading.Simulation + reading.Research, Is.EqualTo(reading.InUse));
         Assert.That(ReportOf(vessel), Is.EqualTo(report), "a panel told the same report again leaves its buttons alone");
 
-        vessel.Engine.Advance(342);
+        vessel.Engine.Advance(171);
 
         Assert.That(ReportOf(vessel).Researching.State, Is.EqualTo("READY"));
         Assert.That(ReportOf(vessel).Researching.FindState, Is.EqualTo("EXPIRES IN 4:00:00"));

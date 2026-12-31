@@ -4,6 +4,7 @@ using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Trips;
 using Dimenship.ShellModel.Missions;
 using Dimenship.ShellModel.Robotics;
 using Dimenship.ShellModel.Story;
@@ -35,13 +36,11 @@ namespace Dimenship.ShellModel.Demo;
 /// writes already looks before it acts. The wait for Mara then shows it working: its trips unload by themselves.
 /// </para>
 /// <para>
-/// <c>tune_miners</c> teaches the second (<c>2026-12-24-demo-teaches-the-miners-design.md</c>, Decision 3): the crew that has
-/// just flown on the shipped program flies again on one that leaves the rocks too small to fill a bot, and the trip's
-/// report puts the two times side by side. The same crew both times, so the gain can only be the program's. It runs why,
-/// change, try, fly (<c>2026-12-27-demo-shows-why-and-tries-it-design.md</c>): the slow trip's replay says which rule sent
-/// both bots to one small rock, and a simulation flies the changed program over the same rocks before the trip is spent.
-/// Those two steps are suggested and never hold the beat, because a tool is offered and a lesson is required, and they
-/// tick on what only the shell knows (<see cref="Facts"/>).
+/// <c>fix_fighters</c> teaches the second (<c>2026-12-30-pgc-demo-fights-design.md</c>, Decision 5): a fight is lost, the replay says which rule sent the
+/// bots home, twenty simulated swarms say what the rule costs, and the crew that flies without it wins. It is the concept of the game in one sequence:
+/// <i>I cannot go there, so I send machines; they fail; I find out why; I fix it.</i> It runs why, change, try, fly
+/// (<c>2026-12-27-demo-shows-why-and-tries-it-design.md</c>). Two of those steps are suggested and never hold the beat, because a tool is offered and a
+/// lesson is required, and they tick on what only the shell knows (<see cref="Facts"/>).
 /// </para>
 /// <para>
 /// The path is a straight line. <c>watch</c> sends the evidence bot out with its uploaded mission, the
@@ -53,24 +52,22 @@ namespace Dimenship.ShellModel.Demo;
 /// After it the demo waits on Mara. <c>lead</c> is the recording, and
 /// its button, SUBMIT TO MARA, is a confirmation and never a choice: a lead is never a guess. The
 /// director remembers the tick it was pressed. <c>answer</c> is what she says to it at once, that it is
-/// no evidence but she can ask, and <c>prepare</c> asks the player to build up while
-/// she checks, and <c>tune_miners</c> spends the rest of the wait and holds her reply,
+/// no evidence but she can ask. <c>prepare</c> has the ship work while she checks: the computer scans, the miner flies and a second fighter is
+/// copied, all at once. <c>ship_wreck</c> is the fight, and <c>fix_fighters</c> spends the rest of the wait and holds her reply,
 /// which arrives <see cref="ReplyLagTicks"/> after the lead whatever the player has done. In <c>reply</c>
-/// she takes the case, and the demo ends on it, because being believed is what the demo was for.
+/// she takes the case, and the demo ends on it, because being believed is what the demo was for: her wait frames the fights and none stands after it.
 /// </para>
 /// <para>
-/// The campaign goes on past it. <c>share_field</c>, DIRECTIVE 9, is the first step of the month before the first hearing
-/// (<c>docs/design/story.md</c> section 3.6, item 1; mining bot programs spec, Decision 10): the player's miners leave the
-/// small rocks and still split a large one, and the lesson adds a preference for a rock nobody has taken. The publisher's
-/// demo does not reach it: <see cref="DemoEnds"/> is the reply, and the checkpoints, the playthrough's demo run and the
-/// rehearsal's autopilot all stop there (<see cref="DemoIsOver"/>). It follows the reply straight away, as every beat
-/// follows the one before.
+/// <b>None of the fights can fail for good</b> (computer scans spec, Decision 11): a crew that is lost is built again, from metal the safe Rift always
+/// has, and another scan finds another place. Nor does a fight that was won end the lesson before it began: the briefing says so in other words
+/// (<see cref="Beat.OtherBodies"/>), and the rule costs a crew eight fights of twenty whichever swarm it met.
 /// </para>
 /// <para>
-/// Two more lead to the first fight (computer scans spec, Decision 11). <c>scan</c>, DIRECTIVE 10, opens the computer's search for a site and
-/// asks for one find, and <c>ship_wreck</c>, DIRECTIVE 11, opens the place it found with everything of a fight, and asks for a crew home
-/// from it. Neither can fail for good: a crew that is lost is built again, from metal the safe Rift always has, and another scan finds
-/// another wreck.
+/// The campaign goes on past it, into the month before the first hearing (<c>docs/design/story.md</c> section 3.6, item 1). <c>second_miner</c> asks for the
+/// slow trip of two that <c>tune_miners</c> explains and mends (<c>2026-12-24-demo-teaches-the-miners-design.md</c>, Decision 3), and in
+/// <c>share_field</c> the miners, who leave the small rocks and still split a large one, learn to prefer a rock nobody has taken (mining bot programs
+/// spec, Decision 10). The publisher's demo reaches none of them: <see cref="DemoEnds"/> is the reply, and the checkpoints, the playthrough's demo run and
+/// the rehearsal's autopilot all stop there (<see cref="DemoIsOver"/>).
 /// </para>
 /// </summary>
 public static class PublisherDemo
@@ -92,41 +89,57 @@ public static class PublisherDemo
     // by CLONE, or whose rule was taken out again, has none to drag into.
     private const string UnloadHint = "Drag IF this carries cargo into the rule (+ ADD RULE makes one), drag UNLOAD this into the IF, then press APPLY.";
 
-    // The miners' two lessons, the demo's (demo teaches the miners spec, Decision 3) and the campaign's after the reply
-    // (mining bot programs spec, Decision 10), which share their first hint and their last. Shown as the pad lesson's
+    // The campaign's two lessons for the miners (demo teaches the miners spec, Decision 3; mining bot programs spec, Decision 10), which share their first hint and their last. Shown as the pad lesson's
     // are: each under its step, and all of a lesson's behind HINT.
     private const string OwnMinerHint = "On Programs, pick Mining rocks under BOTS and change a block: that makes your copy, and the miners in the hangar keep it.";
     private const string LoadHint = "Drag WHERE into the target above SORT BY, set it to load >= 1600 kg, then press APPLY.";
     private const string LocksHint = "Drag SORT BY into the target above distance, set it to locks, low first, then press APPLY.";
     private const string TwoMinersHint = "LAUNCH with two bots. Each flies the program it keeps.";
 
-    // The demo's two tools (demo shows why spec, Decision 2). The second names Central Computing too, whose SIMULATE opens
+    // The miners' two tools (demo shows why spec, Decision 2). The second names Central Computing too, whose SIMULATE opens
     // the setup on the latest field, so it is true with no replay open.
     private const string AskWhyHint = "On EVENTS, press REPLAY on the trip's line. Then press a mark on a bot's lane, or the lane.";
     private const string TryItHint = "Press SIMULATE, under the replay or on Central Computing, then RUN SIMULATION. Nothing is sent.";
 
-    // The flags the campaign's last two lessons record: the scan's, which the computer names, and the fight's, which its site does.
+    // The flags the wait records: the scan's, which the computer names, and the fight's, which its site does.
     private const string ScanFlag = "recon";
     private const string FightFlag = "ship_wreck";
 
-    // Those lessons' hints (computer scans spec, Decision 11), shown as the others' are.
+    // The fights' hints (2026-12-30-pgc-demo-fights-design.md, Decisions 3 and 5), shown as the others' are.
     private const string ScanHint = "Click Central Computing and press SCAN FOR SITES.";
     private const string ScanWaitsHint = "The scan uses micro-cores nothing else needs. If it waits, hold an order.";
-    private const string ArmHint = "Open Robotics and press NEW BOT, then HAULER. Press AUTO FIT and choose Fighting drones, then press ASSEMBLE and CONFIRM ASSEMBLE. Do it twice.";
-    private const string FightHint = "LAUNCH to COMBAT with both. If nobody comes home, build again and scan for another wreck.";
+    private const string OneMinerHint = "LAUNCH on Launch Pad 1: MINING, the Shallow Rift, one bot.";
+    private const string CopyFighterHint = "Open Robotics and press NEW BOT. Beside COPY OF, press your fighter's name, then ASSEMBLE and CONFIRM ASSEMBLE.";
+    private const string FightHint = "LAUNCH to COMBAT with both. If the coordinates have run out, scan again.";
+    private const string AskFightHint = "On EVENTS, press REPLAY on the fight's line. Then press the lane of the bot that left first, where it turns back.";
+    private const string OwnFighterHint = "On Programs, pick Fighting drones under BOTS and change a block: that makes your copy, and the fighters in the hangar keep it.";
+    private const string StayHint = "Click IF armour is < 30 %, press REMOVE beside it, then press APPLY.";
+    private const string TryFightHint = "Press SIMULATE, then RUN SIMULATION. Nothing is sent.";
+    private const string FightAgainHint = "LAUNCH to COMBAT with both. If nobody comes home, build again and scan again.";
+
+    // What the lesson's briefing says after its first sentences, which are of the fight just flown.
+    private const string TheLogsSay = "I was not there. But every bot keeps a log, and it says which of my rules it followed.";
 
     // Where the steps are done, for the button on the briefing and the tracker (Objective.Screen).
     private static readonly StepScreen OnThePad = new(StepScreenKind.LaunchPad);
     private static readonly StepScreen InRobotics = new(StepScreenKind.Robotics);
     private static readonly StepScreen InThePadsProgram = new(StepScreenKind.Programs, Facility: new ExecutorId(Dock));
     private static readonly StepScreen InTheMinersProgram = new(StepScreenKind.Programs, Purpose: Mining);
+    private static readonly StepScreen InTheFightersProgram = new(StepScreenKind.Programs, Purpose: Combat);
     private static readonly StepScreen OnTheComputer = new(StepScreenKind.CentralComputing);
 
     /// <summary>
-    /// The last beat the publisher's demo shows: Mara's reply. The campaign goes on to <c>share_field</c> and the lessons
+    /// The last beat the publisher's demo shows: Mara's reply. The campaign goes on to <c>second_miner</c> and the miners' lessons
     /// after it, but a presenter, the rehearsal's autopilot and the demo's checkpoints all stop here.
     /// </summary>
     public const string DemoEnds = "reply";
+
+    /// <summary>
+    /// Whether the lesson of the fight waits for the second fight. False makes its two steps, the scan and the crew home with scrap, suggested, so
+    /// the beat ends on the twenty swarms and Mara's reply: about 45 seconds of a demo that runs over ten minutes, for the win on screen
+    /// (<c>2026-12-30-pgc-demo-fights-design.md</c>, Decision 12).
+    /// </summary>
+    public const bool SecondFightRequired = true;
 
     /// <summary>How many of <see cref="Beats"/> are the publisher's demo, the first of them up to <see cref="DemoEnds"/>.</summary>
     public static int DemoBeatCount => Beats.Select(b => b.Id).ToList().IndexOf(DemoEnds) + 1;
@@ -157,19 +170,13 @@ public static class PublisherDemo
             new[]
             {
                 "The Dimenship left unfinished. At home, gravity made every hull section a crane job, and each one took weeks. Out here they weigh nothing, and the machinery aboard can finish the work.",
-                "First the essentials: a Launch Pad, because nothing leaves without one.",
+                "First the essentials: a Launch Pad, because nothing leaves without one. One mining bot was finished before I ran. It is waiting in the hangar.",
             },
             new[] { new Objective("Launch Pad 1 is built", d => Built(d.Snapshot, Dock), Screen: OnThePad) },
             "Select the dark Launch Pad 1 slot on the base graph and press BUILD in the inspector.",
             "demo/launch_pad.svg"),
 
-        Directive(2, "extraction_bot", "Assemble an extraction bot (a Hauler for Mining rocks)",
-            new[] { "A mining trip needs a bot to do the mining. Have the factory make an extraction bot." },
-            new[] { new Objective("An extraction bot is assembled", d => Assembled(d.Snapshot, Mining), Screen: InRobotics) },
-            "Open Robotics and press NEW BOT, then HAULER. Press AUTO FIT and choose Mining rocks, then press ASSEMBLE and CONFIRM ASSEMBLE.",
-            BotArt.Picture(new ItemId("hauler"), new FittingId("mining_laser_mk1"))),
-
-        Directive(3, "rift", "Send it to the Shallow Rift",
+        Directive(2, "rift", "Send it to the Shallow Rift",
             new[]
             {
                 "Launch the bot to the Shallow Rift and bring the Matter Mix into the hold.",
@@ -185,7 +192,7 @@ public static class PublisherDemo
             "Select Launch Pad 1 and press LAUNCH. On the screen choose MINING and the Shallow Rift, then CONFIRM LAUNCH. When the craft is home press UNLOAD TO HOLD.",
             "missions/scenes/shallow_rift.svg"),
 
-        Directive(4, "automate_pad", "Teach the pad to unload itself",
+        Directive(3, "automate_pad", "Teach the pad to unload itself",
             new[] { "Do I have to do this every time? Maybe I should automate it. The pad can run a program." },
             new[]
             {
@@ -195,9 +202,9 @@ public static class PublisherDemo
             $"{OwnProgramHint} {UnloadHint}",
             "demo/launch_pad.svg"),
 
-        Chat("lawyer", StoryChats.Lawyer) with { RecordsFlag = LawyerRequest.Flag },
+        Chat("lawyer", StoryChats.Lawyer) with { RecordsFlags = new[] { LawyerRequest.Flag } },
 
-        Directive(5, "evidence_bot", "Assemble an evidence bot (a Surveyor for Story missions)",
+        Directive(4, "evidence_bot", "Assemble an evidence bot (a Surveyor for Story missions)",
             new[]
             {
                 "She won't take my word. But one stratum runs a day behind home, and there that night hasn't happened yet. A machine of mine could be in that corridor at 02:14 and film who really walks it.",
@@ -212,7 +219,7 @@ public static class PublisherDemo
             "Open Robotics and press NEW BOT, then SURVEYOR. Press the TOOL box and fit the High-Res Evidence Camera, then the DEFENSE box and fit the Camouflage. Then press ASSEMBLE and CONFIRM ASSEMBLE.",
             BotArt.Picture(new ItemId("surveyor"), new FittingId("high_res_evidence_camera"))),
 
-        Directive(6, "watch", "Watch the night again",
+        Directive(5, "watch", "Watch the night again",
             new[] { "A stratum a day behind home still has the night Varn died to come. Send the evidence bot to watch the corridor outside his lab, and bring the craft home. The bot will hang there as one more ceiling light from 01:59 to 02:29." },
             new[]
             {
@@ -230,8 +237,61 @@ public static class PublisherDemo
 
         Chat("answer", StoryChats.Answer),
 
-        Directive(7, "prepare", "While Mara checks",
-            new[] { "Mara is putting the lead to the cleaner, at home. Her answer takes time there, and far more of it here. Build up while you wait: mine, and assemble bots. The pad unloads itself now." },
+        // Its first step is a scan under way or one that has ended, so that a player whose scan is over before the next look has done it.
+        Directive(6, "prepare", "While Mara checks",
+            new[] { "Her answer takes time at home, and far more of it here. So the ship works. The miner can fly again, and Central Computing can search the news of a faster stratum for a ship that was lost. If it finds one, I want two armed bots, and I have one." },
+            new[]
+            {
+                new Objective("Central Computing is scanning", d => d.Snapshot.Computer?.Scan is not null || Found(d.Snapshot), Hint: ScanHint, Screen: OnTheComputer),
+                new Objective("The miner is sent out again", d => RiftTrips(d.Snapshot, d.LeadSubmittedAt).Any(), Hint: OneMinerHint, Screen: OnThePad),
+                new Objective("Two bots carry a weapon", d => Fighters(d.Snapshot) >= CrewOfTwo, Hint: CopyFighterHint, Screen: InRobotics),
+                new Objective("A ship wreck is found", d => Found(d.Snapshot), Hint: ScanWaitsHint),
+                new Objective("The craft is home", d => RiftTrips(d.Snapshot, d.LeadSubmittedAt).Any(m => m.Phase == MissionPhase.Delivered)),
+            },
+            $"{ScanHint} {OneMinerHint} {CopyFighterHint}",
+            "demo/launch_pad.svg") with { RecordsFlags = new[] { ScanFlag, FightFlag } },
+
+        Directive(7, "ship_wreck", "Take the ship wreck",
+            new[] { "A small ship that never had a crew, and its own drones guard it. There is metal in them. Send both fighters." },
+            new[]
+            {
+                new Objective("The fighters are sent to the ship wreck", d => WreckTrips(d.Snapshot).Any(), Hint: FightHint, Screen: OnThePad),
+                new Objective("The craft is home", d => WreckTrips(d.Snapshot).Any(m => m.Phase == MissionPhase.Delivered)),
+            },
+            FightHint,
+            "missions/scenes/ship_wreck.svg"),
+
+        Directive(8, "fix_fighters", "Find out why they ran",
+            new[] { $"One drone was left, and they came home with nothing. {TheLogsSay}" },
+            new[]
+            {
+                new Objective("Central Computing scans for another place to fight", d => Scanned(d.Snapshot), Suggested: !SecondFightRequired, Hint: ScanHint, Screen: OnTheComputer),
+                new Objective("See why they came home", d => d.Facts.AskedFightWhy, Suggested: true, Hint: AskFightHint),
+                new Objective("Every fighter keeps a program of yours", d => OwnFighterPrograms(d.Snapshot).Count > 0, Hint: OwnFighterHint, Screen: InTheFightersProgram),
+                new Objective("It fights on down to 15 % armour", d => FightersTaught(d.Snapshot), Hint: StayHint, Screen: InTheFightersProgram),
+                new Objective("Try it on twenty swarms", d => d.Facts.TriedFight, Suggested: true, Hint: TryFightHint),
+                new Objective("A crew comes home with scrap", d => TaughtFights(d.Snapshot).Any(), Suggested: !SecondFightRequired, Hint: FightAgainHint, Screen: OnThePad),
+                new Objective("Mara's reply arrives", ReplyArrived, Awaited: true),
+            },
+            $"{ScanHint} {AskFightHint} {OwnFighterHint} {StayHint} {TryFightHint} {FightAgainHint}",
+            "missions/scenes/ship_wreck.svg") with
+            {
+                OtherBodies = new[]
+                {
+                    new BodyWhen(s => LastFight(s) is { } run && FightBill.IsWon(run), new[]
+                    {
+                        "They won. But one of my rules sends a bot home as soon as its armour is low, and the next swarm may be bigger. Before I trust them with it, I want to see what that rule costs.",
+                    }),
+                    new BodyWhen(s => LastFight(s) is { LandedScrap: true }, new[] { $"They came home early. {TheLogsSay}" }),
+                    new BodyWhen(s => LastFight(s) is { } run && DronesLeft(run) != 1, new[] { $"They came home with nothing. {TheLogsSay}" }),
+                },
+            },
+
+        Chat("reply", StoryChats.Reply),
+
+        // The campaign goes on past the demo's end (DemoEnds): the month before the first hearing, Story section 3.6, item 1.
+        Directive(9, "second_miner", "Send two miners to the Rift",
+            new[] { "Mara has the case, and the hearing is a month away out here. Metal is what I can make of a month. Build a second miner and send both to the Rift." },
             new[]
             {
                 new Objective("A second extraction bot is assembled", d => Miners(d.Snapshot) >= 2, Screen: InRobotics),
@@ -241,7 +301,7 @@ public static class PublisherDemo
             "Open Robotics and press NEW BOT. Beside COPY OF, press your miner's name, then press ASSEMBLE and CONFIRM ASSEMBLE. Then LAUNCH on Launch Pad 1: MINING, the Shallow Rift, put a bot in bay 2, CONFIRM LAUNCH.",
             "demo/launch_pad.svg"),
 
-        Directive(8, "tune_miners", "Teach the miners to leave small rocks",
+        Directive(10, "tune_miners", "Teach the miners to leave small rocks",
             new[] { "Two miners should have been quicker than that. Play the trip again and ask a bot why it flew where it did. A bot carries 1,600 kg: teach them to leave any rock that holds less, and try it on the same rocks before you send them." },
             new[]
             {
@@ -250,15 +310,11 @@ public static class PublisherDemo
                 new Objective("It leaves rocks too small to fill a bot", d => MinersTaught(d.Snapshot, LeavesSmallRocks), Hint: LoadHint, Screen: InTheMinersProgram),
                 new Objective("Try it on the same rocks", d => d.Facts.TriedLesson, Suggested: true, Hint: TryItHint),
                 new Objective("Two miners fly it and come home", d => FullLoadTrips(d.Snapshot).Any(m => m.Phase == MissionPhase.Delivered), Hint: TwoMinersHint, Screen: OnThePad),
-                new Objective("Mara's reply arrives", ReplyArrived, Awaited: true),
             },
             $"{AskWhyHint} {OwnMinerHint} {LoadHint} {TryItHint} {TwoMinersHint}",
             "missions/scenes/shallow_rift.svg"),
 
-        Chat("reply", StoryChats.Reply),
-
-        // The campaign goes on past the demo's end (DemoEnds): the month before the first hearing, Story section 3.6, item 1.
-        Directive(9, "share_field", "Teach the miners to share the field",
+        Directive(11, "share_field", "Teach the miners to share the field",
             new[] { "The miners leave the small rocks now, but both still go for the same one. When it runs out under them they split what is left, and each flies home part empty. One should look for a rock nobody has taken." },
             new[]
             {
@@ -268,60 +324,30 @@ public static class PublisherDemo
             },
             $"{OwnMinerHint} {LocksHint} {TwoMinersHint}",
             "missions/scenes/shallow_rift.svg"),
-
-        // Its first step is a scan under way or one that has ended, so that a player whose scan is over before the next look has done it.
-        Directive(10, "scan", "Find a ship wreck",
-            new[] { "In a faster stratum more time has passed, and its news remembers ships that were lost. Central Computing can search it for one and work out where it drifts." },
-            new[]
-            {
-                new Objective("Central Computing is scanning", d => d.Snapshot.Computer?.Scan is not null || Found(d.Snapshot), Hint: ScanHint, Screen: OnTheComputer),
-                new Objective("A ship wreck is found", d => Found(d.Snapshot), Hint: ScanWaitsHint),
-            },
-            $"{ScanHint} {ScanWaitsHint}",
-            "missions/scenes/ship_wreck.svg") with { RecordsFlag = ScanFlag },
-
-        Directive(11, "ship_wreck", "Take the ship wreck",
-            new[] { "A small ship that never had a crew, and its own drones guard it. The coordinates get worse with time, but there is time enough to build two armed bots (each a Hauler for Fighting drones)." },
-            new[]
-            {
-                new Objective("Two bots carry a weapon", d => Fighters(d.Snapshot) >= CrewOfTwo, Hint: ArmHint, Screen: InRobotics),
-                new Objective("A crew comes home from the ship wreck", d => d.Snapshot.Missions.Any(m => m.Site.Value == ShipWreck && m.Phase == MissionPhase.Delivered), Hint: FightHint, Screen: OnThePad),
-            },
-            $"{ArmHint} {FightHint}",
-            "missions/scenes/ship_wreck.svg") with { RecordsFlag = FightFlag },
     };
 
     /// <summary>
     /// How long Mara takes to answer, in ticks from the press of SUBMIT TO MARA (demo design,
     /// Decision 6). Her clock and not the player's: the reply comes whatever the vessel has done, and
-    /// it is tuned so a presenter who follows the hints brings the taught crew's trip home a little
-    /// before it, and the two times on its report are read before the glass rises. A constant and not a site's or a
+    /// it is tuned so that a presenter who says the words of the sheet brings the taught crew home before it, and the report of the won fight is read
+    /// before the glass rises over it. A constant and not a site's or a
     /// scenario's, because the wait exists only in the demo; the campaign's lag is the evidence spec's, not yet built.
     /// <para>
-    /// Measured on the playthrough (<see cref="DemoPlaythrough"/>): the lead goes in at tick 1223, the first two-bot trip is
-    /// home at 1637 (a second bot assembled, then 217 ticks on Nearest Rock) and the taught crew's at 1801 (the pad's hold
-    /// emptied, then 149 ticks), 578 on. A presenter adds <see cref="PresenterTicks"/> (320), so 578 plus 320 plus 30 to
-    /// spare, rounded up to ten, is 930, which is 186 seconds at the demo's ×5 and nearly all of it fast-forwarded. A
-    /// presenter who talks longer gets her reply during the trip: its line ticks, and the glass waits for the craft, since
-    /// the trip is a step of the same beat. A content change that moves the gap moves this by hand, and
+    /// Measured on the playthrough (<see cref="DemoPlaythrough"/>): the lead goes in at tick 1053 and the second fight's crew is home at 1896, 843 on. A
+    /// presenter adds <see cref="PresenterTicks"/> (820), so 843 plus 820 plus 30 to spare, rounded up to ten, is 1700, which is 340 seconds at the demo's ×5
+    /// and much of it fast-forwarded: a quicker presenter presses F8 once the report is read. A slower one gets her reply during the trip: its line ticks, and
+    /// the glass waits for the craft, since the trip is a step of the same beat. A content change that moves the gap moves this by hand, and
     /// <c>ThePlaythrough_BringsTheTaughtCrewHome_BeforeMarasReply</c> fails until it does.
     /// </para>
     /// </summary>
-    public const long ReplyLagTicks = 930;
+    public const long ReplyLagTicks = 1700;
 
     /// <summary>
-    /// The ticks a presenter spends between SUBMIT TO MARA and the taught crew's landing that the playthrough does not: 100
-    /// before the fast-forwarded ASSEMBLE, and 220 on the miners' lesson. Of those, 150 are its briefing, the edit and the
-    /// launch screen at <c>PresenterPace.Calm</c>, about 30 s, and 70 are the trip's replay, the press on a lane and the
-    /// simulation, which the vessel's clock runs on under: the rehearsal's row for the lesson ran 13 s longer with them
-    /// (demo shows why design, Decision 6), which is 65 ticks at the demo's ×5, rounded up to ten. Of the first 100, first her answer, <see cref="StoryChats.Answer"/>, which takes 3 s to play and
-    /// is then read for 5; then the wait's briefing rising and being read, then Robotics, NEW BOT,
-    /// the copy, ASSEMBLE and CONFIRM ASSEMBLE, about 10 s more at <c>PresenterPace.Calm</c>, not measured since the copy added a press. The overlay does not
-    /// pause the clock, which is still at the demo's ×5 from the corridor trip, so the 18 s are 90
-    /// ticks, and ten are spare. The final review found the first tuning had left a presenter's own time out, so
-    /// the rehearsal's crew landed a few seconds after Mara's reply.
+    /// The ticks a presenter spends between SUBMIT TO MARA and the end of the second fight's report that the playthrough does not: her answer, three briefings,
+    /// three beats' presses, the replay and the simulation, with the clock at the demo's ×5, less what is hidden behind a scan or a trip. It is measured at
+    /// <c>PresenterPace.Talk</c>, the slowest pace the demo is presented at. Set by one who only reads, her reply covers the report as it is being talked about.
     /// </summary>
-    public const long PresenterTicks = 320;
+    public const long PresenterTicks = 820;
 
     /// <summary>
     /// Whether Mara has answered: <see cref="ReplyLagTicks"/> have passed since the lead was submitted.
@@ -381,14 +407,15 @@ public static class PublisherDemo
     /// </para>
     /// </summary>
     public static ShellFacts Facts(ContentCatalog catalog, WorldSnapshot snapshot, BotDesign? draft, MissionMonitorModel? missions) =>
-        new(CameraFitted(catalog, snapshot, draft), CamouflageFitted(catalog, snapshot, draft), missions?.AskedACrewWhy == true, TriedTheLesson(missions));
+        new(CameraFitted(catalog, snapshot, draft), CamouflageFitted(catalog, snapshot, draft), missions?.AskedACrewWhy == true, Tried(missions, TriesTheLesson),
+            missions?.AskedAFightWhy == true, Tried(missions, TriesTheFight));
 
     /// <summary>
-    /// Whether any simulation run tried the lesson. The overlay asks on every frame of every beat, so with none run
+    /// Whether any simulation run tried a lesson. The overlay asks on every frame of every beat, so with none run
     /// nothing is made to ask it.
     /// </summary>
-    private static bool TriedTheLesson(MissionMonitorModel? missions) =>
-        missions is { Simulated.Count: > 0 } && missions.Simulated.Any(TriesTheLesson);
+    private static bool Tried(MissionMonitorModel? missions, Func<SimulatedTrip, bool> tries) =>
+        missions is { Simulated.Count: > 0 } && missions.Simulated.Any(tries);
 
     /// <summary>
     /// Whether a simulated trip tried the miners' lesson (demo shows why spec, Decision 2): it has a crew, and every copy
@@ -399,6 +426,16 @@ public static class PublisherDemo
     {
         ArgumentNullException.ThrowIfNull(trip);
         return trip.Crew.Count > 0 && trip.Crew.All(copy => LeavesSmallRocks(copy.Program));
+    }
+
+    /// <summary>
+    /// Whether a simulated trip tried the fight's lesson (<c>2026-12-30-pgc-demo-fights-design.md</c>, Decision 5): it is one of twenty swarms, and
+    /// every copy flew a program that stays in the fight (<see cref="HurtFighter"/>).
+    /// </summary>
+    public static bool TriesTheFight(SimulatedTrip trip)
+    {
+        ArgumentNullException.ThrowIfNull(trip);
+        return trip.Fights is not null && trip.Crew.Count > 0 && trip.Crew.All(copy => HurtFighter.StaysInTheFight(copy.Program));
     }
 
     private static Beat Plate(string id, string[] body, params string[] art) =>
@@ -422,9 +459,14 @@ public static class PublisherDemo
     /// Decision 7), and none while any keeps a shipped one or there is no miner. Wherever each is: a miner away on the
     /// shipped program has still to be taught. What a new bot starts on does not count, because nobody flies it yet.
     /// </summary>
-    private static IReadOnlyList<FacilityProgram> OwnMinerPrograms(WorldSnapshot snapshot)
+    private static IReadOnlyList<FacilityProgram> OwnMinerPrograms(WorldSnapshot snapshot) => OwnPrograms(snapshot, Mining);
+
+    /// <summary>The programs the fighters aboard keep, by the miners' rule: the player's own, of every fighter, or none.</summary>
+    public static IReadOnlyList<FacilityProgram> OwnFighterPrograms(WorldSnapshot snapshot) => OwnPrograms(snapshot, Combat);
+
+    private static IReadOnlyList<FacilityProgram> OwnPrograms(WorldSnapshot snapshot, PurposeId purpose)
     {
-        var kept = snapshot.Bots.Where(b => b.Purpose == Mining).Select(b => b.Program).Distinct().ToList();
+        var kept = snapshot.Bots.Where(b => b.Purpose == purpose).Select(b => b.Program).Distinct().ToList();
         return kept.All(id => id is { IsWritten: true })
             ? kept.Select(id => snapshot.Program(id!.Value)).OfType<FacilityProgram>().ToList()
             : Array.Empty<FacilityProgram>();
@@ -468,10 +510,10 @@ public static class PublisherDemo
                 && !RuleRunner.Compares(BotLoad - 1, load.Compare, load.Amount)
                 && !RuleRunner.Compares(1, load.Compare, load.Amount)));
 
-    /// <summary>The trips the demo's miners' lesson asks for: two bots, both on a program that leaves small rocks.</summary>
+    /// <summary>The trips the miners' first lesson asks for: two bots, both on a program that leaves small rocks.</summary>
     public static IEnumerable<MissionState> FullLoadTrips(WorldSnapshot snapshot) => TripsOn(snapshot, LeavesSmallRocks);
 
-    /// <summary>The trips the campaign's lesson asks for: two bots, both on a program that shares the field.</summary>
+    /// <summary>The trips their second asks for: two bots, both on a program that shares the field.</summary>
     internal static IEnumerable<MissionState> SharedFieldTrips(WorldSnapshot snapshot) => TripsOn(snapshot, PrefersFreeRocks);
 
     /// <summary>
@@ -485,6 +527,38 @@ public static class PublisherDemo
             ? snapshot.Missions.Where(m => m.Site.Value == ShallowRift && m.Crew is { Count: 2 } crew
                 && crew.All(c => OwnMinerPrograms(snapshot).Any(p => p.Id == c.Id) && taught(c)))
             : Enumerable.Empty<MissionState>();
+
+    /// <summary>
+    /// The fights that end the lesson: home, with scrap of a drone landed, and every bay on a program of the player's that stays in the fight, as it was when
+    /// the crew left. At any site with a swarm, since a scan finds what it finds. Read off the trip alone and not off what the fighters keep now, so a
+    /// crew that is taught something else afterwards does not open the step again.
+    /// </summary>
+    public static IEnumerable<MissionState> TaughtFights(WorldSnapshot snapshot) =>
+        snapshot.Missions.Where(m => m.Phase == MissionPhase.Delivered && m.Run is { Swarm: not null, LandedScrap: true }
+            && m.Crew is { Count: > 0 } crew && crew.All(program => program.Id.IsWritten && HurtFighter.StaysInTheFight(program)));
+
+    /// <summary>Whether every fighter aboard keeps a program of the player's that stays in the fight (<see cref="HurtFighter"/>).</summary>
+    private static bool FightersTaught(WorldSnapshot snapshot) =>
+        OwnFighterPrograms(snapshot) is { Count: > 0 } programs && programs.All(HurtFighter.StaysInTheFight);
+
+    /// <summary>The trips to the ship wreck, wherever each has got to, those that were lost with them.</summary>
+    private static IEnumerable<MissionState> WreckTrips(WorldSnapshot snapshot) => snapshot.Missions.Where(m => m.Site.Value == ShipWreck);
+
+    /// <summary>The last fight a crew came home from, which is what the lesson's briefing speaks of; null where there was none.</summary>
+    private static FieldRun? LastFight(WorldSnapshot snapshot) =>
+        snapshot.Missions.LastOrDefault(m => m.Phase == MissionPhase.Delivered && m.Run?.Swarm is not null)?.Run;
+
+    private static int DronesLeft(FieldRun run) => Enumerable.Range(0, run.Drones.Count).Count(drone => run.DroneDownAt(drone) is null);
+
+    /// <summary>
+    /// The lane the lesson's hint sends the player to: the first bot that turned back for the craft, or the first bot where none did. The playthrough and the
+    /// rehearsal's autopilot both press it, so what is rehearsed is what the hint says.
+    /// </summary>
+    public static int FirstToLeave(ReplayLanes lanes)
+    {
+        ArgumentNullException.ThrowIfNull(lanes);
+        return Enumerable.Range(0, lanes.Bots.Count).MinBy(bot => lanes.Bots[bot].Spans.FirstOrDefault(span => span.Kind == LaneKind.Retreating)?.Start ?? long.MaxValue);
+    }
 
     /// <summary>The trips to the corridor, wherever each has got to. The demo flies one.</summary>
     private static IEnumerable<MissionState> CorridorTrips(WorldSnapshot snapshot) =>
@@ -540,7 +614,14 @@ public static class PublisherDemo
     /// </summary>
     private static bool Found(WorldSnapshot snapshot) => snapshot.Location is not null;
 
-    /// <summary>The bots the fight's lesson has the player arm and send.</summary>
+    /// <summary>
+    /// Whether the computer looks for another place to fight, or has one that is not used up. Unlike <see cref="Found"/> it does not last by itself, since a used
+    /// location is the first fight's as well as the second's; the director's tick does, and between the press and the landing it holds throughout.
+    /// </summary>
+    private static bool Scanned(WorldSnapshot snapshot) =>
+        snapshot.Computer?.Scan is not null || snapshot.Location?.Standing is LocationStanding.Good or LocationStanding.Taken;
+
+    /// <summary>The bots the fight's beats have the player arm and send.</summary>
     internal const int CrewOfTwo = 2;
 
     /// <summary>
@@ -550,15 +631,17 @@ public static class PublisherDemo
     internal static int Fighters(WorldSnapshot snapshot) => snapshot.Bots.Count(b => b.Purpose == Combat && b.Factory is null);
 
     /// <summary>
-    /// The Rift trips a crew of two or more flew after the lead went to Mara. The launch time is what
-    /// keeps the rift beat's one-bot trip, still on the ledger and delivered, from ticking a line about
-    /// a crew; the bays are what keep a later one-bot trip from doing so. Whoever flew was a miner, because the Rift takes no
-    /// other bot. The playthrough reads its crew trip here as well.
+    /// The Rift trips launched after the lead went to Mara. The launch time is what keeps the rift beat's trip, still on the ledger and delivered, from
+    /// ticking a line that asks for another. Whoever flew was a miner, because the Rift takes no other bot. The playthrough reads its trips here as well.
     /// </summary>
-    internal static IEnumerable<MissionState> CrewTrips(WorldSnapshot snapshot, long? leadSubmittedAt) =>
+    internal static IEnumerable<MissionState> RiftTrips(WorldSnapshot snapshot, long? leadSubmittedAt) =>
         leadSubmittedAt is not { } submitted
             ? Enumerable.Empty<MissionState>()
-            : snapshot.Missions.Where(m => m.Site.Value == ShallowRift && m.DepartedAtTick >= submitted && m.Bays.Count >= 2);
+            : snapshot.Missions.Where(m => m.Site.Value == ShallowRift && m.DepartedAtTick >= submitted);
+
+    /// <summary>Those a crew of two or more flew: the bays are what keep a trip of one bot from ticking a line about a crew.</summary>
+    internal static IEnumerable<MissionState> CrewTrips(WorldSnapshot snapshot, long? leadSubmittedAt) =>
+        RiftTrips(snapshot, leadSubmittedAt).Where(m => m.Bays.Count >= 2);
 
     private static bool RiftDelivered(WorldSnapshot snapshot) =>
         snapshot.Missions.Any(m => m.Site.Value == ShallowRift && m.Phase == MissionPhase.Delivered);
