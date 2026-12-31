@@ -1353,4 +1353,127 @@ public class PublisherDemoTests
 
         Assert.That(Facts(missions), Is.EqualTo(new ShellFacts(AskedWhy: true, TriedLesson: true)), "any one of the simulations run will do");
     }
+
+    private static FacilityProgram Shipped(string id) => Vessel.Catalog.Program(new ProgramId(id))!;
+
+    /// <summary>Basic Fighter as a player's copy, its rule Go home turned by <paramref name="turn"/>.</summary>
+    private static FacilityProgram GoingHome(Func<IReadOnlyList<RuleStep>, IEnumerable<RuleStep>> turn) => Fights.Fighter with
+    {
+        Id = new ProgramId("user:5"),
+        Rules = Fights.Fighter.Rules.Select(r => r.Name == "Go home" ? r with { Body = turn(r.Body).ToArray() } : r).ToArray(),
+    };
+
+    /// <summary>The lesson done as its hint says: the first line of Go home taken out.</summary>
+    private static FacilityProgram Staying { get; } = GoingHome(body => body.Skip(1));
+
+    private static readonly RuleStep[] Retreats = { new SetTactics(new TacticId("retreat")), new ExitProgram() };
+
+    /// <summary>
+    /// The lesson's step is ticked by what a hurt bot does and not by how the program says it (spec, Decision 5), so a player who writes the
+    /// same thing another way, or keeps a line for the very end as the shipped Stand Off does, is not told they are wrong.
+    /// </summary>
+    [Test]
+    public void AProgramStaysInTheFight_WhenAHurtBotDoes_HoweverItIsWritten()
+    {
+        RuleStep Under(int percent) => new Branch(new ArmourIs(Comparison.LessThan, percent), Retreats, null);
+        FacilityProgram First(RuleStep step) => GoingHome(body => body.Skip(1).Prepend(step));
+
+        Assert.That(HurtFighter.StaysInTheFight(Fights.Fighter), Is.False, "as it ships");
+        Assert.That(HurtFighter.StaysInTheFight(Staying), Is.True, "the line taken out");
+        Assert.That(HurtFighter.StaysInTheFight(First(Under(10))), Is.True);
+        Assert.That(HurtFighter.StaysInTheFight(First(Under(15))), Is.True);
+        Assert.That(HurtFighter.StaysInTheFight(First(Under(16))), Is.False);
+        Assert.That(HurtFighter.StaysInTheFight(First(new Branch(new ArmourIs(Comparison.GreaterOrEqual, 30), new RuleStep[] { new ExitProgram() }, Retreats))), Is.False,
+            "the same retreat said the other way round");
+        Assert.That(HurtFighter.StaysInTheFight(First(Retreats[0])), Is.False, "at any armour, as nothing after it sets another tactic");
+        Assert.That(HurtFighter.StaysInTheFight(Shipped("stand_off")), Is.True, "it goes home under 15 %, and it wins");
+    }
+
+    /// <summary>A bot told to fly home when hurt leaves the fight as surely as one told to retreat, and one that then takes an enemy again does not.</summary>
+    [Test]
+    public void ABotSentToTheCraftWhenHurt_LeavesTheFight()
+    {
+        RuleStep Under(params RuleStep[] then) => new Branch(new ArmourIs(Comparison.LessThan, 30), then, null);
+
+        Assert.That(HurtFighter.StaysInTheFight(GoingHome(body => body.Skip(1).Prepend(Under(new ReturnToCraft(), new ExitProgram())))), Is.False);
+        Assert.That(HurtFighter.StaysInTheFight(GoingHome(body => body.Skip(1).Prepend(Under(new ReturnToCraft())))), Is.True, "Fight, below it, takes a target where there is none");
+    }
+
+    [Test]
+    public void ASimulationOfTheTaughtCrew_IsTheTry()
+    {
+        var (_, field) = Fights.Home(Fights.Build, Fights.Build);
+        var flown = SimulatedTrip.AsFlown(field);
+        bool Tries(params FacilityProgram[] programs) =>
+            PublisherDemo.TriesTheFight(SimulatedFights.Fly(field, flown.Zip(programs, (copy, program) => copy with { Program = program }).ToList(), Vessel.Catalog).Trips[0]);
+
+        Assert.That(Tries(Staying, Staying), Is.True);
+        Assert.That(Tries(Staying, Fights.Fighter), Is.False, "one copy still runs");
+        Assert.That(Tries(Fights.Fighter, Fights.Fighter), Is.False);
+
+        var (_, rocks, miners) = AFieldACrewFound();
+        Assert.That(PublisherDemo.TriesTheFight(SimulatedTrip.Fly(rocks, miners, Vessel.Catalog)), Is.False, "a miner has no armour to run at, and no fight");
+    }
+
+    [Test]
+    public void TheFightsFacts_AreReadOffTheMissionsModel()
+    {
+        var (engine, field) = Fights.Home(Fights.Build, Fights.Build);
+        var missions = new MissionMonitorModel(LaunchPads.Of(engine.Snapshot));
+        ShellFacts Facts() => PublisherDemo.Facts(Vessel.Catalog, engine.Snapshot, null, missions);
+
+        missions.Open(field.Trip, Vessel.Catalog, engine.Snapshot);
+        missions.PickLane(0);
+        Assert.That(Facts(), Is.EqualTo(new ShellFacts(AskedFightWhy: true)));
+
+        var taught = SimulatedTrip.AsFlown(field).Select(copy => copy with { Program = Staying }).ToList();
+        missions.OpenSimulation(SimulatedFights.Fly(field, taught, Vessel.Catalog).Trips[0], engine.Snapshot, Vessel.Catalog);
+        missions.CloseReplay();
+        Assert.That(Facts(), Is.EqualTo(new ShellFacts(AskedFightWhy: true, TriedFight: true)));
+    }
+
+    /// <summary>
+    /// The fight that ends the lesson is one flown on the player's own changed program that brought scrap home, wherever the swarm was: after a fight
+    /// won, the next scan may find another kind of place (spec, Decision 6).
+    /// </summary>
+    [Test]
+    public void ATaughtFight_IsOneThatLandedScrap_OnAProgramThatStays()
+    {
+        var world = new Vessel().Engine.Snapshot;
+        var freighter = Vessel.Catalog.Stratum(new StratumId("lost_freighter"))!;
+        MissionState Flown(StratumDefinition site, Func<FieldRun, bool> which, params FacilityProgram[] programs)
+        {
+            var run = Enumerable.Range(1, 60).Select(seed => FieldRun.Of(site, Runs.Dock, Fights.Crew(programs), Vessel.Catalog, (ulong)seed)).First(which);
+            return Fights.Over(run) with { Site = site.Id, Crew = programs };
+        }
+
+        bool Taught(MissionState trip) => PublisherDemo.TaughtFights(world with { Missions = new[] { trip } }).Any();
+        bool Paid(FieldRun run) => run.LandedScrap;
+
+        Assert.That(Taught(Flown(Fights.Site, Paid, Staying, Staying)), Is.True);
+        Assert.That(Taught(Flown(freighter, Paid, Staying, Staying)), Is.True);
+        Assert.That(Taught(Flown(Fights.Site, run => !run.Lost && !run.LandedScrap, Fights.Fighter, Fights.Fighter) with { Crew = new[] { Staying, Staying } }), Is.False, "nothing landed");
+        Assert.That(Taught(Flown(Fights.Site, Paid, Fights.Fighter, Fights.Fighter)), Is.False, "a fight won on the shipped program");
+        Assert.That(Taught(Flown(Fights.Site, Paid, Staying, Fights.Fighter)), Is.False, "half a crew");
+        Assert.That(Taught(Flown(Fights.Site, Paid, Shipped("stand_off"), Shipped("stand_off"))), Is.False, "a program that stays, and nobody wrote it");
+        Assert.That(Taught(Flown(Fights.Site, Paid, Staying, Staying) with { Phase = MissionPhase.Inbound }), Is.False, "not home yet");
+    }
+
+    /// <summary>Two fighters are taught by one program or by two of the player's, and one still on a shipped program is not.</summary>
+    [Test]
+    public void EveryFighterAboardKeepsAProgramOfThePlayers_OrNoneCounts()
+    {
+        var vessel = new Vessel();
+        vessel.PutInHangar(Fights.Build);
+        vessel.PutInHangar(Fights.Build);
+        vessel.Engine.Advance(1);
+        var written = ((CommandAccepted)vessel.Engine.Execute(new AddProgram(ProgramFor.OfPurpose(Fights.Fighting), "Stay", Staying.Rules))).Program!.Value;
+        IEnumerable<ProgramId> Own() => PublisherDemo.OwnFighterPrograms(vessel.Engine.Snapshot).Select(p => p.Id);
+
+        Assert.That(Own(), Is.Empty);
+        Give(vessel.Engine, 1, written);
+        Assert.That(Own(), Is.Empty, "the other still runs");
+        Give(vessel.Engine, 2, written);
+        Assert.That(Own(), Is.EqualTo(new[] { written }));
+    }
 }

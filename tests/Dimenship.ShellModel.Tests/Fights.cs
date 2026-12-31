@@ -2,8 +2,10 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Simulation;
 using Dimenship.Core.Trips;
 using Dimenship.ShellModel.Missions;
+using NUnit.Framework;
 
 namespace Dimenship.ShellModel.Tests;
 
@@ -108,6 +110,30 @@ internal static class Fights
         new MissionId(7), ShipWreck, new ExecutorId("dock_a"), MissionKind.Combat, run.Lost ? MissionPhase.Lost : MissionPhase.Delivered,
         DepartedAtTick: 40, PhaseEndsAtTick: null, Manifest: Array.Empty<ItemAmount>(), Bays: run.Bays.ToList(),
         Destination: new StorageId("pad_a_hold"), Work: SiteWork.Of(Site, run), Run: run);
+
+    /// <summary>The shipped vessel with these bots home from a fight at the wreck a scan found, on the programs they came with, and the field it left on offer.</summary>
+    public static (SimulationEngine Engine, PastField Field) Home(params BotBuild[] bots)
+    {
+        var vessel = new Vessel();
+        var engine = vessel.Engine;
+        var dock = new ExecutorId("dock_a");
+        vessel.Commission(dock);
+        foreach (var bot in bots)
+        {
+            vessel.PutInHangar(bot);
+        }
+
+        engine.Advance(1);
+        Assert.That(engine.Execute(new StartScan()), Is.InstanceOf<CommandAccepted>());
+        while (engine.Snapshot.Location is null)
+        {
+            engine.Advance(1);
+        }
+
+        Launches.Send(engine, dock, ShipWreck, bots.Length);
+        Missions.AdvanceUntilAllHome(engine);
+        return (engine, PastFields.Of(engine.Snapshot, Vessel.Catalog).Single());
+    }
 
     public static IReadOnlyDictionary<int, string> Names(FieldRun run) => run.Bays.ToDictionary(bay => bay, bay => $"HF-{bay}");
 

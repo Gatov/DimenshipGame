@@ -7,7 +7,7 @@ namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
 /// What only the shell can say of the player's doings, read by the caller and handed to the director with the snapshot
-/// (demo shows why spec, Decision 3). No snapshot holds any of the three: a camera may be only in the draft on
+/// (demo shows why spec, Decision 3). No snapshot holds any of them: a camera may be only in the draft on
 /// the Robotics screen, a replay changes nothing of the world, and of a simulation the kernel knows that one is open and not what it
 /// flew. <c>default</c> is nothing done.
 /// <para>
@@ -21,7 +21,10 @@ namespace Dimenship.ShellModel.Demo;
 /// <param name="CamouflageFitted">Whether one has its camouflage, the same three ways (<see cref="PublisherDemo.CamouflageFitted"/>).</param>
 /// <param name="AskedWhy">Whether a bot was picked on the replay of a trip a crew flew (<c>MissionMonitorModel.AskedACrewWhy</c>).</param>
 /// <param name="TriedLesson">Whether a simulation was run whose every copy flew the miners' lesson (<see cref="PublisherDemo.TriesTheLesson"/>).</param>
-public readonly record struct ShellFacts(bool CameraFitted = false, bool CamouflageFitted = false, bool AskedWhy = false, bool TriedLesson = false);
+/// <param name="AskedFightWhy">Whether a lane was picked on the replay of a fight (<c>MissionMonitorModel.AskedAFightWhy</c>).</param>
+/// <param name="TriedFight">Whether twenty swarms were fought by copies that all stay in the fight (<see cref="PublisherDemo.TriesTheFight"/>).</param>
+public readonly record struct ShellFacts(
+    bool CameraFitted = false, bool CamouflageFitted = false, bool AskedWhy = false, bool TriedLesson = false, bool AskedFightWhy = false, bool TriedFight = false);
 
 /// <summary>
 /// What the director shows an objective: the snapshot, and the things the kernel cannot say,

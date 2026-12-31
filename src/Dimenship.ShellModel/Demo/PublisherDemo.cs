@@ -381,14 +381,15 @@ public static class PublisherDemo
     /// </para>
     /// </summary>
     public static ShellFacts Facts(ContentCatalog catalog, WorldSnapshot snapshot, BotDesign? draft, MissionMonitorModel? missions) =>
-        new(CameraFitted(catalog, snapshot, draft), CamouflageFitted(catalog, snapshot, draft), missions?.AskedACrewWhy == true, TriedTheLesson(missions));
+        new(CameraFitted(catalog, snapshot, draft), CamouflageFitted(catalog, snapshot, draft), missions?.AskedACrewWhy == true, Tried(missions, TriesTheLesson),
+            missions?.AskedAFightWhy == true, Tried(missions, TriesTheFight));
 
     /// <summary>
-    /// Whether any simulation run tried the lesson. The overlay asks on every frame of every beat, so with none run
+    /// Whether any simulation run tried a lesson. The overlay asks on every frame of every beat, so with none run
     /// nothing is made to ask it.
     /// </summary>
-    private static bool TriedTheLesson(MissionMonitorModel? missions) =>
-        missions is { Simulated.Count: > 0 } && missions.Simulated.Any(TriesTheLesson);
+    private static bool Tried(MissionMonitorModel? missions, Func<SimulatedTrip, bool> tries) =>
+        missions is { Simulated.Count: > 0 } && missions.Simulated.Any(tries);
 
     /// <summary>
     /// Whether a simulated trip tried the miners' lesson (demo shows why spec, Decision 2): it has a crew, and every copy
@@ -399,6 +400,16 @@ public static class PublisherDemo
     {
         ArgumentNullException.ThrowIfNull(trip);
         return trip.Crew.Count > 0 && trip.Crew.All(copy => LeavesSmallRocks(copy.Program));
+    }
+
+    /// <summary>
+    /// Whether a simulated trip tried the fight's lesson (<c>2026-12-30-pgc-demo-fights-design.md</c>, Decision 5): it is one of twenty swarms, and
+    /// every copy flew a program that stays in the fight (<see cref="HurtFighter"/>).
+    /// </summary>
+    public static bool TriesTheFight(SimulatedTrip trip)
+    {
+        ArgumentNullException.ThrowIfNull(trip);
+        return trip.Fights is not null && trip.Crew.Count > 0 && trip.Crew.All(copy => HurtFighter.StaysInTheFight(copy.Program));
     }
 
     private static Beat Plate(string id, string[] body, params string[] art) =>
@@ -422,9 +433,14 @@ public static class PublisherDemo
     /// Decision 7), and none while any keeps a shipped one or there is no miner. Wherever each is: a miner away on the
     /// shipped program has still to be taught. What a new bot starts on does not count, because nobody flies it yet.
     /// </summary>
-    private static IReadOnlyList<FacilityProgram> OwnMinerPrograms(WorldSnapshot snapshot)
+    private static IReadOnlyList<FacilityProgram> OwnMinerPrograms(WorldSnapshot snapshot) => OwnPrograms(snapshot, Mining);
+
+    /// <summary>The programs the fighters aboard keep, by the miners' rule: the player's own, of every fighter, or none.</summary>
+    public static IReadOnlyList<FacilityProgram> OwnFighterPrograms(WorldSnapshot snapshot) => OwnPrograms(snapshot, Combat);
+
+    private static IReadOnlyList<FacilityProgram> OwnPrograms(WorldSnapshot snapshot, PurposeId purpose)
     {
-        var kept = snapshot.Bots.Where(b => b.Purpose == Mining).Select(b => b.Program).Distinct().ToList();
+        var kept = snapshot.Bots.Where(b => b.Purpose == purpose).Select(b => b.Program).Distinct().ToList();
         return kept.All(id => id is { IsWritten: true })
             ? kept.Select(id => snapshot.Program(id!.Value)).OfType<FacilityProgram>().ToList()
             : Array.Empty<FacilityProgram>();
@@ -485,6 +501,15 @@ public static class PublisherDemo
             ? snapshot.Missions.Where(m => m.Site.Value == ShallowRift && m.Crew is { Count: 2 } crew
                 && crew.All(c => OwnMinerPrograms(snapshot).Any(p => p.Id == c.Id) && taught(c)))
             : Enumerable.Empty<MissionState>();
+
+    /// <summary>
+    /// The fights that end the lesson: home, with scrap of a drone landed, and every bay on a program of the player's that stays in the fight, as it was when
+    /// the crew left. At any site with a swarm, since a scan finds what it finds. Read off the trip alone and not off what the fighters keep now, so a
+    /// crew that is taught something else afterwards does not open the step again.
+    /// </summary>
+    public static IEnumerable<MissionState> TaughtFights(WorldSnapshot snapshot) =>
+        snapshot.Missions.Where(m => m.Phase == MissionPhase.Delivered && m.Run is { Swarm: not null, LandedScrap: true }
+            && m.Crew is { Count: > 0 } crew && crew.All(program => program.Id.IsWritten && HurtFighter.StaysInTheFight(program)));
 
     /// <summary>The trips to the corridor, wherever each has got to. The demo flies one.</summary>
     private static IEnumerable<MissionState> CorridorTrips(WorldSnapshot snapshot) =>

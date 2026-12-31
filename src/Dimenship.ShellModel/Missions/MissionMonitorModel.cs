@@ -278,8 +278,9 @@ public sealed class MissionMonitorModel : IParked
     /// <summary>
     /// Whether a bot was ever picked (<see cref="PickLane"/>) on the replay of a flown trip of two bots or more that
     /// has lanes: the player asked a crew why it flew as it did (demo shows why spec, Decisions 2 and 3). Not a
-    /// simulation's lanes, which say what copies would do and not why the real trip was slow, and not one bot's, which
-    /// shares no rock with anybody.
+    /// simulation's lanes, which say what copies would do and not why the real trip was slow, not one bot's, which
+    /// shares no rock with anybody, and not a fight's, which is <see cref="AskedAFightWhy"/>: both are remembered for good, and
+    /// one answering for the other would tick a lesson not yet begun.
     /// <para>
     /// It outlasts the replay, unlike <see cref="PickedLane"/>, and is the world's as this model is: the demo's
     /// director is shown it after the press, by a caller that may look a frame later, and a step it ticks must last
@@ -288,6 +289,13 @@ public sealed class MissionMonitorModel : IParked
     /// </para>
     /// </summary>
     public bool AskedACrewWhy { get; private set; }
+
+    /// <summary>
+    /// Whether a lane was ever picked on the replay of a flown trip that met a swarm: the player asked a fight why it went as it did
+    /// (<c>2026-12-30-pgc-demo-fights-design.md</c>, Decision 5). Of a crew of any size, since a rule sends one bot home as it does two. It lasts as
+    /// <see cref="AskedACrewWhy"/> does.
+    /// </summary>
+    public bool AskedAFightWhy { get; private set; }
 
     /// <summary>
     /// Every trip <see cref="OpenSimulation"/> was handed, in the order run, kept after its replay closes and for as
@@ -301,14 +309,17 @@ public sealed class MissionMonitorModel : IParked
     /// <summary>
     /// A press on a lane or on a mark of it. One that names no lane of the trip playing is ignored, and leaves an
     /// earlier pick as it was, because a view asks <see cref="Reasons"/> and the pose for this lane without looking.
-    /// A pick taken on a flown crew's replay is remembered as <see cref="AskedACrewWhy"/>.
+    /// A pick taken on a flown trip's replay is remembered, as <see cref="AskedAFightWhy"/> or <see cref="AskedACrewWhy"/>.
     /// </summary>
     public void PickLane(int lane)
     {
         if (Lanes is { } lanes && lane >= 0 && lane < lanes.All.Count)
         {
             PickedLane = lane;
-            AskedACrewWhy |= Simulation is null && lanes.Bots.Count >= 2;
+            var flown = Simulation is null;
+            var fight = Replay?.Mission.Run?.Swarm is not null;
+            AskedAFightWhy |= flown && fight;
+            AskedACrewWhy |= flown && !fight && lanes.Bots.Count >= 2;
         }
     }
 
