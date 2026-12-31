@@ -6,37 +6,37 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// The craft at a site it does not enter: two faint copies of it in the stratum next door, drifting against each other and
-/// flickering, never one and never solid (evidence bot spec, Decision 7). Drawn behind the scene's lines, with none of the
-/// station's lit marks, because those stand on the ground of the place the craft is in.
+/// Faint copies of a craft that is not wholly at its site, drifting and flickering, each hull with its drive (<see cref="CraftCopy"/>
+/// says how strong and where). At a site the craft does not enter they are all there is of it: two, drawn behind the scene's lines
+/// with none of the station's lit marks, because those stand on the ground of the place the craft is in (evidence bot spec, Decision 7).
 /// </summary>
 public sealed partial class GhostCraft : Control
 {
-    /// <summary>How strongly each copy is seen at most, and how far it strays from the station in scene units.</summary>
-    private const float Near = 0.30f, Far = 0.17f, Stray = 5f;
-
-    private readonly Copy _near = new(Near, 1f), _far = new(Far, -1f);
+    private readonly Copy[] _copies;
 
     private float _shown;
 
-    public GhostCraft()
+    /// <summary>The copies it draws, the farthest first.</summary>
+    public GhostCraft(params CraftCopy[] copies)
     {
-        AddChild(_far);
-        AddChild(_near);
+        _copies = Array.ConvertAll(copies, copy => new Copy(copy));
+        foreach (var copy in _copies)
+        {
+            AddChild(copy);
+        }
     }
 
-    public void Show(CraftShift craft, (int X, int Y) station, SceneFit fit)
+    /// <summary>Stands the copies at <paramref name="station"/>, <paramref name="shown"/> of the way in, from 0 to 1.</summary>
+    public void Show(float shown, (int X, int Y) station, SceneFit fit)
     {
-        _shown = craft.Presence switch
-        {
-            CraftPresence.ShiftingIn => craft.Permille / 1000f,
-            CraftPresence.ShiftingOut => 1f - (craft.Permille / 1000f),
-            _ => craft.Shown ? 1f : 0f,
-        };
+        _shown = shown;
         Visible = _shown > 0f;
 
-        _near.Stand(station, fit);
-        _far.Stand(station, fit);
+        foreach (var copy in _copies)
+        {
+            copy.Stand(station, fit);
+        }
+
         Idle(0, 0);
     }
 
@@ -45,24 +45,25 @@ public sealed partial class GhostCraft : Control
     {
         if (Visible)
         {
-            _near.Idle(ms, drive, _shown);
-            _far.Idle(ms, drive, _shown);
+            foreach (var copy in _copies)
+            {
+                copy.Idle(ms, drive, _shown);
+            }
         }
     }
 
     private sealed partial class Copy : Control
     {
-        private readonly float _strength, _side;
+        private readonly CraftCopy _copy;
         private readonly ShaderMaterial? _glow = ProjectionGlow.Create();
         private (int X, int Y) _station;
         private SceneFit _fit;
         private Vector2 _stray;
         private float _drive;
 
-        public Copy(float strength, float side)
+        public Copy(CraftCopy copy)
         {
-            _strength = strength;
-            _side = side;
+            _copy = copy;
             MouseFilter = MouseFilterEnum.Ignore;
             ProjectionGlow.Apply(this, _glow);
         }
@@ -71,11 +72,10 @@ public sealed partial class GhostCraft : Control
 
         public void Idle(long ms, double drive, float shown)
         {
-            double Wave(double period, double phase) => Math.Sin((Math.Tau * ms / period) + phase);
-            _stray = new Vector2(Stray * _side * (float)(0.7 + (0.3 * Wave(5300, 0))), 2f * (float)Wave(3700, _side));
-            _drive = (float)drive * _side;
-            var flicker = 0.82 + (0.18 * Wave(910, _side) * Wave(2300, 1));
-            ProjectionGlow.Tint(this, _glow, new Color(ShellPalette.Projection, _strength * shown * (float)flicker));
+            var (x, y) = _copy.StrayAt(ms);
+            _stray = new Vector2(x, y);
+            _drive = (float)drive * _copy.Side;
+            ProjectionGlow.Tint(this, _glow, new Color(ShellPalette.Projection, _copy.StrengthAt(ms) * shown));
             QueueRedraw();
         }
 

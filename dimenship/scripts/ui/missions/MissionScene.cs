@@ -287,7 +287,7 @@ public sealed partial class MissionScene : Control
         AddChild(_backdrop);
 
         // First, so the wall is drawn over it: it is not in the corridor.
-        _ghost = Layer(new GhostCraft());
+        _ghost = Layer(new GhostCraft(CraftCopy.CorridorFar, CraftCopy.CorridorNear));
 
         // Sized by Layout to exactly the rect the actors' fit is worked out against, so a point of
         // the sidecar is the same point of the drawing.
@@ -1146,7 +1146,13 @@ public sealed partial class MissionScene : Control
     /// </summary>
     private void PlaceCovert(StagePose pose)
     {
-        _ghost.Show(pose.Craft, _art!.Places[SceneArtSerializer.Landing], _fit);
+        var shown = pose.Craft.Presence switch
+        {
+            CraftPresence.ShiftingIn => pose.Craft.Permille / 1000f,
+            CraftPresence.ShiftingOut => 1f - (pose.Craft.Permille / 1000f),
+            _ => pose.Craft.Shown ? 1f : 0f,
+        };
+        _ghost.Show(shown, _art!.Places[SceneArtSerializer.Landing], _fit);
         _covert.Visible = true;
         _covert.Show(pose, (_presented?.PhasePermille ?? 0) + (_presentedSub / 1000d), _fit);
 
