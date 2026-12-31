@@ -1,7 +1,7 @@
 # The Trip Camera Keeps Everyone in Frame: Design
 
 Date: 2026-12-31
-Status: Approved by the owner, 2026-12-31. Not built.
+Status: Approved by the owner, 2026-12-31. Built on `claude/trip-camera`, not merged; the owner's look and the demo's rehearsal are to come.
 For: the Mission Monitor's featured feed, its replays, and the pad cards (thumbnails).
 
 ## Goal

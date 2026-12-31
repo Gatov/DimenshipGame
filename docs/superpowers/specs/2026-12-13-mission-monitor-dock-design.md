@@ -1,6 +1,8 @@
 # The Mission Monitor: a docked feed of every craft away
 
 Status: Built.
+Changed 2026-12-31 by `2026-12-31-trip-camera-design.md`: a trip to a field is shown in one frame that holds everybody, which replaces the camera of Decision 5 here, and its card shows the
+same frame and steps every 1.5 seconds, which replaces the still of Decision 4. Both stand for the corridor.
 
 ## Goal
 

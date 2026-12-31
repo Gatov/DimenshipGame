@@ -143,7 +143,7 @@ has the craft leaving from the moment the work ended; divide by a phase's length
 `StagePose.Craft` carries it, and
 every lane's bot is a miner; the corridor's is a rig, the stage's own.
 `MissionTimeline.LaneAt` says where a lane stands. A lane with no events is a bot that never leaves, and is aboard, the first
-included; `StagePose.Followed` is the one a camera follows, the first that is out. A further lane is **aboard (null) outside its
+included; `StagePose.LaneOn` is the first that is out, which a replay's sentence is about until a lane is picked. A further lane is **aboard (null) outside its
 first and last event** unless its last runs to the end of the work, because standing such a miner at its
 dock would draw it idling outside the craft for work it never did. `StagePose.Crew` is one
 `CrewPose` per lane, the first from `Bot`, `Doing` and `BotFacing` so they cannot disagree, and
@@ -378,11 +378,11 @@ does, as one sentence, `{NAME} · {DOING} · {CAUSE}`, and at VERBOSE the rows o
 - **The reasons are `MissionMonitorModel.Reasons`**, made with `Lanes` in `Open` (from the crew the mission kept,
   `SimulatedTrip.AsFlown`) and `OpenSimulation` (`SimulatedTrip.Reasons`, the copies) and cleared in `EndReplay`.
   `PickedLane` is the lane the player pressed, null until a press and cleared there too; `PickLane` ignores a lane the
-  trip has not. `StagePose.FollowedOn(lane)` and `KeptInView(beside, lane)` keep a viewer on that bot whatever it does,
-  and `LaneOn(lane)` names the lane it is on, which before any pick is the first bot out and is the bot the sentence
-  is about.
+  trip has not. `LaneOn(lane)` names the lane the sentence is about: the pick, whatever its bot does, and before any the first bot out.
+- **`TripCamera` says what a trip's picture has to hold at a tick** (`docs/superpowers/specs/2026-12-31-trip-camera-design.md`): on arrival the craft, the rocks or the ship and its drones, and whoever is out; after that it widens for a flier near
+  the edge, tick by tick, from the ticks past alone. It never asks the run about a later tick, though the run has them all, or a replay would be framed by what has not happened yet. The arithmetic is `TripFrame`'s, in `Dimenship.Shell`.
 - **`MissionMonitorModel.Said` is what stands under the lanes at a moment** (`ReplaySaid`): the bot is the pick, else
-  the lane the view says its picture is on; a pick is marked wherever the replay stands and the followed bot only
+  the first lane out, which the view hands it; a pick is marked wherever the replay stands and any other bot only
   while the line is about it; rows are given at verbose only; and with the lanes given up nothing is said. A view
   decides none of it.
 

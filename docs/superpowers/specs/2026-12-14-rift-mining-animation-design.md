@@ -3,7 +3,8 @@
 Status: Built.
 Changed 2026-12-23 by `2026-12-23-seeded-rock-field-design.md`, Decision 10: the rocks are the trip's own and are no longer
 placed by the scene, and a rock is one pebble that shrinks as it is cut. It replaces the rocks of Decision 4 here and the
-halves and shards of Decision 5. The craft's shift, the miner, its marks and the rocks' turning stand.
+halves and shards of Decision 5.
+Changed 2026-12-31 by `2026-12-31-trip-camera-design.md`: the Rift is framed by who is there and not by a `viewHeight`, which replaces Decision 2. The rest stands: the craft's shift, the miner, its marks and the rocks' turning.
 
 ## Goal
 
