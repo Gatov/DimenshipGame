@@ -57,6 +57,33 @@ public class LockedFightTests
             engine.PlanOrder(RefitTo(engine, Set(Mining).With("defense", Plate))).Refusal, Is.EqualTo("Armour Plate Mk1 is closed until the story reaches it."));
     }
 
+    /// <summary>
+    /// The campaign opens with a fighter in the hangar before the story reaches fights, and a refit would let the player take its gun off for scrap
+    /// and be a fighter short when it does.
+    /// </summary>
+    [Test]
+    public void AFighterAboardBeforeFightsOpen_IsNotRefitted()
+    {
+        var (locked, open) = (WithAFighter(true), WithAFighter(false));
+        OrderRequest Refit(SimulationEngine engine) => BotOrder.Refit(engine.Snapshot, engine.Snapshot.Bots[1].Id, Set(Mining));
+        const string closed = "Pulse Gun Mk1 is closed until the story reaches it.";
+
+        Assert.That(locked.PlanOrder(Refit(locked)).Refusal, Is.EqualTo(closed));
+        var plan = open.PlanOrder(Refit(open));
+        Assert.That(plan.Refusal, Is.Null, "fixture");
+        Assert.That(Refusal(locked, new PlaceOrder(plan)), Is.EqualTo(closed), "a plan is a record anybody may write");
+
+        locked.Execute(new RecordStoryFlag(Flag));
+        Assert.That(locked.PlanOrder(Refit(locked)).Refusal, Is.Null);
+
+        static SimulationEngine WithAFighter(bool storyLocks)
+        {
+            var engine = Engine(storyLocks);
+            Roster.Put(engine.State, Shipped.Catalog, DefaultVessel.Hangar, Set(Fighting));
+            return new SimulationEngine(Shipped.Catalog, engine.State);
+        }
+    }
+
     /// <summary>A plan is a record anybody may write, so placing one asks again.</summary>
     [Test]
     public void APlanMadeWhereNothingWaits_IsRefusedWhereItDoes()

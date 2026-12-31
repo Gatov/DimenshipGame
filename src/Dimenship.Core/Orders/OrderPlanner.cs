@@ -100,6 +100,10 @@ public static class OrderPlanner
     /// <summary>
     /// Why a bot may not be refitted so, whichever factory does it, in the player's words, or null when it may. Planning and
     /// placing ask this one question, since a plan is a record anybody may write and the bot may have left under it.
+    /// <para>
+    /// The bot as it stands is asked too, for the story's lock: a campaign may open with a bot whose work the story has not reached, and one
+    /// refitted before then would be missing when it is.
+    /// </para>
     /// </summary>
     internal static string? RefitFault(IOrderWorld world, OrderRequest request, BotRefit refit)
     {
@@ -113,7 +117,7 @@ public static class OrderPlanner
             : bot.Hangar is null ? $"{bot.Name} is not in the hangar."
             : bot.RefitOrdered ? $"{bot.Name} already has a refit ordered."
             : bot.Build.Frame != refit.To.Frame ? FrameIsFixed
-            : world.FaultOf(refit.To) ?? BrokenFault(bot.Build, refit.To)
+            : world.FaultOf(refit.To) ?? world.FaultOf(bot.Build) ?? BrokenFault(bot.Build, refit.To)
                 ?? (bot.Build == refit.To ? $"{bot.Name} is already built so." : null);
     }
 
