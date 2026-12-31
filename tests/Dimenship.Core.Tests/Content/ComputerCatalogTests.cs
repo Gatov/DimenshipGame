@@ -31,7 +31,7 @@ public class ComputerCatalogTests
             new ComputerDefinition(
                 new ComputerId("central_computing_mk1"), "Central Computing Mk1", Capacity: 23_000, PowerDraw: 300, PowerPerCore: 20,
                 PerProgramStep: 50, Simulation: 8_000, Research: 6_000,
-                Scan: new ComputerScan(600, "recon")),
+                Scan: new ComputerScan(300, "recon")),
         }));
         Assert.That(Shipped.DefaultVessel.EnergyCapacity, Is.EqualTo(11_000));
     }

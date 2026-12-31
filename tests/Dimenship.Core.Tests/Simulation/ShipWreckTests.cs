@@ -170,19 +170,21 @@ public class ShipWreckTests
         }
     }
 
-    /// <summary>The demo runs on the campaign, and Robotics, Programs and the launch screen list what the catalog and the snapshot hold.</summary>
+    /// <summary>
+    /// The demo runs on the campaign, and Robotics, Programs and the launch screen list what the catalog and the snapshot hold. One fighter waits aboard
+    /// (demo fights spec, Decision 1), and it is the whole of what a campaign shows of a fight before the story opens one.
+    /// </summary>
     [Test]
-    public void TheCampaign_StartsWithNothingOfAFight()
+    public void TheCampaign_StartsWithNothingOfAFight_ButOneFighter()
     {
         var campaign = Shipped.Scenarios.Single(s => s.Id == "campaign");
         Assert.That(campaign.StoryLocks, Is.True);
 
         var engine = SimulationEngine.NewGame(Shipped.Catalog, campaign);
         Assert.That(engine.Snapshot.Programs.Where(p => p.For == ProgramFor.OfPurpose(Fighting)), Is.Empty);
-        foreach (var bot in engine.State.Bots.Bots)
-        {
-            Assert.That(StoryLock.FirstClosed(bot.Build, Shipped.Catalog, true, engine.State.StoryFlags), Is.Null, bot.Name);
-        }
+        Assert.That(
+            engine.State.Bots.Bots.Where(b => StoryLock.FirstClosed(b.Build, Shipped.Catalog, true, engine.State.StoryFlags) is not null).Select(b => b.Build),
+            Is.EqualTo(new[] { Shipped.Catalog.Purpose(Fighting)!.BasicSet(DefaultVessel.Hauler)! }));
     }
 
     /// <summary>These bots aboard, and the ship wreck found, which is good for one trip.</summary>

@@ -10,7 +10,7 @@
       "perProgramStep": 50,
       "simulation": 8000,
       "research": 6000,
-      "scan": { "workTicks": 600, "unlock": "recon" }
+      "scan": { "workTicks": 300, "unlock": "recon" }
     }
   ]
 }

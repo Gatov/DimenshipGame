@@ -17,6 +17,14 @@ public class EventNewsTests
     private static SimEvent Last(Vessel vessel, EventCode code) =>
         vessel.Engine.Snapshot.RecentEvents.Last(e => e.Code == code);
 
+    /// <summary>A miner ordered as ASSEMBLE orders one, and made.</summary>
+    private static void AssembleAMiner(Vessel vessel)
+    {
+        Assert.That(vessel.Engine.Execute(new PlaceOrder(Vessel.PlanABot(vessel.Engine, new ItemId("hauler")))), Is.InstanceOf<CommandAccepted>());
+        for (var tick = 0; tick < 5_000 && vessel.Engine.Snapshot.RecentEvents.All(e => e.Code != EventCode.BotEnrolled); tick++)
+            vessel.Engine.Advance(1);
+    }
+
     private static void AdvanceUntilAllHome(Vessel vessel)
     {
         while (vessel.Engine.Snapshot.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase)))
@@ -71,16 +79,17 @@ public class EventNewsTests
     [Test]
     public void ABuiltFacility_AndAFinishedOrder_AreNews_InWords()
     {
-        // The rift beat's own history: the pad is built and the extraction bot's order is done.
+        // The rift beat's own history, where the pad is built, and then an order for one more bot.
         var vessel = new Vessel();
         Missions.LaunchFromDockA(vessel);
+        AssembleAMiner(vessel);
         var snapshot = vessel.Engine.Snapshot;
 
         var built = snapshot.RecentEvents.Last(e => e.Code == EventCode.FacilityBuilt && e.Subject == "dock_a");
         Assert.That(EventNews.IsNews(built), Is.True);
         Assert.That(EventNews.Sentence(built, snapshot, Vessel.Catalog), Is.EqualTo("Launch Pad 1 is built"));
 
-        // The demo places orders (Task 10): the bot's is done by its own event, which names the order.
+        // The bot's order is done by its own event, which names the order.
         var bot = snapshot.Orders.Single(o => o.Goal.Item.Value == "hauler").Id.Value;
         var done = snapshot.RecentEvents.Last(e => e.Code == EventCode.OrderCompleted && e.Data["order"] == bot);
         Assert.That(EventNews.IsNews(done), Is.True);
@@ -91,7 +100,7 @@ public class EventNewsTests
     public void ABotReachingTheHangar_IsNews_ByItsName()
     {
         var vessel = new Vessel();
-        Missions.LaunchFromDockA(vessel);
+        AssembleAMiner(vessel);
         var snapshot = vessel.Engine.Snapshot;
 
         var enrolled = snapshot.RecentEvents.Single(e => e.Code == EventCode.BotEnrolled);
@@ -208,7 +217,7 @@ public class EventNewsTests
     {
         var vessel = new Vessel();
         Assert.That(vessel.Engine.Execute(new StartScan()), Is.InstanceOf<CommandAccepted>());
-        vessel.Engine.Advance(600);
+        vessel.Engine.Advance(300);
         Assert.That(Told(EventCode.SiteFound), Is.EqualTo("Central Computing found the Ship Wreck"));
 
         vessel.Engine.Advance(14_400);

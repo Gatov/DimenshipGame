@@ -30,11 +30,8 @@ public sealed record RehearsalTarget(int Number, string Name, IReadOnlyList<stri
 public static class RehearsalTargets
 {
     /// <summary>
-    /// The eleven rows, summing to 10:00 (<c>docs/superpowers/specs/2026-12-24-demo-teaches-the-miners-design.md</c>,
-    /// Decision 6). They were set from a rehearsal: the two mining trips ran over 1:00 and have 1:15, and the pad, the
-    /// lawyer and the evidence bot ran well under and have 0:30. The miners' lesson has 1:30, which is its run with the
-    /// trip's replay and the simulation in it and 18 s of talk, rounded up to 15 s, and the intro has 0:30, since what
-    /// one row gains another gives up (<c>2026-12-27-demo-shows-why-and-tries-it-design.md</c>, Decision 7). A short beat that belongs to its neighbour shares its
+    /// The eleven rows, summing to 10:00 (<c>docs/superpowers/specs/2026-12-30-pgc-demo-fights-design.md</c>, Decision 2). What one row gains
+    /// another gives up. A short beat that belongs to its neighbour shares its
     /// row, because a row of its own would hold a target too small to judge; every beat is in exactly
     /// one row (<c>D1_CountsEveryBeatOnce</c>).
     /// </summary>
@@ -42,14 +39,14 @@ public static class RehearsalTargets
     {
         new RehearsalTarget(0, "Intro", new[] { "intro" }, 30_000),
         new RehearsalTarget(1, "Build the first Launch Pad", new[] { "build_pad" }, 30_000),
-        new RehearsalTarget(2, "Assemble the extraction bot", new[] { "extraction_bot" }, 45_000),
-        new RehearsalTarget(3, "Extraction mission", new[] { "rift" }, 75_000),
-        new RehearsalTarget(4, "Teach the pad to unload itself", new[] { "automate_pad" }, 45_000),
-        new RehearsalTarget(5, "The lawyer", new[] { "lawyer" }, 30_000),
-        new RehearsalTarget(6, "Assemble the evidence bot", new[] { "evidence_bot" }, 30_000),
-        new RehearsalTarget(7, "Watch the night again", new[] { "watch", "lead", "answer" }, 105_000),
-        new RehearsalTarget(8, "While Mara checks", new[] { "prepare" }, 75_000),
-        new RehearsalTarget(9, "Teach the miners", new[] { "tune_miners" }, 90_000),
+        new RehearsalTarget(2, "Extraction mission", new[] { "rift" }, 75_000),
+        new RehearsalTarget(3, "Teach the pad to unload itself", new[] { "automate_pad" }, 45_000),
+        new RehearsalTarget(4, "The lawyer", new[] { "lawyer" }, 30_000),
+        new RehearsalTarget(5, "Assemble the evidence bot", new[] { "evidence_bot" }, 30_000),
+        new RehearsalTarget(6, "Watch the night again", new[] { "watch", "lead", "answer" }, 105_000),
+        new RehearsalTarget(7, "While Mara checks", new[] { "prepare" }, 60_000),
+        new RehearsalTarget(8, "Take the ship wreck", new[] { "ship_wreck" }, 45_000),
+        new RehearsalTarget(9, "Find out why they ran", new[] { "fix_fighters" }, 105_000),
         new RehearsalTarget(10, "Mara's reply", new[] { "reply" }, 45_000),
     };
 }

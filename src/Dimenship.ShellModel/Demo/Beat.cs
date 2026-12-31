@@ -50,7 +50,7 @@ public sealed record DemoState(WorldSnapshot Snapshot, long? LeadSubmittedAt = n
 /// A <paramref name="Suggested"/> objective ticks like any other and never holds the beat back: the
 /// director moves on when every objective that is not suggested is ticked. It was how the wait for
 /// Mara's reply offered work worth doing (the 2026-12-14 demo design, Decision 6), until that work became the miners'
-/// lesson, which has to be done to be learnt. That lesson has the two there are: a tool it offers, the trip's replay or a
+/// lesson, which has to be done to be learnt. The two lessons on a bot's program have two each: a tool they offer, the trip's replay or a
 /// simulation, is suggested, where the lesson itself is required.
 /// </para>
 /// <para>

@@ -168,8 +168,9 @@ Every figure is a placeholder (content 0.7.0, `docs/superpowers/specs/2026-12-28
 - **It draws 0.3 MW to be on and 0.02 MW for each micro-core in use**, so 0.76 MW when full.
 - **The vessel has 11 MW, where it had 10**, to pay for the computer. At 10 MW a finished vessel would run one factory or reactor beside it at full load, where it ran three. At 11 MW it
   runs three, and micro-cores are what stops the fourth.
-- **A scan is 600 ticks of work, ten minutes, and the Ship Wreck's location is good for 14,400, four hours aboard** (content 0.9.0,
-  `docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md`, Decision 5). Both are placeholders. What is settled is the reason for the second: a first
+- **A scan is 300 ticks of work, five minutes, and the Ship Wreck's location is good for 14,400, four hours aboard** (content 0.9.0,
+  `docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md`, Decision 5; it was 600 until content 0.13.0, when
+  the demo came to fly two fights and each needs one, `docs/superpowers/specs/2026-12-30-pgc-demo-fights-design.md`, Decision 4). Both are placeholders. What is settled is the reason for the second: a first
   location stays good long enough to build two armed bots without haste. Each site sets its own.
 - **How strong the Ship Wreck and the Lost Freighter are is under *Fights* below.**
 

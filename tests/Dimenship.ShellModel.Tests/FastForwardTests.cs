@@ -23,12 +23,12 @@ public class FastForwardTests
 
     /// <summary>
     /// The shipped vessel at the first tick the presenter's path shows a rift mission still
-    /// Preparing: the pad built, the bot made and loaded, the craft launched. It is reached by
+    /// Preparing: the pad built, the miner loaded, the craft launched. It is reached by
     /// playing the demo and stopping the play-through the moment its observation sees the launch.
     /// </summary>
     private static SimulationEngine WithARiftLaunched(Core.Content.Scenario? opening = null)
     {
-        var engine = new Vessel(opening ?? Vessel.Scenario).Engine;
+        var engine = Missions.WithTheCampaignsMiner(new Vessel(opening ?? Vessel.Scenario)).Engine;
         try
         {
             DemoPlaythrough.Run(engine, Vessel.Catalog, PublisherDemo.CreateDirector(),
@@ -90,7 +90,7 @@ public class FastForwardTests
     /// <summary>The shipped vessel the tick the rift craft is home, before anything is unloaded.</summary>
     private static (SimulationEngine Engine, DemoDirector Director) WithTheRiftCraftHome()
     {
-        var engine = new Vessel().Engine;
+        var engine = Missions.WithTheCampaignsMiner(new Vessel()).Engine;
         var director = PublisherDemo.CreateDirector();
         try
         {

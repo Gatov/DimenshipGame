@@ -55,7 +55,6 @@ public class DemoArtTests
         string[] Art(string id) => PublisherDemo.Beats.Single(b => b.Id == id).Art.ToArray();
 
         Assert.That(Art("build_pad"), Is.EqualTo(new[] { "demo/launch_pad.svg" }));
-        Assert.That(Art("extraction_bot"), Is.EqualTo(new[] { "loadouts/frames/hauler_frame.svg+loadouts/tools/mining_laser_mk1.svg" }));
         Assert.That(Art("rift"), Is.EqualTo(new[] { "missions/scenes/shallow_rift.svg" }));
         Assert.That(Art("automate_pad"), Is.EqualTo(new[] { "demo/launch_pad.svg" }));
         Assert.That(Art("lawyer"), Is.EqualTo(new[] { "demo/lawyer.svg" }));
@@ -64,6 +63,8 @@ public class DemoArtTests
         Assert.That(Art("lead"), Is.EqualTo(new[] { "demo/corridor.svg" }));
         Assert.That(Art("answer"), Is.EqualTo(new[] { "demo/lawyer.svg" }));
         Assert.That(Art("prepare"), Is.EqualTo(new[] { "demo/launch_pad.svg" }));
+        Assert.That(Art("ship_wreck"), Is.EqualTo(new[] { "missions/scenes/ship_wreck.svg" }));
+        Assert.That(Art("fix_fighters"), Is.EqualTo(new[] { "missions/scenes/ship_wreck.svg" }));
         Assert.That(Art("reply"), Is.EqualTo(new[] { "demo/lawyer.svg" }));
     }
 }

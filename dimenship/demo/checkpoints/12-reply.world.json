@@ -1,18 +1,18 @@
 {
   "saveVersion": 22,
-  "contentVersion": "0.12.0",
-  "savedAtTick": 2153,
+  "contentVersion": "0.13.0",
+  "savedAtTick": 2253,
   "state": {
     "scenarioId": "campaign",
     "clock": {
-      "tick": 2153,
+      "tick": 2253,
       "autoPauseOnCriticalAlert": false
     },
     "randomStreams": [
-      16366695424694787028,
-      990009839301380394,
-      12390724658624578879,
-      5344695404238225748
+      16359341902762752708,
+      4354685564936845445,
+      15755400384260043930,
+      8709371129873690799
     ],
     "vessel": {
       "hold": "resource_storage",
@@ -23,7 +23,7 @@
           "stock": [
             {
               "item": "matter_mix",
-              "amount": 16075000
+              "amount": 9125000
             },
             {
               "item": "basic_metals",
@@ -31,7 +31,7 @@
             },
             {
               "item": "hydrogen",
-              "amount": 700000
+              "amount": 732400
             },
             {
               "item": "mission_dock_construction_unit",
@@ -40,6 +40,10 @@
             {
               "item": "technical_materials",
               "amount": 0
+            },
+            {
+              "item": "scrap",
+              "amount": 360000
             }
           ]
         },
@@ -50,7 +54,7 @@
           "stock": [
             {
               "item": "hauler",
-              "amount": 2000
+              "amount": 3000
             },
             {
               "item": "surveyor",
@@ -65,7 +69,7 @@
           "stock": [
             {
               "item": "hydrogen",
-              "amount": 0
+              "amount": 6800
             }
           ]
         },
@@ -79,11 +83,11 @@
               "amount": 0
             },
             {
-              "item": "basic_metals",
+              "item": "technical_materials",
               "amount": 0
             },
             {
-              "item": "technical_materials",
+              "item": "basic_metals",
               "amount": 0
             }
           ]
@@ -108,15 +112,15 @@
               "amount": 0
             },
             {
-              "item": "hauler",
-              "amount": 0
-            },
-            {
               "item": "technical_materials",
               "amount": 0
             },
             {
               "item": "surveyor",
+              "amount": 0
+            },
+            {
+              "item": "hauler",
               "amount": 0
             }
           ]
@@ -144,6 +148,10 @@
             },
             {
               "item": "matter_mix",
+              "amount": 0
+            },
+            {
+              "item": "scrap",
               "amount": 0
             }
           ]
@@ -177,7 +185,7 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 35,
+            "head": 45,
             "measured": 593,
             "working": [
               10,
@@ -215,17 +223,17 @@
               10,
               10,
               10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
               3,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
               10,
               10,
               10,
@@ -700,7 +708,7 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 35,
+            "head": 45,
             "measured": 593,
             "working": [
               0,
@@ -800,17 +808,17 @@
               10,
               10,
               10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
               3,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
               10,
               10,
               10,
@@ -1749,7 +1757,7 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 35,
+            "head": 45,
             "measured": 593,
             "working": [
               0,
@@ -1849,17 +1857,17 @@
               10,
               10,
               10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
               3,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
               10,
               10,
               10,
@@ -3323,7 +3331,7 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 20,
+            "head": 30,
             "measured": 597,
             "working": [
               0,
@@ -3408,17 +3416,17 @@
               10,
               10,
               10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
               7,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
               10,
               10,
               10,
@@ -4366,12 +4374,26 @@
           "queue": [
             2
           ],
+          "current": 2,
           "lengthTicks": 2,
-          "belt": [],
-          "loadedLastTick": 0,
-          "deliveredLastTick": 0,
+          "belt": [
+            {
+              "position": 0,
+              "task": 2,
+              "item": "hydrogen",
+              "quantity": 400
+            },
+            {
+              "position": 1,
+              "task": 2,
+              "item": "hydrogen",
+              "quantity": 400
+            }
+          ],
+          "loadedLastTick": 400,
+          "deliveredLastTick": 400,
           "powerDrawLastTick": 200,
-          "status": "NothingToCarry"
+          "status": "RunningTask"
         },
         {
           "id": "reactor_a_feed",
@@ -4769,11 +4791,15 @@
       "computer": {
         "model": "central_computing_mk1",
         "simulationOpen": false,
-        "powerDrawLastTick": 391
+        "powerDrawLastTick": 391,
+        "found": {
+          "site": "ship_wreck",
+          "foundAtTick": 1773
+        }
       }
     },
     "tasks": {
-      "nextTaskId": 101,
+      "nextTaskId": 88,
       "tasks": [
         {
           "id": 1,
@@ -4783,32 +4809,16 @@
             "schematic": "extract_hydrogen"
           },
           "state": "Running",
-          "lotsDone": 35,
+          "lotsDone": 37,
           "runLots": 1,
           "runAwaitingDeposit": false,
-          "ticksDoneThisRun": 53,
+          "ticksDoneThisRun": 33,
           "movedQuantity": 0,
           "loadedQuantity": 0,
           "enqueuedAtTick": 0,
           "firstStartedAtTick": 1,
           "purpose": "None",
           "history": [
-            {
-              "tick": 240,
-              "outcome": "RunCompleted"
-            },
-            {
-              "tick": 241,
-              "outcome": "Started"
-            },
-            {
-              "tick": 300,
-              "outcome": "RunCompleted"
-            },
-            {
-              "tick": 301,
-              "outcome": "Started"
-            },
             {
               "tick": 360,
               "outcome": "RunCompleted"
@@ -5048,6 +5058,22 @@
             {
               "tick": 2101,
               "outcome": "Started"
+            },
+            {
+              "tick": 2160,
+              "outcome": "RunCompleted"
+            },
+            {
+              "tick": 2161,
+              "outcome": "Started"
+            },
+            {
+              "tick": 2220,
+              "outcome": "RunCompleted"
+            },
+            {
+              "tick": 2221,
+              "outcome": "Started"
             }
           ]
         },
@@ -5060,32 +5086,17 @@
             "from": "extractor_buffer",
             "to": "resource_storage"
           },
-          "state": "Postponed",
+          "state": "Running",
           "lotsDone": 0,
           "runLots": 0,
           "runAwaitingDeposit": false,
           "ticksDoneThisRun": 0,
-          "movedQuantity": 700000,
-          "loadedQuantity": 700000,
-          "lastReason": "InsufficientSourceMaterial",
-          "postponedAtTick": 2153,
+          "movedQuantity": 732400,
+          "loadedQuantity": 733200,
           "enqueuedAtTick": 0,
           "firstStartedAtTick": 61,
           "purpose": "None",
           "history": [
-            {
-              "tick": 241,
-              "outcome": "Started"
-            },
-            {
-              "tick": 291,
-              "outcome": "Postponed",
-              "reason": "InsufficientSourceMaterial"
-            },
-            {
-              "tick": 301,
-              "outcome": "Started"
-            },
             {
               "tick": 351,
               "outcome": "Postponed",
@@ -5360,6 +5371,19 @@
               "tick": 2151,
               "outcome": "Postponed",
               "reason": "InsufficientSourceMaterial"
+            },
+            {
+              "tick": 2161,
+              "outcome": "Started"
+            },
+            {
+              "tick": 2211,
+              "outcome": "Postponed",
+              "reason": "InsufficientSourceMaterial"
+            },
+            {
+              "tick": 2221,
+              "outcome": "Started"
             }
           ]
         },
@@ -5398,69 +5422,7 @@
           ]
         },
         {
-          "id": 7,
-          "executor": "factory_a",
-          "action": {
-            "kind": "assemble",
-            "design": {
-              "build": {
-                "frame": "hauler",
-                "sockets": [
-                  {
-                    "socket": "tool",
-                    "fitting": "mining_laser_mk1",
-                    "broken": false
-                  },
-                  {
-                    "socket": "thruster",
-                    "fitting": "standard_thruster",
-                    "broken": false
-                  },
-                  {
-                    "socket": "power",
-                    "fitting": "power_core_mk1",
-                    "broken": false
-                  },
-                  {
-                    "socket": "sensor",
-                    "broken": false
-                  },
-                  {
-                    "socket": "defense",
-                    "broken": false
-                  }
-                ]
-              }
-            }
-          },
-          "state": "Complete",
-          "lotsDone": 1,
-          "runLots": 0,
-          "runAwaitingDeposit": false,
-          "ticksDoneThisRun": 0,
-          "movedQuantity": 0,
-          "loadedQuantity": 0,
-          "enqueuedAtTick": 146,
-          "firstStartedAtTick": 242,
-          "completedAtTick": 257,
-          "purpose": "None",
-          "history": [
-            {
-              "tick": 242,
-              "outcome": "Started"
-            },
-            {
-              "tick": 257,
-              "outcome": "RunCompleted"
-            },
-            {
-              "tick": 257,
-              "outcome": "Completed"
-            }
-          ]
-        },
-        {
-          "id": 16,
+          "id": 8,
           "executor": "factory_a",
           "action": {
             "kind": "assemble",
@@ -5501,27 +5463,27 @@
           "ticksDoneThisRun": 0,
           "movedQuantity": 0,
           "loadedQuantity": 0,
-          "enqueuedAtTick": 549,
-          "firstStartedAtTick": 940,
-          "completedAtTick": 965,
+          "enqueuedAtTick": 404,
+          "firstStartedAtTick": 770,
+          "completedAtTick": 795,
           "purpose": "None",
           "history": [
             {
-              "tick": 940,
+              "tick": 770,
               "outcome": "Started"
             },
             {
-              "tick": 965,
+              "tick": 795,
               "outcome": "RunCompleted"
             },
             {
-              "tick": 965,
+              "tick": 795,
               "outcome": "Completed"
             }
           ]
         },
         {
-          "id": 84,
+          "id": 71,
           "executor": "factory_a",
           "action": {
             "kind": "assemble",
@@ -5531,7 +5493,7 @@
                 "sockets": [
                   {
                     "socket": "tool",
-                    "fitting": "mining_laser_mk1",
+                    "fitting": "pulse_gun_mk1",
                     "broken": false
                   },
                   {
@@ -5550,11 +5512,12 @@
                   },
                   {
                     "socket": "defense",
+                    "fitting": "armour_plate_mk1",
                     "broken": false
                   }
                 ]
               },
-              "program": "nearest_rock"
+              "program": "basic_fighter"
             }
           },
           "state": "Complete",
@@ -5564,21 +5527,21 @@
           "ticksDoneThisRun": 0,
           "movedQuantity": 0,
           "loadedQuantity": 0,
-          "enqueuedAtTick": 1223,
-          "firstStartedAtTick": 1402,
-          "completedAtTick": 1417,
+          "enqueuedAtTick": 1053,
+          "firstStartedAtTick": 1228,
+          "completedAtTick": 1247,
           "purpose": "None",
           "history": [
             {
-              "tick": 1402,
+              "tick": 1228,
               "outcome": "Started"
             },
             {
-              "tick": 1417,
+              "tick": 1247,
               "outcome": "RunCompleted"
             },
             {
-              "tick": 1417,
+              "tick": 1247,
               "outcome": "Completed"
             }
           ]
@@ -5605,7 +5568,7 @@
       "flags": []
     },
     "orders": {
-      "nextOrderId": 4,
+      "nextOrderId": 3,
       "orders": [
         {
           "id": 1,
@@ -5623,12 +5586,12 @@
         },
         {
           "id": 2,
-          "goalItem": "hauler",
+          "goalItem": "surveyor",
           "goalQuantity": 1000,
           "destination": "hangar",
-          "placedAtTick": 146,
+          "placedAtTick": 404,
           "jobs": [
-            7
+            8
           ],
           "state": "Complete",
           "held": false,
@@ -5636,25 +5599,12 @@
         },
         {
           "id": 3,
-          "goalItem": "surveyor",
-          "goalQuantity": 1000,
-          "destination": "hangar",
-          "placedAtTick": 549,
-          "jobs": [
-            16
-          ],
-          "state": "Complete",
-          "held": false,
-          "delivered": 1000
-        },
-        {
-          "id": 4,
           "goalItem": "hauler",
           "goalQuantity": 1000,
           "destination": "hangar",
-          "placedAtTick": 1223,
+          "placedAtTick": 1053,
           "jobs": [
-            84
+            71
           ],
           "state": "Complete",
           "held": false,
@@ -5664,7 +5614,7 @@
       "ranked": []
     },
     "missions": {
-      "nextMissionId": 4,
+      "nextMissionId": 5,
       "missions": [
         {
           "id": 1,
@@ -5672,8 +5622,8 @@
           "kind": "Mining",
           "phase": "Delivered",
           "dock": "dock_a",
-          "departedAtTick": 265,
-          "arrivesAtTick": 532,
+          "departedAtTick": 146,
+          "arrivesAtTick": 387,
           "manifest": [
             {
               "item": "hauler",
@@ -5764,7 +5714,7 @@
             "HM-K8"
           ],
           "destination": "dock_a_hold",
-          "fieldSeed": 7913505092261015510
+          "fieldSeed": 14864131916307323096
         },
         {
           "id": 2,
@@ -5772,8 +5722,8 @@
           "kind": "Investigation",
           "phase": "Delivered",
           "dock": "dock_a",
-          "departedAtTick": 973,
-          "arrivesAtTick": 1223,
+          "departedAtTick": 803,
+          "arrivesAtTick": 1053,
           "manifest": [
             {
               "item": "surveyor",
@@ -5785,7 +5735,7 @@
             1
           ],
           "bots": [
-            2
+            3
           ],
           "builds": [
             {
@@ -5827,12 +5777,12 @@
           "kind": "Mining",
           "phase": "Delivered",
           "dock": "dock_a",
-          "departedAtTick": 1425,
-          "arrivesAtTick": 1642,
+          "departedAtTick": 1053,
+          "arrivesAtTick": 1306,
           "manifest": [
             {
               "item": "hauler",
-              "quantity": 2000
+              "quantity": 1000
             }
           ],
           "crew": [
@@ -5877,87 +5827,15 @@
                   ]
                 }
               ]
-            },
-            {
-              "id": "nearest_rock",
-              "label": "Nearest Rock",
-              "for": "mining",
-              "rules": [
-                {
-                  "name": "Go home",
-                  "body": [
-                    {
-                      "if": "carries_cargo",
-                      "then": [
-                        {
-                          "return": "craft"
-                        },
-                        {
-                          "exit": "here"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "name": "Find",
-                  "body": [
-                    {
-                      "if": "no_target",
-                      "then": [
-                        {
-                          "target": "rock",
-                          "stages": [
-                            {
-                              "sort": "distance",
-                              "order": "low"
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
             }
           ],
           "bays": [
-            1,
-            2
+            1
           ],
           "bots": [
-            1,
-            3
+            1
           ],
           "builds": [
-            {
-              "frame": "hauler",
-              "sockets": [
-                {
-                  "socket": "tool",
-                  "fitting": "mining_laser_mk1",
-                  "broken": false
-                },
-                {
-                  "socket": "thruster",
-                  "fitting": "standard_thruster",
-                  "broken": false
-                },
-                {
-                  "socket": "power",
-                  "fitting": "power_core_mk1",
-                  "broken": false
-                },
-                {
-                  "socket": "sensor",
-                  "broken": false
-                },
-                {
-                  "socket": "defense",
-                  "broken": false
-                }
-              ]
-            },
             {
               "frame": "hauler",
               "sockets": [
@@ -5988,20 +5866,19 @@
             }
           ],
           "names": [
-            "HM-K8",
-            "HM-B3"
+            "HM-K8"
           ],
           "destination": "dock_a_hold",
-          "fieldSeed": 9562357490077550096
+          "fieldSeed": 12639537484793787257
         },
         {
           "id": 4,
-          "target": "shallow_rift",
-          "kind": "Mining",
+          "target": "ship_wreck",
+          "kind": "Combat",
           "phase": "Delivered",
           "dock": "dock_a",
-          "departedAtTick": 1657,
-          "arrivesAtTick": 1806,
+          "departedAtTick": 1353,
+          "arrivesAtTick": 1473,
           "manifest": [
             {
               "item": "hauler",
@@ -6010,18 +5887,31 @@
           ],
           "crew": [
             {
-              "id": "user:2",
-              "label": "Nearest Rock v2",
-              "for": "mining",
+              "id": "basic_fighter",
+              "label": "Basic Fighter",
+              "for": "combat",
               "rules": [
                 {
                   "name": "Go home",
                   "body": [
                     {
-                      "if": "carries_cargo",
+                      "if": "armour",
+                      "compare": "\u003C",
+                      "percent": 30,
                       "then": [
                         {
-                          "return": "craft"
+                          "tactics": "retreat"
+                        },
+                        {
+                          "exit": "here"
+                        }
+                      ]
+                    },
+                    {
+                      "if": "cannot_fire",
+                      "then": [
+                        {
+                          "tactics": "retreat"
                         },
                         {
                           "exit": "here"
@@ -6031,24 +5921,48 @@
                   ]
                 },
                 {
-                  "name": "Find",
+                  "name": "Fight",
                   "body": [
                     {
                       "if": "no_target",
                       "then": [
                         {
-                          "target": "rock",
+                          "target": "enemy",
                           "stages": [
-                            {
-                              "compare": "\u003E=",
-                              "amount": 1600000,
-                              "where": "load"
-                            },
                             {
                               "sort": "distance",
                               "order": "low"
                             }
                           ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "name": "Gather",
+                  "body": [
+                    {
+                      "if": "no_target",
+                      "then": [
+                        {
+                          "target": "scrap",
+                          "stages": [
+                            {
+                              "sort": "distance",
+                              "order": "low"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "if": "cargo_fill",
+                      "compare": "\u003E=",
+                      "percent": 100,
+                      "then": [
+                        {
+                          "return": "craft"
                         }
                       ]
                     }
@@ -6057,18 +5971,31 @@
               ]
             },
             {
-              "id": "user:2",
-              "label": "Nearest Rock v2",
-              "for": "mining",
+              "id": "basic_fighter",
+              "label": "Basic Fighter",
+              "for": "combat",
               "rules": [
                 {
                   "name": "Go home",
                   "body": [
                     {
-                      "if": "carries_cargo",
+                      "if": "armour",
+                      "compare": "\u003C",
+                      "percent": 30,
                       "then": [
                         {
-                          "return": "craft"
+                          "tactics": "retreat"
+                        },
+                        {
+                          "exit": "here"
+                        }
+                      ]
+                    },
+                    {
+                      "if": "cannot_fire",
+                      "then": [
+                        {
+                          "tactics": "retreat"
                         },
                         {
                           "exit": "here"
@@ -6078,24 +6005,48 @@
                   ]
                 },
                 {
-                  "name": "Find",
+                  "name": "Fight",
                   "body": [
                     {
                       "if": "no_target",
                       "then": [
                         {
-                          "target": "rock",
+                          "target": "enemy",
                           "stages": [
-                            {
-                              "compare": "\u003E=",
-                              "amount": 1600000,
-                              "where": "load"
-                            },
                             {
                               "sort": "distance",
                               "order": "low"
                             }
                           ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "name": "Gather",
+                  "body": [
+                    {
+                      "if": "no_target",
+                      "then": [
+                        {
+                          "target": "scrap",
+                          "stages": [
+                            {
+                              "sort": "distance",
+                              "order": "low"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "if": "cargo_fill",
+                      "compare": "\u003E=",
+                      "percent": 100,
+                      "then": [
+                        {
+                          "return": "craft"
                         }
                       ]
                     }
@@ -6109,8 +6060,8 @@
             2
           ],
           "bots": [
-            1,
-            3
+            2,
+            4
           ],
           "builds": [
             {
@@ -6118,7 +6069,7 @@
               "sockets": [
                 {
                   "socket": "tool",
-                  "fitting": "mining_laser_mk1",
+                  "fitting": "pulse_gun_mk1",
                   "broken": false
                 },
                 {
@@ -6137,6 +6088,7 @@
                 },
                 {
                   "socket": "defense",
+                  "fitting": "armour_plate_mk1",
                   "broken": false
                 }
               ]
@@ -6146,7 +6098,7 @@
               "sockets": [
                 {
                   "socket": "tool",
-                  "fitting": "mining_laser_mk1",
+                  "fitting": "pulse_gun_mk1",
                   "broken": false
                 },
                 {
@@ -6165,26 +6117,264 @@
                 },
                 {
                   "socket": "defense",
+                  "fitting": "armour_plate_mk1",
                   "broken": false
                 }
               ]
             }
           ],
           "names": [
-            "HM-K8",
-            "HM-B3"
+            "HF-K8",
+            "HF-B3"
           ],
           "destination": "dock_a_hold",
-          "fieldSeed": 1145820310250834029
+          "fieldSeed": 7376403325717771796
+        },
+        {
+          "id": 5,
+          "target": "ship_wreck",
+          "kind": "Combat",
+          "phase": "Delivered",
+          "dock": "dock_a",
+          "departedAtTick": 1773,
+          "arrivesAtTick": 1896,
+          "manifest": [
+            {
+              "item": "hauler",
+              "quantity": 2000
+            }
+          ],
+          "crew": [
+            {
+              "id": "user:2",
+              "label": "Basic Fighter v2",
+              "for": "combat",
+              "rules": [
+                {
+                  "name": "Go home",
+                  "body": [
+                    {
+                      "if": "cannot_fire",
+                      "then": [
+                        {
+                          "tactics": "retreat"
+                        },
+                        {
+                          "exit": "here"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "name": "Fight",
+                  "body": [
+                    {
+                      "if": "no_target",
+                      "then": [
+                        {
+                          "target": "enemy",
+                          "stages": [
+                            {
+                              "sort": "distance",
+                              "order": "low"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "name": "Gather",
+                  "body": [
+                    {
+                      "if": "no_target",
+                      "then": [
+                        {
+                          "target": "scrap",
+                          "stages": [
+                            {
+                              "sort": "distance",
+                              "order": "low"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "if": "cargo_fill",
+                      "compare": "\u003E=",
+                      "percent": 100,
+                      "then": [
+                        {
+                          "return": "craft"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "user:2",
+              "label": "Basic Fighter v2",
+              "for": "combat",
+              "rules": [
+                {
+                  "name": "Go home",
+                  "body": [
+                    {
+                      "if": "cannot_fire",
+                      "then": [
+                        {
+                          "tactics": "retreat"
+                        },
+                        {
+                          "exit": "here"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "name": "Fight",
+                  "body": [
+                    {
+                      "if": "no_target",
+                      "then": [
+                        {
+                          "target": "enemy",
+                          "stages": [
+                            {
+                              "sort": "distance",
+                              "order": "low"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "name": "Gather",
+                  "body": [
+                    {
+                      "if": "no_target",
+                      "then": [
+                        {
+                          "target": "scrap",
+                          "stages": [
+                            {
+                              "sort": "distance",
+                              "order": "low"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "if": "cargo_fill",
+                      "compare": "\u003E=",
+                      "percent": 100,
+                      "then": [
+                        {
+                          "return": "craft"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "bays": [
+            1,
+            2
+          ],
+          "bots": [
+            2,
+            4
+          ],
+          "builds": [
+            {
+              "frame": "hauler",
+              "sockets": [
+                {
+                  "socket": "tool",
+                  "fitting": "pulse_gun_mk1",
+                  "broken": false
+                },
+                {
+                  "socket": "thruster",
+                  "fitting": "standard_thruster",
+                  "broken": false
+                },
+                {
+                  "socket": "power",
+                  "fitting": "power_core_mk1",
+                  "broken": false
+                },
+                {
+                  "socket": "sensor",
+                  "broken": false
+                },
+                {
+                  "socket": "defense",
+                  "fitting": "armour_plate_mk1",
+                  "broken": false
+                }
+              ]
+            },
+            {
+              "frame": "hauler",
+              "sockets": [
+                {
+                  "socket": "tool",
+                  "fitting": "pulse_gun_mk1",
+                  "broken": false
+                },
+                {
+                  "socket": "thruster",
+                  "fitting": "standard_thruster",
+                  "broken": false
+                },
+                {
+                  "socket": "power",
+                  "fitting": "power_core_mk1",
+                  "broken": false
+                },
+                {
+                  "socket": "sensor",
+                  "broken": false
+                },
+                {
+                  "socket": "defense",
+                  "fitting": "armour_plate_mk1",
+                  "broken": false
+                }
+              ]
+            }
+          ],
+          "names": [
+            "HF-K8",
+            "HF-B3"
+          ],
+          "destination": "dock_a_hold",
+          "fieldSeed": 5260862199259703160
         }
       ]
     },
     "bots": {
-      "nextBotId": 3,
+      "nextBotId": 4,
       "serials": [
         {
-          "letters": "HM",
+          "letters": "HF",
           "last": 2
+        },
+        {
+          "letters": "HM",
+          "last": 1
         },
         {
           "letters": "SE",
@@ -6225,11 +6415,48 @@
           "letters": "HM",
           "serial": 1,
           "name": "HM-K8",
-          "program": "user:2",
+          "program": "nearest_rock",
           "hangar": "hangar"
         },
         {
           "id": 2,
+          "build": {
+            "frame": "hauler",
+            "sockets": [
+              {
+                "socket": "tool",
+                "fitting": "pulse_gun_mk1",
+                "broken": false
+              },
+              {
+                "socket": "thruster",
+                "fitting": "standard_thruster",
+                "broken": false
+              },
+              {
+                "socket": "power",
+                "fitting": "power_core_mk1",
+                "broken": false
+              },
+              {
+                "socket": "sensor",
+                "broken": false
+              },
+              {
+                "socket": "defense",
+                "fitting": "armour_plate_mk1",
+                "broken": false
+              }
+            ]
+          },
+          "letters": "HF",
+          "serial": 1,
+          "name": "HF-K8",
+          "program": "user:2",
+          "hangar": "hangar"
+        },
+        {
+          "id": 3,
           "build": {
             "frame": "surveyor",
             "sockets": [
@@ -6263,13 +6490,13 @@
           "hangar": "hangar"
         },
         {
-          "id": 3,
+          "id": 4,
           "build": {
             "frame": "hauler",
             "sockets": [
               {
                 "socket": "tool",
-                "fitting": "mining_laser_mk1",
+                "fitting": "pulse_gun_mk1",
                 "broken": false
               },
               {
@@ -6288,13 +6515,14 @@
               },
               {
                 "socket": "defense",
+                "fitting": "armour_plate_mk1",
                 "broken": false
               }
             ]
           },
-          "letters": "HM",
+          "letters": "HF",
           "serial": 2,
-          "name": "HM-B3",
+          "name": "HF-B3",
           "program": "user:2",
           "hangar": "hangar"
         }
@@ -6306,7 +6534,7 @@
       "alerts": []
     },
     "journal": {
-      "totalEmitted": 167,
+      "totalEmitted": 176,
       "events": [
         {
           "tick": 1,
@@ -6426,6 +6654,15 @@
           }
         },
         {
+          "tick": 146,
+          "category": "Logistics",
+          "code": "ExpeditionLaunched",
+          "subject": "dock_a",
+          "data": {
+            "mission": 1
+          }
+        },
+        {
           "tick": 171,
           "category": "Logistics",
           "code": "PostponeInsufficientSource",
@@ -6495,50 +6732,6 @@
           "data": {
             "amount": 20000,
             "task": 1
-          }
-        },
-        {
-          "tick": 242,
-          "category": "Production",
-          "code": "JobStarted",
-          "subject": "factory_a",
-          "data": {
-            "amount": 1000,
-            "task": 7
-          }
-        },
-        {
-          "tick": 257,
-          "category": "Production",
-          "code": "JobFinished",
-          "subject": "factory_a",
-          "data": {
-            "task": 7
-          }
-        },
-        {
-          "tick": 265,
-          "category": "Logistics",
-          "code": "BotEnrolled",
-          "subject": "1",
-          "data": {}
-        },
-        {
-          "tick": 265,
-          "category": "Planning",
-          "code": "OrderCompleted",
-          "subject": "order",
-          "data": {
-            "order": 2
-          }
-        },
-        {
-          "tick": 265,
-          "category": "Logistics",
-          "code": "ExpeditionLaunched",
-          "subject": "dock_a",
-          "data": {
-            "mission": 1
           }
         },
         {
@@ -6612,6 +6805,22 @@
             "amount": 20000,
             "task": 1
           }
+        },
+        {
+          "tick": 387,
+          "category": "Logistics",
+          "code": "ExpeditionReturned",
+          "subject": "dock_a",
+          "data": {
+            "mission": 1
+          }
+        },
+        {
+          "tick": 403,
+          "category": "Planning",
+          "code": "StoryFlagRecorded",
+          "subject": "lawyer_request",
+          "data": {}
         },
         {
           "tick": 411,
@@ -6693,15 +6902,6 @@
           "data": {}
         },
         {
-          "tick": 532,
-          "category": "Logistics",
-          "code": "ExpeditionReturned",
-          "subject": "dock_a",
-          "data": {
-            "mission": 1
-          }
-        },
-        {
           "tick": 540,
           "category": "Production",
           "code": "RunCompleted",
@@ -6729,13 +6929,6 @@
             "amount": 20000,
             "task": 1
           }
-        },
-        {
-          "tick": 548,
-          "category": "Planning",
-          "code": "StoryFlagRecorded",
-          "subject": "lawyer_request",
-          "data": {}
         },
         {
           "tick": 591,
@@ -6846,6 +7039,16 @@
           }
         },
         {
+          "tick": 770,
+          "category": "Production",
+          "code": "JobStarted",
+          "subject": "factory_a",
+          "data": {
+            "amount": 1000,
+            "task": 8
+          }
+        },
+        {
           "tick": 771,
           "category": "Logistics",
           "code": "PostponeInsufficientSource",
@@ -6879,6 +7082,40 @@
           "data": {
             "amount": 20000,
             "task": 1
+          }
+        },
+        {
+          "tick": 795,
+          "category": "Production",
+          "code": "JobFinished",
+          "subject": "factory_a",
+          "data": {
+            "task": 8
+          }
+        },
+        {
+          "tick": 803,
+          "category": "Logistics",
+          "code": "BotEnrolled",
+          "subject": "3",
+          "data": {}
+        },
+        {
+          "tick": 803,
+          "category": "Planning",
+          "code": "OrderCompleted",
+          "subject": "order",
+          "data": {
+            "order": 2
+          }
+        },
+        {
+          "tick": 803,
+          "category": "Logistics",
+          "code": "ExpeditionLaunched",
+          "subject": "dock_a",
+          "data": {
+            "mission": 2
           }
         },
         {
@@ -6954,16 +7191,6 @@
           }
         },
         {
-          "tick": 940,
-          "category": "Production",
-          "code": "JobStarted",
-          "subject": "factory_a",
-          "data": {
-            "amount": 1000,
-            "task": 16
-          }
-        },
-        {
           "tick": 951,
           "category": "Logistics",
           "code": "PostponeInsufficientSource",
@@ -7000,40 +7227,6 @@
           }
         },
         {
-          "tick": 965,
-          "category": "Production",
-          "code": "JobFinished",
-          "subject": "factory_a",
-          "data": {
-            "task": 16
-          }
-        },
-        {
-          "tick": 973,
-          "category": "Logistics",
-          "code": "BotEnrolled",
-          "subject": "2",
-          "data": {}
-        },
-        {
-          "tick": 973,
-          "category": "Planning",
-          "code": "OrderCompleted",
-          "subject": "order",
-          "data": {
-            "order": 3
-          }
-        },
-        {
-          "tick": 973,
-          "category": "Logistics",
-          "code": "ExpeditionLaunched",
-          "subject": "dock_a",
-          "data": {
-            "mission": 2
-          }
-        },
-        {
           "tick": 1011,
           "category": "Logistics",
           "code": "PostponeInsufficientSource",
@@ -7067,6 +7260,38 @@
           "data": {
             "amount": 20000,
             "task": 1
+          }
+        },
+        {
+          "tick": 1053,
+          "category": "Logistics",
+          "code": "ExpeditionReturned",
+          "subject": "dock_a",
+          "data": {
+            "mission": 2
+          }
+        },
+        {
+          "tick": 1053,
+          "category": "Planning",
+          "code": "StoryFlagRecorded",
+          "subject": "recon",
+          "data": {}
+        },
+        {
+          "tick": 1053,
+          "category": "Planning",
+          "code": "StoryFlagRecorded",
+          "subject": "ship_wreck",
+          "data": {}
+        },
+        {
+          "tick": 1053,
+          "category": "Logistics",
+          "code": "ExpeditionLaunched",
+          "subject": "dock_a",
+          "data": {
+            "mission": 3
           }
         },
         {
@@ -7178,12 +7403,22 @@
           }
         },
         {
-          "tick": 1223,
-          "category": "Logistics",
-          "code": "ExpeditionReturned",
-          "subject": "dock_a",
+          "tick": 1228,
+          "category": "Production",
+          "code": "JobStarted",
+          "subject": "factory_a",
           "data": {
-            "mission": 2
+            "amount": 1000,
+            "task": 71
+          }
+        },
+        {
+          "tick": 1247,
+          "category": "Production",
+          "code": "JobFinished",
+          "subject": "factory_a",
+          "data": {
+            "task": 71
           }
         },
         {
@@ -7192,6 +7427,22 @@
           "code": "PostponeInsufficientSource",
           "subject": "extractor_out",
           "data": {}
+        },
+        {
+          "tick": 1255,
+          "category": "Logistics",
+          "code": "BotEnrolled",
+          "subject": "4",
+          "data": {}
+        },
+        {
+          "tick": 1255,
+          "category": "Planning",
+          "code": "OrderCompleted",
+          "subject": "order",
+          "data": {
+            "order": 3
+          }
         },
         {
           "tick": 1260,
@@ -7220,6 +7471,15 @@
           "data": {
             "amount": 20000,
             "task": 1
+          }
+        },
+        {
+          "tick": 1306,
+          "category": "Logistics",
+          "code": "ExpeditionReturned",
+          "subject": "dock_a",
+          "data": {
+            "mission": 3
           }
         },
         {
@@ -7259,6 +7519,22 @@
           }
         },
         {
+          "tick": 1353,
+          "category": "Planning",
+          "code": "SiteFound",
+          "subject": "ship_wreck",
+          "data": {}
+        },
+        {
+          "tick": 1353,
+          "category": "Logistics",
+          "code": "ExpeditionLaunched",
+          "subject": "dock_a",
+          "data": {
+            "mission": 4
+          }
+        },
+        {
           "tick": 1371,
           "category": "Logistics",
           "code": "PostponeInsufficientSource",
@@ -7295,50 +7571,6 @@
           }
         },
         {
-          "tick": 1402,
-          "category": "Production",
-          "code": "JobStarted",
-          "subject": "factory_a",
-          "data": {
-            "amount": 1000,
-            "task": 84
-          }
-        },
-        {
-          "tick": 1417,
-          "category": "Production",
-          "code": "JobFinished",
-          "subject": "factory_a",
-          "data": {
-            "task": 84
-          }
-        },
-        {
-          "tick": 1425,
-          "category": "Logistics",
-          "code": "BotEnrolled",
-          "subject": "3",
-          "data": {}
-        },
-        {
-          "tick": 1425,
-          "category": "Planning",
-          "code": "OrderCompleted",
-          "subject": "order",
-          "data": {
-            "order": 4
-          }
-        },
-        {
-          "tick": 1425,
-          "category": "Logistics",
-          "code": "ExpeditionLaunched",
-          "subject": "dock_a",
-          "data": {
-            "mission": 3
-          }
-        },
-        {
           "tick": 1431,
           "category": "Logistics",
           "code": "PostponeInsufficientSource",
@@ -7372,6 +7604,15 @@
           "data": {
             "amount": 20000,
             "task": 1
+          }
+        },
+        {
+          "tick": 1473,
+          "category": "Logistics",
+          "code": "ExpeditionReturned",
+          "subject": "dock_a",
+          "data": {
+            "mission": 4
           }
         },
         {
@@ -7483,24 +7724,6 @@
           }
         },
         {
-          "tick": 1642,
-          "category": "Logistics",
-          "code": "ExpeditionReturned",
-          "subject": "dock_a",
-          "data": {
-            "mission": 3
-          }
-        },
-        {
-          "tick": 1657,
-          "category": "Logistics",
-          "code": "ExpeditionLaunched",
-          "subject": "dock_a",
-          "data": {
-            "mission": 4
-          }
-        },
-        {
           "tick": 1671,
           "category": "Logistics",
           "code": "PostponeInsufficientSource",
@@ -7573,6 +7796,22 @@
           }
         },
         {
+          "tick": 1773,
+          "category": "Planning",
+          "code": "SiteFound",
+          "subject": "ship_wreck",
+          "data": {}
+        },
+        {
+          "tick": 1773,
+          "category": "Logistics",
+          "code": "ExpeditionLaunched",
+          "subject": "dock_a",
+          "data": {
+            "mission": 5
+          }
+        },
+        {
           "tick": 1791,
           "category": "Logistics",
           "code": "PostponeInsufficientSource",
@@ -7609,15 +7848,6 @@
           }
         },
         {
-          "tick": 1806,
-          "category": "Logistics",
-          "code": "ExpeditionReturned",
-          "subject": "dock_a",
-          "data": {
-            "mission": 4
-          }
-        },
-        {
           "tick": 1851,
           "category": "Logistics",
           "code": "PostponeInsufficientSource",
@@ -7651,6 +7881,15 @@
           "data": {
             "amount": 20000,
             "task": 1
+          }
+        },
+        {
+          "tick": 1896,
+          "category": "Logistics",
+          "code": "ExpeditionReturned",
+          "subject": "dock_a",
+          "data": {
+            "mission": 5
           }
         },
         {
@@ -7803,6 +8042,71 @@
           "code": "PostponeInsufficientSource",
           "subject": "extractor_out",
           "data": {}
+        },
+        {
+          "tick": 2160,
+          "category": "Production",
+          "code": "RunCompleted",
+          "subject": "extractor_01",
+          "data": {
+            "done": 720000,
+            "task": 1
+          }
+        },
+        {
+          "tick": 2161,
+          "category": "Logistics",
+          "code": "TransferStarted",
+          "subject": "extractor_out",
+          "data": {
+            "task": 2
+          }
+        },
+        {
+          "tick": 2161,
+          "category": "Production",
+          "code": "RunStarted",
+          "subject": "extractor_01",
+          "data": {
+            "amount": 20000,
+            "task": 1
+          }
+        },
+        {
+          "tick": 2211,
+          "category": "Logistics",
+          "code": "PostponeInsufficientSource",
+          "subject": "extractor_out",
+          "data": {}
+        },
+        {
+          "tick": 2220,
+          "category": "Production",
+          "code": "RunCompleted",
+          "subject": "extractor_01",
+          "data": {
+            "done": 740000,
+            "task": 1
+          }
+        },
+        {
+          "tick": 2221,
+          "category": "Logistics",
+          "code": "TransferStarted",
+          "subject": "extractor_out",
+          "data": {
+            "task": 2
+          }
+        },
+        {
+          "tick": 2221,
+          "category": "Production",
+          "code": "RunStarted",
+          "subject": "extractor_01",
+          "data": {
+            "amount": 20000,
+            "task": 1
+          }
         }
       ]
     },
@@ -7830,17 +8134,17 @@
       },
       {
         "id": "user:2",
-        "label": "Nearest Rock v2",
-        "for": "mining",
+        "label": "Basic Fighter v2",
+        "for": "combat",
         "rules": [
           {
             "name": "Go home",
             "body": [
               {
-                "if": "carries_cargo",
+                "if": "cannot_fire",
                 "then": [
                   {
-                    "return": "craft"
+                    "tactics": "retreat"
                   },
                   {
                     "exit": "here"
@@ -7850,24 +8154,48 @@
             ]
           },
           {
-            "name": "Find",
+            "name": "Fight",
             "body": [
               {
                 "if": "no_target",
                 "then": [
                   {
-                    "target": "rock",
+                    "target": "enemy",
                     "stages": [
-                      {
-                        "compare": "\u003E=",
-                        "amount": 1600000,
-                        "where": "load"
-                      },
                       {
                         "sort": "distance",
                         "order": "low"
                       }
                     ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Gather",
+            "body": [
+              {
+                "if": "no_target",
+                "then": [
+                  {
+                    "target": "scrap",
+                    "stages": [
+                      {
+                        "sort": "distance",
+                        "order": "low"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "if": "cargo_fill",
+                "compare": "\u003E=",
+                "percent": 100,
+                "then": [
+                  {
+                    "return": "craft"
                   }
                 ]
               }
@@ -7878,14 +8206,21 @@
     ],
     "newBotPrograms": [
       {
-        "purpose": "mining",
+        "purpose": "combat",
         "program": "user:2"
       }
     ],
-    "finds": [],
+    "finds": [
+      {
+        "id": "tactic:circle",
+        "trip": 5
+      }
+    ],
     "storyLocks": true,
     "storyFlags": [
-      "lawyer_request"
+      "lawyer_request",
+      "recon",
+      "ship_wreck"
     ]
   }
 }

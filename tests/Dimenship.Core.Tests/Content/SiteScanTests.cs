@@ -44,7 +44,7 @@ public class SiteScanTests
 
     [Test]
     public void TheShippedComputer_ScansForTenMinutes_AndWaitsForTheStory() =>
-        Assert.That(Shipped.Catalog.Computers[0].Scan, Is.EqualTo(new ComputerScan(600, Flag)));
+        Assert.That(Shipped.Catalog.Computers[0].Scan, Is.EqualTo(new ComputerScan(300, Flag)));
 
     [Test]
     public void ASiteAndAScanWithNoUnlock_AreRead()
