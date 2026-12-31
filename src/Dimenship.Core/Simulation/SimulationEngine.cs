@@ -91,7 +91,7 @@ public sealed partial class SimulationEngine
 
     /// <summary>Starts a campaign from content: seed the scenario, then run the world it made.</summary>
     public static SimulationEngine NewGame(
-        ContentCatalog catalog, Scenario scenario, ulong seed = ScenarioSeeder.DefaultSeed) =>
+        ContentCatalog catalog, Scenario scenario, ulong? seed = null) =>
         new(catalog, ScenarioSeeder.Seed(catalog, scenario, seed));
 
     /// <summary>The rulebook. Immutable, shared by every world open in this process.</summary>

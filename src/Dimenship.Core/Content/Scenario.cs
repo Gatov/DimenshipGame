@@ -78,6 +78,14 @@ public sealed record Scenario(
     public IReadOnlyList<ScenarioBot> Bots { get; init; } = Array.Empty<ScenarioBot>();
 
     /// <summary>
+    /// The seed a new game of this scenario starts on, or null for the one every game starts on
+    /// (<c>docs/superpowers/specs/2026-12-30-pgc-demo-fights-design.md</c>, Decision 6). A campaign whose first fights are part of its
+    /// story has to say which swarms they meet, and the seed alone decides that. It is read once, by the seeder: a save holds the
+    /// streams it made, so editing it reaches new games only.
+    /// </summary>
+    public ulong? StartSeed { get; init; }
+
+    /// <summary>
     /// The vessel's computer, or null when it has none, and then nothing counts micro-cores and nothing waits for any
     /// (<c>docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md</c>, Decision 2). An init property with a
     /// default for the reason <see cref="StoryLocks"/> is.

@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
 using NUnit.Framework;
 
@@ -44,6 +45,21 @@ public class ScenarioSeederTests
 
         Assert.That((computer.Model, computer.SimulationOpen), Is.EqualTo((new ComputerId("central_computing_mk1"), false)));
         Assert.That(ScenarioSeeder.Seed(Shipped.Catalog, Shipped.DefaultVessel with { Computing = null }).Vessel.Computer, Is.Null);
+    }
+
+    /// <summary>What a campaign's first fights are is content, and nothing but its seed decides them.</summary>
+    [Test]
+    public void AStartSeed_IsWhatANewGameStartsOn_UnlessTheCallerNamesOne()
+    {
+        var seeded = Shipped.DefaultVessel with { StartSeed = 91 };
+        string Streams(Scenario scenario, ulong? seed = null) => WorldSave.Write(Shipped.Catalog, ScenarioSeeder.Seed(Shipped.Catalog, scenario, seed));
+
+        Assert.That(Streams(seeded), Is.EqualTo(Streams(Shipped.DefaultVessel, 91)));
+        Assert.That(Streams(seeded), Is.Not.EqualTo(Streams(Shipped.DefaultVessel)));
+        Assert.That(Streams(Shipped.DefaultVessel), Is.EqualTo(Streams(Shipped.DefaultVessel, ScenarioSeeder.DefaultSeed)));
+        Assert.That(Streams(seeded, 5), Is.EqualTo(Streams(Shipped.DefaultVessel, 5)));
+        Assert.That(
+            WorldSave.Write(Shipped.Catalog, SimulationEngine.NewGame(Shipped.Catalog, seeded).State), Is.EqualTo(Streams(seeded)), "and the game's own door");
     }
 
     [Test]

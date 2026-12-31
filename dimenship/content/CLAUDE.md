@@ -12,7 +12,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   starts under the director, and `default_vessel`, labelled *Sandbox*. Scenario ids are
   unique across files, because a save names its scenario by id.
 - **A scenario may take another's vessel whole with `basedOn`** instead of copying it, which would
-  drift. Beside it only `id`, `label`, `notes`, `intro`, `storyLocks` and `unfinished` are allowed, one level only. The
+  drift. Beside it only `id`, `label`, `notes`, `intro` and what is the campaign's are allowed: `storyLocks`, `unfinished`, `bots` (which replace
+  the base's) and `startSeed` (which is never taken from the base). One level only. The
   linker resolves it into an ordinary `Scenario`, so nothing downstream knows. A scenario may carry an
   `intro`: optional, plain, length-checked text the kernel never reads, carried for the shell's
   campaign intro. Each paragraph is `{ text, art? }`, at most four; `art` names a drawing, never a

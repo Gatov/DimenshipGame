@@ -16,13 +16,13 @@ namespace Dimenship.Core.State;
 public static class ScenarioSeeder
 {
     /// <summary>
-    /// The seed every new game starts from until something chooses one. Fixed rather than drawn
+    /// The seed a new game starts from when neither its scenario (<see cref="Scenario.StartSeed"/>) nor its caller names one. Fixed rather than drawn
     /// from a clock: the engine never calls a clock, a Guid, or an unseeded generator, and a new
     /// game that replays identically is worth more than one that surprises.
     /// </summary>
     public const ulong DefaultSeed = 0xD1_4E_45_41_1D_1E_51_00UL;
 
-    public static WorldState Seed(ContentCatalog catalog, Scenario scenario, ulong seed = DefaultSeed)
+    public static WorldState Seed(ContentCatalog catalog, Scenario scenario, ulong? seed = null)
     {
         var unfinished = scenario.Unfinished;
         var vessel = new VesselState
@@ -120,7 +120,7 @@ public static class ScenarioSeeder
         {
             ScenarioId = scenario.Id,
             Clock = new OperationalClock(),
-            Random = RandomState.FromSeed(seed),
+            Random = RandomState.FromSeed(seed ?? scenario.StartSeed ?? DefaultSeed),
             Vessel = vessel,
             Tasks = new TaskRegistry(),
             Progress = new ProgressLedger(),

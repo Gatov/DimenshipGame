@@ -21,7 +21,6 @@ public sealed partial class JsonContentSource
         private readonly List<(string At, StorageId Storage)> _hangars = new();
         private readonly List<ScenarioRoute> _routes = new();
         private readonly List<ScenarioTransfer> _transfers = new();
-        private readonly List<ScenarioBot> _bots = new();
 
         /// <summary>
         /// The scenario, or null when anything in it was refused. The order is the order the errors are read in, and each
@@ -55,7 +54,6 @@ public sealed partial class JsonContentSource
             }
 
             CheckAcceptance();
-            Bots();
 
             if (read.Faults > before)
             {
@@ -68,7 +66,6 @@ public sealed partial class JsonContentSource
             {
                 Intro = intro,
                 StoryLocks = file.StoryLocks ?? false,
-                Bots = _bots,
                 Computing = computing,
             };
         }
@@ -639,94 +636,6 @@ public sealed partial class JsonContentSource
                             : $"a built route from '{local}' to '{hold}'";
                     read.Refuse(at, $"'{facility.Id}' is commandable and needs {missing}.");
                 }
-            }
-        }
-
-        /// <summary>
-        /// The bots the vessel opens with. Each names a hangar a dock draws from, its frame, and what is fitted: a purpose's
-        /// basic set or its own fittings, one and not both, since two would leave open which the bot has. A build is held to
-        /// the rule the player's are, and each frame's bots to what their hangar holds.
-        /// </summary>
-        private void Bots()
-        {
-            foreach (var (dto, at) in read.Each(file.Bots, "bots"))
-            {
-                var named = read.Required(dto.Hangar, $"{at}.hangar");
-                if (named is not null && _hangars.All(h => h.Storage.Value != named))
-                {
-                    read.Refuse($"{at}.hangar", $"'{named}' is no dock's hangar in this scenario.");
-                    named = null;
-                }
-
-                var frame = read.Required(dto.Frame, $"{at}.frame");
-                if (frame is not null && catalog.Item(new ItemId(frame)) is not { Bot: true })
-                {
-                    read.Refuse($"{at}.frame", $"'{frame}' is no frame; a frame is a bot in items.json.");
-                    frame = null;
-                }
-
-                if (dto.Purpose is null == dto.Fittings is null)
-                {
-                    read.Refuse(at, "needs a 'purpose', whose basic set it takes, or its 'fittings', and not both.");
-                    continue;
-                }
-
-                if (frame is null || BuildOf(dto, new ItemId(frame), at) is not { } build || named is null)
-                {
-                    continue;
-                }
-
-                _bots.Add(new ScenarioBot(new StorageId(named), build));
-                CheckHangarHolds(_bots[^1], at);
-            }
-        }
-
-        private BotBuild? BuildOf(ScenarioBotDto dto, ItemId frame, string at)
-        {
-            if (dto.Purpose is { } wanted)
-            {
-                var purpose = catalog.Purpose(new PurposeId(wanted));
-                if (purpose?.BasicSet(frame) is { } set)
-                {
-                    return set;
-                }
-
-                read.Refuse(
-                    $"{at}.purpose",
-                    purpose is null ? $"no purpose '{wanted}'." : $"'{wanted}' has no basic set for '{frame}'.");
-                return null;
-            }
-
-            var before = read.Faults;
-            var build = BotBuilds.Empty(catalog, frame);
-            var filled = new HashSet<string>();
-            foreach (var (socket, fitting) in dto.Fittings!)
-            {
-                var one = $"{at}.fittings.{socket}";
-                if (read.Required(fitting, one) is { } id)
-                {
-                    build = Fit(build, socket, id, filled, catalog.Fittings, one, one, read);
-                }
-            }
-
-            CheckBuild(build, before, catalog.Items, catalog.Fittings, $"{at}.fittings", read);
-            return read.Faults == before ? build : null;
-        }
-
-        /// <summary>Reported once, at the first bot too many: the ones after it are the same mistake.</summary>
-        private void CheckHangarHolds(ScenarioBot bot, string at)
-        {
-            if (_storages.FirstOrDefault(s => s.Id == bot.Hangar) is not { } hangar)
-            {
-                // Refused for its own archetype, so there is no size to hold the bots to.
-                return;
-            }
-
-            var archetype = catalog.Storage(hangar.Archetype)!;
-            var places = archetype.CapacityOf(catalog.Item(bot.Build.Frame)!) / Units.MilliPerUnit;
-            if (_bots.Count(b => b.Hangar == bot.Hangar) == places + 1)
-            {
-                read.Refuse(at, $"'{bot.Hangar}' holds at most {places} bots.");
             }
         }
 
