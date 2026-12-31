@@ -345,6 +345,13 @@ public sealed partial class MissionScene : Control
     public bool Live { get; set; }
 
     /// <summary>
+    /// Whether this is a card's (trip camera spec, Decision 11), read as a trip is bound: each bot out is a bright dot and each drone that flies a red one, with nothing round them. A
+    /// frame of the whole trip in a square of 180 pixels leaves a bot about eight, which is a smudge of line art and a plume. The craft, the ship, the
+    /// rocks and what has fallen are drawn as ever. The corridor has one bot, drawn as ever too.
+    /// </summary>
+    public bool Simple { get; set; }
+
+    /// <summary>
     /// How much of this control's top and bottom its host lays strips over, in pixels: a rock's weight or a miner's cargo
     /// bar that would fall under one is drawn on the other side of it.
     /// </summary>
@@ -1145,6 +1152,7 @@ public sealed partial class MissionScene : Control
         _covert.Show(pose, (_presented?.PhasePermille ?? 0) + (_presentedSub / 1000d), _fit);
 
         var locator = _crew[0].Locator;
+        locator.Bare = false;
         locator.Visible = _covert.Bot is not null && DomeShape.Width * _fit.Scale < LocatorPx;
         if (locator.Visible && _covert.Bot is { } at)
         {
@@ -1298,12 +1306,14 @@ public sealed partial class MissionScene : Control
 
     /// <summary>
     /// Gives the miner's place to its locator while the glyph is too small to read, hiding the glyph, so its marks (which follow the
-    /// glyph's visibility) go with it: a laser from a dot reads as a line from nowhere. How small is the first miner's to say for them all.
+    /// glyph's visibility) go with it: a laser from a dot reads as a line from nowhere. How small is the first miner's to say for them all, and on a <see cref="Simple"/> scene it
+    /// is always so.
     /// </summary>
     private void Locate(CrewLane lane)
     {
         var (first, node, locator) = (_crew[0].Miner, lane.Miner.Node, lane.Locator);
-        locator.Visible = node.Visible && first.Side * _fit.Scale < LocatorPx;
+        locator.Visible = node.Visible && (Simple || first.Side * _fit.Scale < LocatorPx);
+        locator.Bare = Simple;
         if (locator.Visible)
         {
             node.Visible = false;
@@ -1801,7 +1811,23 @@ public sealed partial class MissionScene : Control
     /// </summary>
     private sealed partial class Locator : Control
     {
-        private const float Box = 10f, Arm = 3f, Dot = 1.6f;
+        private const float Box = 10f, Arm = 3f, Dot = 1.6f, BareDot = 2.4f;
+
+        private bool _bare;
+
+        /// <summary>Whether it is a dot alone, a larger one, as a card has it.</summary>
+        public bool Bare
+        {
+            get => _bare;
+            set
+            {
+                if (value != _bare)
+                {
+                    _bare = value;
+                    QueueRedraw();
+                }
+            }
+        }
 
         public Locator()
         {
@@ -1811,7 +1837,11 @@ public sealed partial class MissionScene : Control
         public override void _Draw()
         {
             var c = ShellPalette.Projection;
-            DrawCircle(Size / 2, Dot, c);
+            DrawCircle(Size / 2, Bare ? BareDot : Dot, c, antialiased: true);
+            if (Bare)
+            {
+                return;
+            }
 
             Corners(this, new Rect2(Vector2.Zero, Size), Arm, c, 1f);
         }

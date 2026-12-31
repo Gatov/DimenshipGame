@@ -76,12 +76,6 @@ public sealed partial class TripStills : Control
         // Sized once it is in the tree and not before: its strips have no height until the theme reaches them.
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         feed.Size = new Vector2(GetViewportRect().Size.X, _feedHeight);
-        var card = new MissionCard(ShellContent.Catalog, new FeedKey(Dock), "DOCK A")
-        {
-            Position = new Vector2(0, _feedHeight + 10), Size = new Vector2(CardSide, CardSide),
-        };
-        AddChild(card);
-        card.SetSide(CardSide);
 
         // A purpose's own set, as AUTO FIT fits it, or the corridor's stills would be of a bot with nothing to hide it.
         var purpose = ShellContent.Catalog.Purpose(site.Purpose!.Value)!;
@@ -115,6 +109,14 @@ public sealed partial class TripStills : Control
                 feed.Frame(0.1, milli / 1000, (int)(milli % 1000), 0, 0);
             }
 
+            // A new one for each moment, since a card is drawn again only a step of real time later.
+            var card = new MissionCard(ShellContent.Catalog, new FeedKey(Dock), "DOCK A")
+            {
+                Position = new Vector2(0, _feedHeight + 10), Size = new Vector2(CardSide, CardSide),
+            };
+            AddChild(card);
+            card.SetSide(CardSide);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             card.Show(new MonitorFeed(new FeedKey(Dock), mission, FeedAttention.None), milli / 1000);
 
             for (var i = 0; i < (number == 0 ? 40 : 2); i++)
@@ -123,6 +125,7 @@ public sealed partial class TripStills : Control
             }
 
             GetViewport().GetTexture().GetImage().SavePng(Path.Combine(_folder, $"{number++:000}-{phase}-{permille:0000}.png"));
+            card.QueueFree();
         }
 
         GD.Print($"{number} stills in {_folder}");

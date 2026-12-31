@@ -37,6 +37,7 @@ public sealed partial class MissionScene
         _fight.Fit = _fit;
         _fight.RasterPermille = _laid;
         _fight.Reads = Live;
+        _fight.Simple = Simple;
         _fight.QueueRedraw();
     }
 
@@ -76,6 +77,9 @@ public sealed partial class MissionScene
         /// <summary>Whether each drone's number and each bot's cargo are written: in a feed, whose report names them, and not on a card.</summary>
         public bool Reads { get; set; }
 
+        /// <summary>Whether who still flies is a dot, and no shot or flash is drawn (<see cref="MissionScene.Simple"/>).</summary>
+        public bool Simple { get; set; }
+
         private float PerUnit => Fit.Scale;
 
         public override void _Draw()
@@ -98,6 +102,11 @@ public sealed partial class MissionScene
                 {
                     DrawBot(bot);
                 }
+            }
+
+            if (Simple)
+            {
+                return;
             }
 
             foreach (var shot in pose.Shots)
@@ -161,6 +170,11 @@ public sealed partial class MissionScene
             var colour = down ? ShellPalette.Wreck : ShellPalette.Projection;
             DrawFlier("hauler", bot, BotSide, colour);
 
+            if (Simple && !down)
+            {
+                return;
+            }
+
             // The gun is over the hull and turns by itself, since the hull points where it is pushed.
             DrawGlyph("turret", On(bot.At), bot.Aim is { } aim ? (float)Math.Atan2(aim.Y, aim.X) : Heading(bot.Nose), BotSide * PerUnit, colour);
 
@@ -175,11 +189,15 @@ public sealed partial class MissionScene
             DrawRect(new Rect2(corner, width * bot.FullPermille / 1000f, height), bot.FullPermille >= 1000 ? ShellPalette.StateOk : ShellPalette.Projection);
         }
 
-        /// <summary>One flier turned to its nose, or a dot in its colour where the glyph would be too small to tell from another.</summary>
+        /// <summary>One flier turned to its nose, or a dot in its colour where the glyph would be too small to tell from another, and on a card.</summary>
         private void DrawFlier(string glyph, FlierPose flier, float side, Color colour)
         {
             var at = On(flier.At);
-            if (!DrawGlyph(glyph, at, Heading(flier.Nose), side * PerUnit, colour))
+            if (Simple && flier.Doing != FlierDoing.Down)
+            {
+                DrawCircle(at, 2.4f, colour, antialiased: true);
+            }
+            else if (!DrawGlyph(glyph, at, Heading(flier.Nose), side * PerUnit, colour))
             {
                 const float reach = 3f;
                 DrawTextureRect(SoftDots.Speck, new Rect2(at - new Vector2(reach, reach), new Vector2(reach, reach) * 2f), false, colour);
