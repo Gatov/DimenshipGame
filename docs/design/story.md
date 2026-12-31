@@ -11,7 +11,8 @@ that used to say it now points there.
 **Version:** 0.1. The file name carries no version; section 5 records each change.
 
 **Status:** started 2026-12-12. Settled by the owner: the premise, the opening, the Dimenship, its craft and
-the shift; and since 2026-12-19 why the ship is unfinished, how fast time runs, and how Mara is won over.
+the shift; since 2026-12-19 why the ship is unfinished, how fast time runs, and how Mara is won over; and since 2026-12-31
+what his machines can watch and why he cannot go himself.
 Drafted by Claude for the owner to change: the demo's words (section 2) and the whole story (section 3).
 
 **Where the story was before this document** (each one still says what it says; this document
@@ -83,6 +84,15 @@ does not replace them):
 - **The cleaner is the proof.** She will be a witness for the defense, and Mara takes the case.
 - **The first hearing is in one day**, which is a month on the ship. That time is worth using well: the longer he waits, the
   further behind that night falls, and strata that far back are harder to reach.
+
+### What his machines can watch, and why he sends them (the owner, 2026-12-31)
+
+- **More than the murder night.** A lagging stratum can show what led to it: a motive, a preparation. Those lie further
+  behind than the night itself (World Rules §2.4).
+- **Nothing closes.** A moment of home is never lost. It moves further behind, where the trip is longer, costs more and
+  needs a better pad and craft, and the stratum is less like home (World Rules §2.4 and §6).
+- **He cannot go home, and he cannot go there.** Home is closed by arrest. A lagging stratum is closed by the pull:
+  another version of him is close. The two are different things with different reasons (World Rules §4.3).
 
 The demo shows the opening, the shift and how Mara is won over, and nothing later.
 
@@ -475,7 +485,9 @@ these are the ones that would change the most if the owner answers differently:
    has it). Acts 1 and 2 below still speak of sampling and of hearings as the clock, and follow the
    spec when it is settled.
 
-8. **Why Ilan cannot ride a craft home** (2026-12-15): moved to World Rules §9, question 1, with Claude's proposal.
+8. **Why Ilan cannot ride a craft home** (2026-12-15): answered in part by the owner, 2026-12-31 (section 1, and World
+   Rules §4.3). Arrest closes home, and the pull closes a lagging stratum. What is left, a ride to a place with no other
+   version of him near, is World Rules §9, question 1.
 9. **Whether the craft's return is Ilan's lead in the race** (2026-12-15). The charter goes to the
    first vessel that shifts and *returns reliably* (§3.1), and his craft do. Claude's proposal:
    that is his invention, proved for machines before it is proved for people.
@@ -600,3 +612,7 @@ these are the ones that would change the most if the owner answers differently:
 - 2026-12-30: the demo flies two fights. A miner and a fighter are aboard from the start, so the directive that assembled an extraction bot goes; beats 7, 8 and 9
   are the wait, the ship wreck and the program that made them run, and the miners' lesson moves behind Mara's reply, into section 3.6, as DIRECTIVE 10. The words of
   DIRECTIVES 10 and 11 of 2026-12-29 are told again there (`docs/superpowers/specs/2026-12-30-pgc-demo-fights-design.md`, Decisions 2, 7 and 8).
+- 2026-12-31: section 1 gains what the owner settled while a pitch for PGC was being worded: the lagging strata show what led to
+  the murder and not only its night, nothing closes and a moment only moves further behind, and Ilan can neither go home (arrest)
+  nor into a lagging stratum (the pull of his other version). The rules are in World Rules §2.4, §4.3 and §6, and question 8 of
+  section 4 is answered in part. No sentence the demo shows changes.

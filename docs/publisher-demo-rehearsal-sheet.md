@@ -62,6 +62,32 @@ Five trips fly: two to the Rift with one bot, one to the corridor (50 s), and tw
 
 The checklist for the directive you are on stands at the foot of the right-hand column, under the inspector, and ticks itself. The log in the console shows news in words; its VERBOSE button brings back every event in the kernel's terms, with the tick count on the status bar, if someone asks to see the simulation's own record.
 
+## The pitch, before the demo
+
+A draft of 2026-12-31, to put into your own words. It is not in the rehearsal video. In it, *home* is always the world he fled; a bot comes *back*.
+
+**One line.** "I can't go back, but my machines can."
+
+**In about 36 seconds.** "Dimenship is a control-room strategy game for PC. You are an engineer framed for murder by forged records, hiding in a parallel world. Going home means arrest, so you build robots, program them with plain if-then rules, and send them out: to mine, to fight rogue drone swarms, and to versions of home that run behind it, to watch the night of the murder and what led to it. You never steer them. When they fail, the replay shows which rule did it. You fix one line and send them again."
+
+**With a minute, add any of these.**
+
+- *It is not time travel.* "It is not time travel and it is not home. It is a neighbouring version that runs behind. Nothing is ever out of reach, but the further back I look, the further I send them, the more it costs, and the less that world matches mine. So what a machine sees is a lead, never proof."
+- *The clock.* "Every month I spend building out here is a day at home, and that night is a day further away."
+- *The ship.* "That is what drives the ship: every step further back needs more power and a better pad."
+- *Rogue AI.* "Out there are ships nobody ever crewed, guarded by drones whose AI nobody controls any more. You beat them with a better program and bring their tactics back."
+- *Hard science fiction.* "The world has a short list of rules that are never broken, and each one is something you play with." This is safer than *based on physics*, which a listener can challenge, and the list is written down (`docs/design/world-rules.md`, section 8).
+
+**If you are asked.**
+
+- *Why does he not go home?* He would be arrested, and nothing he has would be heard.
+- *Why does he not stop the murder?* It is another version of home. His Varn is already dead.
+- *Why does he not go and watch himself?* Another version of him is there, and the pull keeps him out.
+- *Is it only for programmers?* No. A bot flies a ready program from the start, a better one can be found, and a player who wants to changes a block or writes their own.
+- *Is the case something you play?* Today one evidence trip flies, to a day behind, on a mission made for the bot. The Case Board and the trips further back are not built.
+
+The ask of the publisher, and the two or three games you compare it with, are yours to add. Check any sales figure before you quote it.
+
 ## What to say
 
 A draft, to put into your own words. The rehearsal video has these words as subtitles, each where it is said here. They take about three minutes of the ten, so there is room to breathe and to answer a question. Say nothing over the intro, the lawyer's messages and Mara's reply: the room is reading.
