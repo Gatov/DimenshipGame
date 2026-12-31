@@ -315,6 +315,7 @@ public sealed partial class MissionScene : Control
         AddChild(_crew[0].Locator);
         AddChild(_backdrop.Front);
         _readings = Layer(new Readings(_rocks));
+        _pick = Layer(new Pick());
 
         T Layer<T>(T layer)
             where T : Control
@@ -493,7 +494,23 @@ public sealed partial class MissionScene : Control
     /// it, to the lane the player pressed (<c>MissionMonitorModel.PickedLane</c>). It moves no camera: everybody is in the frame, and a frame that went with a press
     /// would not be the one the trip was seen in. A lane the trip has not is no pick.
     /// </summary>
-    public int? Picked { get; set; }
+    public int? Picked
+    {
+        get => _picked;
+        set
+        {
+            if (value != _picked)
+            {
+                // At once, because a replay that is paused presents no new moment to mark it at.
+                _picked = value;
+                MarkPicked();
+            }
+        }
+    }
+
+    private int? _picked;
+
+    private readonly Pick _pick;
 
     /// <summary>The lane of the bot a viewer follows now (<see cref="StagePose.LaneOn"/>), or null before a moment is drawn.</summary>
     public int? LaneOn => FightLane ?? _pose?.LaneOn(Picked);
@@ -1090,7 +1107,32 @@ public sealed partial class MissionScene : Control
 
         PlaceFight();
         Read();
+        MarkPicked();
     }
+
+    /// <summary>
+    /// Stands the brackets round the flier of the lane <see cref="Picked"/>, a drone's too (trip camera spec, Decision 10), or puts them away with no pick, for one that is aboard
+    /// and for a heap that was taken. The corridor has one bot, and nobody to tell it from.
+    /// </summary>
+    private void MarkPicked()
+    {
+        (Vector2 At, float Side, Color Colour)? flier = null;
+        if (Picked is { } lane && _sceneWhole && _art is { Ghost: false })
+        {
+            flier = _fight.Visible ? _fight.Flier(lane)
+                : lane >= 0 && lane < _crew.Count && _pose?.Lane(lane).Where is { } where ? (AtExact(where), _crew[lane].Miner.Side, ShellPalette.Projection)
+                : null;
+        }
+
+        _pick.Visible = flier is not null;
+        if (flier is { } marked)
+        {
+            _pick.Mark(Stage(marked.At), Mathf.Max(LeastPickPx, marked.Side * PickSides * _fit.Scale), marked.Colour);
+        }
+    }
+
+    /// <summary>The brackets round a picked flier: how many of its own sides across, and the least pixels, under which they would lie on the flier they mark.</summary>
+    private const float PickSides = 1.4f, LeastPickPx = 16f;
 
     /// <summary>
     /// A site the craft does not enter: its ghost behind the wall, and the covert stage in front of it. The station's ring,
@@ -1771,11 +1813,37 @@ public sealed partial class MissionScene : Control
             var c = ShellPalette.Projection;
             DrawCircle(Size / 2, Dot, c);
 
-            foreach (var (x, y, dx, dy) in new[] { (0f, 0f, 1f, 1f), (Box, 0f, -1f, 1f), (0f, Box, 1f, -1f), (Box, Box, -1f, -1f) })
+            Corners(this, new Rect2(Vector2.Zero, Size), Arm, c, 1f);
+        }
+    }
+
+    /// <summary>The four corner brackets round the flier a replay's viewer picked (<see cref="Picked"/>), over everything: a mark under a rock's number would be no mark.</summary>
+    private sealed partial class Pick : Control
+    {
+        private (Vector2 At, float Across, Color Colour) _marked;
+
+        public void Mark(Vector2 at, float across, Color colour)
+        {
+            if (_marked != (at, across, colour))
             {
-                DrawLine(new Vector2(x, y), new Vector2(x + (dx * Arm), y), c, 1f, antialiased: true);
-                DrawLine(new Vector2(x, y), new Vector2(x, y + (dy * Arm)), c, 1f, antialiased: true);
+                _marked = (at, across, colour);
+                QueueRedraw();
             }
+        }
+
+        public override void _Draw() => Corners(
+            this, new Rect2(_marked.At - (Vector2.One * _marked.Across / 2f), Vector2.One * _marked.Across), _marked.Across * 0.28f, _marked.Colour, 1.5f);
+    }
+
+    /// <summary>Draws the corners of <paramref name="box"/> on <paramref name="on"/>, each as two strokes <paramref name="arm"/> long.</summary>
+    private static void Corners(CanvasItem on, Rect2 box, float arm, Color colour, float width)
+    {
+        Span<Vector2> ways = [new(1f, 1f), new(-1f, 1f), new(1f, -1f), new(-1f, -1f)];
+        foreach (var way in ways)
+        {
+            var corner = box.GetCenter() - (way * box.Size / 2f);
+            on.DrawLine(corner, corner + new Vector2(way.X * arm, 0f), colour, width, antialiased: true);
+            on.DrawLine(corner, corner + new Vector2(0f, way.Y * arm), colour, width, antialiased: true);
         }
     }
 }

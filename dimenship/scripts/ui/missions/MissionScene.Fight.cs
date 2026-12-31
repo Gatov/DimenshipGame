@@ -111,6 +111,26 @@ public sealed partial class MissionScene
             }
         }
 
+        /// <summary>
+        /// The flier of <paramref name="lane"/> as it is drawn, in scene units and its own colour: the bots' lanes and then the drones', as a replay counts them. Null for a lane the
+        /// trip has not, a bot aboard and a heap taken whole, which are not drawn at all.
+        /// </summary>
+        public (Vector2 At, float Side, Color Colour)? Flier(int lane)
+        {
+            if (Pose is not { } pose || lane < 0 || lane >= pose.Bots.Count + pose.Drones.Count)
+            {
+                return null;
+            }
+
+            var drone = lane >= pose.Bots.Count;
+            var flier = drone ? pose.Drones[lane - pose.Bots.Count] : pose.Bots[lane];
+            var down = flier.Doing == FlierDoing.Down;
+            return flier.Doing == FlierDoing.Aboard || (drone && down && flier.FullPermille <= 0)
+                ? null
+                : (new Vector2(flier.At.X / 1000f, flier.At.Y / 1000f), drone ? DroneSide : BotSide,
+                    down ? ShellPalette.Wreck : drone ? ShellPalette.Drone : ShellPalette.Projection);
+        }
+
         /// <summary>How far the drones see everybody, broken into dashes: a border somebody watches and nothing that stands there.</summary>
         private void DrawRing(Vector2 ship, float radius)
         {

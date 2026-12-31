@@ -55,8 +55,8 @@ namespace Dimenship.Ui;
 /// <para>
 /// <b>Under the lanes one line says what a bot is doing and which rule made it so</b> (Decisions 16 and 17; variant A of
 /// <c>docs/art/trip-simulation/</c>, the owner's choice). The bot is the one the player pressed
-/// (<see cref="MissionMonitorModel.PickedLane"/>), and before any press the one the picture follows, so the sentence is
-/// never about a bot out of sight; its name on its lane is lit behind a pointer. The line has its place wherever the
+/// (<see cref="MissionMonitorModel.PickedLane"/>), and before any press the first one out, so the sentence is
+/// never about a bot with nothing to do; its name on its lane is lit behind a pointer. The line has its place wherever the
 /// lanes have and is empty outside the work, so nothing moves when a sentence comes, and it goes with the lanes. At
 /// VERBOSE the rocks that bot's pick weighed stand over the picture's foot (<see cref="MissionFeedView.ShowWeighed"/>).
 /// This view words nothing and works no cause out: the sentence and the rows are
