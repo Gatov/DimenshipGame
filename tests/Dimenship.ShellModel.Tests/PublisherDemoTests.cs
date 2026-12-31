@@ -325,7 +325,7 @@ public class PublisherDemoTests
             ("See why they came home", "On EVENTS, press REPLAY on the fight's line. Then press the lane of the bot that left first, where it turns back.", true, false),
             ("Every fighter keeps a program of yours",
                 "On Programs, pick Fighting drones under BOTS and change a block: that makes your copy, and the fighters in the hangar keep it.", false, false),
-            ("It fights on down to 15 % armour", "Click IF armour is < 30 %, press REMOVE beside it, then press APPLY.", false, false),
+            ("It fights on down to 15 % armour", "In IF armour is < 30 %, type 15 over the 30, then press APPLY.", false, false),
             ("Try it on twenty swarms", "Press SIMULATE, then RUN SIMULATION. Nothing is sent.", true, false),
             ("A crew comes home with scrap", "LAUNCH to COMBAT with both. If nobody comes home, build again and scan again.", false, false),
             ("Mara's reply arrives", null, false, true),
@@ -1392,7 +1392,7 @@ public class PublisherDemoTests
         Rules = Fights.Fighter.Rules.Select(r => r.Name == "Go home" ? r with { Body = turn(r.Body).ToArray() } : r).ToArray(),
     };
 
-    /// <summary>The lesson done as its hint says: the first line of Go home taken out.</summary>
+    /// <summary>The lesson done the shorter way, which ticks it as well: the first line of Go home taken out.</summary>
     private static FacilityProgram Staying { get; } = GoingHome(body => body.Skip(1));
 
     private static readonly RuleStep[] Retreats = { new SetTactics(new TacticId("retreat")), new ExitProgram() };
@@ -1408,6 +1408,7 @@ public class PublisherDemoTests
         FacilityProgram First(RuleStep step) => GoingHome(body => body.Skip(1).Prepend(step));
 
         Assert.That(HurtFighter.StaysInTheFight(Fights.Fighter), Is.False, "as it ships");
+        Assert.That(HurtFighter.StaysInTheFight(Fights.FleeingUnder(Fights.Fighter, 15)), Is.True, "as the hint says");
         Assert.That(HurtFighter.StaysInTheFight(Staying), Is.True, "the line taken out");
         Assert.That(HurtFighter.StaysInTheFight(First(Under(10))), Is.True);
         Assert.That(HurtFighter.StaysInTheFight(First(Under(15))), Is.True);

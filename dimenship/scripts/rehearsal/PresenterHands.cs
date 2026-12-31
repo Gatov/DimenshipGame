@@ -163,6 +163,28 @@ public sealed class PresenterHands
     }
 
     /// <summary>
+    /// Types over everything in the text box that has the focus, and gives it with Enter. Each key carries the character it writes, since a text box takes the character
+    /// and not the key.
+    /// </summary>
+    public async Task TypeOver(string text)
+    {
+        Input.ParseInputEvent(new InputEventKey { Keycode = Godot.Key.A, PhysicalKeycode = Godot.Key.A, CtrlPressed = true, Pressed = true });
+        await NextFrame();
+        Input.ParseInputEvent(new InputEventKey { Keycode = Godot.Key.A, PhysicalKeycode = Godot.Key.A, CtrlPressed = true, Pressed = false });
+        await NextFrame();
+        foreach (var letter in text)
+        {
+            foreach (var pressed in new[] { true, false })
+            {
+                Input.ParseInputEvent(new InputEventKey { Keycode = (Godot.Key)letter, PhysicalKeycode = (Godot.Key)letter, Unicode = letter, Pressed = pressed });
+                await NextFrame();
+            }
+        }
+
+        await Key(Godot.Key.Enter);
+    }
+
+    /// <summary>
     /// Polls <paramref name="find"/> once a frame until it answers something or <paramref name="timeoutMs"/>
     /// of frame time has passed. The shell builds a view a frame or two after the button that opens
     /// it, and a lookup made at once would call a control missing that is merely not there yet.

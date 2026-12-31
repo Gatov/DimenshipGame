@@ -246,12 +246,12 @@ And after one that was left with something aboard:
 | Central Computing scans for another place to fight | Click Central Computing and press SCAN FOR SITES. |
 | See why they came home (suggested) | On EVENTS, press REPLAY on the fight's line. Then press the lane of the bot that left first, where it turns back. |
 | Every fighter keeps a program of yours | On Programs, pick Fighting drones under BOTS and change a block: that makes your copy, and the fighters in the hangar keep it. |
-| It fights on down to 15 % armour | Click IF armour is < 30 %, press REMOVE beside it, then press APPLY. |
+| It fights on down to 15 % armour | In IF armour is < 30 %, type 15 over the 30, then press APPLY. |
 | Try it on twenty swarms (suggested) | Press SIMULATE, then RUN SIMULATION. Nothing is sent. |
 | A crew comes home with scrap | LAUNCH to COMBAT with both. If nobody comes home, build again and scan again. |
 
-They were not beaten. He told them to run. The simulation says what the change is worth, 12 fights won of twenty as flown and 20 with the line gone, and what it
-costs, ten broken parts where there were none. The two suggested steps never hold the beat. Mara's reply comes on her own
+They were not beaten. He told them to run. The simulation says what the change is worth, 11 fights won of twenty as flown and 18 with the number lowered, and what it
+costs, ten broken parts where there were three. The two suggested steps never hold the beat. Mara's reply comes on her own
 clock, and the glass waits for the craft.
 
 ### Beat 10 — Mara's reply (a chat; the demo ends on it)
@@ -411,9 +411,9 @@ beats 7 to 9). The rest is not.
    | Try it on the same rocks (suggested) | Press SIMULATE, under the replay or on Central Computing, then RUN SIMULATION. Nothing is sent. |
    | Two miners fly it and come home | LAUNCH with two bots. Each flies the program it keeps. |
 
-   The briefing no longer names the fault: the slow trip's replay does (HM-K8 AND HM-B3 SPLIT ROCK 1: 1,000 AND 716 KG), and the
-   simulation's setup says what the change is worth on those rocks (THIS FIELD 2:26 · AS FLOWN 3:08). The two suggested steps
-   never hold the beat. The trip's report then compares: HOME IN 2:34. LAST TRIP WITH 2 BOTS: 3:08.
+   The briefing no longer names the fault: the slow trip's replay does (HM-K8 AND HM-B3 SPLIT ROCK 1: 800 AND 690 KG), and the
+   simulation's setup says what the change is worth on those rocks (THIS FIELD 2:35 · AS FLOWN 3:15). The two suggested steps
+   never hold the beat. The trip's report then compares: HOME IN 2:51. LAST TRIP WITH 2 BOTS: 3:15.
 
    And DIRECTIVE 11 (`docs/superpowers/specs/2026-12-20-mining-bot-programs-design.md`, Decision 10):
 
@@ -433,7 +433,7 @@ beats 7 to 9). The rest is not.
    skips a taken rock does as well on the Rift and also ticks the step.
 
    The payoff is the trip's report: the trip of DIRECTIVE 10, on the program that leaves small rocks, says HM-K8 AND
-   HM-B3 SPLIT ROCK 2: 1,055 AND 1,000 KG, and the same field flown with this lesson's program has no such line.
+   HM-B3 SPLIT ROCK 1: 1,000 AND 651 KG, and the same field flown with this lesson's program has no such line.
 2. **The ship's AI is upgraded.** She is introduced as a small hologram somewhere on the screen. Section 3.2 drafts her as
    Lyra.
 3. **The computer scans for ships that were lost, and the first fight is what it finds** (the owner, 2026-12-29;

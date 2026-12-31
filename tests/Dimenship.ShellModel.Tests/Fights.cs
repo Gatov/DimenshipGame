@@ -25,6 +25,15 @@ internal static class Fights
     /// <summary>The shipped fighter less its first rule, so it never leaves a fight for the craft.</summary>
     public static FacilityProgram ToTheEnd { get; } = Fighter with { Id = new ProgramId("user:8"), Label = "To The End", Rules = Fighter.Rules.Skip(1).ToArray() };
 
+    /// <summary><paramref name="program"/> with the number of its own lines on armour changed, and nothing else: the lesson of the demo.</summary>
+    public static FacilityProgram FleeingUnder(FacilityProgram program, int percent) => program with
+    {
+        Rules = program.Rules.Select(r => r with
+        {
+            Body = r.Body.Select(s => s is Branch { If: ArmourIs armour } line ? line with { If = armour with { Percent = percent } } : s).ToArray(),
+        }).ToArray(),
+    };
+
     public static BotBuild Build { get; } = Runs.Set(Fighting, Runs.Miner);
 
     /// <summary>The same bot with a rail gun.</summary>
@@ -95,7 +104,7 @@ internal static class Fights
 
     /// <summary>A trip of a bot that breaks distance for good beside one that fights on, long enough for the first to leave the picture, and one of the first alone.</summary>
     public static (FieldRun Pair, FieldRun Alone) Leaving { get; } =
-        (Enumerable.Range(1, 60).Select(seed => Fly((ulong)seed, Crew(Away, ToTheEnd))).First(r => r.Bots[1].Any(l => l.Kind == LegKind.Engage && l.End > 60)),
+        (Enumerable.Range(1, 60).Select(seed => Fly((ulong)seed, Crew(Away, ToTheEnd))).First(r => r.Bots[1].Any(l => l.Kind == LegKind.Engage && l.End > 50)),
             Fly(1, Crew(Away)));
 
     private static FacilityProgram Away => Fighter with

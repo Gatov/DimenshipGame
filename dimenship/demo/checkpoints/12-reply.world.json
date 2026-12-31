@@ -1,6 +1,6 @@
 {
   "saveVersion": 22,
-  "contentVersion": "0.13.0",
+  "contentVersion": "0.14.0",
   "savedAtTick": 2753,
   "state": {
     "scenarioId": "campaign",
@@ -9,10 +9,10 @@
       "autoPauseOnCriticalAlert": false
     },
     "randomStreams": [
-      16359341902762752708,
-      4354685564936845445,
-      15755400384260043930,
-      8709371129873690799
+      16359341902762753121,
+      4354685564936845858,
+      15755400384260044343,
+      8709371129873691212
     ],
     "vessel": {
       "hold": "resource_storage",
@@ -4780,7 +4780,7 @@
         "powerDrawLastTick": 391,
         "found": {
           "site": "ship_wreck",
-          "foundAtTick": 1773
+          "foundAtTick": 1766
         }
       }
     },
@@ -5702,7 +5702,7 @@
             "HM-K8"
           ],
           "destination": "dock_a_hold",
-          "fieldSeed": 14864131916307323096
+          "fieldSeed": 6037451993656656097
         },
         {
           "id": 2,
@@ -5766,7 +5766,7 @@
           "phase": "Delivered",
           "dock": "dock_a",
           "departedAtTick": 1053,
-          "arrivesAtTick": 1306,
+          "arrivesAtTick": 1305,
           "manifest": [
             {
               "item": "hauler",
@@ -5857,7 +5857,7 @@
             "HM-K8"
           ],
           "destination": "dock_a_hold",
-          "fieldSeed": 12639537484793787257
+          "fieldSeed": 13221469496774598244
         },
         {
           "id": 4,
@@ -5866,7 +5866,7 @@
           "phase": "Delivered",
           "dock": "dock_a",
           "departedAtTick": 1353,
-          "arrivesAtTick": 1473,
+          "arrivesAtTick": 1466,
           "manifest": [
             {
               "item": "hauler",
@@ -6116,7 +6116,7 @@
             "HF-B3"
           ],
           "destination": "dock_a_hold",
-          "fieldSeed": 7376403325717771796
+          "fieldSeed": 9916305825995184913
         },
         {
           "id": 5,
@@ -6124,8 +6124,8 @@
           "kind": "Combat",
           "phase": "Delivered",
           "dock": "dock_a",
-          "departedAtTick": 1773,
-          "arrivesAtTick": 1896,
+          "departedAtTick": 1766,
+          "arrivesAtTick": 1906,
           "manifest": [
             {
               "item": "hauler",
@@ -6141,6 +6141,19 @@
                 {
                   "name": "Go home",
                   "body": [
+                    {
+                      "if": "armour",
+                      "compare": "\u003C",
+                      "percent": 15,
+                      "then": [
+                        {
+                          "tactics": "retreat"
+                        },
+                        {
+                          "exit": "here"
+                        }
+                      ]
+                    },
                     {
                       "if": "cannot_fire",
                       "then": [
@@ -6212,6 +6225,19 @@
                 {
                   "name": "Go home",
                   "body": [
+                    {
+                      "if": "armour",
+                      "compare": "\u003C",
+                      "percent": 15,
+                      "then": [
+                        {
+                          "tactics": "retreat"
+                        },
+                        {
+                          "exit": "here"
+                        }
+                      ]
+                    },
                     {
                       "if": "cannot_fire",
                       "then": [
@@ -6349,7 +6375,7 @@
             "HF-B3"
           ],
           "destination": "dock_a_hold",
-          "fieldSeed": 5260862199259703160
+          "fieldSeed": 10780050847789040915
         }
       ]
     },
@@ -7462,7 +7488,7 @@
           }
         },
         {
-          "tick": 1306,
+          "tick": 1305,
           "category": "Logistics",
           "code": "ExpeditionReturned",
           "subject": "dock_a",
@@ -7595,7 +7621,7 @@
           }
         },
         {
-          "tick": 1473,
+          "tick": 1466,
           "category": "Logistics",
           "code": "ExpeditionReturned",
           "subject": "dock_a",
@@ -7784,14 +7810,14 @@
           }
         },
         {
-          "tick": 1773,
+          "tick": 1766,
           "category": "Planning",
           "code": "SiteFound",
           "subject": "ship_wreck",
           "data": {}
         },
         {
-          "tick": 1773,
+          "tick": 1766,
           "category": "Logistics",
           "code": "ExpeditionLaunched",
           "subject": "dock_a",
@@ -7872,7 +7898,7 @@
           }
         },
         {
-          "tick": 1896,
+          "tick": 1906,
           "category": "Logistics",
           "code": "ExpeditionReturned",
           "subject": "dock_a",
@@ -8423,6 +8449,19 @@
           {
             "name": "Go home",
             "body": [
+              {
+                "if": "armour",
+                "compare": "\u003C",
+                "percent": 15,
+                "then": [
+                  {
+                    "tactics": "retreat"
+                  },
+                  {
+                    "exit": "here"
+                  }
+                ]
+              },
               {
                 "if": "cannot_fire",
                 "then": [

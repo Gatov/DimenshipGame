@@ -177,14 +177,15 @@ Every figure is a placeholder (content 0.7.0, `docs/superpowers/specs/2026-12-28
 ## Fights
 
 Tuned in content 0.11.0, to the targets of `docs/superpowers/specs/2026-12-29-fighter-programs-worth-writing-design.md`, Decisions 1 and 3. The measurements
-are in `docs/reviews/2026-12-30-fight-tuning.md`, and `FightNumbersTests` holds the targets on every build. Content 0.12.0 added the number on a tactic (Decision 11) and moved no other number. **No number here moves alone**: the drones' turning
+are in `docs/reviews/2026-12-30-fight-tuning.md`, and `FightNumbersTests` holds the targets on every build. Content 0.12.0 added the number on a tactic (Decision 11) and moved no other number.
+Content 0.14.0 made the wreck three drones, each stronger and quicker to fire (`docs/superpowers/specs/2026-12-31-three-drones-and-a-lower-line-design.md`), and moved nothing at the freighter. **No number here moves alone**: the drones' turning
 speed decides whether circling is worth anything, and the metal of a plate whether leaving is. Change one and run those tests.
 
 | | Ship Wreck | Lost Freighter |
 |---|---:|---:|
-| Drones | 3 to 4 | 3 to 5 |
-| Strength of one | 240 | 250 |
-| A shot | 45 every 5 ticks | 55 every 6 ticks |
+| Drones | 3 | 3 to 5 |
+| Strength of one | 315 | 250 |
+| A shot | 45 every 4 ticks | 55 every 6 ticks |
 | Full damage to, none from | 20 m, 70 m | 50 m, 75 m |
 | Its gun turns, a tick | 14° | 7° |
 | Scrap in one | 120 kg | 120 kg |
@@ -198,16 +199,18 @@ speed decides whether circling is worth anything, and the metal of a plate wheth
   sometimes lost. With light shots nobody was ever lost
   and leaving was never right.
 - **Drones are slow**, gaining 4 m a tick every tick where they gained 7, so a bot that breaks distance gets away and a wounded drone can be caught.
-- **Basic Fighter goes home under 30 % of armour, and that line is right at the freighter's five drones and wrong at the wreck's four.** Leaving five saves about 70 kg over
-  staying until the gun breaks and about 330 kg over never leaving. Leaving four at the wreck gives away about 230 kg. **It is a gamble**, since nobody aboard counts the
-  drones: over every size of swarm the line costs about 110 kg a trip at the wreck and 80 kg at the freighter. Take Turns' own, at 20 %, is worth its place at the freighter. This is by the
+- **Basic Fighter goes home under 30 % of armour, and that line is right at the freighter's five drones and wrong at the wreck's three.** Leaving five saves about 70 kg over
+  staying until the gun breaks and about 330 kg over never leaving. Leaving three at the wreck gives away about 175 kg. **It is a gamble**, since nobody aboard counts the
+  drones: over every size of swarm the line costs about 80 kg a trip at the freighter too. Take Turns' own, at 20 %, is worth its place at the freighter. This is by the
   bill, which does not count the Scrap a replaced part comes back as; with it counted, leaving only once the gun breaks is the better line against the five.
-- **The first fight asks for nothing.** Two bots on Basic Fighter win against the wreck's three drones. It grows no fewer than three, because two were beaten
-  without a scratch even by a crew that never left. Three still cost a preset nothing, and a crew that stays a part in one fight of ten.
+- **The first fight is lost by one drone, and one number wins it.** Two bots on Basic Fighter win 39 % against the wreck's three, and nearly every fight they lose they leave with one drone still
+  flying. With the armour line lowered from 30 % to 15 % they win 90 %, and break something in half the fights where it was one in fourteen. With no line they win them all and break something in
+  three of four, which by metal comes to the same: 224 kg a fight at 15 %, 239 with none, 64 as it ships. Nobody is lost in any of them.
+- **The wreck is guarded by three, always.** Two are beaten without a scratch by any program, and four of these by no preset at all. That the number varies is the freighter's.
 - **A drone of either site leaves the same Scrap.** The freighter pays with more drones and with what they teach. The more each holds, the
   less a broken plate matters: at 150 kg, leaving the freighter's five hardly paid.
 - **The Pulse Gun does 35 at up to 25 m, and nothing from 70 m**, where it did 25 and nothing from 50 m, because the drones are stronger and it should still reach one that gives ground.
-- **The Rail Gun is as it was, and is the gun for a player who writes.** It costs 80 kg where the Pulse Gun costs 60. With the best preset it earns a tenth more at the wreck and
+- **The Rail Gun is as it was, and is the gun for a player who writes.** It costs 80 kg where the Pulse Gun costs 60. With the best preset it earns a quarter more at the wreck and
   a quarter less at the freighter, and with Basic Fighter it loses metal there. A program written for it wins nearly every fight at either site.
 - **A tactic is flown at 50 to 120 % of the weapon's best range, and the 120 is the tightest number here.** The freighter's guns end at 75 m, and 125 % of a Rail Gun's 60 m
   is exactly that: by that line alone a pair wins two fights in three there, and at 140 % nearly every one at both sites. At 120 % it wins 50 % and earns 165 kg, where
@@ -215,10 +218,10 @@ speed decides whether circling is worth anything, and the metal of a plate wheth
 
   | A pair, metal a fight | Lost Freighter | Ship Wreck |
   |---|---:|---:|
-  | Rail Gun, Basic Fighter | -22 kg | 347 kg |
-  | Rail Gun, Stand Off | 219 kg | 371 kg |
-  | Pulse Gun, Basic Fighter | 76 kg | 218 kg |
-  | Pulse Gun, Stand Off | -68 kg | 126 kg |
+  | Rail Gun, Basic Fighter | -22 kg | 258 kg |
+  | Rail Gun, Stand Off | 219 kg | 317 kg |
+  | Pulse Gun, Basic Fighter | 76 kg | 64 kg |
+  | Pulse Gun, Stand Off | -68 kg | -17 kg |
 
 - **Only the freighter's hurt drones fly by a number**, 110 % once under half their strength, which is where the vessel finds it. Flown by every drone, any number from 70 to 115
   puts a pair on one drone ahead of a pair that spreads there, or level with it, and the two sites have to differ in that.
@@ -235,6 +238,7 @@ speed decides whether circling is worth anything, and the metal of a plate wheth
   reaches further, or drones that are faster, would answer it.
 - **A broken plate has to be repaired before the next fight.** A pair on any preset, with one bot sent out with its plate broken, wins next to nothing at either site: that bot turns for home at once.
 - **The plate, the other presets and the wreck's drones' program are as they were.** They were placeholders until this pass, and it found no reason to move them.
+- **What is said above of one bot alone at the wreck, and of `circle at 120 %` there, was measured on content 0.12.0** and not again since the wreck's drones were made stronger.
 
 ## Upgrades (planned, not built)
 

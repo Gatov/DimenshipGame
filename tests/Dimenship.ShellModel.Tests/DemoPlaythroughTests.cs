@@ -54,7 +54,7 @@ public class DemoPlaythroughTests
         Assert.That(entered, Is.EqualTo(new[]
         {
             ("intro", 0L), ("build_pad", 0L), ("rift", 146L), ("automate_pad", 403L), ("lawyer", 403L), ("evidence_bot", 403L),
-            ("watch", 803L), ("lead", 1053L), ("answer", 1053L), ("prepare", 1053L), ("ship_wreck", 1353L), ("fix_fighters", 1473L), ("reply", 2753L),
+            ("watch", 803L), ("lead", 1053L), ("answer", 1053L), ("prepare", 1053L), ("ship_wreck", 1353L), ("fix_fighters", 1466L), ("reply", 2753L),
         }));
     }
 
@@ -249,8 +249,8 @@ public class DemoPlaythroughTests
     {
         var crews = CrewsOf(PlayedCampaign());
 
-        Assert.That(crews.Select(m => TripClock.TripLength(Runs.Rift, m.Work!)), Is.EqualTo(new[] { 188L, 154L, 154L }));
-        Assert.That(MissionMonitorModel.Compared(crews[1], Runs.Rift, crews), Is.EqualTo("HOME IN 2:34. LAST TRIP WITH 2 BOTS: 3:08"), "the story quotes it");
+        Assert.That(crews.Select(m => TripClock.TripLength(Runs.Rift, m.Work!)), Is.EqualTo(new[] { 195L, 171L, 144L }));
+        Assert.That(MissionMonitorModel.Compared(crews[1], Runs.Rift, crews), Is.EqualTo("HOME IN 2:51. LAST TRIP WITH 2 BOTS: 3:15"), "the story quotes it");
         Assert.That(
             Runs.Of(2, Runs.NearestRock, crews[1].FieldSeed!.Value).WorkTicks, Is.GreaterThan(crews[1].Run!.WorkTicks),
             "the program's doing and not the field's: the shipped one is slower on the same rocks");
@@ -273,7 +273,7 @@ public class DemoPlaythroughTests
 
         Assert.That(PublisherDemo.PrefersFreeRocks(program), Is.False);
         Assert.That(PublisherDemo.PrefersFreeRocks(taught), Is.True, "the program the lesson's middle step ticks");
-        Assert.That(MissionMonitorModel.ReportOf(last, played, Vessel.Catalog), Does.Contain("HM-K8 AND HM-B3 SPLIT ROCK 2: 1,055 AND 1,000 KG"), "story section 3.6 quotes it");
+        Assert.That(MissionMonitorModel.ReportOf(last, played, Vessel.Catalog), Does.Contain("HM-K8 AND HM-B3 SPLIT ROCK 1: 1,000 AND 651 KG"), "story section 3.6 quotes it");
         Assert.That(Runs.Of(2, taught, last.FieldSeed!.Value).Report.Where(n => n.Kind == RunNoteKind.Split), Is.Empty);
     }
 
@@ -562,7 +562,7 @@ public class DemoPlaythroughTests
 
         Assert.That(presses, Is.EqualTo(new[]
         {
-            "REPLAY", "PICK", "remove IF armour is < 30 %", "apply the program", "SIMULATE", "RUN SIMULATION",
+            "REPLAY", "PICK", "type 15 over the 30 in IF armour is < 30 %", "apply the program", "SIMULATE", "RUN SIMULATION",
         }));
         Assert.That(order, Is.EqualTo(new[] { 0, 1, 2, 3, 4, 5, 6 }), "scan, why, own, stays, try, fly, and then her reply");
     }
@@ -582,9 +582,9 @@ public class DemoPlaythroughTests
         var lanes = MissionMonitorModel.LanesOf(slow, Runs.Rift, played, Vessel.Catalog)!;
 
         Assert.That(setup.Trip!.Crew.Select(c => c.Program), Is.All.Matches<FacilityProgram>(PublisherDemo.LeavesSmallRocks), "fixture: the copies fly what the bots keep");
-        Assert.That(setup.Trip.Compared, Is.EqualTo("SIMULATED 2:26 · AS FLOWN 3:08 · LANDED 8,000 KG · AS FLOWN 8,000 KG"));
-        Assert.That((TripClock.Text(setup.Trip.Ticks), SimulationWords.AsFlown(setup.Field.FlownTicks)), Is.EqualTo(("2:26", "AS FLOWN 3:08")), "what the player reads on the setup");
-        Assert.That(lanes.Bots[0].Marks[0].Text, Is.EqualTo("HM-K8 AND HM-B3 SPLIT ROCK 1: 1,000 AND 716 KG"), "the mark the hint asks for");
+        Assert.That(setup.Trip.Compared, Is.EqualTo("SIMULATED 2:35 · AS FLOWN 3:15 · LANDED 8,000 KG · AS FLOWN 8,000 KG"));
+        Assert.That((TripClock.Text(setup.Trip.Ticks), SimulationWords.AsFlown(setup.Field.FlownTicks)), Is.EqualTo(("2:35", "AS FLOWN 3:15")), "what the player reads on the setup");
+        Assert.That(lanes.Bots[0].Marks[0].Text, Is.EqualTo("HM-K8 AND HM-B3 SPLIT ROCK 1: 800 AND 690 KG"), "the mark the hint asks for");
         Assert.That(lanes.Bots.SelectMany(lane => lane.Marks).Min(mark => mark.At), Is.EqualTo(lanes.Bots[0].Marks[0].At), "and it is the trip's first");
     }
 
@@ -593,7 +593,7 @@ public class DemoPlaythroughTests
     {
         var (transitions, presses, order, _) = TheLesson(tools: false);
 
-        Assert.That(presses, Is.EqualTo(new[] { "remove IF armour is < 30 %", "apply the program" }));
+        Assert.That(presses, Is.EqualTo(new[] { "type 15 over the 30 in IF armour is < 30 %", "apply the program" }));
         Assert.That(order, Is.EqualTo(new[] { 0, 2, 3, 5, 6 }), "neither suggestion was ever done");
         Assert.That(transitions[^1], Does.EndWith("reply -> second_miner"));
     }

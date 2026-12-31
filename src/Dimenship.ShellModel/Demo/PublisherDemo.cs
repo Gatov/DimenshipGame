@@ -113,7 +113,7 @@ public static class PublisherDemo
     private const string FightHint = "LAUNCH to COMBAT with both. If the coordinates have run out, scan again.";
     private const string AskFightHint = "On EVENTS, press REPLAY on the fight's line. Then press the lane of the bot that left first, where it turns back.";
     private const string OwnFighterHint = "On Programs, pick Fighting drones under BOTS and change a block: that makes your copy, and the fighters in the hangar keep it.";
-    private const string StayHint = "Click IF armour is < 30 %, press REMOVE beside it, then press APPLY.";
+    private const string StayHint = "In IF armour is < 30 %, type 15 over the 30, then press APPLY.";
     private const string TryFightHint = "Press SIMULATE, then RUN SIMULATION. Nothing is sent.";
     private const string FightAgainHint = "LAUNCH to COMBAT with both. If nobody comes home, build again and scan again.";
 
@@ -333,8 +333,8 @@ public static class PublisherDemo
     /// before the glass rises over it. A constant and not a site's or a
     /// scenario's, because the wait exists only in the demo; the campaign's lag is the evidence spec's, not yet built.
     /// <para>
-    /// Measured on the playthrough (<see cref="DemoPlaythrough"/>): the lead goes in at tick 1053 and the second fight's crew is home at 1896, 843 on. A
-    /// presenter adds <see cref="PresenterTicks"/> (820), so 843 plus 820 plus 30 to spare, rounded up to ten, is 1700, which is 340 seconds at the demo's ×5
+    /// Measured on the playthrough (<see cref="DemoPlaythrough"/>): the lead goes in at tick 1053 and the second fight's crew is home at 1906, 853 on. A
+    /// presenter adds <see cref="PresenterTicks"/> (820), so 853 plus 820 leaves 27 to spare of 1700, which is 340 seconds at the demo's ×5
     /// and much of it fast-forwarded: a quicker presenter presses F8 once the report is read. A slower one gets her reply during the trip: its line ticks, and
     /// the glass waits for the craft, since the trip is a step of the same beat. A content change that moves the gap moves this by hand, and
     /// <c>ThePlaythrough_BringsTheTaughtCrewHome_BeforeMarasReply</c> fails until it does.
