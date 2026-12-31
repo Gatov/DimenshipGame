@@ -41,7 +41,7 @@ public class RehearsalTests
             "Take the ship wreck", "Find out why they ran", "Mara's reply",
         }));
         Assert.That(RehearsalTargets.D1.Select(t => t.TargetMs),
-            Is.EqualTo(new long[] { 30_000, 30_000, 75_000, 45_000, 30_000, 30_000, 105_000, 60_000, 45_000, 105_000, 45_000 }));
+            Is.EqualTo(new long[] { 30_000, 30_000, 75_000, 45_000, 30_000, 40_000, 105_000, 60_000, 55_000, 105_000, 25_000 }));
         Assert.That(RehearsalTargets.D1.Sum(t => t.TargetMs), Is.EqualTo(600_000));
         Assert.That(RehearsalTargets.D1.Select(t => t.BeatIds), Is.EqualTo(new[]
         {

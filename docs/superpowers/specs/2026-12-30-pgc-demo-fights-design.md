@@ -85,15 +85,15 @@ built: the evidence bot, where each fitting is chosen for a reason.
 | 2 | DIRECTIVE 2, send it to the Shallow Rift | Unchanged, with the miner that is aboard | 1:15 |
 | 3 | DIRECTIVE 3, teach the pad to unload itself | Unchanged | 0:45 |
 | 4 | The lawyer | Unchanged | 0:30 |
-| 5 | DIRECTIVE 4, assemble the evidence bot | Unchanged | 0:30 |
+| 5 | DIRECTIVE 4, assemble the evidence bot | Unchanged | 0:40 |
 | 6 | DIRECTIVE 5, watch the night again; the lead; her answer | Unchanged | 1:45 |
 | 7 | DIRECTIVE 6, while Mara checks | Scan, mine and build at once (Decision 3) | 1:00 |
-| 8 | DIRECTIVE 7, take the ship wreck | Fight 1. The crew comes home with nothing | 0:45 |
+| 8 | DIRECTIVE 7, take the ship wreck | Fight 1. The crew comes home with nothing | 0:55 |
 | 9 | DIRECTIVE 8, find out why they ran | Why, change, try, fight 2 (Decision 5) | 1:45 |
-| 10 | Mara's reply | Unchanged. The demo ends here | 0:45 |
+| 10 | Mara's reply | Unchanged. The demo ends here | 0:25 |
 | | | | **10:00** |
 
-There are still thirteen checkpoints: one directive goes and one comes.
+There are still thirteen checkpoints: one directive goes and one comes. Rows 5, 8 and 10 were set again from the rehearsal with the words said (2026-12-31).
 
 ### 3. The wait is mining, scanning and building at once
 
@@ -124,7 +124,7 @@ F8 has to count a scan as something under way. It does not today (`FastForward.S
 | Scan for another wreck | SCAN FOR SITES. First, because it takes a minute |
 | See why they came home (*Suggested*) | REPLAY on the fight's line in the log, then the lane of the bot that left first, where it retreats. The sentence names the rule: `Go home` |
 | Every fighter keeps a program of yours | Programs, Basic Fighter under BOTS; the first edit makes the copy, and both fighters take it |
-| It no longer runs at 30 % armour | Delete the `if armour is < 30 %` step, APPLY |
+| It fights on down to 15 % armour | Delete the `if armour is < 30 %` step, APPLY |
 | Try it on twenty swarms (*Suggested*) | SIMULATE. Read the two lines: 12 of 20 as flown, 20 of 20 now, and 10 parts broken where there were none |
 | A crew comes home from the wreck with scrap | LAUNCH to COMBAT with both |
 | Mara's reply arrives | Awaited, as today |
@@ -195,7 +195,7 @@ The scan's and the first fight's directives have moved into the demo and are not
 ### 9. Mara's clock is tuned again
 
 `ReplyLagTicks` is measured on the new playthrough by the rule it has today: her reply comes a little after fight 2 is home at a presenter's pace. In the kernel's
-run with a scan of 300 ticks, fight 2 lands 843 ticks after the lead.
+run with a scan of 300 ticks, fight 2 lands 843 ticks after the lead. A presenter who says every line takes some 820 more, so it is 1700 (2026-12-31).
 
 ### 10. The presenter's kit follows
 

@@ -54,7 +54,8 @@ public sealed record PresenterPace(int ReadBriefingMs, int ReadPlateMs, int Acti
 
     /// <summary>
     /// The demo as it is presented, words and all, for the video the presenter learns it from: time to say each line and to read what it is about, and F8
-    /// where a presenter presses it. Its three numbers are set so that the run ends just under ten minutes.
+    /// where a presenter presses it. Its three numbers are set so that the run ends just under ten minutes, which is slower than most beats' targets allow, so its
+    /// report names beats as over theirs and only its total is held to.
     /// </summary>
-    public static readonly PresenterPace Talk = new(9_000, 6_000, 1_500, Speaks: true);
+    public static readonly PresenterPace Talk = new(11_000, 8_000, 2_400, Speaks: true);
 }

@@ -42,12 +42,12 @@ public static class RehearsalTargets
         new RehearsalTarget(2, "Extraction mission", new[] { "rift" }, 75_000),
         new RehearsalTarget(3, "Teach the pad to unload itself", new[] { "automate_pad" }, 45_000),
         new RehearsalTarget(4, "The lawyer", new[] { "lawyer" }, 30_000),
-        new RehearsalTarget(5, "Assemble the evidence bot", new[] { "evidence_bot" }, 30_000),
+        new RehearsalTarget(5, "Assemble the evidence bot", new[] { "evidence_bot" }, 40_000),
         new RehearsalTarget(6, "Watch the night again", new[] { "watch", "lead", "answer" }, 105_000),
         new RehearsalTarget(7, "While Mara checks", new[] { "prepare" }, 60_000),
-        new RehearsalTarget(8, "Take the ship wreck", new[] { "ship_wreck" }, 45_000),
+        new RehearsalTarget(8, "Take the ship wreck", new[] { "ship_wreck" }, 55_000),
         new RehearsalTarget(9, "Find out why they ran", new[] { "fix_fighters" }, 105_000),
-        new RehearsalTarget(10, "Mara's reply", new[] { "reply" }, 45_000),
+        new RehearsalTarget(10, "Mara's reply", new[] { "reply" }, 25_000),
     };
 }
 

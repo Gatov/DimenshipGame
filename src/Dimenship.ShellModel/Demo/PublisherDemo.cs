@@ -268,7 +268,7 @@ public static class PublisherDemo
                 new Objective("Central Computing scans for another place to fight", d => Scanned(d.Snapshot), Suggested: !SecondFightRequired, Hint: ScanHint, Screen: OnTheComputer),
                 new Objective("See why they came home", d => d.Facts.AskedFightWhy, Suggested: true, Hint: AskFightHint),
                 new Objective("Every fighter keeps a program of yours", d => OwnFighterPrograms(d.Snapshot).Count > 0, Hint: OwnFighterHint, Screen: InTheFightersProgram),
-                new Objective("It no longer runs at 30 % armour", d => FightersTaught(d.Snapshot), Hint: StayHint, Screen: InTheFightersProgram),
+                new Objective("It fights on down to 15 % armour", d => FightersTaught(d.Snapshot), Hint: StayHint, Screen: InTheFightersProgram),
                 new Objective("Try it on twenty swarms", d => d.Facts.TriedFight, Suggested: true, Hint: TryFightHint),
                 new Objective("A crew comes home with scrap", d => TaughtFights(d.Snapshot).Any(), Suggested: !SecondFightRequired, Hint: FightAgainHint, Screen: OnThePad),
                 new Objective("Mara's reply arrives", ReplyArrived, Awaited: true),
@@ -329,25 +329,25 @@ public static class PublisherDemo
     /// <summary>
     /// How long Mara takes to answer, in ticks from the press of SUBMIT TO MARA (demo design,
     /// Decision 6). Her clock and not the player's: the reply comes whatever the vessel has done, and
-    /// it is tuned so a presenter who follows the hints brings the taught crew's trip home a little
-    /// before it, and the two times on its report are read before the glass rises. A constant and not a site's or a
+    /// it is tuned so that a presenter who says the words of the sheet brings the taught crew home before it, and the report of the won fight is read
+    /// before the glass rises over it. A constant and not a site's or a
     /// scenario's, because the wait exists only in the demo; the campaign's lag is the evidence spec's, not yet built.
     /// <para>
     /// Measured on the playthrough (<see cref="DemoPlaythrough"/>): the lead goes in at tick 1053 and the second fight's crew is home at 1896, 843 on. A
-    /// presenter adds <see cref="PresenterTicks"/> (320), so 843 plus 320 plus 30 to spare, rounded up to ten, is 1200, which is 240 seconds at the demo's ×5
-    /// and much of it fast-forwarded. A presenter who talks longer gets her reply during the trip: its line ticks, and the glass waits for the craft, since
-    /// the trip is a step of the same beat. A content change that moves the gap moves this by hand, and
+    /// presenter adds <see cref="PresenterTicks"/> (820), so 843 plus 820 plus 30 to spare, rounded up to ten, is 1700, which is 340 seconds at the demo's ×5
+    /// and much of it fast-forwarded: a quicker presenter presses F8 once the report is read. A slower one gets her reply during the trip: its line ticks, and
+    /// the glass waits for the craft, since the trip is a step of the same beat. A content change that moves the gap moves this by hand, and
     /// <c>ThePlaythrough_BringsTheTaughtCrewHome_BeforeMarasReply</c> fails until it does.
     /// </para>
     /// </summary>
-    public const long ReplyLagTicks = 1200;
+    public const long ReplyLagTicks = 1700;
 
     /// <summary>
-    /// The ticks a presenter spends between SUBMIT TO MARA and the taught crew's landing that the playthrough does not: her answer, three briefings read, three
-    /// beats' presses, the replay and the simulation, all at <c>PresenterPace.Calm</c> with the clock at the demo's ×5, less what is hidden behind a
-    /// scan or a trip.
+    /// The ticks a presenter spends between SUBMIT TO MARA and the end of the second fight's report that the playthrough does not: her answer, three briefings,
+    /// three beats' presses, the replay and the simulation, with the clock at the demo's ×5, less what is hidden behind a scan or a trip. It is measured at
+    /// <c>PresenterPace.Talk</c>, the slowest pace the demo is presented at. Set by one who only reads, her reply covers the report as it is being talked about.
     /// </summary>
-    public const long PresenterTicks = 320;
+    public const long PresenterTicks = 820;
 
     /// <summary>
     /// Whether Mara has answered: <see cref="ReplyLagTicks"/> have passed since the lead was submitted.

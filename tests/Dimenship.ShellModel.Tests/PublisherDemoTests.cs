@@ -325,7 +325,7 @@ public class PublisherDemoTests
             ("See why they came home", "On EVENTS, press REPLAY on the fight's line. Then press the lane of the bot that left first, where it turns back.", true, false),
             ("Every fighter keeps a program of yours",
                 "On Programs, pick Fighting drones under BOTS and change a block: that makes your copy, and the fighters in the hangar keep it.", false, false),
-            ("It no longer runs at 30 % armour", "Click IF armour is < 30 %, press REMOVE beside it, then press APPLY.", false, false),
+            ("It fights on down to 15 % armour", "Click IF armour is < 30 %, press REMOVE beside it, then press APPLY.", false, false),
             ("Try it on twenty swarms", "Press SIMULATE, then RUN SIMULATION. Nothing is sent.", true, false),
             ("A crew comes home with scrap", "LAUNCH to COMBAT with both. If nobody comes home, build again and scan again.", false, false),
             ("Mara's reply arrives", null, false, true),
@@ -562,6 +562,13 @@ public class PublisherDemoTests
         Assert.That(PublisherDemo.Beats.Where(b => b.Objectives.Any(o => o.Suggested)).Select(b => b.Id), Is.EqualTo(new[] { "fix_fighters", "tune_miners" }),
             "the two lessons alone offer tools; nothing here is suggested");
         Assert.That(PublisherDemo.Beats.SelectMany(b => b.Objectives).Where(o => o.Awaited).Select(o => o.Text), Is.EqualTo(new[] { "Mara's reply arrives" }));
+    }
+
+    /// <summary>A player who tries 20 % finds the step still open, and only its words can say why.</summary>
+    [Test]
+    public void TheLessonsStep_NamesTheArmourItAsksFor()
+    {
+        Assert.That(PublisherDemo.Beats.Single(b => b.Id == "fix_fighters").Objectives.Select(o => o.Text), Has.One.Contains($"down to {HurtFighter.LeastArmour} %"));
     }
 
     [Test]

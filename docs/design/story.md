@@ -246,7 +246,7 @@ And after one that was left with something aboard:
 | Central Computing scans for another place to fight | Click Central Computing and press SCAN FOR SITES. |
 | See why they came home (suggested) | On EVENTS, press REPLAY on the fight's line. Then press the lane of the bot that left first, where it turns back. |
 | Every fighter keeps a program of yours | On Programs, pick Fighting drones under BOTS and change a block: that makes your copy, and the fighters in the hangar keep it. |
-| It no longer runs at 30 % armour | Click IF armour is < 30 %, press REMOVE beside it, then press APPLY. |
+| It fights on down to 15 % armour | Click IF armour is < 30 %, press REMOVE beside it, then press APPLY. |
 | Try it on twenty swarms (suggested) | Press SIMULATE, then RUN SIMULATION. Nothing is sent. |
 | A crew comes home with scrap | LAUNCH to COMBAT with both. If nobody comes home, build again and scan again. |
 

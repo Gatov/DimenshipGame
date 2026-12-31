@@ -54,7 +54,7 @@ public class DemoPlaythroughTests
         Assert.That(entered, Is.EqualTo(new[]
         {
             ("intro", 0L), ("build_pad", 0L), ("rift", 146L), ("automate_pad", 403L), ("lawyer", 403L), ("evidence_bot", 403L),
-            ("watch", 803L), ("lead", 1053L), ("answer", 1053L), ("prepare", 1053L), ("ship_wreck", 1353L), ("fix_fighters", 1473L), ("reply", 2253L),
+            ("watch", 803L), ("lead", 1053L), ("answer", 1053L), ("prepare", 1053L), ("ship_wreck", 1353L), ("fix_fighters", 1473L), ("reply", 2753L),
         }));
     }
 
@@ -236,7 +236,7 @@ public class DemoPlaythroughTests
         Assert.That(transitions[^1], Does.EndWith("reply -> second_miner"));
         Assert.That(home, Is.Not.Null, "the taught crew never came home");
         Assert.That(home + PublisherDemo.PresenterTicks, Is.LessThanOrEqualTo(director.LeadSubmittedAt!.Value + PublisherDemo.ReplyLagTicks - 20),
-            "a presenter at the Calm pace must still bring the crew home first");
+            "a presenter who says every line must still bring the crew home first");
     }
 
     /// <summary>
