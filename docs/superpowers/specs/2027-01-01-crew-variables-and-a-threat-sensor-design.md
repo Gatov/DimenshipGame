@@ -1,7 +1,7 @@
 # A Crew Shares Its Targets, and a Sensor Reads an Enemy: Design
 
 Date: 2027-01-01
-Status: **Designed, not built.** The idea and eight rulings are the owner's, in conversation on 2027-01-01 (*The owner's rulings*, below). Every
+Status: **Designed, not built.** The idea and nine rulings are the owner's, in conversation on 2027-01-01 (*The owner's rulings*, below). Every
 decision not marked as one of those is its author's proposal, and the ones that most need the owner's eye are under *Calls to check*. No number in it
 is tuned.
 Tickets: none yet. It touches #129 (the language is to get smaller), #145 (the fight's numbers) and #158 (dents that are kept).
@@ -34,6 +34,7 @@ None of it is there when the player first fights. It is found in the drones of a
 | 7 | How do shield and armour differ? | "Shield regenerates, armour doesn't; weapons differ against each." |
 | 8 | How is a variable told from a word of the language? | By a prefix on the player's own names. Of a symbol and a word, the owner chose the word: `crew.` |
 | 9 | Should a program say which variables it sets and reads? | Yes. "Keep the SETS / READS line." |
+| 10 | Is a variable declared? | No. "No declaration is fine, keep it." |
 
 ## Goal
 
@@ -175,7 +176,7 @@ can.
 today, and says `this` for the bot itself, which leaves `this.` for a variable of a bot's own. It also reads as written in the text language of
 #130.
 
-**A variable is there from the first line that uses it.** Each of the three lists ends in `NEW NAME`, and offers every name that any program for
+**A variable is there from the first line that uses it** (the owner's ruling 10). Each of the three lists ends in `NEW NAME`, and offers every name that any program for
 the same work uses. So the follower's editor offers what the commander's program sets, and a name is seldom typed twice. With the last line that
 uses it, a name is gone.
 
@@ -365,8 +366,6 @@ Each step has a plan of its own.
 8. **The shipped guns keep a whole share against armour** (Decision 11), so they can differ only against shields until a third gun ships.
 9. **Bots get no shield yet** (*Later*).
 10. **The sensor opens with the first property found** (Decision 13), and not with a story flag.
-11. **Nothing declares a variable** (Decision 5). The prefix and the SETS / READS line are the owner's. That there is no declaration beside
-    them was recommended and not ruled on.
 
 ## Later, each with what would bring it back
 
