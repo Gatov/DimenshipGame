@@ -1,7 +1,7 @@
 # A Crew Shares Its Targets, and a Sensor Reads an Enemy: Design
 
 Date: 2027-01-01
-Status: **Designed, not built.** The idea and nine rulings are the owner's, in conversation on 2027-01-01 (*The owner's rulings*, below). Every
+Status: **Designed, not built.** The idea and ten rulings are the owner's, in conversation on 2027-01-01 (*The owner's rulings*, below). Every
 decision not marked as one of those is its author's proposal, and the ones that most need the owner's eye are under *Calls to check*. No number in it
 is tuned.
 Tickets: none yet. It touches #129 (the language is to get smaller), #145 (the fight's numbers) and #158 (dents that are kept).
@@ -35,6 +35,7 @@ None of it is there when the player first fights. It is found in the drones of a
 | 8 | How is a variable told from a word of the language? | By a prefix on the player's own names. Of a symbol and a word, the owner chose the word: `crew.` |
 | 9 | Should a program say which variables it sets and reads? | Yes. "Keep the SETS / READS line." |
 | 10 | Is a variable declared? | No. "No declaration is fine, keep it." |
+| 11 | Is "variable" the word the player reads? | Yes. "Keep the word variable." |
 
 ## Goal
 
@@ -353,19 +354,17 @@ Each step has a plan of its own.
 
 ## Calls to check
 
-1. **The word "variable".** It is the owner's. Since it holds only a target, the player might be better served by another word, which is #129's
-   to settle.
-2. **A variable is kept until dropped** (Decision 1), where the owner's sketch has the commander assign it. The other reading is that every set
+1. **A variable is kept until dropped** (Decision 1), where the owner's sketch has the commander assign it. The other reading is that every set
    line picks afresh.
-3. **The fitting is a "Threat Sensor"** and not a scanner (Decision 6).
-4. **`firepower`** for the owner's DPS, per minute, and **`reach`** as the far range and not the best one (Decision 7).
-5. **`strength` stays open to every bot** and only the split into shield and armour needs a sensor (Decision 7).
-6. **A bot without a sensor is not refused and not warned**, and is told only in its replay (Decision 8). Ruling 3 was about two writers, and
+2. **The fitting is a "Threat Sensor"** and not a scanner (Decision 6).
+3. **`firepower`** for the owner's DPS, per minute, and **`reach`** as the far range and not the best one (Decision 7).
+4. **`strength` stays open to every bot** and only the split into shield and armour needs a sensor (Decision 7).
+5. **A bot without a sensor is not refused and not warned**, and is told only in its replay (Decision 8). Ruling 3 was about two writers, and
    this stretches it.
-7. **A shield rests before it regains** (Decision 10), and does not trickle.
-8. **The shipped guns keep a whole share against armour** (Decision 11), so they can differ only against shields until a third gun ships.
-9. **Bots get no shield yet** (*Later*).
-10. **The sensor opens with the first property found** (Decision 13), and not with a story flag.
+6. **A shield rests before it regains** (Decision 10), and does not trickle.
+7. **The shipped guns keep a whole share against armour** (Decision 11), so they can differ only against shields until a third gun ships.
+8. **Bots get no shield yet** (*Later*).
+9. **The sensor opens with the first property found** (Decision 13), and not with a story flag.
 
 ## Later, each with what would bring it back
 
