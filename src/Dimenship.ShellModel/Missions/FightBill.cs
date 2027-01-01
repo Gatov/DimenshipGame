@@ -57,6 +57,35 @@ public sealed record FightBill(IReadOnlyList<ItemAmount> Landed, IReadOnlyList<I
     /// </summary>
     internal static bool IsWon(FieldRun run) => !run.Lost && Enumerable.Range(0, run.Drones.Count).All(drone => run.DroneDownAt(drone) is not null);
 
+    /// <summary>
+    /// How much of the swarm's strength the crew took off it, in whole percent rounded down, so that a fight with a drone still flying never reads 100.
+    /// A drone's share stops at what it had: two bots may fire at one in the same tick, and what the second did to a drone already down is no damage.
+    /// </summary>
+    public static int DamagePercent(FieldRun run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        if (run.Swarm is not { } swarm || run.Drones.Count == 0)
+        {
+            return 0;
+        }
+
+        var taken = Enumerable.Range(1, run.Drones.Count)
+            .Sum(drone => Math.Min(swarm.Drone.Strength, run.Shots.Where(shot => !shot.ByDrone && shot.Target == drone).Sum(shot => shot.Damage)));
+        return (int)(taken * 100 / (swarm.Drone.Strength * run.Drones.Count));
+    }
+
+    /// <summary>
+    /// The line a fight's report opens with: <c>WON</c>, or <c>NOT WON · 80 % DAMAGE DEALT</c>, or the same of a lost crew. The percent is the owner's choice
+    /// over the drones left (2027-01-01), since two fights that both left one drone may have gone very differently. A won fight gives none: it is always all of it.
+    /// </summary>
+    internal static ReportLine Verdict(FieldRun run)
+    {
+        var outcome = SimulationWords.Outcome(run);
+        return outcome == SimulationWords.Won
+            ? new ReportLine(outcome, null, outcome)
+            : new ReportLine($"{outcome} · {DamagePercent(run)} % DAMAGE DEALT", null, outcome);
+    }
+
     /// <summary>The two together, each item once and in the order first met.</summary>
     public FightBill And(FightBill other)
     {

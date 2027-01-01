@@ -117,6 +117,37 @@ public class FightBillTests
             new[] { "LANDED NOTHING", "LOST 1 BOT", "REPAIRING WHAT BROKE TAKES 90 KG OF BASIC METALS AND ×2 COMPONENT" }));
     }
 
+    /// <summary>
+    /// How a fight came out is the first thing its report says, on the pad's feed and on the replay. Nothing in this file's other tests would fail if the
+    /// percent counted what was fired at a drone already down, which reads as all of it while one still flies.
+    /// </summary>
+    [Test]
+    public void AReport_OpensWithHowTheFightCameOut_AndHowMuchOfTheSwarmWasTakenOff()
+    {
+        var (won, wonTrip) = Flown(WithABadDayAhead(Fighter, Fighter), Skirmish);
+        Assert.That(FightTotals.Of(new[] { wonTrip.Run! }).Won, Is.EqualTo(1), "fixture");
+        Assert.That(FightBill.DamagePercent(wonTrip.Run!), Is.EqualTo(100));
+
+        var (lost, lostTrip) = Flown(Engine(Fighter, Fighter), Nest);
+        Assert.That(lostTrip.Run!.Lost, Is.True, "fixture");
+        var percent = FightBill.DamagePercent(lostTrip.Run!);
+        Assert.That(percent, Is.InRange(0, 99), "a drone is still flying");
+
+        foreach (var (engine, trip, verdict) in new[] { (won, wonTrip, "WON"), (lost, lostTrip, $"CREW LOST · {percent} % DAMAGE DEALT") })
+        {
+            var report = MissionMonitorModel.ReportOf(trip, engine.Snapshot, Catalog);
+            Assert.That(report[0], Is.EqualTo(verdict));
+
+            var drawn = MissionMonitorModel.LiveLinesOf(trip, engine.Snapshot, Catalog);
+            Assert.That(drawn.Select(l => l.Text), Is.EqualTo(report));
+            Assert.That(drawn.Select(l => l.Outcome is not null), Is.EqualTo(report.Select((_, i) => i == 0)), "the verdict alone is marked as one");
+
+            var lanes = MissionMonitorModel.LanesOf(trip, Catalog.Stratum(trip.Site)!, engine.Snapshot, Catalog)!;
+            Assert.That(lanes.Report[0], Is.EqualTo(drawn[0]), "the replay opens with the same line");
+            Assert.That(lanes.All.SelectMany(l => l.Marks).All(m => lanes.Report[m.Line].Text == m.Text), Is.True, "and its marks still name their own lines");
+        }
+    }
+
     [Test]
     public void TwoBills_AddUp_WithEachItemOnce()
     {

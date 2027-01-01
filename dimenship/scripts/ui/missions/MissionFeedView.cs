@@ -306,7 +306,13 @@ public sealed partial class MissionFeedView : Control
         ShellTheme.Clear(_reportLines);
         foreach (var line in lines)
         {
-            var label = ShellTheme.Text(line.Text, ShellTheme.Micro);
+            // How a fight came out is what the audience waits for, so it is a size up and in its own colour.
+            var label = ShellTheme.Text(line.Text, line.Outcome is null ? ShellTheme.Micro : ShellTheme.Strong);
+            if (line.Outcome is { } outcome)
+            {
+                label.AddThemeColorOverride("font_color", SwarmStrip.ColourOf(outcome));
+            }
+
             label.ClipText = true;
             label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             label.MouseFilter = MouseFilterEnum.Ignore;

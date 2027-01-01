@@ -121,8 +121,19 @@ public sealed class MissionMonitorModel : IParked
         }
 
         var crew = CrewNames.Of(mission, snapshot);
-        return run.Report.Select(note => RunNoteText.Of(note, crew)).Concat(EndOf(mission, catalog)).ToList();
+        var lines = run.Report.Select(note => RunNoteText.Of(note, crew)).Concat(EndOf(mission, catalog));
+        return (VerdictOf(mission, catalog) is { } verdict ? lines.Prepend(verdict.Text) : lines).ToList();
     }
+
+    /// <summary>
+    /// The line a fight's report opens with (<see cref="FightBill.Verdict"/>), for the pad's feed and the replay alike. Null for a trip that met no
+    /// swarm, and where the bill is left out too: today's run may have won a fight that was lost on the day.
+    /// </summary>
+    private static ReportLine? VerdictOf(MissionState mission, ContentCatalog catalog) =>
+        mission.Run is { Swarm: not null } run && FliesAsItFlew(mission, catalog) ? FightBill.Verdict(run) : null;
+
+    private static bool FliesAsItFlew(MissionState mission, ContentCatalog catalog) =>
+        catalog.Stratum(mission.Site) is { } site && !MissionReplay.FliesOtherwise(mission, site);
 
     /// <summary>
     /// The lines a report ends with, for the pad's feed and the replay alike, so that the two cannot end otherwise: what was found, and the bill. What was found is
@@ -136,7 +147,7 @@ public sealed class MissionMonitorModel : IParked
     /// today (<see cref="MissionReplay.FliesOtherwise"/>): the bill is of today's run, and would say the hold got what it did not.
     /// </summary>
     private static IReadOnlyList<string> BillOf(MissionState mission, ContentCatalog catalog) =>
-        FightBill.Of(mission, catalog) is { } bill && catalog.Stratum(mission.Site) is { } site && !MissionReplay.FliesOtherwise(mission, site)
+        FightBill.Of(mission, catalog) is { } bill && FliesAsItFlew(mission, catalog)
             ? bill.Lines(catalog)
             : Array.Empty<string>();
 
@@ -151,13 +162,14 @@ public sealed class MissionMonitorModel : IParked
     {
         ArgumentNullException.ThrowIfNull(mission);
         ArgumentNullException.ThrowIfNull(snapshot);
-        return ReplayLanes.Of(mission, site, CrewNames.Of(mission, snapshot), trailing: EndOf(mission, catalog));
+        return ReplayLanes.Of(mission, site, CrewNames.Of(mission, snapshot), trailing: EndOf(mission, catalog), verdict: VerdictOf(mission, catalog));
     }
 
     /// <summary>
     /// A landed trip's length beside the last trip's with as many bots to the same site (demo teaches the miners spec,
     /// Decision 4): <c>HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37</c>. Null until the craft is home, for a trip with no
-    /// field run, for one that lost its crew, whose length is not one to beat, and when no such trip came before it.
+    /// field run, for one that lost its crew, whose length is not one to beat, and when no such trip came before it. Null for a fight
+    /// too: a won one takes longer than one the crew ran from, so the line would read as a win that went worse.
     /// <para>
     /// It says both numbers and passes no verdict: two trips fly two fields, so a better program can still meet a worse
     /// one, and a line that called it slower would blame the player's edit for the rocks. The same number of bots, since
@@ -168,7 +180,7 @@ public sealed class MissionMonitorModel : IParked
     {
         ArgumentNullException.ThrowIfNull(mission);
         ArgumentNullException.ThrowIfNull(missions);
-        if (mission is not { Phase: MissionPhase.Delivered, Run: not null, Work: { } work })
+        if (mission is not { Phase: MissionPhase.Delivered, Run.Swarm: null, Work: { } work })
         {
             return null;
         }
@@ -180,6 +192,15 @@ public sealed class MissionMonitorModel : IParked
         var bots = mission.Bays.Count == 1 ? "1 BOT" : $"{mission.Bays.Count} BOTS";
         return last is null ? null
             : $"HOME IN {TripClock.Text(TripClock.TripLength(site, work))}. LAST TRIP WITH {bots}: {TripClock.Text(TripClock.TripLength(site, last.Work!))}";
+    }
+
+    /// <summary>
+    /// The report of a pad's live feed as it is drawn: <see cref="LiveReportOf"/> as lines that lead nowhere, a fight's verdict marked as one.
+    /// </summary>
+    public static IReadOnlyList<ReportLine> LiveLinesOf(MissionState mission, WorldSnapshot snapshot, ContentCatalog catalog)
+    {
+        var lines = ReportLine.Plain(LiveReportOf(mission, snapshot, catalog));
+        return lines.Count > 0 && VerdictOf(mission, catalog) is { } verdict ? lines.Skip(1).Prepend(verdict).ToList() : lines;
     }
 
     /// <summary>

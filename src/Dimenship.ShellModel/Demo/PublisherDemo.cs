@@ -249,7 +249,7 @@ public static class PublisherDemo
                 new Objective("The craft is home", d => RiftTrips(d.Snapshot, d.LeadSubmittedAt).Any(m => m.Phase == MissionPhase.Delivered)),
             },
             $"{ScanHint} {OneMinerHint} {CopyFighterHint}",
-            "demo/launch_pad.svg") with { RecordsFlags = new[] { ScanFlag, FightFlag } },
+            BotArt.Picture(new ItemId("hauler"), new FittingId("pulse_gun_mk1"))) with { RecordsFlags = new[] { ScanFlag, FightFlag } },
 
         Directive(7, "ship_wreck", "Take the ship wreck",
             new[] { "A small ship that never had a crew, and its own drones guard it. There is metal in them. Send both fighters." },

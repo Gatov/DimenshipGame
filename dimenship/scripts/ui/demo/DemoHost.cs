@@ -20,11 +20,16 @@ namespace Dimenship.Ui;
 public sealed class DemoHost
 {
     /// <summary>
-    /// How much of the window's height the console stands at while the demo shows a trip, in
-    /// permille (mission monitor spec, Decision 9): a wide scene at the console's everyday 250 pixels
-    /// is a strip an audience across a meeting room cannot read. The base graph above it keeps its
-    /// camera, so the lowest cards (the Launch Pads) may stand under the raised console until the
-    /// trip lands; the pad's inspector stays up beside it, which is where a presenter acts.
+    /// How much of the window's height the console stands at while the demo shows a trip or a replay over the base graph, in permille
+    /// (<c>docs/superpowers/specs/2027-01-01-rehearsal-polish-design.md</c>, Decision 1): the trip is then what the audience came to see, and the
+    /// graph, which fits itself again to what is left, hardly changes meanwhile. At 400 the picture was a quarter of the screen and a
+    /// replay's a twelfth, its fighters 15 pixels across.
+    /// </summary>
+    public const int StageConsolePermille = 560;
+
+    /// <summary>
+    /// The same beside any other view (mission monitor spec, Decision 9): the demo has the presenter build a bot on Robotics while the miner is
+    /// away, and that screen scrolls its drawing out of sight in less room than this leaves it.
     /// </summary>
     public const int RaisedConsolePermille = 400;
 
@@ -59,6 +64,11 @@ public sealed class DemoHost
 
     /// <summary>The split's height when the raise was last measured, so only a change of height measures again.</summary>
     private float _raisedSplitHeight;
+
+    /// <summary>The height the raise was last measured for, in permille, so a change of the centre view measures again.</summary>
+    private int _raisedTo;
+
+    private int WantedPermille => _centre.CurrentId == ShellRoot.OverviewId ? StageConsolePermille : RaisedConsolePermille;
 
     /// <param name="shell">What the overlay is a child of.</param>
     /// <param name="trackerSlot">The slot at the foot of the side column that the objective tracker stands in.</param>
@@ -182,6 +192,7 @@ public sealed class DemoHost
         RunTrip: () => _driver.SetSpeed(MissionPace.DemoSpeed),
         TripFeatured: () => _console.Visible && _console.Current is MissionMonitorPanel { FeaturedTrip: true },
         RaiseConsole: RaiseConsole,
+        ReplayShown: () => _console.Visible && _console.Current is MissionMonitorPanel { ReplayShown: true },
         FeatureTrip: pad => (_console.Current as MissionMonitorPanel)?.Feature(pad),
         MakeWay: _closeLaunch,
         RecordStoryFlag: flag =>
@@ -231,8 +242,9 @@ public sealed class DemoHost
             _context.Catalog, _driver.Snapshot, _context.Parked.Find<RoboticsScreen>()?.Draft, _context.Parked.Find<MissionMonitorModel>());
 
     /// <summary>
-    /// Raises the console to <see cref="RaisedConsolePermille"/> of the window, or puts back the
-    /// offset the raise replaced. A collapsed console is left alone: raising a zone nobody can see
+    /// Raises the console to <see cref="WantedPermille"/> of the window, or puts back the
+    /// offset the raise replaced. Asked every frame: while raised it measures again only when the centre view has changed, and a
+    /// height the presenter dragged is left alone then too. A collapsed console is left alone: raising a zone nobody can see
     /// would only move the split the player finds when they open it again.
     /// <para>
     /// The offset is found by measuring and not worked out: the console's height moves one pixel
@@ -253,6 +265,11 @@ public sealed class DemoHost
     {
         if (raise == _offsetBeforeRaise.HasValue)
         {
+            if (raise && !_draggedWhileRaised && _raisedTo != WantedPermille)
+            {
+                PlaceRaisedConsole();
+            }
+
             return;
         }
 
@@ -284,9 +301,13 @@ public sealed class DemoHost
             return;
         }
 
+        // A view that asks for more height than the raise leaves it has stopped the split short of its offset, and what is measured from a
+        // split that stands elsewhere than its offset says would be off by the difference.
+        _consoleSplit.ClampSplitOffset();
+        _raisedTo = WantedPermille;
         _raisedSplitHeight = _consoleSplit.Size.Y;
         _draggedWhileRaised = false;
-        var target = Mathf.RoundToInt(_shell.GetViewportRect().Size.Y * RaisedConsolePermille / 1000f);
+        var target = Mathf.RoundToInt(_shell.GetViewportRect().Size.Y * _raisedTo / 1000f);
         var error = Mathf.RoundToInt(_console.Size.Y) - target;
         if (error != 0)
         {

@@ -599,6 +599,7 @@ public abstract partial class NodeCard : Control
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
             ThemeTypeVariation = ShellTheme.Heading,
         };
+        title.Resized += () => ShellTheme.FitType(title, ShellPalette.FontHeading);
         text.AddChild(title);
 
         var line = new HBoxContainer();

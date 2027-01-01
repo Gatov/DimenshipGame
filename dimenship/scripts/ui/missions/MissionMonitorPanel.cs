@@ -63,6 +63,9 @@ public sealed partial class MissionMonitorPanel : PanelBase
     /// </summary>
     public bool FeaturedTrip => _context.Parked.Find<MissionMonitorModel>()?.FeaturedUnderWay == true;
 
+    /// <summary>Whether a trip or a simulation is being played again in the main space, which the demo raises the console for as it does for a live trip.</summary>
+    public bool ReplayShown => _context.Parked.Find<MissionMonitorModel>()?.Replay is not null;
+
     private MissionMonitorModel Model => _context.Parked.Get(() => new MissionMonitorModel(_pads));
 
     /// <summary>
@@ -238,10 +241,10 @@ public sealed partial class MissionMonitorPanel : PanelBase
             _log.Visible = false;
             _feed.Visible = true;
             var news = MissionMonitorModel.LatestNaming(snapshot, pad);
-            var report = MissionMonitorModel.LiveReportOf(mission, snapshot, _context.Catalog);
+            var report = MissionMonitorModel.LiveLinesOf(mission, snapshot, _context.Catalog);
 
             // A live feed's lines lead nowhere: there is no moment of a trip on screen to go to.
-            _feed.Show(PadWord(pad), mission, ReportLine.Plain(report), news,
+            _feed.Show(PadWord(pad), mission, report, news,
                 news is null ? null : EventNews.Sentence(news, snapshot, _context.Catalog, about: pad));
         }
         else

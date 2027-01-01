@@ -543,7 +543,12 @@ public sealed partial class ShellRoot : Control
         _trackerSlot = new Control { Name = "TrackerSlot", MouseFilter = MouseFilterEnum.Ignore };
         side.AddChild(_trackerSlot);
 
-        column.AddChild(new StatusBar(_driver, _actions, () => _context.Verbose) { Name = "StatusBar" });
+        // Inset from the window's edges, where its first and last words stood flush against the glass.
+        var foot = new MarginContainer();
+        foot.AddThemeConstantOverride("margin_left", ShellPalette.SpaceLg);
+        foot.AddThemeConstantOverride("margin_right", ShellPalette.SpaceLg);
+        foot.AddChild(new StatusBar(_driver, _actions, () => _context.Verbose) { Name = "StatusBar" });
+        column.AddChild(foot);
 
         _layout = new LayoutController(
             opening, ownLayout, rail, _centre, _inspector, _console, side, inspectorSplit, _consoleSplit);

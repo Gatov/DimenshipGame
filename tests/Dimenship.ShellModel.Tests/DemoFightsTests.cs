@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
@@ -32,6 +33,10 @@ public class DemoFightsTests
         var ran = FightTotals.Of(new[] { first.Run! });
         Assert.That((ran.Won, ran.Broken, ran.BotsLost, ran.Landed), Is.EqualTo((0, 0, 0, 0L)), Moved);
         Assert.That(Enumerable.Range(0, first.Run!.Drones.Count).Count(drone => first.Run.DroneDownAt(drone) is null), Is.EqualTo(1), Moved);
+
+        // What each report opens with, which the audience reads. The second took longer than the first, and a line that compared them would call the win slower.
+        string Verdict(MissionState trip) => MissionMonitorModel.LiveReportOf(trip, played, Vessel.Catalog)[0];
+        Assert.That((Verdict(first), Verdict(second)), Is.EqualTo(("NOT WON · 91 % DAMAGE DEALT", "WON")), Moved);
 
         // It is the line and not the swarm: the same field and crew with its number lowered.
         var field = PastFields.Of(played, Vessel.Catalog).Single(f => f.Trip.Id == first.Id);

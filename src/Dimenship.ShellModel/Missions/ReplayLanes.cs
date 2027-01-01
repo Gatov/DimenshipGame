@@ -119,9 +119,10 @@ public sealed record BotLane(int Bay, string Name, IReadOnlyList<LaneSpan> Spans
 
 /// <summary>
 /// A line of the report as a replay shows it: its words, and the tick from the launch it leads to, or null for a line
-/// about the whole trip, which leads nowhere.
+/// about the whole trip, which leads nowhere. <paramref name="Outcome"/> is how a fight came out, in
+/// <see cref="SimulationWords.Outcome"/>'s words, on the one line that says it (<see cref="FightBill.Verdict"/>), and null on every other.
 /// </summary>
-public sealed record ReportLine(string Text, long? At)
+public sealed record ReportLine(string Text, long? At, string? Outcome = null)
 {
     /// <summary>Lines that lead nowhere: a pad's live feed, which has no moment of a trip to go to, and a line about the whole trip.</summary>
     public static IReadOnlyList<ReportLine> Plain(IEnumerable<string> lines) => lines.Select(line => new ReportLine(line, null)).ToList();
@@ -200,7 +201,7 @@ public sealed class ReplayLanes
     /// </summary>
     public IReadOnlyList<BotLane> All { get; }
 
-    /// <summary>The leading lines, then one line a note of the run's report, in the report's order, then the trailing lines.</summary>
+    /// <summary>A fight's verdict, the leading lines, then one line a note of the run's report, in the report's order, then the trailing lines.</summary>
     public IReadOnlyList<ReportLine> Report { get; }
 
     /// <summary>
@@ -218,9 +219,10 @@ public sealed class ReplayLanes
     /// <param name="names">A bay's bot as the report names it (<c>CrewNames</c>, or a simulation's copies).</param>
     /// <param name="leading">Lines the caller puts before the run's, such as a simulation's comparison. They are about no moment.</param>
     /// <param name="trailing">Lines the caller puts after the run's, a fight's bill. They are about no moment either.</param>
+    /// <param name="verdict">How a fight came out, which stands before everything else.</param>
     public static ReplayLanes? Of(
         MissionState mission, StratumDefinition site, IReadOnlyDictionary<int, string> names, IReadOnlyList<string>? leading = null,
-        IReadOnlyList<string>? trailing = null)
+        IReadOnlyList<string>? trailing = null, ReportLine? verdict = null)
     {
         ArgumentNullException.ThrowIfNull(mission);
         ArgumentNullException.ThrowIfNull(site);
@@ -233,9 +235,15 @@ public sealed class ReplayLanes
         var work = mission.Work ?? SiteWork.Of(site, run);
         var workStart = TripClock.LengthOf(MissionPhase.Preparing, site, work) + TripClock.LengthOf(MissionPhase.Outbound, site, work);
         var workTicks = work.WorkTicks;
-        var first = leading?.Count ?? 0;
+        var head = ReportLine.Plain(leading ?? Array.Empty<string>()).ToList();
+        if (verdict is not null)
+        {
+            head.Insert(0, verdict);
+        }
 
-        var report = ReportLine.Plain(leading ?? Array.Empty<string>())
+        var first = head.Count;
+
+        var report = head
             .Concat(run.Report.Select(note => new ReportLine(RunNoteText.Of(note, names), workStart + note.At)))
             .Concat(ReportLine.Plain(trailing ?? Array.Empty<string>()))
             .ToList();

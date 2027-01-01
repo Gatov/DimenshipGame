@@ -446,9 +446,10 @@ public static class ShellPalette
     public const int FontMicro = 11;
 
     /// <summary>
-    /// A bot's name beside its lane once the lanes are thin (more than four bots, at nine units apart): the one text
+    /// A bot's name beside its lane once the lanes are thin (more than four bots, at nine units apart): text
     /// under <see cref="FontMicro"/>, because a name a line of micro tall would lie over the name under it. The name is
     /// also in every line of the report and every tooltip, so this size only says which lane is whose.
+    /// It is also as far as <see cref="ShellTheme.FitType"/> shrinks a card's name before it cuts it.
     /// </summary>
     public const int FontLaneCompact = 9;
 

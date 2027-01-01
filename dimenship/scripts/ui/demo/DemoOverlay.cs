@@ -38,7 +38,7 @@ namespace Dimenship.Ui;
 /// Decision 9): two renderings of one trip would drift, and the meeting would show a view the game
 /// does not have. What stays the demo's is the staging. On the snapshot that first picks a new trip
 /// (<see cref="TripOnScreen.Pick"/>, while tracking) the overlay features it in the Missions panel,
-/// raises the console for the audience and sets the vessel running at the demo speed, once per trip; it lowers the console
+/// raises the console for the audience (as it does for a replay) and sets the vessel running at the demo speed, once per trip; it lowers the console
 /// again when that trip is no longer under way, and when the overlay goes (the last beat, or a
 /// presenter jump). The tracker stays up under the inspector throughout, which the raised console does not cover,
 /// so "The craft is home" ticks in sight as the craft lands. Nothing here holds the accelerators
@@ -113,8 +113,8 @@ public sealed partial class DemoOverlay : Control
     /// </summary>
     private MissionId? _bound;
 
-    /// <summary>Whether the console is raised for <see cref="_bound"/>, which it is until that trip is no longer under way.</summary>
-    private bool _raised;
+    /// <summary>Whether <see cref="_bound"/> is under way, for which the console is raised (<see cref="StageConsole"/>).</summary>
+    private bool _tripUnderWay;
 
     /// <param name="frame">
     /// The shell's centre view, which a briefing is sized for and centred over, and whose top-right
@@ -313,7 +313,7 @@ public sealed partial class DemoOverlay : Control
         // A jump replaces this overlay and the last beat frees it: either way the trip it raised
         // the console for is no longer its to stage, and a console left raised would stay so for
         // the rest of the session.
-        LowerConsole();
+        _ports.RaiseConsole(false);
 
         // The centre view outlives the overlay, which frees itself after the last beat and is
         // replaced on every presenter jump; a handler left on it would be called on a freed node
@@ -346,6 +346,8 @@ public sealed partial class DemoOverlay : Control
         {
             PlaceTracker();
         }
+
+        StageConsole();
 
         if (_revealing)
         {
@@ -577,39 +579,32 @@ public sealed partial class DemoOverlay : Control
     /// </summary>
     private void FollowTrip()
     {
-        if (_raised && _bound is { } raised && _snapshot is { } now
-            && !(now.Mission(raised) is { } trip && MissionPhases.IsUnderWay(trip.Phase)))
+        if (_tripUnderWay && _bound is { } bound && _snapshot is { } now)
         {
-            LowerConsole();
+            _tripUnderWay = now.Mission(bound) is { } trip && MissionPhases.IsUnderWay(trip.Phase);
         }
 
         var mission = _director.Stage == DirectorStage.Tracking && _snapshot is { } snapshot
             ? TripOnScreen.Pick(snapshot, SiteTimelines.Sites)
             : null;
 
-        if (mission is null || mission.Id == _bound)
+        if (mission is not null && mission.Id != _bound)
         {
-            return;
+            _bound = mission.Id;
+            _tripUnderWay = true;
+            _ports.FeatureTrip(mission.Dock);
+            _ports.RunTrip();
         }
 
-        _bound = mission.Id;
-        _raised = true;
-        _ports.FeatureTrip(mission.Dock);
-        _ports.RaiseConsole(true);
-        _ports.RunTrip();
+        StageConsole();
     }
 
-    /// <summary>Puts the console back at the height the raise replaced, if this overlay raised it.</summary>
-    private void LowerConsole()
-    {
-        if (!_raised)
-        {
-            return;
-        }
-
-        _raised = false;
-        _ports.RaiseConsole(false);
-    }
+    /// <summary>
+    /// The console raised while the bound trip is under way or a replay is up, and back down after. Asked every frame, because a replay is opened
+    /// and closed, and a view changed, with no snapshot. A replay gives way to the Programs screen: the lesson goes from why the bots ran straight
+    /// to the block that sent them home, and the editor needs the room more than a picture already read.
+    /// </summary>
+    private void StageConsole() => _ports.RaiseConsole(_tripUnderWay || (_ports.ReplayShown() && !_ports.ProgramsShown()));
 
     /// <summary>
     /// Lays the new view out for the beat and shows it alone. The only place anything here is
@@ -674,7 +669,7 @@ public sealed partial class DemoOverlay : Control
         _revealing = false;
         Suspend(false);
         _slab.Visible = false;
-        LowerConsole();
+        _ports.RaiseConsole(false);
         QueueFree();
     }
 

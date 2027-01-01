@@ -32,7 +32,7 @@ public static class PresenterLines
         new("build_pad", "press BUILD", "I place an order. The factory makes the parts and a line carries them across. I supervise. I do not place each piece."),
         new("rift", null, "This is the loop the game stands on. I send a machine somewhere I cannot go, and what it brings back pays for the next one."),
         new("rift", "watch the trip", "I cannot steer it once it leaves. What you see is the simulation, not an animation played over it."),
-        new("rift", "read the event log", "And it is not a camera. Only the bots' logs come back, and the monitor redraws the trip from them. The art and the music are placeholders."),
+        new("rift", "read the event log", "And it is not a camera. Only the bots' logs come back, and the monitor redraws the trip from them."),
         new("automate_pad", null, "I have just done that by hand, and I do not want to do it again. So I tell the pad: if you carry cargo, unload it."),
         new("automate_pad", "drag UNLOAD", "That is a program, two lines of it. What you read there is what runs."),
         new("evidence_bot", null, "She has a clip of me in that corridor, and I have my word. But in a stratum that runs a day behind, that night has not happened yet."),

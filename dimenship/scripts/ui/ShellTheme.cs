@@ -150,6 +150,29 @@ public static class ShellTheme
     }
 
     /// <summary>
+    /// Sets a clipped label's type to the largest size, from <paramref name="full"/> down to <see cref="ShellPalette.FontLaneCompact"/>, at which its
+    /// words fit its width, and leaves the ellipsis for what does not fit even then. For a name: <c>EMERGENCY DUST CO…</c> tells a stranger less than
+    /// the same name a little smaller. The label keeps the full size's height, so nothing beneath it moves. Called after the words or the width change.
+    /// </summary>
+    public static void FitType(Label label, int full)
+    {
+        var font = label.GetThemeFont("font");
+        var size = full;
+        while (size > ShellPalette.FontLaneCompact && font.GetStringSize(label.Text, HorizontalAlignment.Left, -1, size).X > label.Size.X)
+        {
+            size--;
+        }
+
+        if (label.GetThemeFontSize("font_size") != size)
+        {
+            label.AddThemeFontSizeOverride("font_size", size);
+        }
+
+        label.VerticalAlignment = VerticalAlignment.Center;
+        label.CustomMinimumSize = new Vector2(label.CustomMinimumSize.X, font.GetHeight(full));
+    }
+
+    /// <summary>
     /// A reading at a size of its own, and in a colour of its own where <paramref name="colour"/> is given: overrides both, because a label
     /// carries one variation and <see cref="Value"/> is it.
     /// </summary>

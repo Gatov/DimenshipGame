@@ -53,9 +53,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   overlay calls **`FeatureTrip`** with the trip's pad, which features that pad's feed on the mounted
   Missions panel as selecting the pad does (`MissionMonitorPanel.Feature`), so the demo never relies
   on the monitor's own rule for a launch; **`RaiseConsole(true)`**, which sets the console split so
-  the console is `DemoHost.RaisedConsolePermille` (40%) of the window; and **`RunTrip`**, which sets
+  the console is `DemoHost.StageConsolePermille` (56%) of the window over the base graph and `RaisedConsolePermille` (40%) beside any other view, where the
+  presenter is at work; and **`RunTrip`**, which sets
   ×5 and unpauses. All three once per trip, so a pause, speed or card the presenter picks during the
-  trip is kept. It calls `RaiseConsole(false)` when that mission is no longer under way (landed, or
+  trip is kept. **The raise is asked every frame** (`DemoOverlay.StageConsole`), for a trip under way and for a replay (`ReplayShown`), which gives way to Programs
+  (`docs/superpowers/specs/2027-01-01-rehearsal-polish-design.md`, Decision 1). It calls `RaiseConsole(false)` when that mission is no longer under way (landed, or
   cancelled while preparing), when the overlay goes after the last beat, and on a jump (the old
   overlay's `_ExitTree`); it puts back the offset the raise replaced, unless the presenter dragged
   the split while raised, and then the drag stays. The offset is found by measuring (the console's

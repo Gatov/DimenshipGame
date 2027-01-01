@@ -102,10 +102,16 @@ public sealed partial class LaunchHoloscreen : GlassScreen
     private const int StockCards = 2;
 
     /// <summary>A site's scene in its rail entry: a window as wide as the scenes are.</summary>
-    private static readonly Vector2 SiteThumb = new(64, 52);
+    private static readonly Vector2 SiteThumb = new(64, 58);
 
     /// <summary>The room under a site's name for its two detail lines.</summary>
-    private const int SiteDetailRoom = 30;
+    private const int SiteDetailRoom = 34;
+
+    /// <summary>The pebble a rock field is listed by, one of the five a trip draws its rocks as (<see cref="Dimenship.Shell.RockLook.Shape"/>).</summary>
+    private const string FieldPebble = "pebble_2";
+
+    /// <summary>Half the thumbnail: drawn to fill it, a pebble's strokes came out twice as heavy as every other line on the glass.</summary>
+    private static readonly Vector2 PebbleSize = new(32, 32);
 
     private readonly ShellContext _context;
     private readonly ILaunchSetup _setup;
@@ -797,7 +803,7 @@ public sealed partial class LaunchHoloscreen : GlassScreen
     /// A site as the rail offers it, as the mockup draws it: the site's own scene in a small window on
     /// the left (a <see cref="MissionScene"/> with <see cref="MissionScene.Traced"/> off and nobody on
     /// it, as a Missions card draws one, so the thumbnail is the place the craft will be watched at),
-    /// its name, and what it gives under the name. Still a plain <see cref="Button"/> whose text
+    /// its name, and what it gives under the name. A rock field is shown as one of its pebbles instead. Still a plain <see cref="Button"/> whose text
     /// starts with the site's name, so the rehearsal's hands find it as they find every command.
     /// <para>
     /// While the site is locked it is disabled and drawn as dashed glass, its two detail
@@ -825,18 +831,30 @@ public sealed partial class LaunchHoloscreen : GlassScreen
             }
         };
 
-        var scene = new MissionScene { Traced = false, MouseFilter = MouseFilterEnum.Ignore };
-        scene.Position = new Vector2(ShellPalette.SpaceMd, ShellPalette.SpaceMd);
-        button.AddChild(scene);
-
-        // Bound once it is in the tree, as a card binds its scene: bound before, it drew nothing.
-        // The window is about the scene's ship, else about the middle of the drawing: a thumbnail of a field shows its far
-        // rocks, where the flight plan's hexagon, which has the room, shows the station and the near field.
-        scene.Ready += () =>
+        var at = new Vector2(ShellPalette.SpaceMd, ShellPalette.SpaceMd);
+        if (site.Field is { Swarm: null })
         {
-            scene.Bind(site, new MissionTimeline(Array.Empty<TimelineEvent>()), null);
-            scene.SetShape(SiteThumb, scene.WindowAtRest(SiteThumb));
-        };
+            // A field's scene has no rocks until a trip brings its own, and its far ones are dashes a pixel wide that came out as
+            // an empty box at this size. So a field is shown as what it is a field of.
+            var rock = LineArtThumb.Create($"{LineArtThumb.AssetsRoot}missions/rocks/{FieldPebble}.svg", PebbleSize, ShellPalette.Projection);
+            rock.Position = at + ((SiteThumb - PebbleSize) / 2);
+            rock.Size = PebbleSize;
+            button.AddChild(rock);
+        }
+        else
+        {
+            var scene = new MissionScene { Traced = false, MouseFilter = MouseFilterEnum.Ignore };
+            scene.Position = at;
+            button.AddChild(scene);
+
+            // Bound once it is in the tree, as a card binds its scene: bound before, it drew nothing.
+            // The window is about the scene's ship, else about the middle of the drawing.
+            scene.Ready += () =>
+            {
+                scene.Bind(site, new MissionTimeline(Array.Empty<TimelineEvent>()), null);
+                scene.SetShape(SiteThumb, scene.WindowAtRest(SiteThumb));
+            };
+        }
 
         var detail = RowNote(SiteDetail(site));
         button.AddChild(detail);
@@ -844,7 +862,7 @@ public sealed partial class LaunchHoloscreen : GlassScreen
         {
             var left = SiteThumb.X + (2 * ShellPalette.SpaceMd);
             var height = detail.GetCombinedMinimumSize().Y;
-            detail.Position = new Vector2(left, button.Size.Y - ShellPalette.SpaceMd - height - ShellPalette.SpaceXs);
+            detail.Position = new Vector2(left, button.Size.Y - ShellPalette.SpaceMd - height);
             detail.Size = new Vector2(Mathf.Max(0, button.Size.X - left - ShellPalette.SpaceMd), height);
         };
 

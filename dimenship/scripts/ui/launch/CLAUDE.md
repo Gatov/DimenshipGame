@@ -63,7 +63,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   arrives, so the readout is `TYPICAL TRIP 3:56 TO 5:17`, the composer's `Estimate.Typical` over the sample fields
   (`TripSamples`), and everything that is one number (the ghost, the saving, the ×5 reading, the bar, the line's time
   among the rocks) is of the middle sample and says `TYPICALLY` or `ABOUT` (the saving, `ABOUT −1:19`, and the ghost) where it could be read as a promise. A timed site
-  keeps `TRIP AT ×1` and its exact length. The screen adds no sampling of its own: the composer flies the samples again
+  keeps `TRIP AT ×1` and its exact length. A field's thumbnail in the rail is a pebble, since its scene has no rocks before a trip. The screen adds no sampling of its own: the composer flies the samples again
   only when the site, a bay's bot or a program's text changes. `FlightPlanStage` takes the composer's bay count, and a bay the
   sidecar gives no anchor falls back to step A's column with the notice `CRAFT ART UNAVAILABLE`.
   **A four-bay craft must also move bays 1 and 2's boxes** in `craft.json`, because bays 3 and 4 stand a

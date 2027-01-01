@@ -277,7 +277,7 @@ public class FindsOnScreenTests
         var without = MissionMonitorModel.ReportOf(trip, snapshot, Catalog).ToList();
         var report = MissionMonitorModel.ReportOf(found, snapshot, Catalog).ToList();
         Assert.That(report.Where(l => l != Line), Is.EqualTo(without));
-        Assert.That(report.IndexOf(Line), Is.EqualTo(run.Report.Count), "after what happened, before what it cost");
+        Assert.That(report.IndexOf(Line), Is.EqualTo(1 + run.Report.Count), "after how it came out and what happened, before what it cost");
         Assert.That(MissionMonitorModel.LanesOf(found, Fights.Site, snapshot, Catalog)!.Report.Select(l => l.Text), Is.EqualTo(report));
         Assert.That(MissionMonitorModel.ReportOf(found with { Phase = MissionPhase.Working }, snapshot, Catalog), Is.Empty, "not before it is home");
     }

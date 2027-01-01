@@ -27,10 +27,14 @@ namespace Dimenship.Ui;
 /// audience cannot see as the game moving.
 /// </param>
 /// <param name="RaiseConsole">
-/// True raises the console to <see cref="DemoHost.RaisedConsolePermille"/> of the window, so the
-/// audience sees the trip's scene large; false puts back the height it replaced (mission monitor
+/// True raises the console, so the audience sees the trip's scene large: to <see cref="DemoHost.StageConsolePermille"/> of the
+/// window over the base graph, and to <see cref="DemoHost.RaisedConsolePermille"/> beside any other view; false puts back the height it replaced (mission monitor
 /// spec, Decision 9). Saved nowhere, as nothing in a demo shell is, and a second call with the same
-/// value changes nothing, so the overlay need not count its own calls.
+/// value changes nothing while the view is the same, so the overlay asks every frame and need not count its own calls.
+/// </param>
+/// <param name="ReplayShown">
+/// The console is showing the Missions panel with a trip played again in it (<see cref="MissionMonitorPanel.ReplayShown"/>). The demo
+/// explains a lost fight on its replay, whose lanes leave the picture a strip at the console's everyday height.
 /// </param>
 /// <param name="FeatureTrip">
 /// Features the given Launch Pad's feed in the Missions panel, as a selection of that pad does
@@ -70,6 +74,7 @@ public sealed record DemoPorts(
     Action RunTrip,
     Func<bool> TripFeatured,
     Action<bool> RaiseConsole,
+    Func<bool> ReplayShown,
     Action<ExecutorId> FeatureTrip,
     Action MakeWay,
     Action<string> RecordStoryFlag,

@@ -352,6 +352,7 @@ their tick. `ReplayWords` holds every word of it.
   and its comparison leads there as a line about no moment.
 - **What a fight taught stands before its bill** (`MissionMonitorModel.EndOf`; the spec below, Decision 20), off `MissionState.Finds`, in the feed's report and the lanes' alike. A
   simulation has none.
+- **A fight's report opens with its verdict** (`FightBill.Verdict`; `2027-01-01-rehearsal-polish-design.md`, Decision 2): `WON`, or `NOT WON · 91 % DAMAGE DEALT`, in the feed's report and the lanes' alike, left out where the bill is. `ReportLine.Outcome` marks it for its colour. `Compared` has no line for a fight, whose win takes longer than its rout.
 - **A fight's report ends with its bill** (`FightBill`; `2026-12-29-fighter-programs-worth-writing-design.md`, Decision 5): what landed, who is lost, and what
   mending what broke takes, as lines about no moment. The price is `JobRecipe`'s, as REPAIR's order is, and is of what this trip broke: a fitting that was
   broken as the bot left is on the bill of the trip that broke it. Only a trip that met a swarm has one, and only while it flies today as it flew.

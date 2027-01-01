@@ -74,11 +74,12 @@ public sealed partial class SwarmStrip : HBoxContainer
 
         for (var swarm = 0; swarm < _buttons.Count; swarm++)
         {
-            ShellTheme.ApplyNumber(_buttons[swarm], ColourOf(fights.Trips[swarm].Run), chosen: swarm == trip.Swarm);
+            ShellTheme.ApplyNumber(_buttons[swarm], ColourOf(SimulationWords.Outcome(fights.Trips[swarm].Run)), chosen: swarm == trip.Swarm);
         }
     }
 
-    private static Color ColourOf(FieldRun run) => SimulationWords.Outcome(run) switch
+    /// <summary>The colour of how a fight came out (<see cref="SimulationWords.Outcome"/>), for one of the twenty and for a flown fight's report alike.</summary>
+    public static Color ColourOf(string outcome) => outcome switch
     {
         SimulationWords.Won => ShellPalette.StateOk,
         SimulationWords.NotWon => ShellPalette.StateWarn,

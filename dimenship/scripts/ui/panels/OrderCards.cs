@@ -258,6 +258,7 @@ public sealed partial class OrderCards : VBoxContainer
         var name = ShellTheme.Clipped(string.Empty, ShellTheme.Strong);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         name.MouseFilter = MouseFilterEnum.Pass;
+        name.Resized += () => ShellTheme.FitType(name, ShellPalette.FontBody);
         head.AddChild(name);
 
         var progress = new Label { ThemeTypeVariation = ShellTheme.Value };
@@ -335,6 +336,7 @@ public sealed partial class OrderCards : VBoxContainer
         // A refit's goal is a unit of its bot's frame, and named by it the card read as an order for a new bot.
         var refit = BotOrder.RefitTitle(snapshot, row.Id);
         card.Name.Text = refit ?? Labels.Goods(row.Goal.Item);
+        ShellTheme.FitType(card.Name, ShellPalette.FontBody);
         card.Name.TooltipText = card.Name.Text;
         card.Progress.Text = $"{Labels.ShortQuantity(row.Goal.Item, row.Done)} / {Labels.ShortQuantity(row.Goal.Item, row.Goal.Quantity)}";
         card.Held.Visible = row.Held && !status;
