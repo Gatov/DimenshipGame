@@ -1,7 +1,7 @@
 # A Crew Shares Its Targets, and a Sensor Reads an Enemy: Design
 
 Date: 2027-01-01
-Status: **Designed, not built.** The idea and seven rulings are the owner's, in conversation on 2027-01-01 (*The owner's rulings*, below). Every
+Status: **Designed, not built.** The idea and eight rulings are the owner's, in conversation on 2027-01-01 (*The owner's rulings*, below). Every
 decision not marked as one of those is its author's proposal, and the ones that most need the owner's eye are under *Calls to check*. No number in it
 is tuned.
 Tickets: none yet. It touches #129 (the language is to get smaller), #145 (the fight's numbers) and #158 (dents that are kept).
@@ -33,6 +33,7 @@ None of it is there when the player first fights. It is found in the drones of a
 | 6 | What does the equipment read? | "DPS, firing distance, toughness (shield/armour), has equipment (scanner, weapon, some buffing field device in the future maybe)." |
 | 7 | How do shield and armour differ? | "Shield regenerates, armour doesn't; weapons differ against each." |
 | 8 | How is a variable told from a word of the language? | By a prefix on the player's own names. Of a symbol and a word, the owner chose the word: `crew.` |
+| 9 | Should a program say which variables it sets and reads? | Yes. "Keep the SETS / READS line." |
 
 ## Goal
 
@@ -182,7 +183,7 @@ uses it, a name is gone.
 each checked by itself, so a declaration in one helps nothing in the other. A list of names kept by the vessel would be new saved state, with ids,
 renaming and a rule for deleting a name in use, and the presets' names would have to be declared in content.
 
-**A program says what it sets and what it reads**, under its title, and the launch says the same for each bay:
+**A program says what it sets and what it reads** (the owner's ruling 9), under its title, and the launch says the same for each bay:
 
 ```
 COMMANDER      SETS crew.priority_target
@@ -364,8 +365,8 @@ Each step has a plan of its own.
 8. **The shipped guns keep a whole share against armour** (Decision 11), so they can differ only against shields until a third gun ships.
 9. **Bots get no shield yet** (*Later*).
 10. **The sensor opens with the first property found** (Decision 13), and not with a story flag.
-11. **Nothing declares a variable, and a program says what it SETS and READS** (Decision 5). The prefix is the owner's. The line under the
-    title was offered with it and not spoken to.
+11. **Nothing declares a variable** (Decision 5). The prefix and the SETS / READS line are the owner's. That there is no declaration beside
+    them was recommended and not ruled on.
 
 ## Later, each with what would bring it back
 
