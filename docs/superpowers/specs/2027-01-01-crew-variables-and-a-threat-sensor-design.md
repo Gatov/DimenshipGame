@@ -1,0 +1,361 @@
+# A Crew Shares Its Targets, and a Sensor Reads an Enemy: Design
+
+Date: 2027-01-01
+Status: **Designed, not built.** The idea and five rulings are the owner's, in conversation on 2027-01-01 (*The owner's rulings*, below). Every
+decision not marked as one of those is its author's proposal, and the ones that most need the owner's eye are under *Calls to check*. No number in it
+is tuned.
+Tickets: none yet. It touches #129 (the language is to get smaller), #145 (the fight's numbers) and #158 (dents that are kept).
+Adds to: `2026-12-27-bots-fight-a-drone-swarm-design.md` ("the fight spec") and `2026-12-29-fighter-programs-worth-writing-design.md` ("the
+fighter programs spec"), and brings back three things from their *Later* lists.
+
+## Summary
+
+Three things, each of which is worth little without the next.
+
+1. **A variable is a target the whole crew holds, under a name the player gives it.** One bot picks an enemy into `priority_target`, and the
+   others take it as their own target. It is written in the blocks a target already has, so the language gains no block.
+2. **A sensor reads what a gun alone cannot.** A bot with one in its sensor socket can pick by an enemy's firepower, its reach, its shield, its
+   armour and what it carries. The other bots cannot, which is why one bot picks for the crew.
+3. **A shield comes back and armour does not, and a gun does not do the same to both.** Without that every drone is one number, `strength`, which
+   every bot already reads, and a sensor would have nothing to say.
+
+None of it is there when the player first fights. It is found in the drones of a swarm that uses it, as a fighter's other words are.
+
+## The owner's rulings, 2027-01-01
+
+| | Asked or said | Ruling |
+|---|---|---|
+| 1 | The idea | Bots work in a common space of variables. A commander bot sets one, such as `priority_target`, and the others check it and go for that target. The player chooses the names. The commander may carry analysis equipment, and only a bot that has it can select by what it reads. |
+| 2 | Is this for every player? | No. "This is advanced game mechanics, and not pushed on the player from the start." |
+| 3 | What if two bots write the same name? | "Bug, player made it, player will suffer." No rule protects the player from it. |
+| 4 | How long does a variable live? | "Variables don't carry over between missions." |
+| 5 | What does a later bot read, this tick's value or the tick's first? | By slot number: bots decide in slot order and each reads what stands. "It will also solve lock number problem." |
+| 6 | What does the equipment read? | "DPS, firing distance, toughness (shield/armour), has equipment (scanner, weapon, some buffing field device in the future maybe)." |
+| 7 | How do shield and armour differ? | "Shield regenerates, armour doesn't; weapons differ against each." |
+
+## Goal
+
+A crew can fight as one: the bot that knows most about the enemy chooses, and the rest follow it. Knowing more is bought with equipment, and it can
+be shot off.
+
+The player who never writes this loses nothing. The presets that ship today go on working as they do, on the sites that ship today.
+
+## Source material
+
+- The conversation of 2027-01-01, whose rulings are above.
+- `docs/design/programming.md` §4.1, the row *Robot group*: "Formation priorities, shared retreat rules, evidence handling, hauler
+  coordination". This is the first of it to be designed.
+- The fighter programs spec. Decision 1 is what any new word is measured by: no one program is best against every swarm. Decisions 8, 9 and 22
+  are the blocks this design reuses (`aims`, `if any`, `drop target`). Decision 20 is how a word is found. Its *Later* list names what this brings
+  back: a swarm of two makes of drone, and a reason to tell them apart.
+- The fight spec: Decision 4 (a fitting is whole or broken, and the order they break in), Decision 13 (the drones run a program of the same
+  language), and its *Later*, "Sensors", for the socket that has nothing to fit.
+- `2026-12-21-target-picker-design.md`: a target is a kind, `where` lines and `sort by` lines, and one pure function picks.
+- `2026-12-25-bot-equipment-and-robotics-design.md`: both frames have a sensor socket, which reads `NOTHING TO FIT YET`.
+
+## What exists today, as read on 2027-01-01
+
+- **A crew already shares one thing, `locks`.** It is how many other bots of the crew hold a thing as their target, and the preset Focus Fire sorts by
+  it to put two guns on one drone (`catalog/programs.json`). It says how many, and not who or why.
+- **Bots decide one after another, in crew order, and a later bot reads what an earlier one just chose** (`FieldTrip`'s loop; `FieldTrip.Locks`
+  counts the targets as they stand). Only the flying and the shots are worked out from where everybody was as the tick began. The drones decide
+  after all the bots.
+- **A program remembers one thing, the target its bot holds.** It is kept until the thing is gone or the program drops it, and a target line
+  reached while one is held changes nothing. A tactic is said again on every tick and kept nowhere.
+- **Every bot reads the same of an enemy**: `strength` (the damage it can still take), `distance`, `locks`, and `aims`, which is found
+  (`catalog/targets.json`).
+- **A drone is plain numbers**: an acceleration, a weapon, a strength and the scrap it leaves. All drones of a swarm are alike and run one program
+  (`catalog/strata.json`).
+- **A fight takes two bots.** Both fight sites have a `botLimit` of 2 and the pad's craft has two bays.
+- **The sensor socket is empty on every bot.** Damage goes through a bot's parts in one order: armour, camouflage, tool, sensor, power, thruster
+  (`BotDamage.Rank`).
+- **A word is found or open, and content says which.** A property or a tactic marked `find` is closed until a crew brings home scrap of a drone whose
+  program uses it. The loader refuses a `find` that no swarm's program uses, since nothing could ever open it (`ProgramFinds`).
+- **A trip is worked out again whenever it is read** (`FieldRun`), from the site, the crew as it left and the seed. Nothing of a trip under way is
+  saved.
+
+## Non-goals
+
+- A variable that holds a number or a yes and no. *Later* says what would bring one back.
+- A third bay. The design works with two bots and says where a third would add to it.
+- How far a bot sees. A sensor here reads more about an enemy. It does not decide which enemies there are to read.
+- A shield on a bot. Drones get shields first (*Later*).
+- A device that strengthens the fliers near it. The owner named it as a possibility, and `has` (Decision 9) leaves room for it.
+- Anything for miners. Decision 5 says why they are not kept out.
+
+## Decisions
+
+### Variables
+
+#### 1. A variable is a target the whole crew holds
+
+A bot has one target of its own. A crew may have more, each under a name. A variable holds one thing, which is a kind and a number as every target
+is, or it holds nothing.
+
+It follows the rule the player already knows from `target`:
+
+- A line that sets it picks when it holds nothing. Reached while it holds something, the line changes nothing.
+- It is let go when its thing is gone: the drone is down, the heap is loaded, the rock is cut away.
+- `drop` lets it go by the program's choice, so a pick below picks again.
+
+*Why a target and not any value:* a target is what the owner's example shares, and the language already has every block that handles one. A number
+would need arithmetic and a comparison of two values, neither of which the language has, and #129 is to make it smaller.
+*Why it is kept and not picked again on every tick:* a commander that sorts by shield would change its mind as each shield comes back, and the crew
+would chase it. Kept, a change of mind is a line the player writes, as Focus Fire's *Let go* rule is today.
+*What was rejected:* one fixed mark with no name. Decision 11 gives a reason for two the day guns differ: one target for the gun that breaks shields
+and one for the gun that breaks armour.
+
+#### 2. A variable is written and read in the blocks a target has
+
+A name may stand in three lists that exist:
+
+| Where | Today | With a variable |
+|---|---|---|
+| Left of a target line | `target = enemy` and its stages | `priority_target = enemy` and its stages |
+| The kind, in a target line and in `if any` | `enemy`, `scrap` | `target = priority_target`, `if any priority_target` |
+| The `drop` line | `drop target` | `drop priority_target` |
+
+As a kind, a variable is a list of one thing or of none, so `where` lines under it work as they do under `enemy`: `target = priority_target` with
+`where distance < 120 m` takes it only when it is near.
+
+A commander and a follower then read like this:
+
+```
+The commander                               The follower
+
+MARK                                        FOLLOW
+  priority_target = enemy                     if any priority_target
+    sort by shield low first                    drop target
+    sort by distance low first                  target = priority_target
+  target = priority_target                  ALONE
+                                              if this has no target
+                                                target = enemy
+                                                  sort by distance low first
+```
+
+The follower drops and takes on every tick. That is one fight and one leg, by the fighter programs spec's Decision 22. The rule ALONE is what the
+follower does when nobody marks.
+
+*Why no new block:* the fighter's palette was counted at eleven blocks and then given five more. This gives it none.
+*What was rejected:* a `set` and a `get` block. They would be a second way to say what a target line says.
+
+#### 3. Each reads what stands, in slot order (the owner's rulings 3 and 5)
+
+Nothing is held back to the end of a tick. A bot in a later slot reads what the bots before it wrote on this tick. A bot in an earlier slot reads
+what was left on the tick before. So a commander belongs in the first slot, and nothing tells the player so.
+
+Two bots that set one name are not an error. The first to reach its line sets it, and the other's line changes nothing while it is held. Either may
+drop it. What the crew then does is what the player wrote.
+
+Each crew has variables of its own. A bot's program cannot read a swarm's, and a drone's cannot read the crew's.
+
+*Why this is safe:* it is the order `locks` has always been read in, so no rule of a tick changes. Shots are still worked out together and land
+together.
+
+#### 4. A variable lives for one trip (the owner's ruling 4)
+
+Every variable is empty at the launch. It is part of the working out of the trip, as a bot's target is, and is never saved. A simulation starts
+with them empty too, so it flies what the real trip would.
+
+A name is part of a program's text and is saved with the program, as every step is.
+
+#### 5. A name is the player's, and the editor offers the ones in use
+
+- A name is 1 to 24 characters, as a rule's name is. Two names that differ only in capitals are one.
+- It may not be a word its lists already hold: `target`, or the name of a kind.
+- A program may use at most 8. Every limit is `ProgramCheck`'s.
+- Each of the three lists offers the names that any program for the same work uses, and `NEW NAME`. So the follower's editor offers what the
+  commander's program sets, and a name is seldom typed twice.
+- Nothing declares a name and nothing checks that somebody sets one. A name nobody sets is always empty.
+
+Once found, variables are offered to every bot's program, a miner's too. A rule that kept them to fighters would be one more rule, and the picker is
+the same. Nothing is promised about what a miner gains, and nothing is measured for it.
+
+### The sensor
+
+#### 6. One sensor ships, and it says what it reads
+
+A fitting for the sensor socket, `threat_sensor_mk1`, *Threat Sensor Mk1*. Content lists the properties it reads, so a later sensor can read more
+or fewer. It has a mass, a power draw, a cost and a strength as every fitting has, and all four are tuning's.
+
+*Why it is not called a scanner:* in this game a scan is what the vessel's computer does to find a site (GDD §5.9).
+*Why the sensor socket:* the commander keeps its gun, so a crew of two is not cut to one gun. The sensor costs mass and power, and a bot that carries
+it flies slower or needs a bigger core.
+*Why it can be lost:* a sensor stands after the tool in the order parts break. A hurt commander goes blind before it stops flying.
+
+#### 7. A bot with a whole sensor can pick by five more things (the owner's ruling 6)
+
+They are properties of `enemy`, used in `where` and `sort by` lines as `strength` is.
+
+| Property | What it is | Unit |
+|---|---|---|
+| `firepower` | What its weapon does in a minute of firing at its best range: damage × 60 ÷ the ticks between shots, rounded down. 0 when it cannot fire. | count |
+| `reach` | Its weapon's far range. 0 when it cannot fire. | m |
+| `shield` | What is left of its shield now. 0 for one without a shield. | count |
+| `armour` | The damage it can still take that will not come back: `strength` less `shield`. | count |
+| `has` | What it carries that is whole: `weapon`, `sensor`. Decision 9. | tag |
+
+`strength` stays what it is, open to every bot, and counts the shield as it stands.
+
+*Why a minute and not a second:* the kernel has no fractions. A Pulse Gun does 17.5 a tick, which is 1,050 a minute.
+*Why rated firepower and not what it is doing:* what a shot does depends on the range and on how fast the target crosses, and changes with every
+tick. A pick by it would change as often.
+
+The replay and the report show every one of these for every flier, sensor or no sensor. A sensor is about what a program may ask during the fight.
+What the player may look at afterwards is not limited by it.
+
+#### 8. Without a whole sensor, a pick that asks for one finds nothing
+
+A target line or an `if any` with a stage that names a sensor's property finds nothing when the bot has no whole sensor that reads that property.
+This is one rule for a bot that never had a sensor and for one whose sensor was broken a moment ago.
+
+Such a bot is not refused at the launch and no screen stops it. Its replay says why the pick found nothing.
+
+*What was rejected:* skipping the stage. A `sort by` left out picks another enemy, and the program would then do something it does not say.
+*What was rejected:* refusing the launch, as a site refuses a bot without camouflage. A sensor can break in the fight, so the trip needs an answer
+anyway, and two answers would differ one day.
+
+#### 9. `has` is a tag that holds several values
+
+A flier has a weapon and a sensor at once, where `aims` has one value. So for `has`, `=` asks whether the value is among them and `!=` whether it is
+not: `where has = sensor` is how a program goes for the other side's commander first.
+
+Only what is whole and working counts. A bot whose gun is broken reads `has != weapon`. A drone's equipment is whole until the drone is down.
+
+A value is added with each kind of equipment that a program has a reason to ask about. The owner's field device would be the third.
+
+### Shields
+
+#### 10. A drone may have a shield, which comes back (the owner's ruling 7)
+
+A drone's numbers may include a shield: how much it holds, how much it regains a tick, and how many ticks it must go without being hit before it
+regains. A shot lands on the shield first. What the shield cannot take goes on to the drone's strength, which never comes back.
+
+A shield regains at the end of a tick, after that tick's shots have landed.
+
+*Why a rest before it regains:* it gives two ways to beat a shield that the player can program. Keep hitting it, which is focus fire and a fast
+gun. Or break it and finish before it returns. With a steady trickle there is only the first.
+
+#### 11. A weapon says what share of its damage a shield takes, and what share armour takes
+
+Two shares in permille, applied after the range's and the following's (`Gunnery.Shares`). A shot that breaks a shield spends what the shield took,
+and the rest goes on at the armour's share.
+
+**Both shipped guns keep a whole share against armour.** The drones of the Ship Wreck and the Lost Freighter have no shield, so neither fight
+changes by one number. The campaign's seed was chosen from some 2,500 for the two fights it gives (`2026-12-31-three-drones-and-a-lower-line-design.md`,
+Decision 4), and `FightNumbersTests` holds the rest.
+
+The guns differ in their share against a shield. Which gun is the better against one, and by how much, is tuning's. The rest in Decision 10 already
+favours the Pulse Gun, which fires every 2 ticks where the Rail Gun fires every 6.
+
+### The enemy that teaches it
+
+#### 12. A swarm may have two makes of drone, and a third site has one that is led
+
+A swarm may list more than one make of drone, each with its numbers, how many of it there are and the program it runs. This is the fighter programs
+spec's "sniper drones" under *Later*, brought back without its `make` tag: `has` tells a commander from the rest.
+
+A third fight site is found after the Lost Freighter, as the freighter is found after the wreck. Its swarm has:
+
+- a **lead drone** with a sensor, whose program picks into a variable;
+- **escorts** whose program takes that variable as their target, and some of which have shields.
+
+The lead picks by what its sensor reads of the bots, for example the one with the most firepower.
+
+*What it asks of the player:* kill the lead first and the escorts fight each for itself. Break the shielded ones together or not at all. Neither
+can be written without what this site teaches, which is the point of it.
+
+The site's name, its place in the story and every number of its drones are open.
+
+#### 13. Variables, the sensor's properties and the sensor are found there (the owner's ruling 2)
+
+- **Variables** are a fifth word of the language's own in `ProgramFinds`, found as `if any` and `drop target` are.
+- **The five properties** are marked `find` in `catalog/targets.json`. The lead's and the escorts' programs use them, which the loader requires.
+- **The sensor** may be built once any property it reads has been found. A sensor with nothing to read would be dead weight that the player could
+  buy.
+
+In Sandbox all of it is open, as every found word is.
+
+The first fight at that site is flown without any of this, as the first fight at the wreck is flown without `aims`. It has to be winnable that
+way, at a price.
+
+### The player can find out
+
+#### 14. The replay says who set what
+
+- Setting and dropping a variable are causes in the trace, as a pick is. The sentence under a replay names the variable and the bot that set it:
+  a follower "goes for drone 3, which HF-K2 put in `priority_target`".
+- A pick that found nothing for want of a sensor says so.
+- A shot says what the shield took and what went through, beside the two shares it shows today.
+- A drone's shield is drawn with its strength.
+
+#### 15. The words are explained where the others are
+
+The WORDS column (`2026-12-31-program-words-design.md`) gains a sentence for a variable and one for each property. Its test already fails for a
+word with no sentence.
+
+A preset ships for each half, as the fighter programs spec's Decision 13 asks: one for the bot with the sensor and one for the bot that follows.
+Each is listed once everything it says is found.
+
+## What it is measured by
+
+These are `FightNumbersTests`, in the form of the fighter programs spec's Decision 1. Each is a count over many swarms of the site.
+
+1. **The two shipped fights do not move.** Every number the suite holds today still holds.
+2. **At the third site, a crew with a sensor and a shared target beats the same two bots on the best preset without either.** By the bill of a
+   trip, which counts what broke.
+3. **At the wreck and the freighter, the sensor does not pay.** Their drones are all alike, so there is nothing to read, and its mass and power
+   have to cost more than it gives. Otherwise every bot carries one everywhere and it is not a choice.
+4. **A swarm that loses its lead first does worse than one that loses it last.** Otherwise `has = sensor` is a word with no use.
+5. **A crew whose commander's sensor breaks does worse than before, and better than a crew with no fallback rule.** Otherwise the rule ALONE in
+   Decision 2 teaches nothing.
+
+## The order it is built in
+
+Each step has a plan of its own.
+
+1. **Variables.** The kernel, `ProgramCheck`, the printed text, the three lists in the editor, and the trace.
+2. **A swarm of two makes, and the third site.** Its lead marks by `strength`, which needs no sensor. Steps 1 and 2 reach the player together,
+   because a word that no swarm uses is open from the first fight.
+3. **Shields on drones, and the guns' two shares.** Then tuning, measured as #145 was.
+4. **The sensor and what it reads.** The lead drone gets one, and the presets ship.
+
+## Calls to check
+
+1. **The word "variable".** It is the owner's. Since it holds only a target, the player might be better served by another word, which is #129's
+   to settle.
+2. **A variable is kept until dropped** (Decision 1), where the owner's sketch has the commander assign it. The other reading is that every set
+   line picks afresh.
+3. **The fitting is a "Threat Sensor"** and not a scanner (Decision 6).
+4. **`firepower`** for the owner's DPS, per minute, and **`reach`** as the far range and not the best one (Decision 7).
+5. **`strength` stays open to every bot** and only the split into shield and armour needs a sensor (Decision 7).
+6. **A bot without a sensor is not refused and not warned**, and is told only in its replay (Decision 8). Ruling 3 was about two writers, and
+   this stretches it.
+7. **A shield rests before it regains** (Decision 10), and does not trickle.
+8. **The shipped guns keep a whole share against armour** (Decision 11), so they can differ only against shields until a third gun ships.
+9. **Bots get no shield yet** (*Later*).
+10. **The sensor opens with the first property found** (Decision 13), and not with a story flag.
+
+## Later, each with what would bring it back
+
+- **A shield on a bot.** It would take the defense socket, so a bot carries a plate, a disguise or a shield. It needs a question of its own, since
+  `if armour is < 30 %` reads 0 % with no plate and the shipped program would keep such a bot at the craft. Its generator would be a part that can
+  break, after which the shield is gone for the trip. It comes back once shields on drones have been tuned.
+- **A variable that is only set or not set**, for a crew's shared retreat (`docs/design/programming.md` §4.1). It comes back with the first shared
+  rule that is not about a target.
+- **A variable that holds a number**, and with it a comparison of two values. #130's text language is where it belongs.
+- **A third bay.** With three bots the commander can stand off and mark for two, and a target for each kind of gun (Decision 1) has somebody to
+  read each.
+- **A second sensor** that reads fewer things for less mass, or more. Content already says what a sensor reads (Decision 6).
+- **A sensor that decides how far a bot sees**, the fight spec's first idea for the socket.
+- **The field device.** A flier that strengthens those near it, a third value of `has`, and the first rule by which a bot's place among its
+  friends matters. The fighter programs spec's *Formations* waits for the same rule.
+- **More about the target that is held**, its shield and its firepower, as a question. It is on the fighter programs spec's list already.
+
+## Documents that change with the build
+
+- `docs/design/programming.md`: a note for variables and one for the sensor's properties, and §4.1's *Robot group* row.
+- `docs/design/game-design.md`: §5.13's sockets and the MVP table's "Not built: sensors", and the glossary.
+- `docs/design/balance.md`, *Fights*: the shield, the two shares and the third site, with the numbers tuning arrives at.
+- The fight spec and the fighter programs spec: a note at each decision this adds to, and at the *Later* items it brings back.
+- `src/Dimenship.Core/CLAUDE.md` and `dimenship/content/CLAUDE.md`: the invariants, once there is code for them to point at.
