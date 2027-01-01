@@ -1,9 +1,8 @@
 # A Crew Shares Its Targets, and an Analyzer Reads an Enemy: Design
 
 Date: 2027-01-01
-Status: **Designed, not built.** The idea and fifteen rulings are the owner's, in conversation on 2027-01-01 (*The owner's rulings*, below). Every
-decision not marked as one of those is its author's proposal, and the ones that most need the owner's eye are under *Calls to check*. No number in it
-is tuned.
+Status: **Designed, not built.** The idea and twenty-one rulings are the owner's, in conversation on 2027-01-01 (*The owner's rulings*, below). Every
+decision not marked as one of those is its author's proposal. One call is left for the owner, under *Calls to check*. No number in it is tuned.
 Tickets: none yet. It touches #129 (the language is to get smaller), #145 (the fight's numbers) and #158 (dents that are kept).
 Adds to: `2026-12-27-bots-fight-a-drone-swarm-design.md` ("the fight spec") and `2026-12-29-fighter-programs-worth-writing-design.md` ("the
 fighter programs spec"), and brings back three things from their *Later* lists.
@@ -42,6 +41,12 @@ None of it is there when the player first fights. It is found in the drones of a
 | 14 | How is an enemy's DPS read? | As `firepower`, by the second, with a decimal. |
 | 15 | Which of a gun's ranges is read? | The "optimal range", and with it a "'fall-off' range or similar word" in place of a fixed three times the optimal: "analyzer can read it too". The rule of a shot stays as it is. |
 | 16 | Who reads an enemy's `strength` once there are shields? | "Replace it with 'threat' - combination of toughness and damage. So, simple programs may target tanky enemy until improved." |
+| 17 | How does `threat` combine the two? | Toughness times firepower. One that cannot fire reads 0. |
+| 18 | What of a bot whose program asks for equipment it does not have? | It flies, its picks find nothing and the replay says why. And: "for the bot without equipment required by a program, we could display a warning sign." |
+| 19 | How does a shield come back? | After a rest without a hit, a number of ticks that each drone has. A rest of 0 is a steady trickle. |
+| 20 | May the shipped guns differ against armour? | No. Both keep a whole share against armour and differ only against a shield. |
+| 21 | Do bots get shields? | Not yet. Drones get them first. |
+| 22 | What opens the analyzer? | The first property it reads that is found, and no story flag. |
 
 ## Goal
 
@@ -89,7 +94,7 @@ The player who never writes this loses nothing. The presets that ship today go o
 - A variable that holds a number or a yes and no. *Later* says what would bring one back.
 - A third bay. The design works with two bots and says where a third would add to it.
 - How far a bot sees. An analyzer reads more about an enemy. It does not decide which enemies there are to read.
-- A shield on a bot. Drones get shields first (*Later*).
+- A shield on a bot. Drones get shields first (the owner's ruling 21; *Later*).
 - A new rule for what a shot loses with distance. The owner spoke of a bell curve and set it aside (ruling 15).
 - A device that strengthens the fliers near it. The owner named it as a possibility, and `has` (Decision 9) leaves room for it.
 - Anything for miners. Decision 5 says why they are not kept out.
@@ -245,8 +250,11 @@ things: how much the enemy can still take and how much it deals. A program that 
 hard to bring down as readily as for one that hits hard, and cannot tell which it has. That is the owner's point: a simple program may shoot at
 the tank, until the player fits an analyzer and writes a better one.
 
-*Proposed:* `threat` is what the enemy can still take, its shield as it stands included, times its firepower. It is roughly the damage it will
-deal before it is down. A drone of the Ship Wreck that is whole reads 315 × 11.25, which is 3,543. One that cannot fire reads 0.
+`threat` is what the enemy can still take, its shield as it stands included, times its firepower (ruling 17). It is roughly the damage it will
+deal before it is down. A drone of the Ship Wreck that is whole reads 315 × 11.25, which is 3,543. One that cannot fire reads 0, so a program
+that sorts by threat low first goes for a disarmed enemy.
+
+*What was rejected:* a sum. It would need a weight for each half, which tuning would have to choose and nobody could explain to the player.
 
 `strength` is then no property of `enemy`. The shipped programs that sort by it, the preset Focus Fire and the Ship Wreck drones' own, sort by
 `threat` instead. While all drones of a swarm are alike, that is the same order.
@@ -276,16 +284,25 @@ nothing assumes it is three times the best.
 The replay and the report show every one of these for every flier, analyzer or no analyzer. An analyzer is about what a program may ask during
 the fight. What the player may look at afterwards is not limited by it.
 
-#### 8. Without a whole analyzer, a pick that asks for one finds nothing
+#### 8. Without a whole analyzer, a pick that asks for one finds nothing, and the bot wears a warning sign (the owner's ruling 18)
 
 A target line or an `if any` with a stage that names a property an analyzer reads finds nothing when the bot has no whole analyzer that reads that
 property. This is one rule for a bot that never had one and for one whose analyzer was broken a moment ago.
 
-Such a bot is not refused at the launch and no screen stops it. Its replay says why the pick found nothing.
+Such a bot is not refused at the launch. Its replay says why the pick found nothing.
 
+**A bot that keeps a program it is not equipped for shows a warning sign**, in the warning colour, wherever the bot is listed before it flies:
+its row and its card in Robotics, and its bay at the launch. Under the pointer the sign says what is missing, `PROGRAM ASKS FOR AN ANALYZER`,
+or `ANALYZER IS BROKEN`. It stops nothing.
+
+What a program asks for is worked out from its lines, as what it sets and reads is (Decision 5), and kept nowhere. The rule is of equipment and
+not of the analyzer alone, so the next fitting that gives a program words gets the sign for nothing.
+
+*Why a sign and not a refusal:* a bot that lacks an analyzer can still fight by the lines that ask for none, and a program with a fallback rule
+is written for exactly that. A site refuses a bot without camouflage because that bot can do nothing there at all.
 *What was rejected:* skipping the stage. A `sort by` left out picks another enemy, and the program would then do something it does not say.
-*What was rejected:* refusing the launch, as a site refuses a bot without camouflage. An analyzer can break in the fight, so the trip needs an
-answer anyway, and two answers would differ one day.
+*What was rejected:* refusing the launch. An analyzer can break in the fight, so the trip needs an answer anyway, and two answers would differ
+one day.
 
 #### 9. `has` is a tag that holds several values
 
@@ -298,12 +315,12 @@ A value is added with each kind of equipment that a program has a reason to ask 
 
 ### Shields
 
-#### 10. A drone may have a shield, which comes back (the owner's ruling 7)
+#### 10. A drone may have a shield, which comes back after a rest (the owner's rulings 7 and 19)
 
 A drone's numbers may include a shield: how much it holds, how much it regains a tick, and how many ticks it must go without being hit before it
 regains. A shot lands on the shield first. What the shield cannot take goes on to the drone's strength, which never comes back.
 
-A shield regains at the end of a tick, after that tick's shots have landed.
+A shield regains at the end of a tick, after that tick's shots have landed. A rest of 0 is a shield that regains on every tick.
 
 *Why a rest before it regains:* it gives two ways to beat a shield that the player can program. Keep hitting it, which is focus fire and a fast
 gun. Or break it and finish before it returns. With a steady trickle there is only the first.
@@ -313,7 +330,7 @@ gun. Or break it and finish before it returns. With a steady trickle there is on
 Two shares in permille, applied after the range's and the following's (`Gunnery.Shares`). A shot that breaks a shield spends what the shield took,
 and the rest goes on at the armour's share.
 
-**Both shipped guns keep a whole share against armour.** The drones of the Ship Wreck and the Lost Freighter have no shield, so neither fight
+**Both shipped guns keep a whole share against armour** (the owner's ruling 20). The drones of the Ship Wreck and the Lost Freighter have no shield, so neither fight
 changes by one number. The campaign's seed was chosen from some 2,500 for the two fights it gives (`2026-12-31-three-drones-and-a-lower-line-design.md`,
 Decision 4), and `FightNumbersTests` holds the rest.
 
@@ -339,7 +356,7 @@ can be written without what this site teaches, which is the point of it.
 
 The site's name, its place in the story and every number of its drones are open.
 
-#### 13. Variables, the analyzer's properties and the analyzer are found there (the owner's ruling 2)
+#### 13. Variables, the analyzer's properties and the analyzer are found there (the owner's rulings 2 and 22)
 
 - **Variables** are a fifth word of the language's own in `ProgramFinds`, found as `if any` and `drop target` are.
 - **The six properties** are marked `find` in `catalog/targets.json`. The lead's and the escorts' programs use them, which the loader requires.
@@ -399,16 +416,8 @@ Each step has a plan of its own.
 
 ## Calls to check
 
-1. **`threat` is toughness times firepower** (Decision 7). The owner said a combination and not which. A sum would need a weight for each, which
-   tuning would have to choose and nobody could explain.
-2. **`strength` is gone and the analyzer does not read it** (Decision 7). It reads `shield` and `armour`, and no property is their sum.
-3. **A bot that cannot fire reads a threat of 0** (Decision 7), so a program that sorts by threat low first goes for a disarmed enemy.
-4. **A bot without an analyzer is not refused and not warned**, and is told only in its replay (Decision 8). Ruling 3 was about two writers, and
-   this stretches it.
-5. **A shield rests before it regains** (Decision 10), and does not trickle.
-6. **The shipped guns keep a whole share against armour** (Decision 11), so they can differ only against shields until a third gun ships.
-7. **Bots get no shield yet** (*Later*).
-8. **The analyzer opens with the first property found** (Decision 13), and not with a story flag.
+1. **`strength` is gone and the analyzer does not read it** (Decision 7). It reads `shield` and `armour`, and no property is their sum. A program
+   with an analyzer that wants the one nearest to down sorts by `armour`, then by `shield`.
 
 ## Later, each with what would bring it back
 
