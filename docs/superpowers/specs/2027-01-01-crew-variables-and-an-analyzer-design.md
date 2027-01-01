@@ -3,7 +3,7 @@
 Date: 2027-01-01
 Status: **Designed, not built.** The idea and twenty-two rulings are the owner's, in conversation on 2027-01-01 (*The owner's rulings*, below). Every
 decision not marked as one of those is its author's proposal. Every call that was put to the owner has been ruled on. No number in it is tuned.
-Tickets: none yet. It touches #129 (the language is to get smaller), #130 (a text language, where formulas are left to), #145 (the fight's
+Ticket: #183. It touches #129 (the language is to get smaller), #130 (a text language, where formulas are left to), #145 (the fight's
 numbers) and #158 (dents that are kept).
 Adds to: `2026-12-27-bots-fight-a-drone-swarm-design.md` ("the fight spec") and `2026-12-29-fighter-programs-worth-writing-design.md` ("the
 fighter programs spec"), and brings back three things from their *Later* lists.
