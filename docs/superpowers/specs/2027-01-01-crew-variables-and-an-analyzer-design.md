@@ -1,9 +1,10 @@
 # A Crew Shares Its Targets, and an Analyzer Reads an Enemy: Design
 
 Date: 2027-01-01
-Status: **Designed, not built.** The idea and twenty-one rulings are the owner's, in conversation on 2027-01-01 (*The owner's rulings*, below). Every
-decision not marked as one of those is its author's proposal. One call is left for the owner, under *Calls to check*. No number in it is tuned.
-Tickets: none yet. It touches #129 (the language is to get smaller), #145 (the fight's numbers) and #158 (dents that are kept).
+Status: **Designed, not built.** The idea and twenty-two rulings are the owner's, in conversation on 2027-01-01 (*The owner's rulings*, below). Every
+decision not marked as one of those is its author's proposal. Every call that was put to the owner has been ruled on. No number in it is tuned.
+Tickets: none yet. It touches #129 (the language is to get smaller), #130 (a text language, where formulas are left to), #145 (the fight's
+numbers) and #158 (dents that are kept).
 Adds to: `2026-12-27-bots-fight-a-drone-swarm-design.md` ("the fight spec") and `2026-12-29-fighter-programs-worth-writing-design.md` ("the
 fighter programs spec"), and brings back three things from their *Later* lists.
 
@@ -47,6 +48,7 @@ None of it is there when the player first fights. It is found in the drones of a
 | 20 | May the shipped guns differ against armour? | No. Both keep a whole share against armour and differ only against a shield. |
 | 21 | Do bots get shields? | Not yet. Drones get them first. |
 | 22 | What opens the analyzer? | The first property it reads that is found, and no story flag. |
+| 23 | Does the analyzer read the total, and may a program add properties up? | "Let's live for now with armour, shield and 'toughness' as their sum." Formulas such as `shield * 2 + armour` are noted on #130: "we could push those into python, where player could develop his own keywords that are calculated in python language." |
 
 ## Goal
 
@@ -241,7 +243,7 @@ carries it flies slower or needs a bigger core.
 *Why it can be lost:* the part in the sensor socket stands after the tool in the order parts break. A hurt commander goes blind before it stops
 flying.
 
-#### 7. Every bot reads `threat`, and a bot with a whole analyzer reads six more things (the owner's rulings 6 and 14 to 16)
+#### 7. Every bot reads `threat`, and a bot with a whole analyzer reads seven more things (the owner's rulings 6, 14 to 17 and 23)
 
 They are properties of `enemy`, used in `where` and `sort by` lines.
 
@@ -250,14 +252,15 @@ things: how much the enemy can still take and how much it deals. A program that 
 hard to bring down as readily as for one that hits hard, and cannot tell which it has. That is the owner's point: a simple program may shoot at
 the tank, until the player fits an analyzer and writes a better one.
 
-`threat` is what the enemy can still take, its shield as it stands included, times its firepower (ruling 17). It is roughly the damage it will
+`threat` is an enemy's toughness times its firepower (ruling 17), both as the table below has them. It is roughly the damage it will
 deal before it is down. A drone of the Ship Wreck that is whole reads 315 × 11.25, which is 3,543. One that cannot fire reads 0, so a program
 that sorts by threat low first goes for a disarmed enemy.
 
 *What was rejected:* a sum. It would need a weight for each half, which tuning would have to choose and nobody could explain to the player.
 
-`strength` is then no property of `enemy`. The shipped programs that sort by it, the preset Focus Fire and the Ship Wreck drones' own, sort by
-`threat` instead. While all drones of a swarm are alike, that is the same order.
+`strength` is then no property of `enemy`. What it measured is `toughness`, which takes an analyzer to read. The shipped programs that sort by
+`strength`, the preset Focus Fire and the Ship Wreck drones' own, sort by `threat` instead. While all drones of a swarm are alike, that is the
+same order.
 
 What the analyzer reads:
 
@@ -268,8 +271,11 @@ What the analyzer reads:
 | `fall-off range` | Where a shot of its weapon has fallen off to nothing. 0 when it cannot fire. | m |
 | `shield` | What is left of its shield now. 0 for one without a shield. | count |
 | `armour` | The damage it can still take that will not come back: everything under its shield. | count |
+| `toughness` | All it can still take: its shield as it stands and its armour. | count |
 | `has` | What it carries that is whole: `weapon`, `analyzer`. Decision 9. | tag |
 
+*Why `toughness` is a property:* a line names one property and cannot add two up (ruling 23), and the one nearest to down is what a crew most often
+wants. Any other weighing of shield against armour waits for #130 (*Later*).
 *Why firepower has a decimal:* a tick is a second, so this is the owner's DPS as every player knows it. It is kept in thousandths, as kilograms
 are, so the kernel still holds no fraction.
 *Why rated firepower and not what it is doing:* what a shot does depends on the range and on how fast the target crosses, and changes with every
@@ -359,7 +365,7 @@ The site's name, its place in the story and every number of its drones are open.
 #### 13. Variables, the analyzer's properties and the analyzer are found there (the owner's rulings 2 and 22)
 
 - **Variables** are a fifth word of the language's own in `ProgramFinds`, found as `if any` and `drop target` are.
-- **The six properties** are marked `find` in `catalog/targets.json`. The lead's and the escorts' programs use them, which the loader requires.
+- **The seven properties** are marked `find` in `catalog/targets.json`. The lead's and the escorts' programs use them, which the loader requires.
 - **The analyzer** may be built once any property it reads has been found. One with nothing to read would be dead weight that the player could
   buy.
 
@@ -416,8 +422,7 @@ Each step has a plan of its own.
 
 ## Calls to check
 
-1. **`strength` is gone and the analyzer does not read it** (Decision 7). It reads `shield` and `armour`, and no property is their sum. A program
-   with an analyzer that wants the one nearest to down sorts by `armour`, then by `shield`.
+None is left. The calls this spec was written with were put to the owner one by one on 2027-01-01, and are rulings 11 to 23.
 
 ## Later, each with what would bring it back
 
@@ -426,6 +431,10 @@ Each step has a plan of its own.
   break, after which the shield is gone for the trip. It comes back once shields on drones have been tuned.
 - **A variable that is only set or not set**, for a crew's shared retreat (`docs/design/programming.md` §4.1). It comes back with the first shared
   rule that is not about a target.
+- **A formula in a line**, such as `sort by shield * 2 + armour low first`, which for a gun that does half its damage to a shield is how long each
+  enemy takes to bring down. A weighted sum is little work in the kernel and a new kind of block in the editor. The owner left it to #130
+  (ruling 23): the player writes a keyword of their own in the text language, and it is worked out there. The fighter programs spec leaves the
+  tactics a player writes to the same ticket.
 - **A variable that holds a number**, and with it a comparison of two values. #130's text language is where it belongs. The block that sets a
   variable then says what kind it is, and a program that uses one name as two kinds is refused, so there is still nothing to declare.
 - **A third bay.** With three bots the commander can stand off and mark for two, and a target for each kind of gun (Decision 1) has somebody to
