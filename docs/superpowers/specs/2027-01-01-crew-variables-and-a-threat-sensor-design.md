@@ -1,7 +1,7 @@
 # A Crew Shares Its Targets, and a Sensor Reads an Enemy: Design
 
 Date: 2027-01-01
-Status: **Designed, not built.** The idea and ten rulings are the owner's, in conversation on 2027-01-01 (*The owner's rulings*, below). Every
+Status: **Designed, not built.** The idea and eleven rulings are the owner's, in conversation on 2027-01-01 (*The owner's rulings*, below). Every
 decision not marked as one of those is its author's proposal, and the ones that most need the owner's eye are under *Calls to check*. No number in it
 is tuned.
 Tickets: none yet. It touches #129 (the language is to get smaller), #145 (the fight's numbers) and #158 (dents that are kept).
@@ -36,6 +36,7 @@ None of it is there when the player first fights. It is found in the drones of a
 | 9 | Should a program say which variables it sets and reads? | Yes. "Keep the SETS / READS line." |
 | 10 | Is a variable declared? | No. "No declaration is fine, keep it." |
 | 11 | Is "variable" the word the player reads? | Yes. "Keep the word variable." |
+| 12 | What does a set line do to a variable that holds something, and how long is a value kept? | It overwrites, every time the line is reached. The value is "kept until the run ends": until it is set again or the mission is over. |
 
 ## Goal
 
@@ -96,16 +97,24 @@ The player who never writes this loses nothing. The presets that ship today go o
 A bot has one target of its own. A crew may have more, each under a name. A variable holds one thing, which is a kind and a number as every target
 is, or it holds nothing.
 
-It follows the rule the player already knows from `target`:
+It is set and kept as a variable is anywhere (the owner's ruling 12):
 
-- A line that sets it picks when it holds nothing. Reached while it holds something, the line changes nothing.
-- It is let go when its thing is gone: the drone is down, the heap is loaded, the rock is cut away.
-- `drop` lets it go by the program's choice, so a pick below picks again.
+- **A line that sets it picks every time it is reached, and overwrites what was there.** A pick that finds nothing leaves it empty.
+- **What it holds is kept until it is set again or the mission ends.** No tick empties it, and a commander that is down sets it no more.
+- It reads empty once its thing is gone: the drone is down, the heap is loaded, the rock is cut away.
+- `drop` empties it by the program's choice.
+
+**This is not the rule of a bot's own target**, whose line changes nothing while a target is held. A program that sets a variable on every tick
+picks on every tick.
 
 *Why a target and not any value:* a target is what the owner's example shares, and the language already has every block that handles one. A number
 would need arithmetic and a comparison of two values, neither of which the language has, and #129 is to make it smaller.
-*Why it is kept and not picked again on every tick:* a commander that sorts by shield would change its mind as each shield comes back, and the crew
-would chase it. Kept, a change of mind is a line the player writes, as Focus Fire's *Let go* rule is today.
+*Why it overwrites:* it is what the word says. A line that reads `crew.priority_target = enemy` and now and then does nothing would have to be
+explained to everybody who knows what a variable is.
+*What it leaves to the player:* a commander that sorts by shield changes its mind as each shield comes back, and the crew chases it. To hold a
+choice, the set line goes under an `if`, as in Decision 2. Both are then a program the player can write: a commander that thinks again on every
+tick, and one that stays on what it chose.
+*What was rejected:* a variable that a line sets only while it is empty, as a bot's own target is. It was this spec's first draft.
 *What was rejected:* one fixed mark with no name. Decision 11 gives a reason for two the day guns differ: one target for the gun that breaks shields
 and one for the gun that breaks armour.
 
@@ -128,14 +137,17 @@ A commander and a follower then read like this:
 The commander                               The follower
 
 MARK                                        FOLLOW
-  crew.priority_target = enemy                if any crew.priority_target
-    sort by shield low first                    drop target
-    sort by distance low first                  target = crew.priority_target
-  target = crew.priority_target             ALONE
-                                              if this has no target
+  if this has no target                       if any crew.priority_target
+    crew.priority_target = enemy                drop target
+      sort by shield low first                  target = crew.priority_target
+      sort by distance low first            ALONE
+    target = crew.priority_target             if this has no target
                                                 target = enemy
                                                   sort by distance low first
 ```
+
+The commander picks only when it has no target of its own, and takes what it picked, which it keeps as every bot keeps a target. So the variable
+is set once for each drone and stays on it until that drone is down. Without the `if` the commander would pick again on every tick.
 
 The follower drops and takes on every tick. That is one fight and one leg, by the fighter programs spec's Decision 22. The rule ALONE is what the
 follower does when nobody marks.
@@ -148,8 +160,9 @@ follower does when nobody marks.
 Nothing is held back to the end of a tick. A bot in a later slot reads what the bots before it wrote on this tick. A bot in an earlier slot reads
 what was left on the tick before. So a commander belongs in the first slot, and nothing tells the player so.
 
-Two bots that set one name are not an error. The first to reach its line sets it, and the other's line changes nothing while it is held. Either may
-drop it. What the crew then does is what the player wrote.
+Two bots that set one name are not an error. Each overwrites the other. Within a tick the bots between the two read the earlier one's pick and
+the bots after both read the later one's, and on the next tick it is the same again. Either may drop it. What the crew then does is what the
+player wrote.
 
 Each crew has variables of its own. A bot's program cannot read a swarm's, and a drone's cannot read the crew's.
 
@@ -354,17 +367,15 @@ Each step has a plan of its own.
 
 ## Calls to check
 
-1. **A variable is kept until dropped** (Decision 1), where the owner's sketch has the commander assign it. The other reading is that every set
-   line picks afresh.
-2. **The fitting is a "Threat Sensor"** and not a scanner (Decision 6).
-3. **`firepower`** for the owner's DPS, per minute, and **`reach`** as the far range and not the best one (Decision 7).
-4. **`strength` stays open to every bot** and only the split into shield and armour needs a sensor (Decision 7).
-5. **A bot without a sensor is not refused and not warned**, and is told only in its replay (Decision 8). Ruling 3 was about two writers, and
+1. **The fitting is a "Threat Sensor"** and not a scanner (Decision 6).
+2. **`firepower`** for the owner's DPS, per minute, and **`reach`** as the far range and not the best one (Decision 7).
+3. **`strength` stays open to every bot** and only the split into shield and armour needs a sensor (Decision 7).
+4. **A bot without a sensor is not refused and not warned**, and is told only in its replay (Decision 8). Ruling 3 was about two writers, and
    this stretches it.
-6. **A shield rests before it regains** (Decision 10), and does not trickle.
-7. **The shipped guns keep a whole share against armour** (Decision 11), so they can differ only against shields until a third gun ships.
-8. **Bots get no shield yet** (*Later*).
-9. **The sensor opens with the first property found** (Decision 13), and not with a story flag.
+5. **A shield rests before it regains** (Decision 10), and does not trickle.
+6. **The shipped guns keep a whole share against armour** (Decision 11), so they can differ only against shields until a third gun ships.
+7. **Bots get no shield yet** (*Later*).
+8. **The sensor opens with the first property found** (Decision 13), and not with a story flag.
 
 ## Later, each with what would bring it back
 
