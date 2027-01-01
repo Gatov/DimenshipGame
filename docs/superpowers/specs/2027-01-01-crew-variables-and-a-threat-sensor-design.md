@@ -1,7 +1,7 @@
 # A Crew Shares Its Targets, and a Sensor Reads an Enemy: Design
 
 Date: 2027-01-01
-Status: **Designed, not built.** The idea and five rulings are the owner's, in conversation on 2027-01-01 (*The owner's rulings*, below). Every
+Status: **Designed, not built.** The idea and seven rulings are the owner's, in conversation on 2027-01-01 (*The owner's rulings*, below). Every
 decision not marked as one of those is its author's proposal, and the ones that most need the owner's eye are under *Calls to check*. No number in it
 is tuned.
 Tickets: none yet. It touches #129 (the language is to get smaller), #145 (the fight's numbers) and #158 (dents that are kept).
@@ -12,7 +12,7 @@ fighter programs spec"), and brings back three things from their *Later* lists.
 
 Three things, each of which is worth little without the next.
 
-1. **A variable is a target the whole crew holds, under a name the player gives it.** One bot picks an enemy into `priority_target`, and the
+1. **A variable is a target the whole crew holds, under a name the player gives it.** One bot picks an enemy into `crew.priority_target`, and the
    others take it as their own target. It is written in the blocks a target already has, so the language gains no block.
 2. **A sensor reads what a gun alone cannot.** A bot with one in its sensor socket can pick by an enemy's firepower, its reach, its shield, its
    armour and what it carries. The other bots cannot, which is why one bot picks for the crew.
@@ -32,6 +32,7 @@ None of it is there when the player first fights. It is found in the drones of a
 | 5 | What does a later bot read, this tick's value or the tick's first? | By slot number: bots decide in slot order and each reads what stands. "It will also solve lock number problem." |
 | 6 | What does the equipment read? | "DPS, firing distance, toughness (shield/armour), has equipment (scanner, weapon, some buffing field device in the future maybe)." |
 | 7 | How do shield and armour differ? | "Shield regenerates, armour doesn't; weapons differ against each." |
+| 8 | How is a variable told from a word of the language? | By a prefix on the player's own names. Of a symbol and a word, the owner chose the word: `crew.` |
 
 ## Goal
 
@@ -111,11 +112,11 @@ A name may stand in three lists that exist:
 
 | Where | Today | With a variable |
 |---|---|---|
-| Left of a target line | `target = enemy` and its stages | `priority_target = enemy` and its stages |
-| The kind, in a target line and in `if any` | `enemy`, `scrap` | `target = priority_target`, `if any priority_target` |
-| The `drop` line | `drop target` | `drop priority_target` |
+| Left of a target line | `target = enemy` and its stages | `crew.priority_target = enemy` and its stages |
+| The kind, in a target line and in `if any` | `enemy`, `scrap` | `target = crew.priority_target`, `if any crew.priority_target` |
+| The `drop` line | `drop target` | `drop crew.priority_target` |
 
-As a kind, a variable is a list of one thing or of none, so `where` lines under it work as they do under `enemy`: `target = priority_target` with
+As a kind, a variable is a list of one thing or of none, so `where` lines under it work as they do under `enemy`: `target = crew.priority_target` with
 `where distance < 120 m` takes it only when it is near.
 
 A commander and a follower then read like this:
@@ -124,10 +125,10 @@ A commander and a follower then read like this:
 The commander                               The follower
 
 MARK                                        FOLLOW
-  priority_target = enemy                     if any priority_target
+  crew.priority_target = enemy                if any crew.priority_target
     sort by shield low first                    drop target
-    sort by distance low first                  target = priority_target
-  target = priority_target                  ALONE
+    sort by distance low first                  target = crew.priority_target
+  target = crew.priority_target             ALONE
                                               if this has no target
                                                 target = enemy
                                                   sort by distance low first
@@ -159,14 +160,42 @@ with them empty too, so it flies what the real trip would.
 
 A name is part of a program's text and is saved with the program, as every step is.
 
-#### 5. A name is the player's, and the editor offers the ones in use
+#### 5. A name is the player's, it is written `crew.` and a name, and nothing declares it
+
+**Every variable is printed with `crew.` before its name** (the owner's ruling 8): `crew.priority_target`. The player types the name and the editor
+puts the prefix there. In a saved program the name stands in a field of its own, so the prefix is how a variable is printed and no part of what is
+stored.
+
+*Why a prefix:* a name can then never be mistaken for a word of the language, and no rule has to forbid `target` or the name of a kind. A word
+the language gains later cannot collide with a name some player has saved. It is the reason an authored id carries `user:`, which no catalog id
+can.
+*Why on the player's names and not on the words:* the words are in every program, preset, test and document there is.
+*Why a word and not a symbol:* `crew.` says whose the variable is, which is why another bot can read it. The language has no symbol of that kind
+today, and says `this` for the bot itself, which leaves `this.` for a variable of a bot's own. It also reads as written in the text language of
+#130.
+
+**A variable is there from the first line that uses it.** Each of the three lists ends in `NEW NAME`, and offers every name that any program for
+the same work uses. So the follower's editor offers what the commander's program sets, and a name is seldom typed twice. With the last line that
+uses it, a name is gone.
+
+*Why no declaration:* there is one kind of variable, so a declaration would say nothing but the name. The names have to agree across two programs,
+each checked by itself, so a declaration in one helps nothing in the other. A list of names kept by the vessel would be new saved state, with ids,
+renaming and a rule for deleting a name in use, and the presets' names would have to be declared in content.
+
+**A program says what it sets and what it reads**, under its title, and the launch says the same for each bay:
+
+```
+COMMANDER      SETS crew.priority_target
+FOLLOWER       READS crew.priority_target
+```
+
+It is worked out from the program's lines and kept nowhere. It is what a declaration would have been good for: the player sees whether two programs
+fit each other. Nothing checks that they do, and a name nobody sets is always empty.
+
+The limits are `ProgramCheck`'s, as every limit is:
 
 - A name is 1 to 24 characters, as a rule's name is. Two names that differ only in capitals are one.
-- It may not be a word its lists already hold: `target`, or the name of a kind.
-- A program may use at most 8. Every limit is `ProgramCheck`'s.
-- Each of the three lists offers the names that any program for the same work uses, and `NEW NAME`. So the follower's editor offers what the
-  commander's program sets, and a name is seldom typed twice.
-- Nothing declares a name and nothing checks that somebody sets one. A name nobody sets is always empty.
+- A program may use at most 8.
 
 Once found, variables are offered to every bot's program, a miner's too. A rule that kept them to fighters would be one more rule, and the picker is
 the same. Nothing is promised about what a miner gains, and nothing is measured for it.
@@ -284,7 +313,7 @@ way, at a price.
 #### 14. The replay says who set what
 
 - Setting and dropping a variable are causes in the trace, as a pick is. The sentence under a replay names the variable and the bot that set it:
-  a follower "goes for drone 3, which HF-K2 put in `priority_target`".
+  a follower "goes for drone 3, which HF-K2 put in `crew.priority_target`".
 - A pick that found nothing for want of a sensor says so.
 - A shot says what the shield took and what went through, beside the two shares it shows today.
 - A drone's shield is drawn with its strength.
@@ -335,6 +364,8 @@ Each step has a plan of its own.
 8. **The shipped guns keep a whole share against armour** (Decision 11), so they can differ only against shields until a third gun ships.
 9. **Bots get no shield yet** (*Later*).
 10. **The sensor opens with the first property found** (Decision 13), and not with a story flag.
+11. **Nothing declares a variable, and a program says what it SETS and READS** (Decision 5). The prefix is the owner's. The line under the
+    title was offered with it and not spoken to.
 
 ## Later, each with what would bring it back
 
@@ -343,7 +374,8 @@ Each step has a plan of its own.
   break, after which the shield is gone for the trip. It comes back once shields on drones have been tuned.
 - **A variable that is only set or not set**, for a crew's shared retreat (`docs/design/programming.md` §4.1). It comes back with the first shared
   rule that is not about a target.
-- **A variable that holds a number**, and with it a comparison of two values. #130's text language is where it belongs.
+- **A variable that holds a number**, and with it a comparison of two values. #130's text language is where it belongs. The block that sets a
+  variable then says what kind it is, and a program that uses one name as two kinds is refused, so there is still nothing to declare.
 - **A third bay.** With three bots the commander can stand off and mark for two, and a target for each kind of gun (Decision 1) has somebody to
   read each.
 - **A second sensor** that reads fewer things for less mass, or more. Content already says what a sensor reads (Decision 6).
