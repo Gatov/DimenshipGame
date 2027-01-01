@@ -1,7 +1,7 @@
-# A Crew Shares Its Targets, and a Sensor Reads an Enemy: Design
+# A Crew Shares Its Targets, and an Analyzer Reads an Enemy: Design
 
 Date: 2027-01-01
-Status: **Designed, not built.** The idea and eleven rulings are the owner's, in conversation on 2027-01-01 (*The owner's rulings*, below). Every
+Status: **Designed, not built.** The idea and fifteen rulings are the owner's, in conversation on 2027-01-01 (*The owner's rulings*, below). Every
 decision not marked as one of those is its author's proposal, and the ones that most need the owner's eye are under *Calls to check*. No number in it
 is tuned.
 Tickets: none yet. It touches #129 (the language is to get smaller), #145 (the fight's numbers) and #158 (dents that are kept).
@@ -14,10 +14,11 @@ Three things, each of which is worth little without the next.
 
 1. **A variable is a target the whole crew holds, under a name the player gives it.** One bot picks an enemy into `crew.priority_target`, and the
    others take it as their own target. It is written in the blocks a target already has, so the language gains no block.
-2. **A sensor reads what a gun alone cannot.** A bot with one in its sensor socket can pick by an enemy's firepower, its reach, its shield, its
-   armour and what it carries. The other bots cannot, which is why one bot picks for the crew.
-3. **A shield comes back and armour does not, and a gun does not do the same to both.** Without that every drone is one number, `strength`, which
-   every bot already reads, and a sensor would have nothing to say.
+2. **An analyzer reads what a gun alone cannot.** A bot with one in its sensor socket can pick by an enemy's firepower, its ranges, its shield, its
+   armour and what it carries. The other bots cannot, which is why one bot picks for the crew. They read one number, `threat`, which mixes how
+   tough an enemy is with how hard it hits.
+3. **A shield comes back and armour does not, and a gun does not do the same to both.** Without that every drone of a swarm is the same, and an
+   analyzer would have nothing to say.
 
 None of it is there when the player first fights. It is found in the drones of a swarm that uses it, as a fighter's other words are.
 
@@ -37,6 +38,10 @@ None of it is there when the player first fights. It is found in the drones of a
 | 10 | Is a variable declared? | No. "No declaration is fine, keep it." |
 | 11 | Is "variable" the word the player reads? | Yes. "Keep the word variable." |
 | 12 | What does a set line do to a variable that holds something, and how long is a value kept? | It overwrites, every time the line is reached. The value is "kept until the run ends": until it is set again or the mission is over. |
+| 13 | What is the fitting called? | "Analyser", of Threat Sensor, Scanner and Analyser. It is spelled Analyzer here, as the GDD spells its Forensic Analyzer and as the owner wrote it afterwards. |
+| 14 | How is an enemy's DPS read? | As `firepower`, by the second, with a decimal. |
+| 15 | Which of a gun's ranges is read? | The "optimal range", and with it a "'fall-off' range or similar word" in place of a fixed three times the optimal: "analyzer can read it too". The rule of a shot stays as it is. |
+| 16 | Who reads an enemy's `strength` once there are shields? | "Replace it with 'threat' - combination of toughness and damage. So, simple programs may target tanky enemy until improved." |
 
 ## Goal
 
@@ -83,8 +88,9 @@ The player who never writes this loses nothing. The presets that ship today go o
 
 - A variable that holds a number or a yes and no. *Later* says what would bring one back.
 - A third bay. The design works with two bots and says where a third would add to it.
-- How far a bot sees. A sensor here reads more about an enemy. It does not decide which enemies there are to read.
+- How far a bot sees. An analyzer reads more about an enemy. It does not decide which enemies there are to read.
 - A shield on a bot. Drones get shields first (*Later*).
+- A new rule for what a shot loses with distance. The owner spoke of a bell curve and set it aside (ruling 15).
 - A device that strengthens the fliers near it. The owner named it as a possibility, and `has` (Decision 9) leaves room for it.
 - Anything for miners. Decision 5 says why they are not kept out.
 
@@ -216,54 +222,75 @@ The limits are `ProgramCheck`'s, as every limit is:
 Once found, variables are offered to every bot's program, a miner's too. A rule that kept them to fighters would be one more rule, and the picker is
 the same. Nothing is promised about what a miner gains, and nothing is measured for it.
 
-### The sensor
+### The analyzer
 
-#### 6. One sensor ships, and it says what it reads
+#### 6. One analyzer ships, and it says what it reads
 
-A fitting for the sensor socket, `threat_sensor_mk1`, *Threat Sensor Mk1*. Content lists the properties it reads, so a later sensor can read more
-or fewer. It has a mass, a power draw, a cost and a strength as every fitting has, and all four are tuning's.
+A fitting for the sensor socket, `analyzer_mk1`, *Analyzer Mk1* (the owner's ruling 13). Content lists the properties it reads, so a later one can
+read more or fewer. It has a mass, a power draw, a cost and a strength as every fitting has, and all four are tuning's.
 
-*Why it is not called a scanner:* in this game a scan is what the vessel's computer does to find a site (GDD §5.9).
-*Why the sensor socket:* the commander keeps its gun, so a crew of two is not cut to one gun. The sensor costs mass and power, and a bot that carries
-it flies slower or needs a bigger core.
-*Why it can be lost:* a sensor stands after the tool in the order parts break. A hurt commander goes blind before it stops flying.
+*Why not a scanner:* in this game a scan is what the vessel's computer does to find a site (GDD §5.9). The GDD's Forensic Analyzer is a system
+of the vessel, and this is a fitting of a bot.
+*Why the sensor socket:* the commander keeps its gun, so a crew of two is not cut to one gun. The analyzer costs mass and power, and a bot that
+carries it flies slower or needs a bigger core.
+*Why it can be lost:* the part in the sensor socket stands after the tool in the order parts break. A hurt commander goes blind before it stops
+flying.
 
-#### 7. A bot with a whole sensor can pick by five more things (the owner's ruling 6)
+#### 7. Every bot reads `threat`, and a bot with a whole analyzer reads six more things (the owner's rulings 6 and 14 to 16)
 
-They are properties of `enemy`, used in `where` and `sort by` lines as `strength` is.
+They are properties of `enemy`, used in `where` and `sort by` lines.
+
+**`threat` takes the place of `strength`** (ruling 16). It is the one thing every bot reads about how dangerous an enemy is, and it mixes two
+things: how much the enemy can still take and how much it deals. A program that goes for the highest threat therefore goes for a drone that is
+hard to bring down as readily as for one that hits hard, and cannot tell which it has. That is the owner's point: a simple program may shoot at
+the tank, until the player fits an analyzer and writes a better one.
+
+*Proposed:* `threat` is what the enemy can still take, its shield as it stands included, times its firepower. It is roughly the damage it will
+deal before it is down. A drone of the Ship Wreck that is whole reads 315 × 11.25, which is 3,543. One that cannot fire reads 0.
+
+`strength` is then no property of `enemy`. The shipped programs that sort by it, the preset Focus Fire and the Ship Wreck drones' own, sort by
+`threat` instead. While all drones of a swarm are alike, that is the same order.
+
+What the analyzer reads:
 
 | Property | What it is | Unit |
 |---|---|---|
-| `firepower` | What its weapon does in a minute of firing at its best range: damage × 60 ÷ the ticks between shots, rounded down. 0 when it cannot fire. | count |
-| `reach` | Its weapon's far range. 0 when it cannot fire. | m |
+| `firepower` | What its weapon deals in a second of firing at its best range: the damage of a shot over the ticks between shots. A Pulse Gun reads 17.5 and a Rail Gun 13.3. 0 when it cannot fire. | count, with a decimal |
+| `best range` | The furthest a whole shot of its weapon lands. 0 when it cannot fire. | m |
+| `fall-off range` | Where a shot of its weapon has fallen off to nothing. 0 when it cannot fire. | m |
 | `shield` | What is left of its shield now. 0 for one without a shield. | count |
-| `armour` | The damage it can still take that will not come back: `strength` less `shield`. | count |
-| `has` | What it carries that is whole: `weapon`, `sensor`. Decision 9. | tag |
+| `armour` | The damage it can still take that will not come back: everything under its shield. | count |
+| `has` | What it carries that is whole: `weapon`, `analyzer`. Decision 9. | tag |
 
-`strength` stays what it is, open to every bot, and counts the shield as it stands.
-
-*Why a minute and not a second:* the kernel has no fractions. A Pulse Gun does 17.5 a tick, which is 1,050 a minute.
+*Why firepower has a decimal:* a tick is a second, so this is the owner's DPS as every player knows it. It is kept in thousandths, as kilograms
+are, so the kernel still holds no fraction.
 *Why rated firepower and not what it is doing:* what a shot does depends on the range and on how fast the target crosses, and changes with every
 tick. A pick by it would change as often.
+*Why `best range`:* it is the owner's "optimal range" under the name the language already has, in `tactics = head on at 120 % of best range`.
+*Why `fall-off range`:* it is the weapon's far range, which content already gives every gun and no screen has named yet. Each gun has its own, so
+nothing assumes it is three times the best.
 
-The replay and the report show every one of these for every flier, sensor or no sensor. A sensor is about what a program may ask during the fight.
-What the player may look at afterwards is not limited by it.
+**The rule of a shot does not change** (ruling 15). A shot still loses damage in a straight line from the best range to the fall-off range
+(`Gunnery`). The analyzer reads two numbers that every gun has today.
 
-#### 8. Without a whole sensor, a pick that asks for one finds nothing
+The replay and the report show every one of these for every flier, analyzer or no analyzer. An analyzer is about what a program may ask during
+the fight. What the player may look at afterwards is not limited by it.
 
-A target line or an `if any` with a stage that names a sensor's property finds nothing when the bot has no whole sensor that reads that property.
-This is one rule for a bot that never had a sensor and for one whose sensor was broken a moment ago.
+#### 8. Without a whole analyzer, a pick that asks for one finds nothing
+
+A target line or an `if any` with a stage that names a property an analyzer reads finds nothing when the bot has no whole analyzer that reads that
+property. This is one rule for a bot that never had one and for one whose analyzer was broken a moment ago.
 
 Such a bot is not refused at the launch and no screen stops it. Its replay says why the pick found nothing.
 
 *What was rejected:* skipping the stage. A `sort by` left out picks another enemy, and the program would then do something it does not say.
-*What was rejected:* refusing the launch, as a site refuses a bot without camouflage. A sensor can break in the fight, so the trip needs an answer
-anyway, and two answers would differ one day.
+*What was rejected:* refusing the launch, as a site refuses a bot without camouflage. An analyzer can break in the fight, so the trip needs an
+answer anyway, and two answers would differ one day.
 
 #### 9. `has` is a tag that holds several values
 
-A flier has a weapon and a sensor at once, where `aims` has one value. So for `has`, `=` asks whether the value is among them and `!=` whether it is
-not: `where has = sensor` is how a program goes for the other side's commander first.
+A flier has a weapon and an analyzer at once, where `aims` has one value. So for `has`, `=` asks whether the value is among them and `!=` whether
+it is not: `where has = analyzer` is how a program goes for the other side's commander first.
 
 Only what is whole and working counts. A bot whose gun is broken reads `has != weapon`. A drone's equipment is whole until the drone is down.
 
@@ -302,22 +329,24 @@ spec's "sniper drones" under *Later*, brought back without its `make` tag: `has`
 
 A third fight site is found after the Lost Freighter, as the freighter is found after the wreck. Its swarm has:
 
-- a **lead drone** with a sensor, whose program picks into a variable;
+- a **lead drone** with an analyzer, whose program picks into a variable;
 - **escorts** whose program takes that variable as their target, and some of which have shields.
 
-The lead picks by what its sensor reads of the bots, for example the one with the most firepower.
+The lead picks by what its analyzer reads of the bots, for example the one with the most firepower.
 
 *What it asks of the player:* kill the lead first and the escorts fight each for itself. Break the shielded ones together or not at all. Neither
 can be written without what this site teaches, which is the point of it.
 
 The site's name, its place in the story and every number of its drones are open.
 
-#### 13. Variables, the sensor's properties and the sensor are found there (the owner's ruling 2)
+#### 13. Variables, the analyzer's properties and the analyzer are found there (the owner's ruling 2)
 
 - **Variables** are a fifth word of the language's own in `ProgramFinds`, found as `if any` and `drop target` are.
-- **The five properties** are marked `find` in `catalog/targets.json`. The lead's and the escorts' programs use them, which the loader requires.
-- **The sensor** may be built once any property it reads has been found. A sensor with nothing to read would be dead weight that the player could
+- **The six properties** are marked `find` in `catalog/targets.json`. The lead's and the escorts' programs use them, which the loader requires.
+- **The analyzer** may be built once any property it reads has been found. One with nothing to read would be dead weight that the player could
   buy.
+
+`threat` is not found. It is there from the first fight, as `strength` is today.
 
 In Sandbox all of it is open, as every found word is.
 
@@ -330,7 +359,7 @@ way, at a price.
 
 - Setting and dropping a variable are causes in the trace, as a pick is. The sentence under a replay names the variable and the bot that set it:
   a follower "goes for drone 3, which HF-K2 put in `crew.priority_target`".
-- A pick that found nothing for want of a sensor says so.
+- A pick that found nothing for want of an analyzer says so.
 - A shot says what the shield took and what went through, beside the two shares it shows today.
 - A drone's shield is drawn with its strength.
 
@@ -339,20 +368,23 @@ way, at a price.
 The WORDS column (`2026-12-31-program-words-design.md`) gains a sentence for a variable and one for each property. Its test already fails for a
 word with no sentence.
 
-A preset ships for each half, as the fighter programs spec's Decision 13 asks: one for the bot with the sensor and one for the bot that follows.
+A preset ships for each half, as the fighter programs spec's Decision 13 asks: one for the bot with the analyzer and one for the bot that follows.
 Each is listed once everything it says is found.
 
 ## What it is measured by
 
 These are `FightNumbersTests`, in the form of the fighter programs spec's Decision 1. Each is a count over many swarms of the site.
 
-1. **The two shipped fights do not move.** Every number the suite holds today still holds.
-2. **At the third site, a crew with a sensor and a shared target beats the same two bots on the best preset without either.** By the bill of a
+1. **The two shipped fights do not move** through steps 1 to 3. Step 4 puts `threat` where `strength` was in the shipped programs. Among drones
+   that are all alike the order is the same, so the fights should stand, and `tools/replay-diff.sh` and this suite are what say whether they do.
+   A bot that cannot fire reads a threat of 0, which is the one place a drone's pick could differ. If a fight moves, it is tuned back, and the
+   campaign's seed is held to its two fights again.
+2. **At the third site, a crew with an analyzer and a shared target beats the same two bots on the best preset without either.** By the bill of a
    trip, which counts what broke.
-3. **At the wreck and the freighter, the sensor does not pay.** Their drones are all alike, so there is nothing to read, and its mass and power
+3. **At the wreck and the freighter, the analyzer does not pay.** Their drones are all alike, so there is nothing to read, and its mass and power
    have to cost more than it gives. Otherwise every bot carries one everywhere and it is not a choice.
-4. **A swarm that loses its lead first does worse than one that loses it last.** Otherwise `has = sensor` is a word with no use.
-5. **A crew whose commander's sensor breaks does worse than before, and better than a crew with no fallback rule.** Otherwise the rule ALONE in
+4. **A swarm that loses its lead first does worse than one that loses it last.** Otherwise `has = analyzer` is a word with no use.
+5. **A crew whose commander's analyzer breaks does worse than before, and better than a crew with no fallback rule.** Otherwise the rule ALONE in
    Decision 2 teaches nothing.
 
 ## The order it is built in
@@ -360,22 +392,23 @@ These are `FightNumbersTests`, in the form of the fighter programs spec's Decisi
 Each step has a plan of its own.
 
 1. **Variables.** The kernel, `ProgramCheck`, the printed text, the three lists in the editor, and the trace.
-2. **A swarm of two makes, and the third site.** Its lead marks by `strength`, which needs no sensor. Steps 1 and 2 reach the player together,
+2. **A swarm of two makes, and the third site.** Its lead marks by `strength`, which every flier reads until step 4. Steps 1 and 2 reach the player together,
    because a word that no swarm uses is open from the first fight.
 3. **Shields on drones, and the guns' two shares.** Then tuning, measured as #145 was.
-4. **The sensor and what it reads.** The lead drone gets one, and the presets ship.
+4. **`threat` in place of `strength`, and the analyzer and what it reads.** The lead drone gets an analyzer, and the presets ship.
 
 ## Calls to check
 
-1. **The fitting is a "Threat Sensor"** and not a scanner (Decision 6).
-2. **`firepower`** for the owner's DPS, per minute, and **`reach`** as the far range and not the best one (Decision 7).
-3. **`strength` stays open to every bot** and only the split into shield and armour needs a sensor (Decision 7).
-4. **A bot without a sensor is not refused and not warned**, and is told only in its replay (Decision 8). Ruling 3 was about two writers, and
+1. **`threat` is toughness times firepower** (Decision 7). The owner said a combination and not which. A sum would need a weight for each, which
+   tuning would have to choose and nobody could explain.
+2. **`strength` is gone and the analyzer does not read it** (Decision 7). It reads `shield` and `armour`, and no property is their sum.
+3. **A bot that cannot fire reads a threat of 0** (Decision 7), so a program that sorts by threat low first goes for a disarmed enemy.
+4. **A bot without an analyzer is not refused and not warned**, and is told only in its replay (Decision 8). Ruling 3 was about two writers, and
    this stretches it.
 5. **A shield rests before it regains** (Decision 10), and does not trickle.
 6. **The shipped guns keep a whole share against armour** (Decision 11), so they can differ only against shields until a third gun ships.
 7. **Bots get no shield yet** (*Later*).
-8. **The sensor opens with the first property found** (Decision 13), and not with a story flag.
+8. **The analyzer opens with the first property found** (Decision 13), and not with a story flag.
 
 ## Later, each with what would bring it back
 
@@ -388,15 +421,16 @@ Each step has a plan of its own.
   variable then says what kind it is, and a program that uses one name as two kinds is refused, so there is still nothing to declare.
 - **A third bay.** With three bots the commander can stand off and mark for two, and a target for each kind of gun (Decision 1) has somebody to
   read each.
-- **A second sensor** that reads fewer things for less mass, or more. Content already says what a sensor reads (Decision 6).
-- **A sensor that decides how far a bot sees**, the fight spec's first idea for the socket.
+- **A second analyzer** that reads fewer things for less mass, or more. Content already says what one reads (Decision 6).
+- **A fitting that decides how far a bot sees**, the fight spec's first idea for the sensor socket.
+- **A shot that falls off as a bell curve**, with one range a gun. The owner's thought, set aside by ruling 15. Every fight would be tuned again.
 - **The field device.** A flier that strengthens those near it, a third value of `has`, and the first rule by which a bot's place among its
   friends matters. The fighter programs spec's *Formations* waits for the same rule.
 - **More about the target that is held**, its shield and its firepower, as a question. It is on the fighter programs spec's list already.
 
 ## Documents that change with the build
 
-- `docs/design/programming.md`: a note for variables and one for the sensor's properties, and §4.1's *Robot group* row.
+- `docs/design/programming.md`: a note for variables, one for `threat` and one for the analyzer's properties, and §4.1's *Robot group* row.
 - `docs/design/game-design.md`: §5.13's sockets and the MVP table's "Not built: sensors", and the glossary.
 - `docs/design/balance.md`, *Fights*: the shield, the two shares and the third site, with the numbers tuning arrives at.
 - The fight spec and the fighter programs spec: a note at each decision this adds to, and at the *Later* items it brings back.
