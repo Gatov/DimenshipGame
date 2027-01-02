@@ -24,6 +24,30 @@ public static class HangarBots
     }
 
     /// <summary>
+    /// Every bot that keeps a place in <paramref name="storage"/>, in roster order, or null for a storage that is no hangar: the
+    /// ones in it, the ones away on a trip from a pad of it, and the ones at a factory. A card that listed only who is in
+    /// (<see cref="In"/>) closed up as a crew left, and nothing on it said who was out. One whose <see cref="BotState.Hangar"/>
+    /// is the storage is home. A bot at a factory is counted for the hangar new bots go to, as <see cref="Count"/> counts it.
+    /// </summary>
+    public static IReadOnlyList<BotState>? Kept(WorldSnapshot snapshot, StorageId storage)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        if (!snapshot.Executors.Any(e => e.Hangar == storage))
+        {
+            return null;
+        }
+
+        var refits = BotOrder.Hangar(snapshot) == storage;
+        return snapshot.Bots.Where(bot => KeepsAPlace(snapshot, bot, storage, refits)).ToList();
+    }
+
+    /// <summary>Whether <paramref name="bot"/> keeps a place in <paramref name="hangar"/>; <paramref name="refits"/> when a bot at a factory comes back to it.</summary>
+    private static bool KeepsAPlace(WorldSnapshot snapshot, BotState bot, StorageId hangar, bool refits) =>
+        bot.Hangar == hangar || (refits && bot.Factory is not null)
+        || (bot.Mission is { } trip && snapshot.Mission(trip) is { } mission
+            && snapshot.Executor(mission.Dock)?.Hangar == hangar);
+
+    /// <summary>
     /// How many of the vessel's bots keep a place in the hangar new ones go to, and how many places it has. One away or at a
     /// factory keeps its own, as the kernel counts when it refuses a bot for want of one. A bot still being made is not
     /// counted, though the kernel holds a place for it: it is nobody yet, and only an order's plan says that the hangar is full.
@@ -38,12 +62,7 @@ public static class HangarBots
         }
 
         var room = snapshot.Storage(hangar)?.Items.FirstOrDefault(i => i.Id == frame.Id)?.Capacity ?? 0;
-        return (snapshot.Bots.Count(KeepsAPlace), room / Units.MilliPerUnit);
-
-        bool KeepsAPlace(BotState bot) =>
-            bot.Hangar == hangar || bot.Factory is not null
-            || (bot.Mission is { } trip && snapshot.Mission(trip) is { } mission
-                && snapshot.Executor(mission.Dock)?.Hangar == hangar);
+        return (snapshot.Bots.Count(bot => KeepsAPlace(snapshot, bot, hangar, refits: true)), room / Units.MilliPerUnit);
     }
 
     /// <summary>

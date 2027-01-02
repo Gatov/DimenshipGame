@@ -64,6 +64,9 @@ public sealed partial class ExecutorCard : NodeCard
         _construction = ConstructionOrder.For(_catalog, executor);
     }
 
+    /// <summary>The craft as a pad's card draws it (<c>assets/missions/glyphs</c>).</summary>
+    private const string CraftGlyph = "craft_small";
+
     /// <summary>Raised by the card's <c>PROGRAM</c> button, which opens the program this facility runs.</summary>
     public event System.Action<ExecutorId>? ProgramPressed;
 
@@ -130,6 +133,15 @@ public sealed partial class ExecutorCard : NodeCard
         var mission = executor.Built && executor.Type == FacilityType.MissionDock
             ? PadMissions.For(snapshot, _id).UnderWay
             : null;
+
+        // A built pad's icon is its craft, lit while it stands on the pad and faint while it is away, by the rule that words
+        // the headline beside it. A pad not built yet has no craft, and keeps the pad's own icon.
+        if (executor.Type == FacilityType.MissionDock)
+        {
+            Mark(
+                executor.Built ? CraftGlyph : null,
+                !executor.Built ? ShellPalette.TextDim : StandingWords.CraftIsHome(mission) ? ShellPalette.Projection : ShellPalette.TextFaint);
+        }
 
         // No caption: the standing is the card's headline and says what it is on its own. The stage
         // icon says the rest, so the words are only what an icon cannot (Headline).

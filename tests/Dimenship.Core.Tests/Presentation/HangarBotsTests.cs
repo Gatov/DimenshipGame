@@ -66,6 +66,24 @@ public class HangarBotsTests
         return new SimulationEngine(Shipped.Catalog, state);
     }
 
+    /// <summary>A hangar's card shows who is out in its own place, so it lists everybody the hangar keeps a place for.</summary>
+    [Test]
+    public void WhoKeepsAPlace_IsEveryBotOfTheHangar_HomeAwayOrAtAFactory_InRosterOrder()
+    {
+        var engine = Crewed();
+        Launches.Send(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift);
+        var snapshot = engine.Snapshot;
+        var atFactory = snapshot.Bots.Select(b => b.Id == new BotId(2) ? b with { Hangar = null, Factory = DefaultVessel.FactoryA } : b).ToList();
+        snapshot = snapshot with { Bots = atFactory };
+
+        var kept = HangarBots.Kept(snapshot, DefaultVessel.Hangar)!;
+
+        Assert.That(kept.Select(b => b.Id), Is.EqualTo(new[] { new BotId(1), new BotId(2), new BotId(3), new BotId(4) }));
+        Assert.That(kept.Where(b => b.Hangar == DefaultVessel.Hangar).Select(b => b.Id), Is.EqualTo(new[] { new BotId(3), new BotId(4) }), "one is away and one at the factory");
+        Assert.That(kept, Has.Count.EqualTo(HangarBots.Count(snapshot, Shipped.Catalog).Bots), "the card and the count are one rule");
+        Assert.That(HangarBots.Kept(snapshot, DefaultVessel.DockAHold), Is.Null, "a pad's hold is no hangar");
+    }
+
     /// <summary>One away or at a factory keeps the place it will come back to, as the kernel counts when it refuses a bot.</summary>
     [Test]
     public void TheCount_IsEveryBotThatKeepsAPlace_WhereverItIs()

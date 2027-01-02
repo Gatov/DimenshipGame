@@ -75,6 +75,7 @@ public abstract partial class NodeCard : Control
     private readonly HashSet<Control> _legible = new();
     private Control _badgeChip = null!;
     private IconSlot _bareMark = null!;
+    private IconSlot _mark = null!;
     private Label _caption = null!;
     private Label _value = null!;
     private IconSlot _stage = null!;
@@ -581,13 +582,32 @@ public abstract partial class NodeCard : Control
         return row;
     }
 
+    /// <summary>
+    /// Puts a mission glyph where the card's icon stands, in <paramref name="tint"/>, or the facility's own icon back for null:
+    /// a built pad's icon is its craft (<c>2027-01-02-craft-and-bots-on-the-base-graph-design.md</c>, Decision 1). In the icon's
+    /// place and at its size, so no row of the card moves or is cut for it.
+    /// </summary>
+    protected void Mark(string? glyph, Color tint)
+    {
+        if (glyph is null)
+        {
+            _mark.SetIcon("facility", _icon);
+        }
+        else
+        {
+            _mark.SetGlyph(glyph);
+        }
+
+        _mark.SetTint(tint);
+    }
+
     /// <summary>The icon, then the title and the headline reading beside it.</summary>
     private Control Header()
     {
         var header = new HBoxContainer();
 
-        header.AddChild(
-            new IconSlot("facility", _icon, IconSlot.CardSize, ShellPalette.TextDim));
+        _mark = new IconSlot("facility", _icon, IconSlot.CardSize, ShellPalette.TextDim);
+        header.AddChild(_mark);
 
         var text = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         text.AddThemeConstantOverride("separation", 0);

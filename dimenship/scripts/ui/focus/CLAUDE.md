@@ -118,8 +118,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   handler, because the snapshot already carries the flag on every delivery there is one to read.
 - **The hangar is a card on the base graph, docked to the pads by clamps, and the selected card has a
   halo.** `StorageCard` says HANGAR rather than HOLD for exactly the storage some executor names as its
-  hangar (read off the snapshot, so a renamed archetype changes nothing) and lists its bots by name, each
-  its icon over `HM-K8` in roster order (`HangarBots.In`), and nothing else, because the snapshot lists every item in every storage and a hangar's first
+  hangar (read off the snapshot, so a renamed archetype changes nothing) and lists its bots by name
+  (the next bullet), and nothing else, because the snapshot lists every item in every storage and a hangar's first
   rows were matter mix, void dust and basic metals at nothing, which it can never hold. A pad is joined
   to its hangar by a **docking clamp**: no transport line and no belt, one structural edge per facility
   that names a hangar (`BaseGraphFocus.Clamps`; its id carries a colon, which no catalog id can),
@@ -133,6 +133,14 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   pulse again. A selection made anywhere reaches the graph through `PanelBase.OnSelectionChanged`,
   because every selection goes through `ShellRoot`'s one handler. An unbuilt card keeps its dashed
   outline inside the halo.
+- **A pad's card shows its craft and the hangar's card its bots, and what is away is faint in its own place**
+  (`docs/superpowers/specs/2027-01-02-craft-and-bots-on-the-base-graph-design.md`). A built pad's icon is `craft_small`, lit while
+  `StandingWords.CraftIsHome`, the rule that words `Craft away` beside it; an unbuilt pad keeps the pad's icon (`NodeCard.Mark`). The hangar's
+  wide card is a cell for every bot that keeps a place in it (`HangarCells`, over `HangarBots.Kept`): its roster picture over its name, in roster
+  order, so a crew that leaves moves nobody. **Faint, never dashed**, which here means not built, and no motion; the name of one that is out is
+  `TextDim`, since a faint name cannot be read at the demo's zoom. Both are mission glyphs drawn
+  flat through `IconSlot.SetGlyph`, as the graph's icons are. The craft stands in the icon's place because a pad's mission line already fills its
+  card. A hangar's narrow card still lists who is in.
 - **The vessel's computer is a card with no edge** (`ComputingCard`;
   `docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md`, Decision 9). It is placed from the scenario's
   `computing` cell, on a vessel that has one, and is a wall to the router like any card. Every word on it is

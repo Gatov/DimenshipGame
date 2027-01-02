@@ -42,6 +42,9 @@ public static class MissionGlyphs
 
         // A bot drawn closer, its solid body and the lines over it, and the guns that turn on it, each by its fitting's id.
         "miner_body" or "miner_lines" or "hauler_body" or "hauler_lines" or "pulse_gun_mk1" or "rail_gun_mk1" => MinerSide,
+
+        // The craft as a pad's card shows it, on the small bots' square and not the craft's own.
+        "craft_small" => MinerSide,
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "No glyph has this name."),
     };
 }

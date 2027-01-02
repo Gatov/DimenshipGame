@@ -1,3 +1,4 @@
+using Dimenship.Shell;
 using Dimenship.ShellModel;
 using Godot;
 
@@ -92,6 +93,33 @@ public sealed partial class IconSlot : TextureRect
             Clear();
         }
     }
+
+    /// <summary>
+    /// How much larger than its slot a glyph is rasterised. The icons import at twice their size for the same reason: the base
+    /// graph zooms to twice its resting size, and a picture made at the slot's own would be stretched soft there.
+    /// </summary>
+    private const int GlyphOversample = 2;
+
+    /// <summary>
+    /// Shows the mission glyph called <paramref name="name"/> (<c>miner</c>, <c>craft_small</c>) flat and tinted, as an icon is:
+    /// a bot or the craft on a card of the base graph, where everything is an icon. Its file is kept as source, which
+    /// <see cref="SetPath"/> cannot load, so it is rasterised here. A missing glyph is an empty slot, warned once by the library.
+    /// </summary>
+    public void SetGlyph(string name)
+    {
+        var shown = $"glyph:{name}";
+        if (_shown == shown)
+        {
+            return;
+        }
+
+        _shown = shown;
+        var permille = (int)(GlyphOversample * CustomMinimumSize.X * 1000 / MissionGlyphs.Side(name));
+        Texture = MissionArtLibrary.GlyphTexture(name, permille);
+    }
+
+    /// <summary>Gives the slot another size, for one whose card learns what it holds only from a snapshot. Before the art, which is made for the size.</summary>
+    public void Resize(int size) => CustomMinimumSize = new Vector2(size, size);
 
     /// <summary>Swaps the art shown by full path, with the same remembered-path guard.</summary>
     public void SetPath(string path)

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The craft seen small, from above, as a pad's card on the base graph shows it
+       (2027-01-02-craft-and-bots-on-the-base-graph-design.md, Decision 1): the hull's hexagon and the ring of its shift
+       drive, and nothing of craft.svg's cradle, plating or emitters, which run together under about 60 pixels. Made as the
+       small bots are, a body lit at about a third under a full edge, on their 24-unit square, so a pad's craft and a hangar's
+       bots read as one family. The fill puts it outside the traceable subset, which a glyph never needed. Colour is the
+       card's. -->
+  <path d="M12 2 L20.66 7 V17 L12 22 L3.34 17 V7 Z" fill="#ffffff" fill-opacity="0.35"/>
+  <circle cx="12" cy="12" r="4.2" stroke-width="1.2"/>
+  <circle cx="12" cy="12" r="1" fill="#ffffff" stroke="none"/>
+</svg>

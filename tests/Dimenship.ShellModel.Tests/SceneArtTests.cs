@@ -236,6 +236,17 @@ public class SceneArtTests
         Assert.That(XDocument.Parse(svg).Root!.Attribute("viewBox")!.Value, Is.EqualTo($"0 0 {MissionGlyphs.MinerSide} {MissionGlyphs.MinerSide}"));
     }
 
+    /// <summary>A pad's card draws its craft small, beside the hangar's bots and on their square, so the two are one size on the graph.</summary>
+    [Test]
+    public void TheCraftSeenSmall_IsWellFormed_AndOnTheSmallBotsCanvas()
+    {
+        var svg = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "assets", "missions", "glyphs", "craft_small.svg"));
+
+        Assert.That(SvgSource.IsWellFormed(svg), Is.True, "Godot crashes on SVG that is not");
+        Assert.That(MissionGlyphs.Side("craft_small"), Is.EqualTo(MissionGlyphs.MinerSide));
+        Assert.That(XDocument.Parse(svg).Root!.Attribute("viewBox")!.Value, Is.EqualTo($"0 0 {MissionGlyphs.MinerSide} {MissionGlyphs.MinerSide}"));
+    }
+
     /// <summary>A bot is drawn with the gun it has, by the fitting's id; one with no drawing falls back to a turret that is any gun's.</summary>
     [Test]
     public void EveryWeaponThatShips_HasADrawing()

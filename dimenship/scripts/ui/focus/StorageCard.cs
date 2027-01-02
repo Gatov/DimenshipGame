@@ -30,7 +30,14 @@ public sealed partial class StorageCard : NodeCard
     /// </summary>
     private const int HeadWidth = GraphGeometry.CellWidth - (2 * ShellPalette.SpaceMd);
 
+    /// <summary>
+    /// A bot's picture in a cell of the hangar's wide card: twice an item's icon, which is what the card's height leaves over a
+    /// name, since a silhouette at an icon's 16 is a smudge that says nothing of what the bot is for.
+    /// </summary>
+    private const int BotSize = 32;
+
     private readonly StorageId _id;
+    private readonly ContentCatalog _catalog;
     private readonly int _span;
     private readonly List<IconRow> _items = new();
 
@@ -44,10 +51,11 @@ public sealed partial class StorageCard : NodeCard
 
     private CardMeter _fill = null!;
 
-    public StorageCard(StorageId id, string label, string badge, int span = 1)
+    public StorageCard(StorageId id, ContentCatalog catalog, string label, string badge, int span = 1)
         : base(new GraphSelection(GraphNodeKind.Storage, id.Value), label, badge, "storage")
     {
         _id = id;
+        _catalog = catalog;
         _span = span;
     }
 
@@ -128,6 +136,13 @@ public sealed partial class StorageCard : NodeCard
 
         _fill.Set(ShellMath.Fill(storage.FillPermille, StorageArchetype.FullHold));
 
+        // A hangar's wide card is a cell for every bot that keeps a place in it, and draws nothing else.
+        if (Wide && HangarCells.Of(snapshot, _catalog, _id) is { } cells)
+        {
+            ShowBots(cells);
+            return;
+        }
+
         // A hangar lists its bots by name, in roster order (bots are individuals spec, Decision 5): a count of a kind says
         // nothing of who is home. Anything else lists its items, which come in world item order and that order is stable, so
         // row i is always the same item and a row never changes what it is describing between snapshots. An item's quantity
@@ -142,12 +157,7 @@ public sealed partial class StorageCard : NodeCard
         // The names leave the card for its tooltip, in the order the cells show them and without an
         // amount: Godot does not redraw a tooltip already showing, so an amount there would stand
         // frozen beside the live one on the card.
-        var names = string.Join("\n", rows.Select(row => row.Tip));
-        if (names != _names)
-        {
-            _names = names;
-            TooltipText = names;
-        }
+        ListNames(string.Join("\n", rows.Select(row => row.Tip)));
 
         for (var i = 0; i < VisibleItems; i++)
         {
@@ -162,6 +172,44 @@ public sealed partial class StorageCard : NodeCard
             {
                 _items[i].Set(item, text);
             }
+        }
+    }
+
+    /// <summary>
+    /// The hangar's cells (<c>2027-01-02-craft-and-bots-on-the-base-graph-design.md</c>, Decisions 3 to 5): each bot's small picture
+    /// over its name, lit while it is in the hangar and faint while it is not, in the cell it has whether it is home or away.
+    /// Faint and never dashed, which on this graph means not built. The name of one that is out is dim and not faint: the card is
+    /// there to say who is out, and a name at the faint colour cannot be read at the graph's resting size. Who has a cell and who
+    /// is home is <see cref="HangarCells"/>'s.
+    /// </summary>
+    private void ShowBots(IReadOnlyList<HangarCell> cells)
+    {
+        ListNames(string.Join("\n", cells.Select(cell => cell.Tip)));
+        for (var i = 0; i < VisibleItems; i++)
+        {
+            if (i >= cells.Count)
+            {
+                _icons[i].Clear();
+                _amounts[i].Text = string.Empty;
+                continue;
+            }
+
+            var cell = cells[i];
+            _icons[i].Resize(BotSize);
+            _icons[i].SetGlyph(cell.Glyph);
+            _icons[i].SetTint(cell.Home ? ShellPalette.Projection : ShellPalette.TextFaint);
+            _amounts[i].Text = cell.Name;
+            _amounts[i].AddThemeColorOverride("font_color", cell.Home ? ShellPalette.TextPrimary : ShellPalette.TextDim);
+        }
+    }
+
+    /// <summary>Sets the tooltip, and only when what it lists changes: Godot does not redraw one already showing.</summary>
+    private void ListNames(string names)
+    {
+        if (names != _names)
+        {
+            _names = names;
+            TooltipText = names;
         }
     }
 }

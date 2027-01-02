@@ -108,6 +108,14 @@ public static class StandingWords
     };
 
     /// <summary>
+    /// Whether a pad's craft stands on it: with no trip under way (<paramref name="underWay"/>, <see cref="PadMissions"/>'s), while a
+    /// launch is prepared, and while it unloads. <see cref="Standing"/> words a pad by this and the pad's card draws its craft by it, so
+    /// a card cannot say the craft is away beside a craft drawn at home.
+    /// </summary>
+    public static bool CraftIsHome(MissionState? underWay) =>
+        underWay is null || underWay.Phase is MissionPhase.Preparing or MissionPhase.Unloading;
+
+    /// <summary>
     /// A production facility's standing (U3) as a word and its <see cref="ExecutorCondition.Tone"/>. Only
     /// <see cref="ExecutorStanding.Blocked"/> takes the fault colour: a factory waiting for input
     /// it has asked for is not broken, and painting it the colour of one that is teaches the player
@@ -132,12 +140,9 @@ public static class StandingWords
     {
         if (underWay is not null)
         {
-            return (underWay.Phase switch
-            {
-                MissionPhase.Preparing => "Preparing launch",
-                MissionPhase.Unloading => "Unloading",
-                _ => "Craft away",
-            }, Tone.Good);
+            return (!CraftIsHome(underWay) ? "Craft away"
+                : underWay.Phase == MissionPhase.Preparing ? "Preparing launch"
+                : "Unloading", Tone.Good);
         }
 
         var text = condition.Standing switch
