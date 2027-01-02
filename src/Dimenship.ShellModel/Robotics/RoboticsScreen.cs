@@ -42,6 +42,9 @@ public sealed class RoboticsScreen : IParked
     private readonly Func<OrderRequest, OrderPlan> _plan;
     private readonly ConfirmGate _gate = new();
 
+    /// <summary>The two presses of <see cref="CreateCopy"/> where a design would be lost, armed for the bot that is to be copied.</summary>
+    private readonly SubjectGate<BotId> _copyGate = new();
+
     /// <summary>What each bot is to be, by bot. One equal to what the bot has is no plan and is never held.</summary>
     private readonly Dictionary<BotId, BotBuild> _planned = new();
 
@@ -51,11 +54,12 @@ public sealed class RoboticsScreen : IParked
     private string? _socket;
 
     /// <summary>What the draft began as, which its boxes are marked against: the bot copied, or a bare frame.</summary>
-    private BotBuild? _start;
+    private BotDesign? _start;
 
     // Worked out when asked for and dropped at the next snapshot or press, so a view may read them freely and an order is
     // planned once a refresh.
     private IReadOnlyList<RosterRow>? _roster;
+    private IReadOnlyList<FittingDefinition>? _onOffer;
     private IReadOnlyList<FittingChoice>? _choices;
     private BotCard? _card;
 
@@ -104,7 +108,7 @@ public sealed class RoboticsScreen : IParked
     /// The fittings a player may order as the story stands (drone swarm spec, Decision 20), by the kernel's own question: one offered that the
     /// order is refused for would tell of a part the story has not come to.
     /// </summary>
-    private IReadOnlyList<FittingDefinition> OnOffer =>
+    private IReadOnlyList<FittingDefinition> OnOffer => _onOffer ??=
         _snapshot is { } snapshot
             ? _catalog.Fittings.Where(f => StoryLock.ClosedBy(f, _catalog, snapshot.StoryLocks, snapshot.StoryFlags) is null).ToList()
             : Array.Empty<FittingDefinition>();
@@ -301,6 +305,60 @@ public sealed class RoboticsScreen : IParked
         }
     }
 
+    /// <summary>
+    /// CREATE COPY on a bot's card: the draft becomes a copy of it, as <see cref="CopyOf"/> makes one. True when it did.
+    /// <para>
+    /// The draft is not on screen here, so a design the player has changed takes a second press to lose. One still as it began is replaced at once:
+    /// nothing of the player's is in it.
+    /// </para>
+    /// </summary>
+    public bool CreateCopy()
+    {
+        if (Bot is not { } bot)
+        {
+            return false;
+        }
+
+        var confirmed = Draft is null || Draft == _start || _copyGate.IsArmedFor(bot.Id);
+        Begin();
+        if (!confirmed)
+        {
+            _copyGate.Press(bot.Id);
+            return false;
+        }
+
+        CopyOf(bot.Id);
+        return true;
+    }
+
+    /// <summary>
+    /// COPY FROM on the card. A draft becomes a copy of the bot, frame and program too (<see cref="CopyOf"/>). A bot has the refit planned that makes it
+    /// like the other: every fitting of that one as it is, and whole where it is broken. Its program is not
+    /// touched, as <see cref="AutoFit"/> leaves it. False for a bot not among the card's choices, one on another frame, and one it is planned like already.
+    /// </summary>
+    public bool CopyFrom(BotId bot)
+    {
+        Begin();
+        if (Card?.Copies.FirstOrDefault(c => c.Bot == bot) is not { Refusal: null })
+        {
+            return false;
+        }
+
+        if (_onDraft)
+        {
+            CopyOf(bot);
+            return true;
+        }
+
+        if (Editable is not { } build || _snapshot?.Bot(bot)?.Build.Repaired() is not { } like || like == build)
+        {
+            return false;
+        }
+
+        Change(like);
+        return true;
+    }
+
     /// <summary>Drops the draft. The card goes back to the bot picked before it.</summary>
     public void Discard()
     {
@@ -325,6 +383,7 @@ public sealed class RoboticsScreen : IParked
     public bool Press()
     {
         Refused = null;
+        _copyGate.Disarm();
         Redraw();
         if (Card?.Strip.Button is not { Enabled: true } || Request() is not { } request)
         {
@@ -359,7 +418,7 @@ public sealed class RoboticsScreen : IParked
     }
 
     /// <summary>
-    /// Takes the button's first press back and nothing else: the plan, the draft, the socket picked and the last refusal stay.
+    /// Takes a first press back, the button's or CREATE COPY's, and nothing else: the plan, the draft, the socket picked and the last refusal stay.
     /// <para>
     /// The view calls it from BACK, and as it closes. The screen outlives its view and is handed no snapshot while closed, so
     /// <see cref="See"/> cannot tell that the bot left and came home meanwhile, and the next single press would send it off.
@@ -368,6 +427,7 @@ public sealed class RoboticsScreen : IParked
     public void Back()
     {
         _gate.Disarm();
+        _copyGate.Disarm();
         Redraw();
     }
 
@@ -400,10 +460,11 @@ public sealed class RoboticsScreen : IParked
         return true;
     }
 
-    /// <summary>Every press but the button's: it takes back the first press of an order and the last refusal.</summary>
+    /// <summary>Every press but the order button's: it takes back the first press of either gate and the last refusal.</summary>
     private void Begin()
     {
         _gate.Disarm();
+        _copyGate.Disarm();
         Refused = null;
         Redraw();
     }
@@ -411,6 +472,7 @@ public sealed class RoboticsScreen : IParked
     private void Redraw()
     {
         _roster = null;
+        _onOffer = null;
         _choices = null;
         _card = null;
     }
@@ -427,7 +489,7 @@ public sealed class RoboticsScreen : IParked
     private void Start(BotDesign design)
     {
         Draft = design;
-        _start = design.Build;
+        _start = design;
         Dropped = Array.Empty<string>();
     }
 
@@ -556,10 +618,10 @@ public sealed class RoboticsScreen : IParked
         return new BotCard(
             null, NewBotName, draft.Build.Frame, _words.Item(draft.Build.Frame), PurposeLabel(reading), BotPlace.Draft,
             Program(snapshot, reading.Purpose, BotOrder.StartsOn(snapshot, _catalog, draft), null), null,
-            SocketBoxes.Of(_catalog, OnOffer, draft.Build, _start!, SocketBoxes.Changed, _socket), BotFigures.Of(reading), lack,
+            SocketBoxes.Of(_catalog, OnOffer, draft.Build, _start!.Build, SocketBoxes.Changed, _socket), BotFigures.Of(reading), lack,
             _catalog.Items.Where(i => i.Frame is not null)
                 .Select(i => new FrameChoice(i.Id, _words.Item(i.Id), i.Id == draft.Build.Frame)).ToList(),
-            snapshot.Bots.Select(b => new CopyChoice(b.Id, b.Name)).ToList(),
+            snapshot.Bots.Select(b => CopyOfBot(b, null)).ToList(),
             OrderStrip(snapshot, NewBotName, notes, "ASSEMBLE", "CONFIRM ASSEMBLE", lack, canClear: false), true);
     }
 
@@ -574,8 +636,32 @@ public sealed class RoboticsScreen : IParked
             Program(snapshot, bot.Purpose, bot.Program, bot.Hangar is null ? $"{bot.Name} IS {where}" : null),
             BotRecord.Of(snapshot, _catalog, bot.Id).Words,
             SocketBoxes.Of(_catalog, OnOffer, shown, bot.Build, SocketBoxes.Planned, _socket), BotFigures.Of(reading), lack,
-            Array.Empty<FrameChoice>(), Array.Empty<CopyChoice>(), StripOf(snapshot, bot, shown, where, lack), CanBePlanned(bot));
+            Array.Empty<FrameChoice>(), CopiesFor(snapshot, bot), StripOf(snapshot, bot, shown, where, lack), CanBePlanned(bot))
+        {
+            CopyArmed = _copyGate.IsArmedFor(bot.Id),
+        };
     }
+
+    /// <summary>
+    /// The other bots this one could be refitted to be like. One on another frame is listed with the reason, or the player looks for a bot that is there;
+    /// one with a part the story keeps back is left out, as <see cref="AutoFits"/> leaves out its purpose.
+    /// </summary>
+    private IReadOnlyList<CopyChoice> CopiesFor(WorldSnapshot snapshot, BotState bot)
+    {
+        if (!CanBePlanned(bot))
+        {
+            return Array.Empty<CopyChoice>();
+        }
+
+        var offered = OnOffer.Select(f => f.Id).ToHashSet();
+        return snapshot.Bots
+            .Where(other => other.Id != bot.Id && other.Build.Sockets.All(s => s.Fitting is not { } fitting || offered.Contains(fitting)))
+            .Select(other => CopyOfBot(other, other.Kind == bot.Kind ? null : CardWords.AnotherFrame))
+            .ToList();
+    }
+
+    private CopyChoice CopyOfBot(BotState bot, string? refusal) =>
+        new(bot.Id, bot.Name, bot.Purpose is { } work ? WorkLabel(work) : PurposeLabel(BotReading.Of(_catalog, bot.Build)), refusal);
 
     private CardStrip StripOf(WorldSnapshot snapshot, BotState bot, BotBuild shown, string where, string? lack)
     {
@@ -656,5 +742,7 @@ public sealed class RoboticsScreen : IParked
 
     /// <summary>What the bot's tool is for, or that it has none, in the words its lack of one has everywhere.</summary>
     private string PurposeLabel(BotReading reading) =>
-        reading.Purpose is { } work ? (_catalog.Purpose(work)?.Label ?? work.Value).ToUpperInvariant() : BotLackText.Of(BotLack.NoTool, reading);
+        reading.Purpose is { } work ? WorkLabel(work) : BotLackText.Of(BotLack.NoTool, reading);
+
+    private string WorkLabel(PurposeId work) => (_catalog.Purpose(work)?.Label ?? work.Value).ToUpperInvariant();
 }

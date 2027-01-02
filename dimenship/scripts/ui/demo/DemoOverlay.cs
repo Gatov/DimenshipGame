@@ -210,9 +210,10 @@ public sealed partial class DemoOverlay : Control
         AddChild(_tracker);
 
         // The frame moves whenever a split is dragged or the window resized (and when the console
-        // is raised for a trip), and the briefing's and the tracker's minimums change with the rows
-        // a beat gives them, so each is placed again on either rather than once.
-        _frame.ItemRectChanged += PlaceLayers;
+        // is raised for a trip), and the tracker's minimum changes with the rows a beat gives it, so it
+        // is placed again on either. The briefing follows the window and never the frame.
+        _frame.ItemRectChanged += PlaceTracker;
+        Resized += PlaceBriefing;
         _panel.MinimumSizeChanged += PlaceBriefing;
         _tracker.MinimumSizeChanged += PlaceTracker;
 
@@ -220,7 +221,8 @@ public sealed partial class DemoOverlay : Control
         // window does; the tracker's showing and hiding is what takes and gives back that room.
         _trackerSlot.ItemRectChanged += PlaceTracker;
         _tracker.VisibilityChanged += PlaceTracker;
-        PlaceLayers();
+        PlaceBriefing();
+        PlaceTracker();
 
         // Beat zero is on screen before the first snapshot arrives: the intro plate is the first
         // thing the demo shows, and it should not wait on the simulation to be shown it.
@@ -318,7 +320,7 @@ public sealed partial class DemoOverlay : Control
         // The centre view outlives the overlay, which frees itself after the last beat and is
         // replaced on every presenter jump; a handler left on it would be called on a freed node
         // the next time a split moved.
-        _frame.ItemRectChanged -= PlaceLayers;
+        _frame.ItemRectChanged -= PlaceTracker;
 
         // The slot outlives the overlay too, and must not keep the room of a tracker that is gone.
         _trackerSlot.ItemRectChanged -= PlaceTracker;
@@ -418,22 +420,15 @@ public sealed partial class DemoOverlay : Control
         DriveReveal();
     }
 
-    /// <summary>The glass and the tracker over the centre view, placed again whenever it moves.</summary>
-    private void PlaceLayers()
-    {
-        PlaceBriefing();
-        PlaceTracker();
-    }
-
     /// <summary>
-    /// Sizes the briefing for the centre view and centres it there, so the glass stands over the base
-    /// graph the directive is about rather than along the window's foot.
+    /// Sizes the briefing for the window and centres it there, which is this overlay's own rect. Never the centre view's: that changes with the console
+    /// and the side column, and every directive is to come up in the same place at the same size.
     /// </summary>
     private void PlaceBriefing()
     {
-        var frame = _frame.GetGlobalRect();
-        _panel.Fit(frame.Size);
-        GlassScreen.Centre(_panel, frame);
+        var window = GetGlobalRect();
+        _panel.Fit(window.Size);
+        GlassScreen.Centre(_panel, window);
     }
 
     /// <summary>

@@ -15,7 +15,7 @@ namespace Dimenship.Ui;
 /// what it reads, and what is planned for it (bot equipment spec, Decision 10). Every word is <see cref="BotCard"/>'s and every
 /// press is raised to <see cref="RoboticsFocus"/>.
 /// <para>
-/// It scrolls, because the drawing has a smallest size it is readable at and a draft's card has two rows more than a bot's.
+/// It scrolls, because the drawing has a smallest size it is readable at and a draft's card has a row more than a bot's.
 /// <b>The strip stands under what scrolls and not in it</b>: at the foot of the scrolled card, a small window hid the order's
 /// button and why it was refused.
 /// </para>
@@ -32,11 +32,12 @@ public sealed partial class BotCardView : VBoxContainer
     private Button _renameButton = null!;
     private Label _where = null!;
     private MenuButton _autoFit = null!;
+    private MenuButton _copyFrom = null!;
+    private ConfirmRow _createCopy = null!;
     private Button _discard = null!;
     private Label _nameRefusal = null!;
     private Label _kind = null!;
     private ChoiceButtons _frames = null!;
-    private ChoiceButtons _copies = null!;
     private Label _program = null!;
     private MenuButton _change = null!;
     private Label _why = null!;
@@ -63,7 +64,11 @@ public sealed partial class BotCardView : VBoxContainer
 
     public required Action<ItemId> FramePicked { get; init; }
 
-    public required Action<BotId> Copied { get; init; }
+    /// <summary>A new bot like the one on the card was asked for.</summary>
+    public required Action CopyWanted { get; init; }
+
+    /// <summary>The draft is to be a copy of this bot, or the bot on the card refitted to be like it.</summary>
+    public required Action<BotId> CopiedFrom { get; init; }
 
     public required Action<string> SocketChosen { get; init; }
 
@@ -126,7 +131,7 @@ public sealed partial class BotCardView : VBoxContainer
     }
 
     /// <param name="none">What stands in the card's place without one.</param>
-    /// <param name="offersNew">Whether NEW BOT stands under those words, large: there is no bot at all.</param>
+    /// <param name="offersNew">Whether NEW BOT stands under those words: there is no bot at all.</param>
     /// <param name="refused">The last press the kernel refused, shown beside the control it was of.</param>
     /// <param name="outlined">The order just placed.</param>
     public void Refresh(
@@ -154,14 +159,17 @@ public sealed partial class BotCardView : VBoxContainer
         _renameButton.Visible = !card.IsDraft;
         _where.Text = card.Where;
         _autoFit.Visible = autoFits.Count > 0;
+        _copyFrom.Visible = card.Copies.Count > 0;
+        _copyFrom.TooltipText = card.CopyFromHelp;
+        _createCopy.Visible = !card.IsDraft;
+        _createCopy.Refresh(CardWords.CreateCopy, CardWords.ReplaceDraft, card.CopyArmed, resting: CommandLook.Secondary, confirming: CommandLook.Destructive,
+            tooltip: card.CreateCopyHelp);
         _discard.Visible = card.IsDraft;
         ShellTheme.Say(_nameRefusal, refused is { Command: RenameBot } ? Labels.Refusal(refused) : null);
         _kind.Text = $"{card.FrameLabel} · {card.Purpose}";
 
         _frames.Visible = card.Frames.Count > 0;
         _frames.Refresh(card.Frames.Select(f => (f.Label, f.Picked)).ToList());
-        _copies.Visible = card.Copies.Count > 0;
-        _copies.Refresh(card.Copies.Select(c => (c.Name, false)).ToList());
 
         _program.Text = card.Program.Label;
         _change.Visible = card.Program.CanChange;
@@ -199,6 +207,20 @@ public sealed partial class BotCardView : VBoxContainer
         row.AddChild(_where);
         _autoFit = Menu(CardWords.AutoFit, () => _purposes, (popup, purpose, id) => popup.AddItem(purpose.Label, id), purpose => AutoFitted(purpose.Id));
         row.AddChild(_autoFit);
+        _copyFrom = Menu(CardWords.CopyFrom, () => _card?.Copies ?? Array.Empty<CopyChoice>(), (popup, copy, id) =>
+        {
+            popup.AddItem(copy.Words, id);
+            popup.SetItemDisabled(id, copy.Refusal is not null);
+        }, copy => CopiedFrom(copy.Bot));
+        row.AddChild(_copyFrom);
+        _createCopy = new ConfirmRow(wide: false);
+        _createCopy.Pressed += () =>
+        {
+            Ladder.EndRename(_rename, _name);
+            CopyWanted();
+        };
+        _createCopy.BackPressed += () => BackPressed();
+        row.AddChild(_createCopy);
         _discard = Ladder.Button("DISCARD", Discarded);
         row.AddChild(_discard);
 
@@ -207,10 +229,8 @@ public sealed partial class BotCardView : VBoxContainer
         _kind = ShellTheme.Text(string.Empty, ShellTheme.Caption);
         _column.AddChild(_kind);
 
-        _frames = new ChoiceButtons(CardWords.Frame, marks: true) { Chosen = i => FramePicked(_card!.Frames[i].Frame) };
+        _frames = new ChoiceButtons(CardWords.Frame) { Chosen = i => FramePicked(_card!.Frames[i].Frame) };
         _column.AddChild(_frames);
-        _copies = new ChoiceButtons(CardWords.CopyOf, marks: false) { Chosen = i => Copied(_card!.Copies[i].Bot) };
-        _column.AddChild(_copies);
     }
 
     private void Program()

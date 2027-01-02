@@ -1018,9 +1018,17 @@ public sealed partial class LaunchHoloscreen : GlassScreen
 
             // Where the real bot is, for a setup that lists bots wherever they are: HAULER · AWAY · PAD 1.
             text.AddChild(RowNote(bot.Where is null ? Labels.Item(bot.Kind) : $"{Labels.Item(bot.Kind)} · {bot.Where}"));
-            if (status is not null)
+            var note = status is null ? null : RowNote(status);
+            if (!usable)
             {
-                text.AddChild(RowNote(status));
+                var veil = new Control { MouseFilter = MouseFilterEnum.Ignore };
+                CardVeil.Lay(card, veil, note);
+                text.AddChild(veil);
+            }
+
+            if (note is not null)
+            {
+                text.AddChild(note);
             }
         }
 
@@ -1201,7 +1209,8 @@ public sealed partial class LaunchHoloscreen : GlassScreen
                 Enabled: !bot.Refused,
                 Note: bot.Where,
                 Chip: Chip,
-                Current: bay.Bot == bot.Id);
+                Current: bay.Bot == bot.Id,
+                Refused: bot.Refused);
         }).ToList();
         if (choices.Count == 0)
         {

@@ -32,7 +32,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   **A block is dragged the same way** (`PresenterHands.Drag`, for the pad lesson's `IF this carries cargo` and `UNLOAD this`). For the drop it puts the computer's own cursor there and back, since the engine reads the place on
   the block from that cursor and not from a pushed event. Its motions carry the held
   button and a `Relative`, because Godot starts a drag on accumulated relative motion and not on position. A bay's picker lists bots by name, so its row is found by the frame after the name (`HM-K8 · HAULER`,
-  `PickInBayPicker`), and which of two alike it takes is the roster's order. **The bots are built on Robotics as a player builds them**: NEW BOT, then a choice on the FRAME or COPY OF row, then
+  `PickInBayPicker`), and which of two alike it takes is the roster's order. **The bots are built on Robotics as a player builds them**: NEW BOT and a choice on the FRAME row, or for the second fighter its line in the roster (`RosterList.Entry`) and CREATE COPY, then
   the TOOL box and the side panel's FIT for the camera and the DEFENSE box's for the camouflage, and nothing for the copy; ASSEMBLE and CONFIRM ASSEMBLE stand under the card throughout. During the first
   Rift trip it visits the EVENTS card and comes back by the trip's card. **While Mara checks, the
   scan, the miner's launch and the second fighter are pressed one after another**, and F8 is pressed only once all three are under way. **The fighters' lesson is scan, why,

@@ -109,7 +109,7 @@ public static class PublisherDemo
     private const string ScanHint = "Click Central Computing and press SCAN FOR SITES.";
     private const string ScanWaitsHint = "The scan uses micro-cores nothing else needs. If it waits, hold an order.";
     private const string OneMinerHint = "LAUNCH on Launch Pad 1: MINING, the Shallow Rift, one bot.";
-    private const string CopyFighterHint = "Open Robotics and press NEW BOT. Beside COPY OF, press your fighter's name, then ASSEMBLE and CONFIRM ASSEMBLE.";
+    private const string CopyFighterHint = "Open Robotics and press your fighter in the list, then CREATE COPY, ASSEMBLE and CONFIRM ASSEMBLE.";
     private const string FightHint = "LAUNCH to COMBAT with both. If the coordinates have run out, scan again.";
     private const string AskFightHint = "On EVENTS, press REPLAY on the fight's line. Then press the lane of the bot that left first, where it turns back.";
     private const string OwnFighterHint = "On Programs, pick Fighting drones under BOTS and change a block: that makes your copy, and the fighters in the hangar keep it.";
@@ -298,7 +298,7 @@ public static class PublisherDemo
                 new Objective("Two bots sent to the Shallow Rift", d => CrewTrips(d.Snapshot, d.LeadSubmittedAt).Any(), Screen: OnThePad),
                 new Objective("The craft is home", d => CrewTrips(d.Snapshot, d.LeadSubmittedAt).Any(m => m.Phase == MissionPhase.Delivered)),
             },
-            "Open Robotics and press NEW BOT. Beside COPY OF, press your miner's name, then press ASSEMBLE and CONFIRM ASSEMBLE. Then LAUNCH on Launch Pad 1: MINING, the Shallow Rift, put a bot in bay 2, CONFIRM LAUNCH.",
+            "Open Robotics and press your miner in the list, then CREATE COPY, ASSEMBLE and CONFIRM ASSEMBLE. Then LAUNCH on Launch Pad 1: MINING, the Shallow Rift, put a bot in bay 2, CONFIRM LAUNCH.",
             "demo/launch_pad.svg"),
 
         Directive(10, "tune_miners", "Teach the miners to leave small rocks",

@@ -96,14 +96,15 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   draws a mission directive** (`docs/art/projection-panel-sketch.jpg`): `ProjectorGlass`, whose drawing is in
   `dimenship/scripts/ui/glass/CLAUDE.md`, never frosted. The panel draws it in `_Draw`, beneath its children, over an empty
   `ShellTheme.Projector()` box; the campaign intro draws it the same way and so shares the look. The
-  overlay sizes and centres the briefing over the centre view at 16:9 (`BriefingPanel.Fit`, at most
-  1100 wide, growing taller only if its orders need it): title across the top, the beat's drawing in a
+  overlay centres the briefing over the whole window, **at one size for every directive** (`BriefingGlass.Size` in `src/Dimenship.Shell`: 16:9, at
+  most 1200 wide, a function of the window alone). Never size it from the centre view, which the console and the side column change, nor from its words:
+  they scroll inside it, with the commands pinned under them (`docs/superpowers/specs/2027-01-02-directive-glass-and-bot-copies-design.md`): title across the top, the beat's drawing in a
   gridded frame on the left half, and the body (at plate size), objectives, hint and commands on the
   right. **A drawing wider than 2:1 lies across the glass instead** (`BriefingPanel.WideAspect`, read
   off the drawing's canvas): the frame takes the glass's full width under the title's rule,
   as tall as the drawing at that width, and the orders stand beneath it, so the rift and corridor
   beats' 16:3 mission scenes are not a sliver in the left half; the glass is 16:9 either way, and
-  every other drawing stays beside its orders. A beat whose drawing will not load keeps the width and takes its text's height. The campaign intro is 16:9
+  every other drawing stays beside its orders. A beat whose drawing will not load keeps the same glass, its words across the whole width. The campaign intro is 16:9
   too, its drawings beside its sentences (`PlateFrame`'s `beside`), where the demo's opaque plate keeps
   them stacked. ACKNOWLEDGE and BEGIN are `ShellTheme.ApplyProjected`,
   lit glass in corner brackets. It replaced a frosted strip at two fifths of the window's width along

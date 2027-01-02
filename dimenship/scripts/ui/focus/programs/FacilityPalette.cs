@@ -39,7 +39,7 @@ public sealed partial class FacilityPalette : VBoxContainer
     public override void _Ready()
     {
         AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        _choice = new ChoiceButtons(caption: null, marks: true)
+        _choice = new ChoiceButtons(caption: null)
         {
             Chosen = i =>
             {

@@ -309,7 +309,7 @@ public class PublisherDemoTests
         {
             ("Central Computing is scanning", "Click Central Computing and press SCAN FOR SITES."),
             ("The miner is sent out again", "LAUNCH on Launch Pad 1: MINING, the Shallow Rift, one bot."),
-            ("Two bots carry a weapon", "Open Robotics and press NEW BOT. Beside COPY OF, press your fighter's name, then ASSEMBLE and CONFIRM ASSEMBLE."),
+            ("Two bots carry a weapon", "Open Robotics and press your fighter in the list, then CREATE COPY, ASSEMBLE and CONFIRM ASSEMBLE."),
             ("A ship wreck is found", "The scan uses micro-cores nothing else needs. If it waits, hold an order."),
             ("The craft is home", null),
         }));
@@ -678,15 +678,14 @@ public class PublisherDemoTests
         vessel.PutInHangar(Fights.Build);
         vessel.Tick();
         robotics.See(vessel.Engine.Snapshot);
-        robotics.NewBot();
-        Assert.That(robotics.Card!.Copies, Has.Count.EqualTo(2), "both stand beside COPY OF");
-        robotics.CopyOf(vessel.Engine.Snapshot.Bots[1].Id);
+        robotics.Pick(vessel.Engine.Snapshot.Bots[1].Id);
+        Assert.That(robotics.CreateCopy(), Is.True, "nothing is drawn yet, so one press is enough");
         var button = robotics.Card!.Strip.Button!;
 
         Assert.That(BeatOf("prepare").Objectives[2].Hint, Is.EqualTo(
-            $"Open Robotics and press {RoboticsScreen.NewBotName}. Beside {CardWords.CopyOf}, press your fighter's name, then {button.Text} and {button.Confirm}."));
+            $"Open Robotics and press your fighter in the list, then {CardWords.CreateCopy}, {button.Text} and {button.Confirm}."));
         Assert.That(BeatOf("second_miner").Hint, Does.StartWith(
-            $"Open Robotics and press {RoboticsScreen.NewBotName}. Beside {CardWords.CopyOf}, press your miner's name, then press {button.Text} and {button.Confirm}."));
+            $"Open Robotics and press your miner in the list, then {CardWords.CreateCopy}, {button.Text} and {button.Confirm}."));
     }
 
     [Test]
@@ -696,7 +695,7 @@ public class PublisherDemoTests
         Assert.That(BeatOf("evidence_bot").Hint, Is.EqualTo(
             "Open Robotics and press NEW BOT, then SURVEYOR. Press the TOOL box and fit the High-Res Evidence Camera, then the DEFENSE box and fit the Camouflage. Then press ASSEMBLE and CONFIRM ASSEMBLE."));
         Assert.That(BeatOf("second_miner").Hint, Is.EqualTo(
-            "Open Robotics and press NEW BOT. Beside COPY OF, press your miner's name, then press ASSEMBLE and CONFIRM ASSEMBLE. Then LAUNCH on Launch Pad 1: MINING, the Shallow Rift, put a bot in bay 2, CONFIRM LAUNCH."));
+            "Open Robotics and press your miner in the list, then CREATE COPY, ASSEMBLE and CONFIRM ASSEMBLE. Then LAUNCH on Launch Pad 1: MINING, the Shallow Rift, put a bot in bay 2, CONFIRM LAUNCH."));
         Assert.That(BeatOf("watch").Body.Single(), Does.EndWith("The bot will hang there as one more ceiling light from 01:59 to 02:29."));
 
         Assert.That(BeatOf("watch").Objectives.Select(o => o.Text), Is.EqualTo(new[]
@@ -945,7 +944,7 @@ public class PublisherDemoTests
         vessel.PutInHangar(Runs.Miner);
         vessel.Tick();
         robotics.See(vessel.Engine.Snapshot);
-        var shown = new List<string> { RoboticsScreen.NewBotName, CardWords.AutoFit, CardWords.CopyOf, CardWords.Repair };
+        var shown = new List<string> { RoboticsScreen.NewBotName, CardWords.AutoFit, CardWords.CopyFrom, CardWords.CreateCopy, CardWords.Repair };
         robotics.NewBot();
         shown.AddRange(robotics.Card!.Frames.Select(f => f.Label));
         shown.AddRange(robotics.AutoFits.Select(p => p.Label));
@@ -955,7 +954,7 @@ public class PublisherDemoTests
         shown.AddRange(robotics.Choices.Select(c => c.Label));
         robotics.PickSocket("defense");
         shown.AddRange(robotics.Choices.Select(c => c.Label));
-        Assert.That(robotics.Card!.Copies, Is.Not.Empty, "a miner's name stands beside COPY OF");
+        Assert.That(robotics.Card!.Copies, Is.Not.Empty, "a miner is listed under COPY FROM");
 
         shown.AddRange(Vessel.Catalog.Strata.SelectMany(s => new[] { s.Label, s.Label.ToUpperInvariant(), s.Kind.ToString().ToUpperInvariant() }));
         shown.AddRange(vessel.Engine.Snapshot.Executors.Select(e => e.Label));

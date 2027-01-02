@@ -66,6 +66,13 @@ public sealed partial class TargetList : ScrollContainer
 
         _rows.AddChild(ShellTheme.Divider());
         Heading($"PROGRAMS FOR {RuleText.Kind(type).ToUpperInvariant()}");
+        if (screen.NewName is null)
+        {
+            var add = Ladder.Button("+ NEW PROGRAM", NewShown, ShellTheme.ApplySecondary);
+            add.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+            _rows.AddChild(add);
+        }
+
         foreach (var program in ProgramTargets.Programs(snapshot, type))
         {
             var id = program.Id;
@@ -79,10 +86,7 @@ public sealed partial class TargetList : ScrollContainer
         if (screen.NewName is { } name)
         {
             _rows.AddChild(new ListRow(name, "NOT APPLIED", null, screen.Shown is null, NewShown));
-            return;
         }
-
-        _rows.AddChild(Ladder.Button("+ NEW PROGRAM", NewShown));
     }
 
     private void Heading(string text) => _rows.AddChild(ShellTheme.Text(text, ShellTheme.Caption));

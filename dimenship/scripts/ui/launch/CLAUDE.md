@@ -45,7 +45,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `CraftBaysSidecarTests` holds it. **A bay is filled from its own picker** (`LaunchHoloscreen` opens
   one beside the bay pressed, titled `BAY 2 · CHOOSE A BOT`, and `Pick` calls `Fill(bay, bot)`). It lists the free bots whose tool is for
   the site's work by name (`LaunchComposer.BotsFor`, `HM-K8 · HAULER`), and one greyed `NO BOT FREE` row when there is none. A bot that cannot do the work says why in place of
-  its program (`NO THRUSTER`): a field takes it and it stays aboard, and at a timed site its row is greyed. The rail lists every bot in the hangar and greys what a launch refuses, with the reason (`WAITING FOR REFIT`, `NOT FOR MINING`); an empty
+  its program (`NO THRUSTER`): a field takes it and it stays aboard, and at a timed site its row is greyed. The rail lists every bot in the hangar and puts what a launch refuses under a dark veil, with the reason bright over it (`CardVeil`, which the bay picker lays on a refused bot too; `WAITING FOR REFIT`, `NOT FOR MINING`); an empty
   open bay says `ADD A BOT` when a spare is free and `ASSEMBLE ONE IN ROBOTICS` when none is, a closed one
   `CLOSED · SITE LIMIT 1`; an emptied bay and an untouched one read alike (Ruling TB5-2). **A filled bay at a rock field flies the
   program its bot keeps** (bots are individuals spec, Decision 5): its subline reads `PROGRAM: NEAREST ROCK`, or why its bot will stay aboard, and its picker's last

@@ -7,7 +7,8 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// The Robotics screen's left column: every bot, the ones on order and the draft, over the hangar's count and NEW BOT.
+/// The Robotics screen's left column: the hangar's count and NEW BOT, over every bot, the ones on order and the draft. The head is
+/// not in what scrolls, so the way to another bot is in sight however many there are.
 /// <para>
 /// The rows are filled in place and made again only when their number changes. A press redraws the list it is in, so a row
 /// replaced there would be freed inside its own handler and take the keyboard's focus with it.
@@ -31,6 +32,16 @@ public sealed partial class RosterList : VBoxContainer
         SizeFlagsVertical = SizeFlags.ExpandFill;
         AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
 
+        var head = new HBoxContainer();
+        head.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+        AddChild(head);
+        head.AddChild(ShellTheme.Text("HANGAR", ShellTheme.Caption));
+        _count = ShellTheme.Text(string.Empty, ShellTheme.Value);
+        _count.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        head.AddChild(_count);
+        _add = Ladder.Button(RoboticsScreen.NewBotName, NewBot, ShellTheme.ApplySecondary);
+        head.AddChild(_add);
+
         var scroll = new ScrollContainer
         {
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
@@ -39,20 +50,10 @@ public sealed partial class RosterList : VBoxContainer
         AddChild(scroll);
         _rows = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         scroll.AddChild(_rows);
-
-        var foot = new HBoxContainer();
-        foot.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-        AddChild(foot);
-        foot.AddChild(ShellTheme.Text("HANGAR", ShellTheme.Caption));
-        _count = ShellTheme.Text(string.Empty, ShellTheme.Value);
-        _count.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        foot.AddChild(_count);
-        _add = Ladder.Button(RoboticsScreen.NewBotName, NewBot);
-        foot.AddChild(_add);
     }
 
     /// <param name="outlined">The order just placed, so the player sees where the press went.</param>
-    /// <param name="offersNew">Whether NEW BOT is here. It is not while the card's place holds the large one.</param>
+    /// <param name="offersNew">Whether NEW BOT is here. It is not while the card's place holds it.</param>
     public void Refresh(IReadOnlyList<RosterRow> rows, string count, OrderId? outlined, bool offersNew)
     {
         _add.Visible = offersNew;
@@ -65,7 +66,7 @@ public sealed partial class RosterList : VBoxContainer
     }
 
     /// <summary>One line of the roster. A bot on order is nobody yet, so its line takes no press and no focus.</summary>
-    private sealed partial class Entry : PanelContainer
+    public sealed partial class Entry : PanelContainer
     {
         private const int GlyphSize = 32;
 
