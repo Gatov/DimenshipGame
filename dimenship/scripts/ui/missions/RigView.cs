@@ -45,6 +45,9 @@ public sealed partial class RigView : Control
         QueueRedraw();
     }
 
+    /// <summary>Cuts and heats its parts at a scan's row, or puts that away (<see cref="ProjectionGlow.Scan"/>).</summary>
+    public void Scan((float Row, float Tail)? scan) => ProjectionGlow.Scan(_glow, scan);
+
     public override void _Draw()
     {
         // Each piece is rasterised on a scale of its own, so the halo is set in its pixels to come out the width it has on

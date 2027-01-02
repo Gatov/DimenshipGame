@@ -46,8 +46,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `Node2D`, because Godot puts an unturned control on whole pixels, and the actors would slip against the artwork.
   **The corridor's camera is on its one bot**: `PointOfInterest.Frame` around `MissionScene.Focus` as the trip is bound, no taller than the scene's `viewHeight`, and after that it stands still while the
   focus is a quarter of the window (`FollowMarginPermille`) inside every edge and follows only when it comes nearer one (`PointOfInterest.Follow`), easing by `1 - 0.5^(StepMs / 120)` of the gap a frame.
-  On a resize either takes the new shape in the same frame. The scene is
-  traced on as the trip is bound, and its rock actors fade in over the trace's last 150 ms. **The Rift is drawn as mining**
+  On a resize either takes the new shape in the same frame. **The scene comes up off the projector as the trip is
+  bound, and all that stands on it by the same row** (`MissionScene.Scan`; `docs/superpowers/specs/2027-01-02-scan-reveal-design.md`, Decisions 4 and 5): the scan runs over the window
+  and not the artwork, and is stood again whenever the camera moves. Every actor, rock and mark is a child of `_stage`, which `_cut` clips at the row, so a **new actor goes in `_stage`**
+  or it shows over the row with no light on it; one drawn through `ProjectionGlow` is heated too, by a line in `Scan`. The covert bot must be, as one light of a row. The
+  readings and the pick wait for `SceneWhole`. Reduce motion and a card (`Traced = false`) show the scene whole and cold. **The Rift is drawn as mining**
   (`docs/superpowers/specs/2026-12-14-rift-mining-animation-design.md`, its rocks replaced by
   `2026-12-23-seeded-rock-field-design.md`, Decision 10). **Its rocks are the bound trip's** (`MissionScene.Bind` takes the
   mission), each one pebble whose shape, spin and size are `RockLook`'s: it shrinks as it is cut and is gone at nothing. A
@@ -130,7 +133,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - **A field is unseen until the craft arrives** (seeded rock field spec, Decision 9). The snapshot carries no run and no
   work before that, so a trip is bound with the craft's flight alone, and the feed and its card call `MissionScene.Reveal`
   with every later snapshot: at arrival the scene takes the field, the lanes and the places **where it stands**, with no
-  new trace, no camera cut and no reading cleared, and does nothing at any other time. An arrival that is watched is scanned:
+  new scan, no camera cut and no reading cleared, and does nothing at any other time. An arrival that is watched is scanned:
   a ring spreads from the craft over a second of frame time and each rock fades in as it passes (`FieldReveal`), a paused
   game included. A moment more than 5 ticks from the last one drawn is a jump and ends the ring. A trip bound after its arrival, a replay scrubbed past it, reduce motion and a card show the rocks at once. A trip first shown after arrival
   has them from its bind. The rocks are drawn by the phase (`TripMoment.FieldSeen`) and never by whether there is a run:

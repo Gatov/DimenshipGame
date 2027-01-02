@@ -2,9 +2,9 @@ namespace Dimenship.Shell;
 
 /// <summary>
 /// The one clock every reveal runs on: a frame's own delta, in whole milliseconds, capped. A
-/// briefing's rise, a scene's trace and a crossfade used to keep three clocks, one capped, one
+/// briefing's rise, a scene's reveal and a crossfade used to keep three clocks, one capped, one
 /// not, and one reading the wall (<c>Time.GetTicksMsec</c>). A load hitch could then spend the
-/// uncapped trace unseen, and a <c>--write-movie</c> or <c>--fixed-fps</c> run, which renders
+/// uncapped one unseen, and a <c>--write-movie</c> or <c>--fixed-fps</c> run, which renders
 /// slower than real time on a fixed step, saw a fade finish in a frame or two of the video
 /// because the wall clock had moved on while the frames had not. Summing this step is the only
 /// way a reveal's progress can agree with the frames that were drawn.

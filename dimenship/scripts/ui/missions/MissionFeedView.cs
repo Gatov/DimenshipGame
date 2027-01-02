@@ -392,7 +392,7 @@ public sealed partial class MissionFeedView : Control
     /// Shows <paramref name="mission"/> from the pad <paramref name="padWord"/> names, with
     /// <paramref name="latest"/>, the latest news naming that pad, on the ticker in
     /// <paramref name="sentence"/>'s words. Called per snapshot; a mission it has not shown before is
-    /// bound afresh, which snaps the camera and traces the scene on. The one it is showing is not bound again when its
+    /// bound afresh, which snaps the camera and brings the scene up again. The one it is showing is not bound again when its
     /// craft arrives and its run is known: the scene takes the field where it stands (<see cref="MissionScene.Reveal"/>).
     /// <paramref name="report"/> is the trip's report, a line each (<see cref="MissionMonitorModel.ReportOf"/>, or a
     /// replay's <see cref="ReplayLanes.Report"/>, whose lines about a moment are links to it). It is handed

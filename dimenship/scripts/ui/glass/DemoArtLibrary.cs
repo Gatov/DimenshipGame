@@ -7,9 +7,9 @@ namespace Dimenship.Ui;
 /// <summary>
 /// One piece of the demo's line art as loaded. <see cref="Svg"/> is the source, null exactly when
 /// the file is missing, and then <see cref="Problem"/> names the path. <see cref="Drawing"/> is the
-/// art read as strokes for a laser trace, null when the file is missing or reaches outside the
-/// traceable subset; art outside the subset is not a problem, because its finished picture is
-/// still whole, and it is faded in rather than traced. <see cref="Shift"/> is the drawing split at
+/// art read as strokes, whose ink a scan runs over (<see cref="InkBox"/>), null when the file is missing or reaches outside the
+/// traceable subset; art outside the subset is not a problem, because its picture is
+/// still whole, and it is scanned over its whole canvas. <see cref="Shift"/> is the drawing split at
 /// its shift layer (<see cref="SvgShiftLayer"/>), null for a drawing with none, which is every one
 /// but the intro's vessel; a plate lets that layer go once its sentence is read.
 /// </summary>
@@ -68,14 +68,14 @@ public static class DemoArtLibrary
         var parsed = SvgStrokes.Parse(svg);
 
         // Only the first warning: the rest are the same author's same file, and one is enough to
-        // send them to it. The art still shows, faded in, so this is a note and not a fault.
+        // send them to it. The art still shows, so this is a note and not a fault.
         if (parsed.Drawing is null && parsed.Warnings.Count > 0)
         {
             GD.PushWarning(
-                $"Demo art: '{path}' is outside the traceable subset ({parsed.Warnings[0]}); it fades in instead of being traced.");
+                $"Demo art: '{path}' is outside the traceable subset ({parsed.Warnings[0]}); its reveal runs over its whole canvas.");
         }
 
-        // A shift layer only for a drawing that traces: the shift begins on the finished trace.
+        // A shift layer only for a drawing whose strokes can be read: the same reader has to say what the layer holds.
         var shift = parsed.Drawing is null ? null : SvgShiftLayer.Split(svg);
         return new DemoArtEntry(path, svg, parsed.Drawing, null, shift);
     }

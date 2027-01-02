@@ -28,17 +28,17 @@ namespace Dimenship.Ui;
 /// </para>
 /// <para>
 /// It is revealed in the design's order (D3, <see cref="GlassMotion"/>): the glass rises tilted
-/// back and swings upright from its emitter, and only once it has settled does the line art draw
-/// itself like a laser trace, then the rows flicker on top to bottom. <see cref="Reveal"/> draws
+/// back and swings upright from its emitter, and only once it has settled does the line art come
+/// up off that emitter (<see cref="LaserArt"/>), then the rows flicker on top to bottom. <see cref="Reveal"/> draws
 /// one moment of that and nothing else; when is the overlay's, which hands it frame time
 /// (<see cref="FrameClock"/>), so a click or key can finish it at once. While the glass rises the
 /// panel is transparent and the overlay's <see cref="GlassSlab"/>, which draws the same glass, is
 /// what is seen.
 /// </para>
 /// <para>
-/// The art's finished raster is drawn by the projection shader, which writes its own colour and
+/// The art is drawn by the projection shader, which writes its own colour and
 /// ignores the panel's transparency, so the art is held at a trace of nothing until the rise is
-/// over, and a trace of nothing shows neither vectors nor raster. A row never holds a shaded child,
+/// over, and a trace of nothing shows nothing. A row never holds a shaded child,
 /// so a row's own modulate is enough to hide it.
 /// </para>
 /// <para>
@@ -70,7 +70,7 @@ public sealed partial class BriefingPanel : PanelContainer
     private const int WideAspect = 2;
 
     /// <summary>
-    /// How far the traced drawing sits inside its gridded frame, on every side: the anchors that place
+    /// How far the drawing sits inside its gridded frame, on every side: the anchors that place
     /// it and the height a wide frame is given must agree, or a wide drawing is cropped by the inset
     /// the height did not allow for.
     /// </summary>
@@ -85,7 +85,7 @@ public sealed partial class BriefingPanel : PanelContainer
     /// The rows that flicker on, in order, each a group of the panel's controls: the kicker row,
     /// the title with its rule, the body, the objectives, and the hint with the buttons. Grouped
     /// by meaning, so a rule and the title it closes, or a hint and the button that revealed it,
-    /// never light apart. The art frame is not a row: it is traced before any row lights.
+    /// never light apart. The art frame is not a row: its drawing is up before any row lights.
     /// </summary>
     private readonly Control[][] _rows;
 
@@ -147,12 +147,12 @@ public sealed partial class BriefingPanel : PanelContainer
         columns.AddThemeConstantOverride("separation", ShellPalette.Space2Xl);
         column.AddChild(columns);
 
-        // The drawing, projected into a gridded frame, the trace inset from its border.
+        // The drawing, projected into a gridded frame, inset from its border.
         _artFrame = new Control { Visible = false, SizeFlagsVertical = SizeFlags.Fill };
         _artFrame.Draw += () => ProjectorGlass.DrawGrid(_artFrame, new Rect2(Vector2.Zero, _artFrame.Size));
         columns.AddChild(_artFrame);
 
-        _art = new LaserArt();
+        _art = new LaserArt { Foot = () => ProjectorGlass.Foot(GetGlobalRect()) };
         _art.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.KeepSize, ArtInset);
         _art.ProblemFound += ShowArt;
         _artFrame.AddChild(_art);
@@ -260,7 +260,7 @@ public sealed partial class BriefingPanel : PanelContainer
     public override void _Draw() => ProjectorGlass.Draw(this, new Rect2(Vector2.Zero, Size));
 
     /// <summary>
-    /// Whether the art frame has something to trace: the beat names art and it can be shown. The
+    /// Whether the art frame has something to bring up: the beat names art and it can be shown. The
     /// reveal's trace takes no time without it (<see cref="GlassMotion.Total"/>), so a beat with no
     /// art, or art that failed, is never a pause in front of an empty frame.
     /// </summary>
@@ -268,7 +268,7 @@ public sealed partial class BriefingPanel : PanelContainer
 
     /// <summary>
     /// Draws one moment of the reveal. Rising, the panel is transparent and the overlay's slab is
-    /// what is seen. Tracing, the panel and its glass are there, the art draws itself and every row
+    /// what is seen. Tracing, the panel and its glass are there, the art comes up and every row
     /// is still dark. Flickering, the rows light top to bottom (<see cref="GlassScreen.Light"/>).
     /// Settled, everything is on. Every part is drawn from its own permille, so a moment that jumps
     /// straight to settled, as a skip does, lands every part where it belongs.
@@ -277,8 +277,8 @@ public sealed partial class BriefingPanel : PanelContainer
     {
         Modulate = moment.Stage == GlassStage.Rising ? Colors.Transparent : Colors.White;
 
-        // Held at nothing while rising: the art's raster is drawn by the projection shader, which
-        // ignores the panel's transparency, and a trace of nothing shows no raster at all.
+        // Held at nothing while rising: the art is drawn by the projection shader, which ignores the
+        // panel's transparency, and a scan not begun shows no art at all.
         if (HasArt)
         {
             _art.Trace(moment.TracePermille);

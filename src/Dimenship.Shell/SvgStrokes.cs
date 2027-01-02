@@ -22,9 +22,9 @@ public sealed record SvgDrawing((int Width, int Height) Canvas, IReadOnlyList<Sv
 public sealed record SvgDrawingResult(SvgDrawing? Drawing, IReadOnlyList<string> Warnings);
 
 /// <summary>
-/// Reads one of the game's hand-written line-art SVGs into polylines, so the shell can draw it on
-/// like a laser trace (publisher demo plan 6) and then show the finished picture from the same file.
-/// Engine-free on purpose: a tracer is only as trustworthy as its reading, and this part can be
+/// Reads one of the game's hand-written line-art SVGs into polylines: what a drawing's ink covers, which a scan runs over
+/// (<see cref="InkBox"/>), the pebble a rock is stroked from, and whether a layer may shift out (<see cref="SvgShiftLayer"/>).
+/// Engine-free on purpose: what is measured here is only as trustworthy as the reading, and this part can be
 /// tested without booting Godot.
 /// <para>
 /// The <b>traceable subset</b> is elements <c>svg</c>, <c>g</c>, <c>path</c>, <c>line</c>,
@@ -33,25 +33,25 @@ public sealed record SvgDrawingResult(SvgDrawing? Drawing, IReadOnlyList<string>
 /// attributes <c>viewBox</c>, <c>transform</c> (<c>translate</c>, <c>rotate</c>, <c>scale</c>,
 /// <c>matrix</c>), <c>stroke</c>, <c>stroke-width</c> and <c>stroke-dasharray</c>, the last three
 /// inherited, and <c>display="none"</c>. SVG's default stroke is none, so a shape with no
-/// <c>stroke</c> on it or any ancestor is not traced (the finished picture draws nothing for it
+/// <c>stroke</c> on it or any ancestor is not read (the finished picture draws nothing for it
 /// either), and <c>stroke="none"</c> skips one. A <c>fill</c> other than <c>none</c> is refused.
-/// Also refused, because each changes the finished raster and not the trace, or moves its
+/// Also refused, because each changes the finished raster and not the strokes, or moves their
 /// dashes, are <c>style</c>, <c>stroke-dashoffset</c>, <c>pathLength</c>, <c>opacity</c>,
 /// <c>stroke-opacity</c>, <c>visibility</c>, <c>clip-path</c>, <c>mask</c>, <c>marker-start</c>,
 /// <c>marker-mid</c>, <c>marker-end</c> and <c>filter</c>. Attributes that change nothing a stroke
 /// shows (caps, joins, width, height, id) are ignored.
 /// </para>
 /// <para>
-/// Anything else that would change the trace is <b>refused by name</b> rather than skipped: a
-/// shape dropped in silence traces a drawing the artist did not draw, and nobody watching a
-/// trace can tell a missing shape from an intended gap. A refusal is a warning and the whole
+/// Anything else that would change the strokes is <b>refused by name</b> rather than skipped: a
+/// shape dropped in silence is a rock the artist did not draw, or a part of a picture its scan never reaches, and nobody watching
+/// can tell a missing shape from an intended gap. A refusal is a warning and the whole
 /// drawing is withheld, never a partial one, so the caller can fall back to the finished picture,
 /// which is always complete. Warnings are collected, not thrown on the first, so an author sees
 /// every problem in one run.
 /// </para>
 /// <para>
 /// Curves and arcs are flattened to straight segments (see <see cref="FlattenStep"/>), and a dashed
-/// stroke becomes one <see cref="SvgStroke"/> per dash, so the tracer meets nothing but short
+/// stroke becomes one <see cref="SvgStroke"/> per dash, so a reader meets nothing but short
 /// straight lines.
 /// </para>
 /// </summary>
@@ -182,8 +182,8 @@ public static class SvgStrokes
                 }
             }
 
-            // A fill is no stroke, but the finished picture would show it and the trace would not,
-            // so a fill that is not none is a drawing the tracer cannot draw faithfully.
+            // A fill is no stroke, but the finished picture would show it and the strokes would not,
+            // so a fill that is not none is a drawing its strokes do not stand for.
             if (element.Attribute("fill") is { } fill && fill.Value.Trim() != "none")
             {
                 warnings.Add($"'{name}' carries a fill of \"{fill.Value}\", and only fill=\"none\" is inside the traceable subset");
@@ -233,8 +233,8 @@ public static class SvgStrokes
 
         /// <summary>
         /// The first three move or rescale the dashes; the rest change the finished raster (a fainter,
-        /// hidden, clipped, masked, filtered or marked picture) and not the trace, so tracing past
-        /// one would draw one picture and the crossfade would pop in another.
+        /// hidden, clipped, masked, filtered or marked picture) and not the strokes, so reading past
+        /// one would measure one picture while another is shown.
         /// </summary>
         private static readonly string[] ChangesTheStroke =
         [

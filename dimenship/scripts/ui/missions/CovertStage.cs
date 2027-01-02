@@ -134,6 +134,19 @@ public sealed partial class CovertStage : Control
     /// <summary>Leaves out the bot of the moment just shown, which is too small to read: the scene's locator stands in for it.</summary>
     public void HideBot() => _past.Visible = false;
 
+    /// <summary>
+    /// Cuts and heats the bot and the cleaner at a scan's row with the corridor round them, or puts that away
+    /// (<see cref="ProjectionGlow.Scan"/>). The bot is one light of a row, and the one that stayed cold as the others came up hot
+    /// would be the one that is not a light.
+    /// </summary>
+    public void Scan((float Row, float Tail)? scan)
+    {
+        foreach (var rig in new[] { _kit, _dome, _cone, _her, _front, _cart, _mop })
+        {
+            rig?.Scan(scan);
+        }
+    }
+
     /// <summary>Takes a trip and the scene it is played on. A timeline that is not covert (a preview of the site) lights the corridor and no more.</summary>
     public void Bind(SceneArt art, MissionTimeline timeline)
     {

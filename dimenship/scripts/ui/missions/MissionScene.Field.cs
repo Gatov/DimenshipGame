@@ -31,7 +31,7 @@ public sealed partial class MissionScene
     {
         var scale = _fit.Scale;
         var letters = Math.Clamp(Mathf.RoundToInt(WeightSize * scale), LeastWeightPx, MostWeightPx);
-        _readings.Visible = Live && _rocks.Visible && _sceneWhole && _crew[0].Miner.Side * scale >= LocatorPx;
+        _readings.Visible = Live && _rocks.Visible && SceneWhole && _crew[0].Miner.Side * scale >= LocatorPx;
 
         if (!_readings.Visible)
         {
@@ -173,7 +173,7 @@ public sealed partial class MissionScene
     /// One node and not a rect per rock, because sixteen rotated rects would each need laying out
     /// on every slide of the camera, and here a slide is one redraw.
     /// <para>
-    /// A rock is stroked as lines over a dark body, with the glow pass a laser trace has (<see cref="LaserArt"/>), and not
+    /// A rock is stroked as lines over a dark body, with the glow pass every stroked line has (<see cref="LaserArt.HaloWidths"/>), and not
     /// drawn from a texture through the projection shader. A texture's lines shrink with it, so a rock cut down to a stone
     /// was drawn in hairlines beside a whole one; the shader takes one tint a node, so the rocks could not come up one by
     /// one behind the ring; and every pebble was rasterised at every size as the craft arrived.

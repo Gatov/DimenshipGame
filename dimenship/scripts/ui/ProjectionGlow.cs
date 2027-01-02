@@ -1,3 +1,4 @@
+using Dimenship.Shell;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -17,7 +18,10 @@ public static class ProjectionGlow
         ShellBackdrop.Load<Shader>(ShaderPath, "frame art is drawn without its glow");
 
     // Made once: a string handed to Godot is a new name on every call, and a mission scene tints its actors on every frame.
-    private static readonly StringName TintName = "tint";
+    private static readonly StringName TintName = "tint", RowName = "scan_row", TailName = "scan_tail", HeatName = "scan_heat", HotName = "hot";
+
+    /// <summary>A row no drawing reaches, which is where the shader's stands while nothing is scanned.</summary>
+    private const float NoRow = -1_000_000f;
 
     /// <summary>A fresh material per use: uniforms are per-material, and there is nothing to share.</summary>
     public static ShaderMaterial? Create()
@@ -29,6 +33,7 @@ public static class ProjectionGlow
 
         var material = new ShaderMaterial { Shader = Light };
         material.SetShaderParameter(TintName, ShellPalette.Projection);
+        material.SetShaderParameter(HotName, ShellPalette.ScanHot);
         return material;
     }
 
@@ -63,5 +68,17 @@ public static class ProjectionGlow
         {
             item.SelfModulate = tint;
         }
+    }
+
+    /// <summary>
+    /// Cuts what is drawn through <paramref name="glow"/> at a scan's row and heats what is just under it, down to its tail, both in
+    /// canvas pixels (a control's row through its global transform); null puts that away, and the drawing is whole and cold.
+    /// With no shader there is nothing to cut with, and the caller brings its art up some other way or whole.
+    /// </summary>
+    public static void Scan(ShaderMaterial? glow, (float Row, float Tail)? scan)
+    {
+        glow?.SetShaderParameter(RowName, scan?.Row ?? NoRow);
+        glow?.SetShaderParameter(TailName, scan?.Tail ?? 1f);
+        glow?.SetShaderParameter(HeatName, scan is null ? 0f : ScanReveal.HeatPermille / 1000f);
     }
 }

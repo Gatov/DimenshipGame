@@ -76,9 +76,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   so the shell delivers the tick the driver has just advanced to before any view reads `TickPhase`;
   in tree order the shell delivered first, and on every frame a tick landed the trip and the belt
   cargo were drawn most of a tick back. The overlay never holds the accelerators during a trip. The
-  corridor's trip is authored whole and always the same (`SiteTimelines.DayBehind`). **The scene is traced on as a trip opens** (Plan 6), over `SceneTraceMs` (300 ms, halved with every trace on 2026-12-22)
-  of the frame's own delta and not of ticks, so a paused trip still shows its scene drawn in; the
-  craft and its bots stay hidden until it is whole. A scene that will not load costs the art and
+  corridor's trip is authored whole and always the same (`SiteTimelines.DayBehind`). **The scene comes up off the projector as a trip opens**, over `ScanReveal.Ms` (700 ms)
+  of the frame's own delta and not of ticks, so a paused trip still shows its scene come up, the
+  craft and its bots with it (`missions/CLAUDE.md`). A scene that will not load costs the art and
   not the trip: the feed names the problem over its readings, which go on following ticks. The
   Robotics screen and the uploaded mission live in every
   campaign (D11); only the director, beats and story texts are demo-only. The Launch Pad's controls are not part of the demo:
@@ -91,7 +91,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   screen shows the empty bay and says why, where a button greyed out by a second copy of the launch
   rules would drift from them. The demo launches through the same screen, and its directives name
   MINING or INVESTIGATION and the site, then CONFIRM LAUNCH.
-- **A briefing is revealed as rising glass, then a trace, then a flicker, and a plate in sequence**
+- **A briefing is revealed as rising glass, then its drawing by a scan, then a flicker, and a plate in sequence**
   (publisher demo spec D3 and D12, Plan 6). **The briefing is projector glass, as the owner's sketch
   draws a mission directive** (`docs/art/projection-panel-sketch.jpg`): `ProjectorGlass`, whose drawing is in
   `dimenship/scripts/ui/glass/CLAUDE.md`, never frosted. The panel draws it in `_Draw`, beneath its children, over an empty
@@ -100,7 +100,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   1100 wide, growing taller only if its orders need it): title across the top, the beat's drawing in a
   gridded frame on the left half, and the body (at plate size), objectives, hint and commands on the
   right. **A drawing wider than 2:1 lies across the glass instead** (`BriefingPanel.WideAspect`, read
-  off the drawing's traced canvas): the frame takes the glass's full width under the title's rule,
+  off the drawing's canvas): the frame takes the glass's full width under the title's rule,
   as tall as the drawing at that width, and the orders stand beneath it, so the rift and corridor
   beats' 16:3 mission scenes are not a sliver in the left half; the glass is 16:9 either way, and
   every other drawing stays beside its orders. A beat whose drawing will not load keeps the width and takes its text's height. The campaign intro is 16:9
@@ -108,7 +108,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   them stacked. ACKNOWLEDGE and BEGIN are `ShellTheme.ApplyProjected`,
   lit glass in corner brackets. It replaced a frosted strip at two fifths of the window's width along
   its foot, which a playtest found too small and not like glass. It rises as a `GlassSlab` (the same notes).
-  Once it settles the panel's art frame (a `LaserArt`) traces itself, and then
+  Once it settles the panel's art (a `LaserArt`) comes up off the emitter, and then
   the five rows flicker on top to bottom. **The first briefing gets the full rise
   (`GlassPace.First`, about a second) and every later one about half (`GlassPace.Later`)**: the
   presenter sees six or more in ten minutes and it must never feel slow. The overlay sums
@@ -135,7 +135,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   type are laid out for 1280x720 and grow with it up to twice that, and the drawing gives up height
   (to half) before the sentences or CONTINUE leave the screen, because at a fixed 720x405 and 20-pixel
   type the lawyer and the evidence filled a third of a 1080p screen. It plays `PlateSequence`'s
-  steps: drawing `i` traced, then sentence `i` flickered on,
+  steps: drawing `i` brought up, then sentence `i` flickered on,
   later sentences kept transparent so nothing moves as they arrive. CONTINUE is transparent and lets
   clicks through until the plate is done but keeps the focus, and a press before the end finishes
   the plate and does not skip it. What `LaserArt` draws,

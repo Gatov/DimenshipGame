@@ -180,6 +180,9 @@ public abstract partial class GlassScreen : Control
         Centre(_panel, frame);
     }
 
+    /// <summary>Where the light enters the glass, in global pixels, for a drawing on it to come up from (<see cref="LaserArt.Foot"/>).</summary>
+    protected (Vector2 Left, Vector2 Right) Foot() => ProjectorGlass.Foot(_panel.GetGlobalRect());
+
     private void Drive() => Revealing = !Reveal(_elapsedMs);
 
     /// <summary>

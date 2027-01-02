@@ -9,7 +9,7 @@ namespace Dimenship.Ui;
 /// laid out on a wide canvas with margins for the Robotics screen's boxes, so the whole canvas at a
 /// thumbnail's size is a speck in a frame of empty space; the strokes' own bounds are what is
 /// fitted instead, read once from <see cref="DemoArtLibrary"/>, which already parses every line art
-/// for the laser trace.
+/// for its reveal.
 /// <para>
 /// The drawing is rasterised from its source by <see cref="SvgRaster"/> and drawn through
 /// <see cref="ProjectionGlow"/>, as Robotics' stage draws the same frame large, so a bot reads as
@@ -62,7 +62,7 @@ public sealed partial class LineArtThumb : Control
     }
 
     /// <summary>
-    /// The folders whose drawings import as Keep File, which is every line art the shell traces or
+    /// The folders whose drawings import as Keep File, which is every line art the shell brings up or
     /// projects: the loadout frames, the mission scenes and glyphs, and the demo's own art. Everything
     /// else under <c>assets</c> (the icons, the fitting images) imports as a texture.
     /// <see cref="ResourceLoader.Exists(string, string)"/> cannot tell the two apart, because it answers

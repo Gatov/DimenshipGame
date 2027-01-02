@@ -38,11 +38,12 @@ namespace Dimenship.Ui;
 /// exactly the nodes it drew before crews. A miner from a bay past the first is drawn smaller, dimmer and behind.
 /// </para>
 /// <para>
-/// <b>The scene traces itself on as it is bound</b> (publisher demo plan 6), over
-/// <see cref="SceneTraceMs"/> of frame time, and the actors stand hidden until it is whole. It runs on
-/// the frame's own delta and not on ticks, so a paused trip still shows its scene drawn in, where a
-/// trace waiting on a tick would never finish. A card has no use for the flourish and sets
-/// <see cref="Traced"/> false, which shows the scene whole at once.
+/// <b>The scene comes up off the projector as it is bound</b> (<c>2027-01-02-scan-reveal-design.md</c>), over
+/// <see cref="ScanReveal.Ms"/> of frame time: one row climbs the window, and the artwork and every actor on it are cut by it
+/// alike (<see cref="_cut"/>), so a craft is there as the light reaches it. It runs on
+/// the frame's own delta and not on ticks, so a paused trip still shows its scene come up, where a
+/// scan waiting on a tick would never finish. A card has no use for the flourish and sets
+/// <see cref="Traced"/> false, which shows the scene whole at once, as reduce motion does.
 /// </para>
 /// <para>
 /// <b>Two clocks</b> (seeded rock field spec, Decision 10). What the trip does is drawn from its moment: where the miners
@@ -105,13 +106,6 @@ public sealed partial class MissionScene : Control
     private const int LeastWeightPx = 9, MostWeightPx = ShellPalette.FontBriefing;
 
     /// <summary>
-    /// How long the rocks take to fade in at the end of the trace, in frame milliseconds: the belt
-    /// arrives with the station and never pops in after the craft (rift mining animation spec,
-    /// Decision 4).
-    /// </summary>
-    private const int RockFadeMs = 150;
-
-    /// <summary>
     /// The station ring's radius in scene units, where its arc turns and the shift's ripple settles:
     /// the Rift's dashed ring, which the corridor's craft shares (rift mining animation spec, Decision 7).
     /// </summary>
@@ -120,12 +114,6 @@ public sealed partial class MissionScene : Control
     /// <summary>Frame milliseconds for one lap of the station's arc, of the emitters' pulse, and of the drive on station and mid-shift.</summary>
     private const int ArcLapMs = 8000, EmitterLapMs = 3000, DriveLapMs = 40_000, DriveShiftLapMs = 1000;
 
-    /// <summary>
-    /// How long the scene takes to trace on, in frame milliseconds (<see cref="FrameClock"/>): quick
-    /// enough that the trip does not wait on its own opening, slow enough to be seen drawn.
-    /// </summary>
-    public const int SceneTraceMs = 300;
-
     /// <summary>Missing places already warned about, by site and place, so each is warned once per process.</summary>
     private static readonly HashSet<(StratumId Site, string Place)> WarnedPlaces = new();
 
@@ -133,6 +121,17 @@ public sealed partial class MissionScene : Control
     private readonly FieldBackdropLayer _backdrop;
 
     private readonly LaserArt _scene;
+
+    /// <summary>
+    /// What the scan has reached: a clip from its row down, which everything but the sky behind it stands in, through a
+    /// stage held still inside it so that a place is the same pixel at every row. A clip and not each
+    /// actor's own: a field is rocks stroked as lines, plumes, lights and two dozen glyphs, and one left out would hang over the row
+    /// with no light on it.
+    /// </summary>
+    private readonly Control _cut = new() { ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
+
+    /// <summary>The scene and its actors, at this control's size whatever <see cref="_cut"/> shows of it.</summary>
+    private readonly Control _stage = new() { MouseFilter = MouseFilterEnum.Ignore };
 
     /// <summary>
     /// What the artwork stands in, which carries its place and its zoom. A plain node and not the artwork's own position, because the engine puts a
@@ -188,8 +187,8 @@ public sealed partial class MissionScene : Control
     /// <summary>How far the bound trip's field has come into sight, which is all of it unless its arrival is being watched.</summary>
     private readonly FieldReveal _reveal = new();
 
-    /// <summary>The rocks' fade last set, by the trace and by the reveal, in permille, so an unchanged one is not set again.</summary>
-    private (int Traced, int Revealed) _rockShown = (-1, -1);
+    /// <summary>How far the rocks were last shown to have come into sight, in permille, so an unchanged one is not set again.</summary>
+    private int _rockShown = -1;
 
     /// <summary>How far the farthest rock is from the craft, in scene units, which is how far the scan ring goes.</summary>
     private float _farthest;
@@ -203,8 +202,8 @@ public sealed partial class MissionScene : Control
     /// <summary>
     /// Frame milliseconds the rocks have turned for since <see cref="Bind"/>, the sum of
     /// <see cref="FrameClock.StepMs"/>: frame time and never the trip's clock, which would spin them
-    /// five times faster at ×5 (<see cref="RockSpin"/>). It restarts on a bind, which traces the scene
-    /// on again, so the jump is never seen.
+    /// five times faster at ×5 (<see cref="RockSpin"/>). It restarts on a bind, which brings the scene
+    /// up again from nothing, so the jump is never seen.
     /// </summary>
     private long _spinMs;
 
@@ -252,14 +251,20 @@ public sealed partial class MissionScene : Control
     private IReadOnlyDictionary<string, (int X, int Y)> _places = new Dictionary<string, (int X, int Y)>();
 
     /// <summary>
-    /// Frame milliseconds the scene has been tracing since <see cref="Bind"/>, summed from
-    /// <see cref="FrameClock.StepMs"/> so a load hitch cannot spend the trace unseen and a fixed-step
-    /// run traces for as many frames as a live one.
+    /// Frame milliseconds since <see cref="Bind"/> began to bring the scene up, through its scan and until its last line is cold,
+    /// summed from <see cref="FrameClock.StepMs"/> so a load hitch cannot spend the scan unseen and a fixed-step
+    /// run scans for as many frames as a live one.
     /// </summary>
     private long _traceMs;
 
-    /// <summary>Whether the scene is whole, which is when the actors may stand on it.</summary>
-    private bool _sceneWhole;
+    /// <summary>Whether the scan is over, which is when what is read and not seen may stand on the scene: the weights, the cargo bars and the pick.</summary>
+    private bool SceneWhole => _traceMs >= ScanReveal.Ms;
+
+    /// <summary>Whether the glyphs were last left cut and hot by a scan, which is then still to be put away (<see cref="Scan"/>).</summary>
+    private bool _scanned;
+
+    /// <summary>Whether the scene is whole and every line of it has cooled.</summary>
+    private bool SceneCold => ScanReveal.Cold(_traceMs - ScanReveal.Ms);
 
     /// <summary>
     /// How canvas points land in this control's pixels, with the crop's origin already folded into
@@ -300,6 +305,8 @@ public sealed partial class MissionScene : Control
 
         _backdrop = new FieldBackdropLayer();
         AddChild(_backdrop);
+        AddChild(_cut);
+        _cut.AddChild(_stage);
 
         // First, so the wall is drawn over it: it is not in the corridor.
         _ghost = Layer(new GhostCraft(CraftCopy.CorridorFar, CraftCopy.CorridorNear));
@@ -309,27 +316,27 @@ public sealed partial class MissionScene : Control
         _scene = new LaserArt { MouseFilter = MouseFilterEnum.Ignore };
         _scene.ProblemFound += CheckScene;
         _artwork.AddChild(_scene);
-        AddChild(_artwork);
+        _stage.AddChild(_artwork);
 
         // Over the scene's art and under everything that moves through the belt.
         _rocks = Layer(new RockField());
 
         // Over the scene and under every actor, so a plume trails behind the glyph it leaves.
-        AddChild(_crew[0].Marks);
+        _stage.AddChild(_crew[0].Marks);
 
         // The echo, the hull over it, the drive on the hull, the station's marks over them, and the bot on top.
         _echo = Layer(new GhostCraft(CraftCopy.Echo));
-        AddChild(_craft.Node);
-        AddChild(_drive.Node);
+        _stage.AddChild(_craft.Node);
+        _stage.AddChild(_drive.Node);
         _station = Layer(new Station());
-        AddChild(_crew[0].Miner.Node);
+        _stage.AddChild(_crew[0].Miner.Node);
 
         // Over the craft, which its bots leave and come back to.
         _fight = Layer(new FightLayer());
         _covert = Layer(new CovertStage());
-        AddChild(_crew[0].Cargo);
-        AddChild(_crew[0].Locator);
-        AddChild(_backdrop.Front);
+        _stage.AddChild(_crew[0].Cargo);
+        _stage.AddChild(_crew[0].Locator);
+        _stage.AddChild(_backdrop.Front);
         _readings = Layer(new Readings(_rocks));
         _pick = Layer(new Pick());
 
@@ -339,16 +346,15 @@ public sealed partial class MissionScene : Control
             layer.MouseFilter = MouseFilterEnum.Ignore;
             layer.Visible = false;
             _layers.Add(layer);
-            AddChild(layer);
+            _stage.AddChild(layer);
             return layer;
         }
     }
 
     /// <summary>
-    /// Whether <see cref="Bind"/> traces the scene on over <see cref="SceneTraceMs"/> (the demo's
-    /// panel) or shows it whole at once with the actors standing (a card, which opens on a trip
-    /// already under way and has no beat to flourish on). Read at <see cref="Bind"/>, so it is set
-    /// before one: flipping it mid-trace would leave a half-drawn scene with no one to finish it.
+    /// Whether <see cref="Bind"/> brings the scene up by a scan (a feed) or shows it whole at once with the actors standing (a card,
+    /// which opens on a trip already under way and has no beat to flourish on). Read at <see cref="Bind"/>, so it is set
+    /// before one: flipping it mid-scan would leave a half-drawn scene with no one to finish it.
     /// </summary>
     public bool Traced { get; set; } = true;
 
@@ -597,7 +603,7 @@ public sealed partial class MissionScene : Control
         _pose = null;
         _presented = null;
         _workMilliTick = 0;
-        _traceMs = 0;
+        _traceMs = Traced && !Settings.Current.Graphics.ReduceMotion ? 0 : ScanReveal.Ms + ScanReveal.CoolMs;
         _spinMs = 0;
         _driveAngle = 0;
         HideActors();
@@ -618,26 +624,20 @@ public sealed partial class MissionScene : Control
         _backdrop.Live = Live;
         _backdrop.Bind(mission?.FieldSeed);
 
-        // Restarted here and not in Present: a trace that restarted per frame would never finish.
+        // Begun here and not in Present: a scan that began again per frame would never finish.
         // Bound before the layout, because the layout is what gives it a size to find out whether
         // its artwork rasterises at.
         _scene.Bind(DemoArtLibrary.Load(MissionArtLibrary.ScenePath(_art.Artwork)));
         _covert.Bind(_art, timeline);
 
-        _sceneWhole = !Traced;
-        if (_sceneWhole)
-        {
-            _scene.Trace(1000);
-        }
-
-        SetProcess(Traced || Live);
+        SetProcess(!SceneCold || Live);
         Layout();
         CheckScene();
     }
 
     /// <summary>
     /// Gives the bound trip its field once <paramref name="mission"/> carries one, which is when its craft arrives (seeded
-    /// rock field spec, Decision 9): its rocks, its lanes and its places, taken where the scene stands. The trace, the
+    /// rock field spec, Decision 9): its rocks, its lanes and its places, taken where the scene stands. The scan, the
     /// presented pose, the crop and what turns are left alone, because the trip is the one already on screen: bound again,
     /// the scene would be drawn from nothing and the camera cut to the dock at the very moment there is something to see.
     /// Nothing happens for a trip that has its run, or none yet, so a host may call it with every snapshot.
@@ -717,15 +717,15 @@ public sealed partial class MissionScene : Control
 
         void Under(Node above, Node added)
         {
-            AddChild(added);
-            MoveChild(added, above.GetIndex());
+            _stage.AddChild(added);
+            _stage.MoveChild(added, above.GetIndex());
         }
     }
 
     /// <summary>
-    /// Traces the scene on by the frame's own time while it is shown, and lets the actors stand on
-    /// it once it is whole. Time while hidden is not counted, so a trip bound a moment before its
-    /// scene is shown still has its whole trace to watch.
+    /// Brings the scene up by the frame's own time while it is shown, and turns what turns once it is whole.
+    /// Time while hidden is not counted, so a trip bound a moment before its
+    /// scene is shown still has its whole scan to watch.
     /// </summary>
     public override void _Process(double delta)
     {
@@ -742,20 +742,20 @@ public sealed partial class MissionScene : Control
             Fade();
         }
 
-        if (!_sceneWhole)
+        if (!SceneCold)
         {
+            var was = SceneWhole;
             _traceMs += step;
-            _sceneWhole = _traceMs >= SceneTraceMs;
-            _scene.Trace(_sceneWhole ? 1000 : ShellMath.Permille(_traceMs, SceneTraceMs));
-            Fade();
+            Scan();
 
-            if (_sceneWhole)
+            if (SceneWhole && !was)
             {
-                // A paused trip presents no new moment, so nothing else would stand the actors up.
+                // A paused trip presents no new moment, so nothing else would write the readings and mark the pick.
                 Place();
             }
         }
-        else if (Live && !Settings.Current.Graphics.ReduceMotion)
+
+        if (SceneWhole && Live && !Settings.Current.Graphics.ReduceMotion)
         {
             // The rocks turn, the drive turns, the emitters pulse and a laser shimmers, all on frame time, which keeps
             // running while the vessel is paused (rift mining animation spec, Decisions 6 and 8).
@@ -774,24 +774,65 @@ public sealed partial class MissionScene : Control
 
         // Nothing is left to do until the next Bind, which switches processing back on, unless
         // something turns.
-        if (_sceneWhole && !Live)
+        if (SceneCold && !Live)
         {
             SetProcess(false);
         }
     }
 
     /// <summary>
-    /// The rocks' share of the trace's last <see cref="RockFadeMs"/>: hidden before it, whole once the
-    /// scene is, so they arrive with the station and the actors stand on a belt already there. Each is then as strong as the
-    /// scan ring has left it (<see cref="FieldReveal.Shown"/>). None is drawn at a moment
+    /// Stands the scan's row where it has got to in the window, for all that is under it at once: the artwork and the glyphs are cut
+    /// and heated by it in their shader, and everything in <see cref="_stage"/> is clipped at it. Run again whenever the window or
+    /// the size changes, since the row is a share of what is seen and not of the artwork.
+    /// </summary>
+    private void Scan()
+    {
+        var permille = ShellMath.Permille(Math.Min(_traceMs, ScanReveal.Ms), ScanReveal.Ms);
+        var moment = ScanReveal.At(0f, Size.Y, permille, Math.Max(0, _traceMs - ScanReveal.Ms));
+
+        // A whole pixel: the engine puts a control on one, and a clip and a stage rounded apart would shake everything on the scene as it came up.
+        var row = Mathf.Floor(Mathf.Max(0f, moment.Row));
+
+        _cut.Position = new Vector2(0f, row);
+        _cut.Size = new Vector2(Size.X, Size.Y - row);
+        _stage.Position = new Vector2(0f, -row);
+        _stage.Size = Size;
+
+        _scene.View = _artwork.Scale.X > 0f
+            ? new Rect2(-_artwork.Position / _artwork.Scale, Size / _artwork.Scale)
+            : null;
+        _scene.Trace(permille);
+
+        var canvas = GetGlobalTransform();
+        (float Row, float Tail)? scan = SceneCold ? null : ((canvas * new Vector2(0f, moment.Row)).Y, moment.Tail * canvas.Scale.Y);
+
+        // Every slide of the camera comes through here, and a cold scene has nothing to put away twice.
+        if (scan is null && !_scanned)
+        {
+            return;
+        }
+
+        _scanned = scan is not null;
+        _craft.Scan(scan);
+        _drive.Scan(scan);
+        _echo.Scan(scan);
+        _covert.Scan(scan);
+        foreach (var lane in _crew)
+        {
+            lane.Miner.Scan(scan);
+        }
+    }
+
+    /// <summary>
+    /// How strongly each rock is drawn, which is as strongly as the scan ring of an arrival has left it
+    /// (<see cref="FieldReveal.Shown"/>). None is drawn at a moment
     /// before the craft arrives (<see cref="TripMoment.FieldSeen"/>), a replay's included, whose rocks are laid out from its
     /// launch.
     /// </summary>
     private void Fade()
     {
-        var traced = _sceneWhole ? 1000 : ShellMath.Permille(Math.Max(0, _traceMs - (SceneTraceMs - RockFadeMs)), RockFadeMs);
-        var seen = traced > 0 && _rocks.Rocks.Count > 0 && _presented is { FieldSeen: true };
-        var shown = (traced, _reveal.Permille);
+        var seen = _rocks.Rocks.Count > 0 && _presented is { FieldSeen: true };
+        var shown = _reveal.Permille;
 
         // Called every frame a moment is presented; nothing is set until something changes.
         if (shown == _rockShown && seen == _rocks.Visible)
@@ -804,10 +845,10 @@ public sealed partial class MissionScene : Control
 
         foreach (var rock in _rocks.Rocks)
         {
-            rock.Shown = _reveal.Shown(rock.Away, _farthest) * traced / 1000f;
+            rock.Shown = _reveal.Shown(rock.Away, _farthest);
         }
 
-        _rocks.Ring = Live && shown.Permille is > 0 and < 1000 ? (_reveal.Radius(_farthest), _reveal.RingAlpha) : null;
+        _rocks.Ring = Live && shown is > 0 and < 1000 ? (_reveal.Radius(_farthest), _reveal.RingAlpha) : null;
         _rocks.QueueRedraw();
         _readings.QueueRedraw();
     }
@@ -995,13 +1036,14 @@ public sealed partial class MissionScene : Control
         ? SceneFit.Of(window, (Size.X, Size.Y))
         : SceneFit.Whole(_art!.Canvas, (Size.X, Size.Y));
 
-    /// <summary>Takes the fit of the window as it is now, and puts the artwork and the background where it has them.</summary>
+    /// <summary>Takes the fit of the window as it is now, and puts the artwork, the background and the scan's row where it has them.</summary>
     private void Fit()
     {
         _fit = FitNow();
         _artwork.Position = new Vector2(_fit.OffsetX, _fit.OffsetY);
         _artwork.Scale = Vector2.One * (_laid > 0 ? _fit.Scale * 1000f / _laid : 1f);
         LookAtBackdrop();
+        Scan();
     }
 
     /// <summary>The background at the control's size, with the camera where the fit has it: the pixels the scene has been slid by.</summary>
@@ -1050,7 +1092,7 @@ public sealed partial class MissionScene : Control
             _rockOn[place] = rock;
         }
 
-        _rockShown = (-1, -1);
+        _rockShown = -1;
         Fade();
         _wornMilliTick = -1;
         Wear();
@@ -1098,19 +1140,8 @@ public sealed partial class MissionScene : Control
             return;
         }
 
-        // Before the scene is whole as well: the rocks fade in with it, and a feed opened on a half-done trip would show
-        // them uncut and then snap them to their size.
+        // While the scene comes up as well, and the actors with it: each is cut by the scan's row (_cut), so none shows ahead of its light.
         Wear();
-
-        // The actors wait for the scene to be drawn: a craft standing on a half-traced pad would
-        // show the panel ahead of its own picture.
-        if (!_sceneWhole)
-        {
-            HideActors();
-            Fade();
-            return;
-        }
-
         Fade();
 
         if (_art.Ghost)
@@ -1147,7 +1178,7 @@ public sealed partial class MissionScene : Control
     private void MarkPicked()
     {
         (Vector2 At, float Side, Color Colour)? flier = null;
-        if (Picked is { } lane && _sceneWhole && _art is { Ghost: false })
+        if (Picked is { } lane && SceneWhole && _art is { Ghost: false })
         {
             flier = _fight.Visible ? _fight.Flier(lane)
                 : lane >= 0 && lane < _crew.Count && _pose?.Lane(lane).Where is { } where ? (AtExact(where), _crew[lane].Miner.Side, ShellPalette.Projection)
@@ -1544,6 +1575,9 @@ public sealed partial class MissionScene : Control
                 }
             }
         }
+
+        /// <summary>Cuts and heats the glyph at a scan's row, in canvas pixels, or puts that away (<see cref="ProjectionGlow.Scan"/>).</summary>
+        public void Scan((float Row, float Tail)? scan) => ProjectionGlow.Scan(_glow, scan);
     }
 
     /// <summary>A lane's miner and what is drawn for it alone: its marks under the actors, its cargo marks over them, its locator, and what its cargo bar reads.</summary>
