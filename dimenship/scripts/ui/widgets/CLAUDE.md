@@ -16,4 +16,4 @@ control here is handed what it draws and knows no view. How a view uses one is i
 - `ChoiceButtons` is a small button for each of a few choices, the one there now drawn pressed: a new bot's frame, and BLOCKS or WORDS beside a program.
 - `EmptyPrompt` is the middle of a view with nothing in it yet: a note over the one command that fills it, large (Robotics' NEW BOT, a program's
   + ADD RULE). The view hides its small one meanwhile, and both have the same words, which the hints and the autopilot name.
-- `BusyChartView` draws the computer's `BusyChart`, on its card and in the inspector, and only when its `Revision` moved.
+- `BusyChartView` draws sixty bars of ten seconds: the computer's `BusyChart`, on its card and in the inspector, and a facility's own work on its card, handed as bars. It is drawn again only when the bars moved.

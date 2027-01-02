@@ -51,6 +51,20 @@ public class TelemetryTests
     }
 
     [Test]
+    public void TheSnapshotsBars_AreTheRingsWorkedShares_OldestFirst()
+    {
+        // One run's worth of ore: a tick of work and then none, so the first bar is a tenth and the rest are floor.
+        var engine = Smelter(ore: 10).Engine();
+
+        engine.Advance(25);
+
+        var executor = engine.Snapshot.Executors.Single(e => e.Id == Reactor);
+        Assert.That(executor.Worked.Permille, Is.EqualTo(new[] { 100, 0, 0 }));
+        Assert.That(executor.Worked.Permille.Sum() / 100, Is.EqualTo(executor.Utilization.Working));
+        Assert.That(executor.Worked, Is.EqualTo(new WorkHistory(new[] { 100, 0, 0 })), "by its shares, or two snapshots of one world would differ");
+    }
+
+    [Test]
     public void AStarvedFacility_CountsMissingMaterial_NotIdle()
     {
         // One run's worth of ore. The standing order's second run has no ore, which is a shortage and

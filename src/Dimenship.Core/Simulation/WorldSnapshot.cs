@@ -86,6 +86,24 @@ public sealed record UtilizationReading(
     long Held);
 
 /// <summary>
+/// A facility's window a bucket at a time (<see cref="UtilizationWindow.WorkedPermille"/>): the share of each bucket it worked,
+/// in permille, oldest first, one entry for each bucket that holds ticks.
+/// <para>
+/// A type of its own for the sake of its equality, which is by the shares and not by the list that holds them: two snapshots
+/// of one world must be equal, and a record that held a bare list would make every facility differ from itself.
+/// </para>
+/// </summary>
+public sealed record WorkHistory(IReadOnlyList<int> Permille)
+{
+    /// <summary>Of a facility that has recorded nothing.</summary>
+    public static readonly WorkHistory None = new(Array.Empty<int>());
+
+    public bool Equals(WorkHistory? other) => other is not null && Permille.SequenceEqual(other.Permille);
+
+    public override int GetHashCode() => Permille.Count;
+}
+
+/// <summary>
 /// What one executor is and what it is doing this tick. <paramref name="Archetype"/> is the instance's own,
 /// so a view asks the catalog what stands here (its purpose, the unit that builds it) without going through
 /// a scenario. Two views once did, through the default vessel's, and would have quoted the wrong build for
@@ -171,6 +189,14 @@ public sealed record ExecutorState(
     /// row that read 0 there would speak of a limit the vessel does not have.
     /// </summary>
     public CoreShare? Cores { get; init; }
+
+    /// <summary>
+    /// How much of each ten seconds of the window this facility worked, oldest first: the bars of its chart.
+    /// <see cref="Utilization"/> is the same window summed, which says how much and not when. Here and not in a view's own
+    /// memory, because a view's starts empty after every load and sees one tick in thirty at speed, and would be a second
+    /// count that the inspector's shares could contradict.
+    /// </summary>
+    public WorkHistory Worked { get; init; } = WorkHistory.None;
 }
 
 /// <summary>

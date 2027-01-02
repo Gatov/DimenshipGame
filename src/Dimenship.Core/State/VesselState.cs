@@ -268,6 +268,37 @@ public sealed class UtilizationWindow
         return total;
     }
 
+    /// <summary>
+    /// How much of each bucket was worked, in permille, oldest first: the bars of a facility's chart
+    /// (<c>2027-01-02-busyness-chart-on-buildings-design.md</c>, Decision 5). Only a bucket that holds ticks has one, so a
+    /// young ring answers fewer than it has buckets and an empty one none.
+    /// <para>
+    /// A bucket's share is of the ticks it holds and not of its width. Every bucket but the newest is full, so the two are
+    /// one number there; the newest is still filling, and against its width a facility that never stops would show a short
+    /// last bar nine ticks in ten.
+    /// </para>
+    /// <para>
+    /// Time's order is not the ring's: the oldest bucket is the one after <see cref="Head"/>, which is the next to be
+    /// cleared. Read from bucket 0, a chart would jump by the head's place every time the ring moved on.
+    /// </para>
+    /// </summary>
+    public int[] WorkedPermille()
+    {
+        var buckets = Working.Length;
+        var bars = new List<int>(buckets);
+        for (var step = 1; step <= buckets; step++)
+        {
+            var bucket = (Head + step) % buckets;
+            var ticks = BucketTotal(bucket);
+            if (ticks > 0)
+            {
+                bars.Add((int)(Working[bucket] * 1000 / ticks));
+            }
+        }
+
+        return bars.ToArray();
+    }
+
     private long[] Series(UtilizationCategory category) => category switch
     {
         UtilizationCategory.Working => Working,

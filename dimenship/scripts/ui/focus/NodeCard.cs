@@ -509,7 +509,7 @@ public abstract partial class NodeCard : Control
     /// quantities and percentages, which draws in <see cref="ShellTheme.Value"/>'s fixed-width
     /// face. Leave it unset for a row that names something, such as a setup or a phase.
     /// </summary>
-    protected static Label Row(VBoxContainer column, Color color, bool reading = false)
+    protected static Label Row(Container column, Color color, bool reading = false)
     {
         var label = RowText(color, reading);
         column.AddChild(label);
@@ -560,8 +560,9 @@ public abstract partial class NodeCard : Control
     /// A vertical bar down the card's right edge, full card height rather than one row's. It is for
     /// the reading a facility has to be watched on continuously — the fullness of its own local
     /// storage — which an inline meter competing with the status rows for width cannot carry.
-    /// It never travels alone: the card still prints the same number as text, because a bar is a
-    /// length and a length is not a value.
+    /// A bar is a length and a length is not a value, so the number is printed too: on the card where its row has
+    /// room for it, and in the inspector for a facility whose row draws the chart of its work instead
+    /// (<c>WorkRow</c>).
     /// </summary>
     protected CardGauge Gauge(Color fill)
     {

@@ -141,6 +141,13 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `TextDim`, since a faint name cannot be read at the demo's zoom. Both are mission glyphs drawn
   flat through `IconSlot.SetGlyph`, as the graph's icons are. The craft stands in the icon's place because a pad's mission line already fills its
   card. A hangar's narrow card still lists who is in.
+- **A reactor, a factory and the dust collector draw the last ten minutes of their work on their card**
+  (`docs/superpowers/specs/2027-01-02-busyness-chart-on-buildings-design.md`): sixty bars of ten seconds, each the share the building worked,
+  in one colour. The bars are the kernel's (`ExecutorState.Worked`, off the window the inspector's TIME rows sum), so the chart is right after a
+  load or a jump and cannot contradict them. `WorkRow` says who has a chart and what the row beside it reads: only `4 ORDERED`, since the chart
+  keeps a **fixed width** (120 units, at the row's right end) and the buffer's percent gave it its room; the gauge still draws the buffer. A pad
+  and an unbuilt slot have no chart and read `BUF 0%` as before. It is `BusyChartView`, the computer's control, and adds no row: the card is
+  five rows in a cell that holds five.
 - **The vessel's computer is a card with no edge** (`ComputingCard`;
   `docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md`, Decision 9). It is placed from the scenario's
   `computing` cell, on a vessel that has one, and is a wall to the router like any card. Every word on it is

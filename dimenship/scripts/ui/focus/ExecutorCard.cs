@@ -44,6 +44,7 @@ public sealed partial class ExecutorCard : NodeCard
     private IconRow _detail = null!;
     private RecipeRow _recipe = null!;
     private Label _queue = null!;
+    private BusyChartView _work = null!;
     private CardMeter _run = null!;
     private CardGauge _hold = null!;
     private ProgramButton _program = null!;
@@ -63,6 +64,19 @@ public sealed partial class ExecutorCard : NodeCard
         _catalog = catalog;
         _construction = ConstructionOrder.For(_catalog, executor);
     }
+
+    /// <summary>
+    /// How wide a facility's chart of its work is: two units a bar, of a card 220 wide. Fixed, so the charts stand in a
+    /// column down the graph and none is rescaled as its row's words change.
+    /// </summary>
+    private const int WorkChartWidth = 120;
+
+    /// <summary>
+    /// No space between two of its bars. A bar is two units wide, which is two pixels at rest and little over one at the
+    /// demo's zoom, and any gap then takes every other pixel: a barcode at half the colour. Touching, the
+    /// bars are one outline of the work.
+    /// </summary>
+    private const float WorkChartGap = 0f;
 
     /// <summary>The craft as a pad's card draws it (<c>assets/missions/glyphs</c>).</summary>
     private const string CraftGlyph = "craft_small";
@@ -85,7 +99,16 @@ public sealed partial class ExecutorCard : NodeCard
         KeepLegible(_detail);
         _recipe = new RecipeRow(_catalog);
         column.AddChild(_recipe);
-        _queue = Row(column, ShellPalette.TextFaint, reading: true);
+
+        // The reading row: its words, and at its right end the chart of the facility's work, which keeps its width whatever
+        // the words are (WorkRow). The chart asks for no height, so the row is as tall as its words and the card as tall as it was.
+        var reading = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        reading.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+        column.AddChild(reading);
+        _queue = Row(reading, ShellPalette.TextFaint, reading: true);
+        _queue.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _work = new BusyChartView(width: WorkChartWidth, gap: WorkChartGap) { Visible = false };
+        reading.AddChild(_work);
         _run = Meter(column, ShellPalette.StateOk);
         _program = new ProgramButton(compact: true);
         _program.Pressed += () => ProgramPressed?.Invoke(_id);
@@ -106,6 +129,7 @@ public sealed partial class ExecutorCard : NodeCard
             // Emptied rather than left alone: a gauge still showing the last reading of a facility
             // that is gone is the one failure a card this small cannot afford.
             _hold.Set(0f);
+            _work.Visible = false;
             return;
         }
 
@@ -192,25 +216,22 @@ public sealed partial class ExecutorCard : NodeCard
             TooltipText = tip;
         }
 
-        // A room takes queued work by its program and from no queue, so a count of queued tasks read 0 over a
-        // room working through four orders. None is no reading: 0 ORDERED over a reactor making what four
-        // orders need, or a factory on a job its own program chose, would say the opposite of what it does.
-        var tasks = executor.Room is null ? Standing(executor)
-            : RoomReport.OrderedFor(snapshot, executor) is > 0 and var ordered ? $"{ordered} ORDERED"
-            : string.Empty;
-        var lead = tasks.Length > 0 ? $"{tasks} · " : string.Empty;
+        // What the row reads, and whether it has a chart beside it, is the model's to say (WorkRow): a room's orders, or for a
+        // card with no chart its buffer, which is drawn on this card and on no other. A room takes queued work by its program
+        // and from no queue, so the count is of its orders and never of queued tasks.
+        var row = WorkRow.Of(snapshot, executor, Standing(executor));
+        _queue.Text = row.Words;
+        _work.Visible = row.Bars is not null;
+        if (row.Bars is { } bars)
+        {
+            _work.Show(bars, WorkRow.FullChart);
+        }
 
-        // The facility's own buffer has no card of its own — it is drawn here — so this line is
-        // the only place on the graph that a facility starved of input can be seen filling or
-        // emptying. A buffer the snapshot does not carry is reported as missing rather than as
-        // empty: the two look identical on a meter and mean entirely different things.
         var buffer = snapshot.Storage(executor.LocalStorage);
-        _queue.Text = buffer is null
-            ? $"{lead}BUFFER ABSENT"
-            : $"{lead}BUF {Units.FormatPermille(buffer.FillPermille)}";
 
-        // The same reading as the text beside it, down the card's right edge, so a buffer filling
-        // toward full is visible across a graph of cards without any of them being read.
+        // The buffer's fill down the card's right edge, so one filling toward full is seen across a graph of cards
+        // without any of them being read. On a card with a chart it is the only place the card shows it: the percent
+        // gave its room to the chart (WorkRow), and the inspector has the number.
         _hold.Set(buffer is null ? 0f : ShellMath.Fill(buffer.FillPermille, StorageArchetype.FullHold));
 
         // A changeover fills the same bar as it counts down, since nothing else can be running while
