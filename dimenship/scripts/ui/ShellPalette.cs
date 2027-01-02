@@ -139,10 +139,9 @@ public static class ShellPalette
     public static readonly Color Projection = Color.FromHtml("9CE6F2");
 
     /// <summary>
-    /// The glow pass under a laser trace (<see cref="LaserArt"/>): the projection colour, at a
-    /// quarter strength, stroked three times as wide beneath each line. A trace is drawn as
-    /// vectors, which the projection shader's halo cannot reach, and without this pass a line
-    /// being drawn would read as thinner and colder than the same line once finished. Declared
+    /// The glow pass under a line that is stroked as a vector, a rock's or a ripple's (<see cref="LaserArt.GlowArc"/>): the
+    /// projection colour, at a quarter strength, three times as wide beneath each line. The projection shader's halo cannot
+    /// reach a vector, and without this pass one would read as thinner and colder than the artwork it stands beside. Declared
     /// below <see cref="Projection"/>, or it would initialise from a colour not yet set.
     /// </summary>
     public static readonly Color ProjectionHalo = new(Projection, 0.25f);
@@ -250,6 +249,16 @@ public static class ShellPalette
 
     /// <summary>The light cone from the emitter up into the glass, fading to nothing at the top.</summary>
     public static readonly Color GlassCone = new(Projection, 0.10f);
+
+    /// <summary>
+    /// A drawing coming up off the projector (<see cref="LaserArt"/>): what a line just drawn is heated with, which is the glass's rim
+    /// and its brightest colour; the row of light the scan stands on; and the sheet of light that reaches up to it, at its foot
+    /// and at the row. The sheet is a little over <see cref="GlassCone"/>, or it would be lost in it.
+    /// </summary>
+    public static readonly Color ScanHot = GlassRim;
+    public static readonly Color ScanRow = new(Projection, 0.34f);
+    public static readonly Color ScanFoot = new(Projection, 0.13f);
+    public static readonly Color ScanHead = new(Projection, 0.03f);
 
     /// <summary>The emitter's housing under the glass: a dark bar with a <see cref="ProjectionGuide"/> outline.</summary>
     public static readonly Color EmitterHousing = Color.FromHtml("0E1820F2");

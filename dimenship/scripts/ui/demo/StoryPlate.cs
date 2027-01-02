@@ -17,7 +17,7 @@ namespace Dimenship.Ui;
 /// </para>
 /// <para>
 /// The plate plays in steps (<see cref="PlateSequence"/>): drawing <c>i</c> of
-/// <see cref="Beat.Art"/> is traced as a laser, then sentence <c>i</c> of <see cref="Beat.Body"/>
+/// <see cref="Beat.Art"/> comes up off the page's foot (<see cref="LaserArt"/>), then sentence <c>i</c> of <see cref="Beat.Body"/>
 /// flickers on, which is the intro's "line-art silhouettes drawn on in sequence, one sentence at a
 /// time" (D1). The drawings and sentences are a <see cref="PlateFrame"/>, which the campaign intro
 /// draws on glass too, so the intro's four drawings, each in its own quarter of the canvas, build up

@@ -49,7 +49,7 @@ scripts/ui/widgets/          Controls more than one view draws with: IconSlot, S
                              leader lines and thumbnail of a frame's drawing. Look here before writing one
 scripts/ui/glass/            The projector glass every plate stands on: GlassScreen (a modal screen on it: the intro and the launch are the
                              two), GlassSlab (the rising pane), ProjectorGlass (the glass and its emitter, drawn), PlateFrame (a plate's
-                             drawings and sentences), LaserArt (a drawing traced as a laser), DemoArtLibrary (the art a beat names)
+                             drawings and sentences), LaserArt (a drawing brought up by a row of light), DemoArtLibrary (the art a beat names)
 scripts/ui/demo/             The publisher demo's screens: DemoOverlay, BriefingPanel, StoryPlate, ObjectiveTracker, ObjectiveChecklist,
                              DemoSession, DemoPorts, and PresenterKit (the presenter's four keys)
 scripts/ui/intro/            CampaignIntro: a scenario's intro, and the lawyer's plate, each a story plate on the rising glass
@@ -86,14 +86,14 @@ such as "the Gotchas" or "the content pipeline" means the section named here.
 | :--- | :--- |
 | `src/Dimenship.Core/CLAUDE.md` | The kernel's namespaces; **orders and rooms** (planning, the order book, a room's program and waits, hold / cancel / eject, deliveries); **bots** (the roster, builds, new bots and refits); the **projections**; the **determinism contract** in full (tick phases, conveyor belts, `Built` / `Commandable` gates); the **save format**; the **Gotchas** (recipe choice, a slot's surplus, standing orders, commands); **expeditions** (the launch and the landing, the story's locks, a trip to a rock field, the swarm); the **designed-but-not-built** salvage and facility upgrades (`module` and `slot` already mean something else); and the bot tier. |
 | `dimenship/content/CLAUDE.md` | The **content pipeline**: manifest, `basedOn`, story locks, sites and rock fields, frames, fittings and purposes, the hangar and bot tier, loader phases; route lengths; demo trip timing. |
-| `src/Dimenship.Shell/CLAUDE.md` | Engine-free shell rules: `BayLayout`, `SvgStrokes` / `StrokeTrace`, `GlassMotion`, `SvgSource.IsWellFormed` (Godot crashes on malformed SVG), `FrameClock.StepMs`. |
+| `src/Dimenship.Shell/CLAUDE.md` | Engine-free shell rules: `BayLayout`, `SvgStrokes`, `ScanReveal`, `GlassMotion`, `SvgSource.IsWellFormed` (Godot crashes on malformed SVG), `FrameClock.StepMs`. |
 | `src/Dimenship.ShellModel/CLAUDE.md` | `MakeHereModel`, the demo director and beats, presenter kit and rehearsal rules, mission animation timelines, `LaunchComposer`, `RoboticsScreen`, the chats with Mara and `LawyerRequest`. |
 | `tools/Dimenship.Replay/CLAUDE.md` | The replay harness: scripts, commands, controllers, `assign`. |
 | `dimenship/scripts/ui/CLAUDE.md` | The Godot shell's chrome: snapshot delivery, panel ids, `ShellActions`, settings, audio, palette and type roles, icons, start screen, `GO TO LAUNCH PAD`, conditions, status bar, inspector, and the facilities' queues and orders. |
 | `dimenship/scripts/ui/focus/CLAUDE.md` | The base graph: edge bands, belt cargo, camera, routing, unbuilt slots, hangar clamps and the selection halo. |
 | `dimenship/scripts/ui/focus/{programs,robotics}/CLAUDE.md` | Programs (the facilities' own, the miners', and the story missions' uploaded one) and the Robotics screen. |
 | `dimenship/scripts/ui/{intro,demo,launch,missions}/CLAUDE.md` | The campaign intro and lawyer's plate; the demo overlay, briefings and presenter kit; the launch holoscreen; the Mission Monitor and its animation. |
-| `dimenship/scripts/ui/{glass,widgets}/CLAUDE.md` | The projector glass, the laser trace and the traceable SVG subset; the controls more than one view draws with. |
+| `dimenship/scripts/ui/{glass,widgets}/CLAUDE.md` | The projector glass, how a drawing comes up off it and the traceable SVG subset; the controls more than one view draws with. |
 | `dimenship/scripts/rehearsal/CLAUDE.md` | The `--rehearse` autopilot. |
 
 Each `tests/*/CLAUDE.md` imports the notes of the project it tests.

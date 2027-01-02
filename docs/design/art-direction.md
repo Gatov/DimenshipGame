@@ -35,7 +35,7 @@ Everything the player sees is something the vessel's instruments draw. There is 
 
 - **Line art, not illustration.** Machines, places and people are drawn as thin, even strokes in one pale cyan, with no fill, no shading and no texture. They read like a blueprint or a sensor reconstruction.
 - **Silhouettes where line art breaks down.** Anything drawn very small (a miner 12 to 30 pixels across) becomes one outline with a dim lit body inside and no inner detail.
-- **Laser holo glass for the moments that matter.** Story plates, mission briefings, the launch screen and the start menu stand on a pane of transparent glass that rises off an emitter. Drawings are traced onto it stroke by stroke, like a laser projector; sentences flicker on after.
+- **Laser holo glass for the moments that matter.** Story plates, mission briefings, the launch screen and the start menu stand on a pane of transparent glass that rises off an emitter. Drawings come up off the emitter from the bottom to the top, as if a laser set each line in the glass: a line is brightest as it is drawn and then cools. Sentences flicker on after.
 - **A restrained SCADA console underneath.** The everyday screen is an industrial control display: dark panels, hairline borders, small uppercase labels, flat icons and coloured state words. It is calm on purpose, so that anything that moves or turns red means something.
 - **One sky behind the vessel, one for each field.** The console and the start screen share one: a dark nebula, very slow,
   with a rare ripple of a dimensional shift passing through it. Each rock field has its own, grown from the trip's seed
@@ -53,7 +53,7 @@ We chose it for two reasons that point the same way: it feels like science ficti
 **It is cheap to make, and the savings compound.**
 
 - **One drawing does many jobs.** Every asset is a white SVG, tinted at runtime from the palette. The same file is a calm cyan on the glass, a dim guide line behind it and a red alert on the console, with no recolouring by hand.
-- **Animation comes free.** The laser trace animates any compliant drawing stroke by stroke. No frame-by-frame animation is drawn for a story plate.
+- **Animation comes free.** The scan brings up any compliant drawing by itself. No frame-by-frame animation is drawn for a story plate.
 - **One illustration per thing.** The Robotics screen's budget is the model: one fixed drawing per robot frame and one standalone drawing per fitting. No views from other angles, no fitted variants, no occlusion, no 3D.
 - **Vector scales.** One file serves 1280x720 and 4K, a thumbnail and a full plate.
 - **No base-building.** The design deliberately shows the vessel as a schematic of nodes and lines, not rooms the player places. Rooms would be a second genre and a large asset bill.
@@ -68,7 +68,7 @@ We chose it for two reasons that point the same way: it feels like science ficti
 | Glow and bloom on the console | Glow belongs to the projected art only. On the console it would compete with alerts. |
 | Painted or rendered scenes and characters | Each needs its own art, colour pass and animation; nothing could be retinted or traced. |
 | Rendering the rising glass in 3D with content on it | A blank pane rises, then content is projected onto it upright. Same effect, no 3D, no shimmer. |
-| Tracing raster art into SVG automatically | Tracing yields filled shapes, which break the stroke-only laser look and the tracer. |
+| Tracing raster art into SVG automatically | Tracing yields filled shapes, which break the stroke-only laser look and the loader's rules. |
 | Drawing the small miner in full detail | Below about 20 pixels it turns to mush. The silhouette reads at 12. |
 | A solid-filled miner | Reads well at 12 pixels, but at 48 it is a flat blob, the only solid bright object in a world of lines. |
 | Gradients and baked glow inside the files | They are colours outside the palette, and the shader already draws the glow. |
@@ -80,7 +80,7 @@ The art appears on three surfaces. Each has its own job and its own level of mot
 | Surface | What it is | When the player sees it | Art on it | Motion |
 | --- | --- | --- | --- | --- |
 | **The console** | The SCADA screen: the vessel as a graph of facility cards joined by transport lines, with panels around it. | All the time. | Flat facility, item, status and control icons; robot frames and fittings on the Robotics screen. | Low. Lines pulse with flow; colour changes with state. |
-| **The projector glass** | A transparent teal pane that swings up off a lit emitter bar, with scanlines, a sheen and a glowing rim. | Rarely: the start menu, story plates, mission briefings, the launch screen. | Story drawings (intro, lawyer, evidence), the craft with its cargo bays, site thumbnails, the program card. | High, briefly. The pane rises, drawings trace on, sentences flicker on, then everything holds still. |
+| **The projector glass** | A transparent teal pane that swings up off a lit emitter bar, with scanlines, a sheen and a glowing rim. | Rarely: the start menu, story plates, mission briefings, the launch screen. | Story drawings (intro, lawyer, evidence), the craft with its cargo bays, site thumbnails, the program card. | High, briefly. The pane rises, drawings come up, sentences flicker on, then everything holds still. |
 | **The mission scene** | A watch-only, left-to-right view of a mission the simulation is already running, in the console's Missions panel and on cards. | While a mission runs. | A site's scene (the Rift, the corridor stratum), with actors on it: the craft, miners, the evidence bot, a cleaner, rocks. | Medium. The scene traces on once; the actors move, mine and leave. |
 
 The console is for working; it must stay legible at a glance for hours. The glass is for story and decisions; it can afford drama because it is rare. The mission scene sits between them: it is the one place the game shows activity continuously, and it must stay truthful to what the simulation is doing.
@@ -119,19 +119,19 @@ Every asset is a hand-authored SVG. The game tests every shipped file, and a fil
 - A root `viewBox` of `0 0 W H` in whole numbers, at the canvas size its kind needs (table below).
 - No text, no embedded images, no gradients, no filters, no baked glow.
 
-**Line art that the laser traces** (story drawings, frames, fittings, scenes, rocks)
+**Line art that the laser draws** (story drawings, frames, fittings, scenes, rocks)
 
 - Strokes only: set `fill="none" stroke="#ffffff"` on the root. Any other `fill` is refused.
 - Allowed elements: `svg`, `g`, `path`, `line`, `polyline`, `polygon`, `rect` (with `rx`/`ry`), `circle`, `ellipse`.
 - Allowed path commands: `M L H V C S Q T A Z`, absolute and relative.
 - Allowed attributes: `transform` (translate, rotate, scale, matrix), `stroke`, `stroke-width`, `stroke-dasharray`, `display="none"`. Round caps and joins are welcome.
-- Refused by name: `style`, `opacity`, `stroke-opacity`, `stroke-dashoffset`, `pathLength`, `visibility`, `clip-path`, `mask`, markers, `filter`. Each would make the traced picture differ from the finished one.
-- **Draw in the order you want it traced.** The laser follows the document order of strokes at one constant speed, so a long line takes longer than a short one. Outline first, then detail, reads best; a drawing with a lot of fine hatching spends its reveal on the hatching.
+- Refused by name: `style`, `opacity`, `stroke-opacity`, `stroke-dashoffset`, `pathLength`, `visibility`, `clip-path`, `mask`, markers, `filter`. Each would look unlike the rest of the set, and the loader could not tell what the drawing covers.
+- **The order of strokes does not matter.** The laser climbs the whole drawing from its lowest line to its highest in 0.7 s, whatever the file lists first. What matters is that the picture reads from the ground up: a figure's feet come before its face.
 - Write path data by hand or clean it up. Auto-traced files come out as filled shapes and are refused.
 
 **Glyphs and icons** (exceptions to stroke-only)
 
-- Mission glyphs (craft, miner, bots) are rasterised, never traced. A silhouette's lit body may use a white fill at partial `fill-opacity` under a full-strength edge.
+- Mission glyphs (craft, miner, bots) are rasterised, never read as strokes. A silhouette's lit body may use a white fill at partial `fill-opacity` under a full-strength edge.
 - Console icons are solid white filled shapes on a 40x40 canvas, tinted at runtime. They must read at 16 pixels.
 
 **Canvas sizes in use**

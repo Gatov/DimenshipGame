@@ -2,7 +2,7 @@ namespace Dimenship.Shell;
 
 /// <summary>
 /// Where a briefing panel is in its reveal. The order is the design's (publisher demo D3): the panel
-/// rises, and only once it has settled does its line art draw itself, then its text flickers on.
+/// rises, and only once it has settled does its line art come up off the projector (<see cref="ScanReveal"/>), then its text flickers on.
 /// Append-only: a stage is read by name from the view.
 /// </summary>
 public enum GlassStage
@@ -18,13 +18,14 @@ public enum GlassStage
 /// place with their tests beside them, so tuning them on the meeting laptop (D12) is a one-line edit
 /// and not a hunt through the view for a literal. The first panel gets the full rise and later ones
 /// about half (D3): a pace that repeated the first for every briefing would make the demo feel slow,
-/// and D3 says it must never.
+/// and D3 says it must never. That is why a later briefing's drawing comes up in half of
+/// <see cref="ScanReveal.Ms"/> and not in all of it.
 /// </summary>
 public sealed record GlassPace(int RiseMs, int TraceMs, int FlickerMs)
 {
-    public static GlassPace First { get; } = new(1000, 300, 200);
+    public static GlassPace First { get; } = new(1000, ScanReveal.Ms, 200);
 
-    public static GlassPace Later { get; } = new(500, 150, 120);
+    public static GlassPace Later { get; } = new(500, ScanReveal.Ms / 2, 120);
 }
 
 /// <summary>

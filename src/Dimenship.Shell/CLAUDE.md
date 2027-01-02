@@ -45,16 +45,17 @@ shipped craft has two bays, so nothing yet draws the second column. Plan 6's gla
 of the game's hand-written line-art SVGs into polylines in document order and, like
 `SceneArtSerializer`, **collects every problem as a warning and answers a drawing only when there
 are none**: an element or attribute outside the traceable subset is refused by name, never skipped
-in silence, because a shape dropped quietly traces a picture the artist did not draw (the subset is
-under the DEMO bullet below). `StrokeTrace.At` answers how much of a drawing is drawn at a permille
-of its total length, and where the laser's head is: one constant speed through the strokes in
-document order, so a long outline takes longer than a short one, never equal time per stroke, which
-wipes a drawing on rather than tracing it. `GlassMotion` answers, for a pace (`GlassPace.First`,
-`GlassPace.Later`; their traces, and `PlatePace.Default`'s, were halved on 2026-12-22 at the owner's word, and the
+in silence, because a shape dropped quietly is missing from the ink a scan is measured by and from a rock (the subset is
+in `dimenship/scripts/ui/glass/CLAUDE.md`). **`ScanReveal` is how every drawing comes up**
+(`docs/superpowers/specs/2027-01-02-scan-reveal-design.md`): a row of light climbs the box it is given, what is under the
+row is drawn, and a line cools with its distance under it, over a tail that is a share of the height and never a time, so a
+scan of any length has one picture at one permille. Its three numbers (700 ms, 450 to cool, half heat) are the
+owner's, and the paces take theirs from it. `GlassMotion` answers, for a pace (`GlassPace.First`,
+`GlassPace.Later`, whose drawing comes up in half of `ScanReveal.Ms`, because a later briefing may take about half the first's time; the
 rules' tests work against fixed paces of their own so a tuning moves none of them) and elapsed time, which stage a briefing is in (rise, trace,
 flicker) and how far through it in permille, plus `Slab`'s four corners for the tilted pane and
 `FlickerOn` per row. `PlateSequence` does the same for a story plate's steps, `max(arts, lines)` of
-them, each tracing a drawing and flickering its sentence. `GlassPlateMotion` composes the two for
+them, each bringing up a drawing and flickering its sentence. `GlassPlateMotion` composes the two for
 the campaign intro, a plate on rising glass: the rise and its flicker with no art strip, then the
 plate. Both take an optional list of holds, one per step, for a chat, whose messages each stay as long as they take to read
 (`ChatPace`); without it every step holds the pace's own 1.8 s. All of them are functions of elapsed time,
@@ -69,10 +70,10 @@ fallback then runs and the build does not go down; a second call site would be o
 lose the meeting to a hand-broken file. It is deliberately not `SvgStrokes`' question: a drawing
 outside the traceable subset is well-formed and still shows. **The elapsed time the reveal rules are
 handed is a sum of `FrameClock.StepMs`, a frame's delta in whole milliseconds capped at 100, and the
-overlay's reveal, `MissionScene`'s scene trace and `LaserArt`'s crossfade all use it and nothing
+overlay's reveal, `MissionScene`'s scan and `LaserArt`'s cooling all use it and nothing
 else; none of them asks `Time.GetTicksMsec`** (`ComputingSection` does, for how long ago a simulation
 was closed, which a paused game must not stop). They once kept three clocks, one
-capped, one not and one reading the wall, so a hitch could spend the uncapped trace unseen, and a
+capped, one not and one reading the wall, so a hitch could spend the uncapped one unseen, and a
 `--fixed-fps` or `--write-movie` run, which renders slower than real time on a fixed step, saw a
 fade finish in a frame or two of the video because the wall had moved on while the frames had not.
 A recording therefore draws what a live run draws.

@@ -13,7 +13,7 @@ namespace Dimenship.Ui;
 /// (<c>docs/superpowers/specs/2026-12-12-projection-panel-and-campaign-intro-design.md</c>, Part 2):
 /// the demo's glass, carrying the demo's kind of story plate. The shell dims and frosts behind it,
 /// a <see cref="GlassSlab"/> rises onto the place the panel will stand, the heading flickers on,
-/// and then the paragraphs play as a plate does, each drawing traced and its sentence lit in turn
+/// and then the paragraphs play as a plate does, each drawing brought up and its sentence lit in turn
 /// (<see cref="GlassPlateMotion"/>). BEGIN closes it.
 /// <para>
 /// The lawyer's chat (launch holoscreen spec, Decision 10) is told on the same glass, its messages where an
@@ -166,6 +166,7 @@ public sealed partial class CampaignIntro : GlassScreen
         _plate = new PlateFrame(new Vector2(ArtMinHeight * 16f / 9f, ArtMinHeight), ColumnMin, beside: true)
         {
             SizeFlagsVertical = SizeFlags.ExpandFill,
+            Foot = Foot,
         };
         _tell(_plate);
         column.AddChild(_plate);

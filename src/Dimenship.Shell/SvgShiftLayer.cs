@@ -16,19 +16,19 @@ public sealed record SvgShiftLayer(string Rest, string Layer, (float X, float Y)
 
     /// <summary>
     /// Splits <paramref name="svg"/> at its <c>g id="shift"</c>, or answers null for a drawing with
-    /// none, one that is not well-formed, or one whose layer traces nothing.
+    /// none, one that is not well-formed, or one whose layer has no strokes.
     /// <para>
     /// <b>The layer is a child of the root and nothing deeper</b>, because a group inside another
     /// would carry its ancestors' transforms and strokes, and copying those out by hand is a second
     /// reading of the SVG beside <see cref="SvgStrokes"/>. A nested one is not a shift layer, and the
-    /// drawing traces and shows whole, as any other does. The two halves keep the root's attributes,
+    /// drawing comes up and shows whole, as any other does. The two halves keep the root's attributes,
     /// so they inherit the same stroke and fit the same canvas, and stacked they are the whole drawing:
-    /// the plate traces the whole, shows the two halves the moment the shift begins, and lets the
+    /// the plate brings up the whole, shows the two halves the moment the shift begins, and lets the
     /// layer go.
     /// </para>
     /// <para>
     /// The split was chosen over two files named side by side by the beat: a drawing and its
-    /// vanishing part are one picture, traced as one, and a beat naming five drawings for four
+    /// vanishing part are one picture, brought up as one, and a beat naming five drawings for four
     /// sentences would pair the fourth sentence with the vessel.
     /// </para>
     /// </summary>

@@ -8,7 +8,7 @@ namespace Dimenship.Shell;
 /// </summary>
 public sealed record PlatePace(int TraceMs, int FlickerMs, int HoldMs)
 {
-    public static PlatePace Default { get; } = new(350, 150, 1800);
+    public static PlatePace Default { get; } = new(ScanReveal.Ms, 150, 1800);
 }
 
 /// <summary>
@@ -42,7 +42,7 @@ public readonly record struct PlateMoment(int Step, int TracePermille, int Flick
 /// third drawing is the vessel, and its sentence says it shifted out of the world, so once the
 /// sentence is read the vessel goes, under the same contracting ripple the craft leaves a station by.
 /// It plays in the hold after its own sentence, so the plate's length does not change and a step's
-/// drawing is still traced before its sentence; a step already past, and a finished plate, show it
+/// drawing still comes up before its sentence; a step already past, and a finished plate, show it
 /// gone.
 /// </summary>
 public static class PlateShift

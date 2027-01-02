@@ -46,7 +46,7 @@ namespace Dimenship.Ui;
 /// </para>
 /// <para>
 /// A briefing or a plate is revealed rather than shown (publisher demo D3): a briefing's glass
-/// rises as a <see cref="GlassSlab"/>, its art traces and its rows flicker on, and a plate draws
+/// rises as a <see cref="GlassSlab"/>, its art comes up and its rows flicker on, and a plate draws
 /// its drawings and sentences in turn. Both are pure functions of elapsed frame time (<see cref="FrameClock"/>), which this
 /// overlay accumulates in <c>_Process</c> and hands over each frame, so a pause of the vessel never
 /// stalls a story and a skip is the same call with the whole reveal's length. The first briefing of

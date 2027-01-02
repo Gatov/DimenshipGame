@@ -18,7 +18,7 @@ public readonly record struct GlassPlateMoment(GlassMoment Glass, PlateMoment Pl
 /// (<see cref="FrameClock"/>).
 /// <para>
 /// The two are composed rather than a third timing written beside them, so the intro rises exactly
-/// as a briefing does and its drawings trace exactly as the demo's intro plate does: a pace tuned
+/// as a briefing does and its drawings come up exactly as the demo's intro plate's do: a pace tuned
 /// for one reaches the other. The glass's own trace takes no time here, because the plate's
 /// drawings are traced by the plate, step by step, and a briefing's single art strip is not the
 /// shape of a story. Its flicker still runs, for the rows the glass carries around the plate

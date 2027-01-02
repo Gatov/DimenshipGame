@@ -136,6 +136,17 @@ public static class ProjectorGlass
     }
 
     /// <summary>
+    /// Where the emitter's light enters a settled glass: the lit bar's share of the bottom edge, which is the foot of the
+    /// cone drawn in <see cref="DrawPane"/> and of the sheet a scan draws (<see cref="LaserArt.Foot"/>), so the two are one light.
+    /// </summary>
+    public static (Vector2 Left, Vector2 Right) Foot(Rect2 glass)
+    {
+        var half = new Vector2(glass.Size.X * LightPermille / 2000f, 0f);
+        var middle = new Vector2(glass.Position.X + (glass.Size.X / 2f), glass.End.Y);
+        return (middle - half, middle + half);
+    }
+
+    /// <summary>
     /// The emitter under the glass's bottom edge (<paramref name="left"/> to <paramref name="right"/>):
     /// a dark housing a little narrower than the glass, its lit bar at the centre, and hatching at
     /// each end. It stays where the bottom edge is, which during a rise is the hinge the pane swings
@@ -173,7 +184,7 @@ public static class ProjectorGlass
 
     /// <summary>
     /// The faint grid and border a drawing is projected into on the glass, as the sketch frames its
-    /// terrain map: it gives the drawing a place, so a short trace does not float on the pane.
+    /// terrain map: it gives the drawing a place, so a drawing smaller than its frame does not float on the pane.
     /// </summary>
     public static void DrawGrid(CanvasItem canvas, Rect2 rect)
     {

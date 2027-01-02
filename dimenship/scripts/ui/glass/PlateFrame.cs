@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Shell;
@@ -156,6 +157,12 @@ public sealed partial class PlateFrame : BoxContainer
         return tall;
     }
 
+    /// <summary>
+    /// Where the light a drawing comes up by enters, in global pixels (<see cref="LaserArt.Foot"/>): the emitter of the glass the
+    /// plate stands on. Null on the demo's opaque page, which has none, and the light then comes from the frame's own foot.
+    /// </summary>
+    public Func<(Vector2 Left, Vector2 Right)>? Foot { get; init; }
+
     /// <summary>How many drawings are bound, shown or not: the sequence's step count reads it.</summary>
     public int Arts => _arts.Count;
 
@@ -198,7 +205,7 @@ public sealed partial class PlateFrame : BoxContainer
 
         foreach (var path in art)
         {
-            var drawing = new LaserArt();
+            var drawing = new LaserArt { Foot = Foot };
             drawing.SetAnchorsPreset(LayoutPreset.FullRect);
             drawing.Bind(DemoArtLibrary.Load(path));
             drawing.ProblemFound += ShowProblems;

@@ -56,6 +56,15 @@ public sealed partial class GhostCraft : Control
         }
     }
 
+    /// <summary>Cuts and heats the copies at a scan's row, or puts that away (<see cref="ProjectionGlow.Scan"/>).</summary>
+    public void Scan((float Row, float Tail)? scan)
+    {
+        foreach (var copy in _copies)
+        {
+            copy.Scan(scan);
+        }
+    }
+
     private sealed partial class Copy : Control
     {
         private readonly CraftCopy _copy;
@@ -83,6 +92,8 @@ public sealed partial class GhostCraft : Control
             ProjectionGlow.Tint(this, _glow, new Color(ShellPalette.Projection, _copy.StrengthAt(ms) * shown));
             QueueRedraw();
         }
+
+        public void Scan((float Row, float Tail)? scan) => ProjectionGlow.Scan(_glow, scan);
 
         public override void _Draw()
         {

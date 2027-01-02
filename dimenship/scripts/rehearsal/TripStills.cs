@@ -31,6 +31,9 @@ public sealed partial class TripStills : Control
 
     private const int DefaultFeedHeight = 260, CardSide = 180;
 
+    /// <summary>Frames enough, at sixty a second or fewer, for the feed's scene to come up and cool: the first picture is not of its reveal.</summary>
+    private const int RevealFrames = (ScanReveal.Ms + ScanReveal.CoolMs) * 60 / 1000 + 10;
+
     /// <summary>The seed of the field, and how many bots fly it.</summary>
     private const ulong Seed = 1;
     private const int Crew = 2;
@@ -119,7 +122,7 @@ public sealed partial class TripStills : Control
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             card.Show(new MonitorFeed(new FeedKey(Dock), mission, FeedAttention.None), milli / 1000);
 
-            for (var i = 0; i < (number == 0 ? 40 : 2); i++)
+            for (var i = 0; i < (number == 0 ? RevealFrames : 2); i++)
             {
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             }
