@@ -1,14 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-  <!-- Intro, first of four: the researcher at the console, the moment the local AI breaks in. He
-       stands at the console with his back half to us, one hand on its keys, under the alarm lamp,
-       while the AI's countdown hangs over the screen where its eye, its voice and a warning show.
-       Through the viewport beside him, the strata the vessel was built to reach. Redrawn toward
-       the artist's proposal of 2026-12-14: the countdown moved here from the second panel, and two
-       weights, 3 for outlines and 1.5 for detail. Line art only: colour and glow are the shader's.
-       Drawn only inside x 0-320, the first quarter, so the four intro drawings overlay as one strip
-       and none crosses another's strokes. Every panel stands on a floor at y 600 under a ceiling
-       at y 150. Drawn room first and figure last, so the trace ends on him; the console's lines
-       break where he stands in front of them, because line art has no occlusion of its own. -->
+  <!-- Intro, first of four: the researcher at his consoles, the moment the local AI breaks in. He
+       stands in his lab coat with his back to us, one hand on a deck's controls, under the alarm
+       lamp, while the AI's countdown hangs over the pane where its eye, its voice and a
+       warning show. We look over his shoulders at what he looks at, so every pane faces him and
+       us alike. His workplace is the game's own projector glass: each screen is a pane of light
+       standing over an emitter, as every plate, briefing and launch screen the player is shown
+       stands, so the room the story opens in is the room the interface is. The tall pane is the
+       base graph the player will run: the reactor over the main hold, two rooms either side on
+       their lines, and the two launch pads still only dashed in, because the vessel is unfinished.
+       Redrawn toward the artist's proposal of 2026-12-14: the countdown moved here from the second
+       panel, and two weights, 3 for outlines and 1.5 for detail. Line art only: colour and glow
+       are the shader's. Drawn only inside x 0-320, the first quarter, so the four intro drawings
+       overlay as one strip and none crosses another's strokes. Every panel stands on a floor at
+       y 600 under a ceiling at y 150. Drawn room first and figure last, so the trace ends on him;
+       the right deck's corner is left open where his hand lies on it, because line art has no
+       occlusion of its own. -->
   <!-- The frame's share in this quarter, traced first: its top and bottom edges, its rounded left
        side with a scale of ticks, and the bright brackets on its two left corners. -->
   <path d="M320 116 H14 A10 10 0 0 0 4 126 V622 A10 10 0 0 0 14 632 H320" stroke-width="1.5"/>
@@ -18,79 +24,113 @@
   <path d="M12 150 H304"/>
   <path d="M20 150 l8 -10 M30 150 l8 -10 M40 150 l8 -10 M50 150 l8 -10 M60 150 l8 -10 M70 150 l8 -10 M80 150 l8 -10 M90 150 l8 -10 M100 150 l8 -10 M110 150 l8 -10 M120 150 l8 -10 M130 150 l8 -10 M140 150 l8 -10 M150 150 l8 -10 M160 150 l8 -10 M170 150 l8 -10 M180 150 l8 -10 M190 150 l8 -10 M200 150 l8 -10 M210 150 l8 -10 M220 150 l8 -10 M230 150 l8 -10 M240 150 l8 -10 M250 150 l8 -10 M260 150 l8 -10 M270 150 l8 -10 M280 150 l8 -10 M290 150 l8 -10" stroke-width="1.5"/>
   <path d="M12 600 H312"/>
-  <!-- The viewport: a chamfered frame set in the hull, its inner rim and mullions, and through it
-       the stars and the folded strata, one of them dashed. -->
-  <path d="M43 170 H117 L143 196 V388 L117 414 H43 L17 388 V196 Z"/>
-  <path d="M46 177 H114 L136 199 V385 L114 407 H46 L24 385 V199 Z" stroke-width="1.5"/>
-  <path d="M80 177 V407 M24 292 H136" stroke-width="2"/>
-  <path d="M38 228 h4 M40 226 v4 M58 206 h4 M60 204 v4 M100 216 h4 M102 214 v4 M114 262 h4 M116 260 v4 M42 274 h4 M44 272 v4" stroke-width="1.5"/>
-  <path d="M24 290 C60 270 96 246 136 222" stroke-width="1"/>
-  <path d="M24 346 C50 330 80 350 110 332 C122 325 130 326 136 324" stroke-width="1.5" stroke-dasharray="6 5"/>
-  <path d="M24 372 C52 362 82 376 100 407 M24 392 C40 388 52 398 58 407" stroke-width="1"/>
+  <!-- The two glass decks he stands between, seen a little from above: each a top with its
+       controls, a front edge, one braced column with a strip of light, vents and a foot, and at
+       its back an emitter's housing and lens. The right deck's near corner is left open, where
+       his hand lies on it. -->
+  <path d="M120 465 H22 M120 465 L126 474" stroke-width="1.5"/>
+  <path d="M126 474 H22 V481 H122 Z"/>
+  <path d="M72 468 H100 M74 471 H102" stroke-width="1" stroke-dasharray="3 2"/>
+  <path d="M66 465 V459 C66 456.5 64 455 61.5 455 H40.5 C38 455 36 456.5 36 459 V465"/>
+  <path d="M43 459.5 H59" stroke-width="1.5"/>
+  <path d="M70 481 L65 588 M30 481 L35 588"/>
+  <path d="M110 481 L69 510" stroke-width="1.5"/>
+  <path d="M50 492 V556" stroke-width="1.5" stroke-dasharray="2 5"/>
+  <path d="M42 568 H58 M42 575 H58 M42 582 H58" stroke-width="1.5"/>
+  <path d="M82 600 V595 C82 591 79 588 75 588 H29 C25 588 22 591 22 595 V600"/>
+  <path d="M243 465 H316 M215 469.5 L212 474" stroke-width="1.5"/>
+  <path d="M212 474 H316 V481 H216 Z"/>
+  <path d="M247 468 H268 M245 471 H266" stroke-width="1" stroke-dasharray="3 2"/>
+  <path d="M272 465 V459 C272 456.5 274 455 276.5 455 H297.5 C300 455 302 456.5 302 459 V465"/>
+  <path d="M279 459.5 H295" stroke-width="1.5"/>
+  <path d="M268 481 L273 588 M308 481 L303 588"/>
+  <path d="M228 481 L269 510" stroke-width="1.5"/>
+  <path d="M288 492 V556" stroke-width="1.5" stroke-dasharray="2 5"/>
+  <path d="M280 568 H296 M280 575 H296 M280 582 H296" stroke-width="1.5"/>
+  <path d="M256 600 V595 C256 591 259 588 263 588 H309 C313 588 316 591 316 595 V600"/>
+  <!-- The base graph's pane over the left deck: the cone of light off the emitter, a bright top
+       rim, thin sides and foot, brackets on the lower corners and two scanlines. -->
+  <path d="M61 453 L130 404 M39 453 L18 404" stroke-width="1.5" stroke-dasharray="6 5"/>
+  <path d="M53 452 L90 406 M47 452 L56 406" stroke-width="1" stroke-dasharray="2 6"/>
+  <path d="M16 168 V402 H132 V168" stroke-width="1.5"/>
+  <path d="M13 168 H135"/>
+  <path d="M16 394 V402 H24 M124 402 H132 V394"/>
+  <path d="M28 394 H120 M28 398 H120" stroke-width="1" stroke-dasharray="10 4"/>
+  <!-- On it, the base graph: a heading, the reactor and its feed down to the main hold, two rooms
+       either side on their lines, and below, on lines not yet laid, the two launch pads nobody
+       has built, each with the mark of a free slot. A footing of two readings. -->
+  <path d="M24 180 H52" stroke-width="1.5"/>
+  <path d="M106 180 h0.5 M114 180 h0.5 M122 180 h0.5"/>
+  <rect x="58" y="192" width="32" height="20" rx="3" stroke-width="1.5"/>
+  <circle cx="66.5" cy="202" r="4" stroke-width="1"/>
+  <path d="M75 199 H85 M75 205 H82" stroke-width="1"/>
+  <path d="M74 212 V258" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <path d="M71 255 L74 260 L77 255" stroke-width="1.5"/>
+  <rect x="54" y="262" width="40" height="30" rx="3"/>
+  <path d="M60 270 H69 M60 275 H69 M60 280 H69 M60 285 H69" stroke-width="1"/>
+  <path d="M75 271 H88 M75 277 H88" stroke-width="1"/>
+  <path d="M75 284 H84" stroke-width="2"/>
+  <rect x="22" y="236" width="24" height="18" rx="2" stroke-width="1.5"/>
+  <rect x="22" y="300" width="24" height="18" rx="2" stroke-width="1.5"/>
+  <rect x="102" y="236" width="24" height="18" rx="2" stroke-width="1.5"/>
+  <rect x="102" y="300" width="24" height="18" rx="2" stroke-width="1.5"/>
+  <path d="M26 242 H35 M26 248 H42 M26 306 H35 M26 312 H42 M106 242 H115 M106 248 H122 M106 306 H115 M106 312 H122" stroke-width="1"/>
+  <path d="M46 245 H50 V309 H46 M50 277 H54 M102 245 H98 V309 H102 M98 277 H94" stroke-width="1.5"/>
+  <path d="M74 292 V332 M48 346 V337 C48 334 50 332 53 332 H95 C98 332 100 334 100 337 V346" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <rect x="34" y="346" width="28" height="18" rx="2" stroke-width="1.5" stroke-dasharray="3 3"/>
+  <rect x="86" y="346" width="28" height="18" rx="2" stroke-width="1.5" stroke-dasharray="3 3"/>
+  <path d="M48 351.5 V358.5 M44.5 355 H51.5 M100 351.5 V358.5 M96.5 355 H103.5" stroke-width="1"/>
+  <path d="M24 379 H64" stroke-width="1.5" stroke-dasharray="6 3"/>
+  <path d="M92 379 H124" stroke-width="1.5"/>
   <!-- The alarm lamp under the ceiling, and its light falling in dashes. -->
-  <path d="M219 150 V153 C219 166 251 166 251 153 V150"/>
-  <path d="M225 172 L206 212 M235 174 V216 M245 172 L264 212" stroke-width="1.5" stroke-dasharray="8 6"/>
-  <!-- The AI's countdown, 3:59, in brackets with ticks either side, and an arrow down to its screen. -->
-  <path d="M192 228 H184 V284 H192 M278 228 H286 V284 H278"/>
-  <path d="M162 250 H176 M166 256 H176 M162 262 H176 M294 250 H308 M294 256 H304 M294 262 H308" stroke-width="1.5"/>
-  <path d="M198 236 H214 V276 H198 M202 256 H214"/>
-  <path d="M224 247 v0.5 M224 265 v0.5" stroke-width="5"/>
-  <path d="M250 236 H234 V256 H250 V276 H234"/>
-  <path d="M272 256 H256 V236 H272 V276 H256"/>
-  <path d="M235 292 V304" stroke-width="1.5" stroke-dasharray="4 4"/>
-  <path d="M231 301 L235 307 L239 301" stroke-width="1.5"/>
-  <!-- The screen on its posts: the AI's eye, the line of its voice, a warning, and its message. -->
-  <rect x="186" y="314" width="106" height="88" rx="5"/>
-  <rect x="192" y="320" width="94" height="76" rx="2" stroke-width="1.5"/>
-  <path d="M228 402 V420 M250 402 V420" stroke-width="1.5"/>
-  <circle cx="211" cy="340" r="11" stroke-width="1.5"/>
-  <circle cx="211" cy="340" r="4"/>
-  <path d="M228 340 H234 L238 332 L242 350 L246 324 L250 356 L254 334 L258 344 L262 340 H278" stroke-width="1.5"/>
-  <path d="M262 326 H278" stroke-width="1.5"/>
-  <path d="M200 388 L211 368 L222 388 Z" stroke-width="1.5"/>
-  <path d="M211 375 V381 M211 384.5 V385" stroke-width="2"/>
-  <rect x="230" y="370" width="50" height="18" rx="1" stroke-width="1.5"/>
-  <path d="M235 376 H264 M235 382 H274" stroke-width="1.5" stroke-dasharray="4 2"/>
-  <!-- The console: its riser with buttons and three small screens, the sloped desk with its keys,
-       the desk's lip, its legs, the drawers and the vented side panel. -->
-  <path d="M99 420 H140 M172 420 H306 M99 420 V470 M306 420 V470"/>
-  <path d="M99 470 H126 M198 470 H306" stroke-width="1.5"/>
-  <path d="M106 430 h6 M116 430 h6 M106 440 h6 M116 440 h6 M106 450 h6 M116 450 h6" stroke-width="1.5"/>
-  <rect x="200" y="426" width="40" height="36" rx="1" stroke-width="1.5"/>
-  <path d="M204 446 L210 446 L213 436 L217 454 L221 440 L225 448 L229 444 H236" stroke-width="1"/>
-  <path d="M248 432 h5 M256 432 h5 M248 440 h5 M256 440 h5 M248 448 h5 M256 448 h5 M248 456 h5 M256 456 h5" stroke-width="1.5"/>
-  <rect x="268" y="426" width="32" height="36" rx="1" stroke-width="1.5"/>
-  <path d="M272 448 L278 442 L282 452 L287 436 L292 448 H296" stroke-width="1"/>
-  <path d="M104 470 L90 488 M306 470 L312 488"/>
-  <path d="M90 488 H126 M204 488 H312"/>
-  <path d="M90 498 H126 M182 498 H312 M90 488 V498 M312 488 V498" stroke-width="1.5"/>
-  <path d="M104 480 H122 M210 478 H246 M254 478 H298" stroke-width="1.5" stroke-dasharray="3 3"/>
-  <path d="M96 498 V600 M104 498 V600" stroke-width="1.5"/>
-  <path d="M222 498 V600 M266 498 V600 M222 532 H266 M222 566 H266" stroke-width="1.5"/>
-  <path d="M238 515 H250 M238 549 H250 M238 583 H250" stroke-width="2"/>
-  <path d="M270 498 V600 M312 498 V600" stroke-width="1.5"/>
-  <path d="M280 560 H302 M280 568 H302 M280 576 H302" stroke-width="1.5"/>
-  <!-- His chair, pushed back: its back, armrest, seat, post, the five-legged base and its wheels. -->
-  <path d="M22 450 C30 446 38 448 40 454 L46 516 C46 522 32 524 28 520 Z"/>
-  <path d="M38 522 V530 M44 512 H70 M64 512 V530" stroke-width="1.5"/>
-  <path d="M28 530 H76 C82 530 82 542 76 542 H28 C22 542 22 530 28 530 Z"/>
-  <path d="M52 542 V572 M24 586 L52 572 L80 586 M52 572 V586"/>
-  <circle cx="24" cy="592" r="4" stroke-width="1.5"/>
-  <circle cx="52" cy="592" r="4" stroke-width="1.5"/>
-  <circle cx="80" cy="592" r="4" stroke-width="1.5"/>
-  <!-- The researcher, from behind and a little to the side, leaning to the keys: his head, hair and
-       ear, his shoulders, the arm hanging at his side and the arm reaching to the keys, his back
-       and the folds of his shirt, his belt, his legs and his shoes. -->
-  <ellipse cx="160" cy="414" rx="10" ry="12" transform="rotate(15 160 414)"/>
-  <path d="M149 412 C148 400 164 394 171 405 C173 409 172 413 169 416" stroke-width="1.5"/>
-  <path d="M152 414 c-3 0 -4 6 0 7" stroke-width="1.5"/>
-  <path d="M154 425 L152 432 M164 425 L167 431" stroke-width="1.5"/>
-  <path d="M152 432 C144 433 138 435 136 442 M167 431 C174 432 180 434 182 438"/>
-  <path d="M136 442 C131 456 129 470 130 486 L133 503 C134 509 142 508 141 502 L141 460"/>
-  <path d="M182 438 C190 448 194 458 196 466 L208 478 C212 482 206 489 201 486 L190 474 L178 458"/>
-  <path d="M141 460 C142 478 143 496 144 512 M178 458 C175 476 173 494 172 512"/>
-  <path d="M152 432 C158 436 162 435 167 431 M159 446 C161 468 159 490 157 508 M146 474 C154 478 164 474 174 466" stroke-width="1.5"/>
-  <path d="M144 512 H172" stroke-width="1.5"/>
-  <path d="M144 512 L140 596 L138 601 H156 L153 596 L156 532 Q157.5 527 159 532 L166 594 L165 600 H186 C186 596 183 594 180 594 L172 512"/>
-  <path d="M149 540 L147 590 M168 540 L174 588" stroke-width="1.5"/>
+  <path d="M235 150 V153 C235 166 267 166 267 153 V150"/>
+  <path d="M241 172 L222 212 M251 174 V216 M261 172 L280 212" stroke-width="1.5" stroke-dasharray="8 6"/>
+  <!-- The AI's countdown, 3:59, in brackets with ticks either side, and an arrow down to its pane. -->
+  <path d="M208 228 H200 V284 H208 M294 228 H302 V284 H294"/>
+  <path d="M178 250 H192 M182 256 H192 M178 262 H192 M310 250 H318 M310 256 H316 M310 262 H318" stroke-width="1.5"/>
+  <path d="M214 236 H230 V276 H214 M218 256 H230"/>
+  <path d="M240 247 v0.5 M240 265 v0.5" stroke-width="5"/>
+  <path d="M266 236 H250 V256 H266 V276 H250"/>
+  <path d="M288 256 H272 V236 H288 V276 H272"/>
+  <path d="M251 290 V299" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <path d="M247 297 L251 303 L255 297" stroke-width="1.5"/>
+  <!-- The AI's pane over the right deck, lit as the other is. -->
+  <path d="M277 453 L208 404 M299 453 L308 404" stroke-width="1.5" stroke-dasharray="6 5"/>
+  <path d="M285 452 L248 406 M291 452 L282 406" stroke-width="1" stroke-dasharray="2 6"/>
+  <path d="M204 310 V402 H310 V310" stroke-width="1.5"/>
+  <path d="M201 310 H313"/>
+  <path d="M204 394 V402 H212 M302 402 H310 V394"/>
+  <path d="M218 394 H296 M218 398 H296" stroke-width="1" stroke-dasharray="10 4"/>
+  <!-- On it: the AI's eye, the line of its voice, a warning, and its message. -->
+  <circle cx="227" cy="340" r="11" stroke-width="1.5"/>
+  <circle cx="227" cy="340" r="4"/>
+  <path d="M244 340 H250 L254 332 L258 350 L262 324 L266 356 L270 334 L274 344 L278 340 H294" stroke-width="1.5"/>
+  <path d="M278 324 H294" stroke-width="1.5"/>
+  <path d="M216 386 L227 366 L238 386 Z" stroke-width="1.5"/>
+  <path d="M227 373 V379 M227 382.5 V383" stroke-width="2"/>
+  <rect x="246" y="368" width="50" height="18" rx="1" stroke-width="1.5"/>
+  <path d="M251 374 H280 M251 380 H290" stroke-width="1.5" stroke-dasharray="4 2"/>
+  <!-- The researcher, from behind and turned a little to the AI's pane: his head with its hair,
+       ear and nape and the rim of his glasses, his neck, the lab coat's collar, shoulders, sides
+       and hem, its yoke, half-belt, vent and a fold, the arm at his side and the arm reaching to
+       the deck, with their cuffs and his hands, his legs and his shoes. -->
+  <ellipse cx="169" cy="386" rx="12" ry="14" transform="rotate(10 169 386)"/>
+  <path d="M156.5 384 C154.5 369 172 361 181.5 373.5 C184 378 183.5 383 181.5 386.5" stroke-width="1.5"/>
+  <path d="M157.5 387 c-3.5 0 -4.5 7 0 8" stroke-width="1.5"/>
+  <path d="M160.5 396.5 C164.5 400 173 400.5 178 397.5" stroke-width="1.5"/>
+  <path d="M181 384 h4.5 v4.5" stroke-width="1.5"/>
+  <path d="M163 399.5 L161.5 406.5 M175 400 L177 406" stroke-width="1.5"/>
+  <path d="M158 408.5 C163 405.5 175.5 405 180.5 407.5 C177 413 162 413.5 158 408.5" stroke-width="1.5"/>
+  <path d="M158 408.5 C150 409.5 144 411.5 142 418 C136.5 436 133.5 456 134 478 L136 500"/>
+  <path d="M147 440 L145 499"/>
+  <path d="M136 500 L145 499" stroke-width="1.5"/>
+  <path d="M136.3 501.5 C135.5 512.5 146 513 145.3 501"/>
+  <path d="M180.5 407.5 C188 408.5 194 410.5 196.5 415 C205 424 209.5 434 212 443 L232 453.5 C238.5 456.5 236 465.5 228 462.5 L207.5 452 L192 437"/>
+  <path d="M226 450.5 L221.5 459.5" stroke-width="1.5"/>
+  <path d="M147 440 C149.5 462 150 480 149.5 500 L147.5 534 C158 537.5 182 537 193 533 L190.5 500 C190 480 190.5 458 192 437"/>
+  <path d="M150 426 C160 430.5 179 430 188.5 425.5 M188.5 441 C185 448.5 179 452.5 172.5 453.5" stroke-width="1.5"/>
+  <rect x="160" y="466" width="20" height="7" rx="1" stroke-width="1.5"/>
+  <path d="M170 473 V536" stroke-width="1.5"/>
+  <path d="M153 537 L151.5 594 L150 600.5 H166 L164 594 L166 537.5 M172 537.5 L176 594 L175 600.5 H194 C194 596.5 191 594 188 594 L187 536.5"/>
+  <path d="M159.5 548 L158.5 590 M180 548 L182.5 590" stroke-width="1.5"/>
 </svg>
