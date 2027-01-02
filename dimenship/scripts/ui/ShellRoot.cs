@@ -54,6 +54,9 @@ public sealed partial class ShellRoot : Control
     private Zone _centre = null!;
     private Zone _inspector = null!;
 
+    /// <summary>Everything of the shell that a modal surface stands over: the menu bar, the rail, the zones and the status bar.</summary>
+    private Control _chrome = null!;
+
     /// <summary>The slot under the inspector zone that the demo's tracker stands in.</summary>
     private Control _trackerSlot = null!;
     private Zone _console = null!;
@@ -264,6 +267,29 @@ public sealed partial class ShellRoot : Control
         }
 
         OfferLawyerPlate();
+    }
+
+    /// <summary>
+    /// Nothing of the shell can take the keyboard while a modal surface is up. A surface stops the mouse with its scrim,
+    /// and that stops no key: Tab and the arrows walk every control of the window, so from CONFIRM LAUNCH they reached the
+    /// rail, and Enter there opened Programs behind the open screen. Worked out from <see cref="ShellActions.Modals"/> on
+    /// each change of it, as the accelerators are, so a surface has nothing to set and none can leave the shell shut by
+    /// closing over another.
+    /// <para>
+    /// A surface's own controls are not under <see cref="_chrome"/>, so Tab goes round among them. One surface over another
+    /// is not kept apart by this: from the settings menu the keys can still reach a launch screen beneath it.
+    /// </para>
+    /// </summary>
+    private void KeepTheKeysOffTheChrome()
+    {
+        // A surface that closes as the shell is freed lets go of its hold then, and there is no chrome left to open.
+        if (!IsInstanceValid(_chrome))
+        {
+            return;
+        }
+
+        _chrome.FocusBehaviorRecursive =
+            _actions.Modals.Any ? FocusBehaviorRecursiveEnum.Disabled : FocusBehaviorRecursiveEnum.Inherited;
     }
 
     /// <summary>
@@ -498,6 +524,8 @@ public sealed partial class ShellRoot : Control
         column.SetAnchorsPreset(LayoutPreset.FullRect);
         column.AddThemeConstantOverride("separation", 0);
         AddChild(column);
+        _chrome = column;
+        _actions.Modals.Changed += KeepTheKeysOffTheChrome;
 
         column.AddChild(BuildMenuBar());
 

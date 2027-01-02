@@ -40,6 +40,18 @@ window/stretch/aspect="expand"
 
 project/assembly_name="Dimenship"
 
+[input]
+
+; Enter and the keypad's Enter press the control that has the keyboard, and Space does not, which is the engine's
+; default with Space taken out. Space is the shell's pause key, and a button keeps the keyboard after a click: with
+; both meanings, Space after a click on the log's VERBOSE paused the vessel and switched VERBOSE back as well.
+ui_accept={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194309,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+, Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194310,"physical_keycode":0,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+]
+}
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

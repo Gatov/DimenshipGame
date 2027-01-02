@@ -31,12 +31,17 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `Labels.Refusal` and nowhere else.
   Current bindings: `Space` pause, `.` skip to the next event, `[` / `]` speed, `Esc` release focus, `Ctrl+I`
   inspector, `` Ctrl+` `` console, `Ctrl+1..9` focus views. `ShellActions.Suspended` holds all of
-  them while a modal surface is up, and nothing sets it.
+  them while a modal surface is up, and nothing sets it. **Space presses no control anywhere**: `project.godot` takes it
+  out of the engine's `ui_accept`, which is Enter and the keypad's Enter, because a button keeps the keyboard after a click
+  and Space then paused the vessel and pressed the button too. A control that gives the keyboard up after its press still may; a new one need not.
 - **`ShellRoot` wires three classes and is none of them.** It opens the shell, delivers snapshots and holds the command
   table.
   - **`ShellActions.Modals`** (`ModalStack`, engine-free and tested) is which modal surfaces are up. A surface asks
     `MayOpen(layer)`, holds the keys with `Open(layer)` and disposes the hold on closing. It opens over the layers below
-    its own (`ModalLayer`) and never names another surface, so a new one is a layer and its own open method.
+    its own (`ModalLayer`) and never names another surface, so a new one is a layer and its own open method. **While any
+    is up, nothing of the shell's chrome can take the keyboard** (`ShellRoot.KeepTheKeysOffTheChrome`, on `ModalStack.Changed`):
+    a scrim stops the mouse and no key, and Tab from CONFIRM LAUNCH once reached the rail behind it. A surface is added to
+    `ShellRoot` and never under the chrome's column, or it would shut its own controls. One surface over another is not kept apart.
   - **`DemoHost`** (`demo/`) is the director, the overlay, the presenter's keys and the raised console. It is null outside
     a Campaign, and that is how the shell asks whether it is a demo shell. No other demo type is named in `ShellRoot`.
   - **`LayoutController`** is which panel each zone shows, what is collapsed or lent, where the splits stand, and the

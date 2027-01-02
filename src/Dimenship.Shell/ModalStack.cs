@@ -28,6 +28,14 @@ public sealed class ModalStack
 {
     private readonly List<Hold> _holds = new();
 
+    /// <summary>
+    /// A surface has come up or gone. Raised after the change, so a listener reads <see cref="Any"/> as it now is, and
+    /// works out what it shows from that each time, as the keys are: the shell shuts its chrome to the keyboard on it,
+    /// and a frame's wait for the next look would leave a control of the shell unable to take the keyboard in the frame
+    /// a surface closes, which is the frame a briefing's button opens the screen it names.
+    /// </summary>
+    public event Action? Changed;
+
     /// <summary>Whether any surface is up.</summary>
     public bool Any => _holds.Count > 0;
 
@@ -44,6 +52,7 @@ public sealed class ModalStack
     {
         var hold = new Hold(this, layer);
         _holds.Add(hold);
+        Changed?.Invoke();
         return hold;
     }
 
@@ -52,6 +61,12 @@ public sealed class ModalStack
         public ModalLayer Layer { get; } = layer;
 
         /// <summary>Lets go of this hold and no other; a second time does nothing.</summary>
-        public void Dispose() => stack._holds.Remove(this);
+        public void Dispose()
+        {
+            if (stack._holds.Remove(this))
+            {
+                stack.Changed?.Invoke();
+            }
+        }
     }
 }

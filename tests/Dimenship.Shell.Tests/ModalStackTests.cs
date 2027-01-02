@@ -57,4 +57,18 @@ public class ModalStackTests
 
         Assert.That(modals.IsOpen(ModalLayer.Demo), Is.True);
     }
+
+    [Test]
+    public void TheStackSaysWhenItChanges_OnceAnOpening_AndOnceAClosing()
+    {
+        var modals = new ModalStack();
+        var heard = new List<bool>();
+        modals.Changed += () => heard.Add(modals.Any);
+
+        var hold = modals.Open(ModalLayer.Launch);
+        hold.Dispose();
+        hold.Dispose();
+
+        Assert.That(heard, Is.EqualTo(new[] { true, false }));
+    }
 }
