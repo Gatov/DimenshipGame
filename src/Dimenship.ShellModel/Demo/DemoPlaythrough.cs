@@ -304,12 +304,14 @@ public static class DemoPlaythrough
             engine.PlanOrder(BotOrder.New(snapshot, new BotDesign(catalog.Purpose(Combat)!.BasicSet(Hauler)!, null)))
                 .Takes.Any(taken => taken.Lacked > 0 && !taken.BeingMade);
 
-        // The camera and the camouflage, by hand: a Surveyor runs both off its own power.
+        // The camera, the hover engine and the camouflage, by hand: a Surveyor runs all three off its own power.
         void AssembleEvidenceBot() => Assemble(
             NewBot(),
             OnFrame("take SURVEYOR", Surveyor),
             ("open the TOOL box", s => { s.PickSocket("tool"); return s.Choices.Count > 0; }),
             ("fit the High-Res Evidence Camera", s => s.Take(new FittingId("high_res_evidence_camera"))),
+            ("open the THRUSTER box", s => { s.PickSocket("thruster"); return s.Choices.Count > 0; }),
+            ("fit the Hover Engine", s => s.Take(new FittingId("hover_engine"))),
             ("open the DEFENSE box", s => { s.PickSocket("defense"); return s.Choices.Count > 0; }),
             ("fit the Camouflage", s => s.Take(new FittingId("camouflage"))));
 

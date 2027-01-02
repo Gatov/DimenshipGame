@@ -54,7 +54,7 @@ public class DemoPlaythroughTests
         Assert.That(entered, Is.EqualTo(new[]
         {
             ("intro", 0L), ("build_pad", 0L), ("rift", 146L), ("automate_pad", 403L), ("lawyer", 403L), ("evidence_bot", 403L),
-            ("watch", 803L), ("lead", 1053L), ("answer", 1053L), ("prepare", 1053L), ("ship_wreck", 1353L), ("fix_fighters", 1466L), ("reply", 2753L),
+            ("watch", 805L), ("lead", 1055L), ("answer", 1055L), ("prepare", 1055L), ("ship_wreck", 1355L), ("fix_fighters", 1468L), ("reply", 2755L),
         }));
     }
 
@@ -101,18 +101,17 @@ public class DemoPlaythroughTests
         Assert.That(bots.Select(b => b.Name).Distinct().Count(), Is.EqualTo(bots.Count));
     }
 
-    /// <summary>The two parts the corridor asks for and no more: its box for an engine stays empty, where AUTO FIT would fill it.</summary>
     [Test]
-    public void TheEvidenceBot_IsASurveyor_WithTheCameraAndTheCamouflageFittedByHand()
+    public void TheEvidenceBot_IsASurveyor_WithTheCameraTheHoverEngineAndTheCamouflageFittedByHand()
     {
         var (presses, bots) = PressedOn("evidence_bot");
 
         Assert.That(presses, Is.EqualTo(new[]
         {
             "take NEW BOT", "take SURVEYOR", "open the TOOL box", "fit the High-Res Evidence Camera",
-            "open the DEFENSE box", "fit the Camouflage", "take ASSEMBLE", "take CONFIRM ASSEMBLE",
+            "open the THRUSTER box", "fit the Hover Engine", "open the DEFENSE box", "fit the Camouflage", "take ASSEMBLE", "take CONFIRM ASSEMBLE",
         }));
-        Assert.That(bots.Single(b => b.Purpose == Runs.Evidence).Build, Is.EqualTo(Runs.Set(Runs.Evidence, new ItemId("surveyor")).With("thruster", null)));
+        Assert.That(bots.Single(b => b.Purpose == Runs.Evidence).Build, Is.EqualTo(Runs.Set(Runs.Evidence, new ItemId("surveyor"))));
     }
 
     [Test]

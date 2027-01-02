@@ -27,6 +27,7 @@ public static class BotLackText
             BotLack.BrokenThruster => "BROKEN THRUSTER",
             BotLack.NoCamouflage => "NO CAMOUFLAGE",
             BotLack.BrokenCamouflage => "BROKEN CAMOUFLAGE",
+            BotLack.NoHoverEngine => "NO HOVER ENGINE",
             _ => throw new ArgumentOutOfRangeException(nameof(lack), lack, "A lack with no words."),
         };
     }
@@ -50,6 +51,7 @@ public static class BotLackText
             BotLack.BrokenThruster => $"{name} has a broken thruster.",
             BotLack.NoCamouflage => $"{name} has no camouflage.",
             BotLack.BrokenCamouflage => $"{name} has broken camouflage.",
+            BotLack.NoHoverEngine => $"{name} has no hover engine.",
             _ => throw new InvalidOperationException($"{name} was refused, and lacks nothing with words ({lack})."),
         };
     }

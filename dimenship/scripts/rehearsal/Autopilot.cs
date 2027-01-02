@@ -213,12 +213,15 @@ public partial class Autopilot : Node
                 ];
 
             case "evidence_bot":
-                // The camera and the camouflage before ASSEMBLE, which would make the bot without them. A click on its row only highlights it.
+                // The camera, the hover engine and the camouflage before ASSEMBLE, which would make the bot without them. A click on its row only highlights it.
                 return Assemble(
                     ClickWhen("press SURVEYOR", () => Choice(CardWords.Frame, "SURVEYOR")),
                     ClickWhen("press the TOOL box", () => SocketOnStage("TOOL")),
                     ClickWhen("click the High-Res Evidence Camera", () => PanelSaying<PickerRow>("High-Res Evidence Camera")),
                     Press("press FIT HIGH-RES EVIDENCE CAMERA", "FIT HIGH-RES"),
+                    ClickWhen("press the THRUSTER box", () => SocketOnStage("THRUSTER")),
+                    ClickWhen("click the Hover Engine", () => PanelSaying<PickerRow>("Hover Engine")),
+                    Press("press FIT HOVER ENGINE", "FIT HOVER ENGINE"),
                     ClickWhen("press the DEFENSE box", () => SocketOnStage("DEFENSE")),
                     ClickWhen("click the Camouflage", () => PanelSaying<PickerRow>("Camouflage")),
                     Press("press FIT CAMOUFLAGE", "FIT CAMOUFLAGE"));

@@ -52,8 +52,7 @@ public class ShippedBotTests
     }
 
     /// <summary>
-    /// The corridor asks for the camera and the camouflage and for no engine, so a bot with those two goes there. The set has the hover
-    /// engine too, and all three run on the Surveyor's own power: with none to spare, so a fourth that draws needs a core.
+    /// The corridor asks for all three, and they run on the Surveyor's own power: with none to spare, so a fourth that draws needs a core.
     /// </summary>
     [Test]
     public void TheSurveyorsSet_IsTheCameraTheCamouflageAndTheHoverEngine_AndNeedsNoCore()
@@ -64,13 +63,12 @@ public class ShippedBotTests
         var set = build.With("thruster", new FittingId("hover_engine"));
 
         Assert.That(BasicSet(Evidence, DefaultVessel.Surveyor), Is.EqualTo(set));
-        AssertCosts(build, new() { [BasicMetals] = 85_000, [TechnicalMaterials] = 35_000 }, 7800);
         AssertCosts(set, new() { [BasicMetals] = 100_000, [TechnicalMaterials] = 35_000 }, 8400);
 
-        var (without, with) = (BotReading.Of(Catalog, build), BotReading.Of(Catalog, set));
-        Assert.That((without.Purpose, without.Power, without.Acceleration, without.Lack(atField: false)), Is.EqualTo(((PurposeId?)Evidence, 100_000L, 0L, BotLack.None)));
-        Assert.That((with.Purpose, with.Power, with.Lack(atField: false)), Is.EqualTo(((PurposeId?)Evidence, 0L, BotLack.None)));
-        Assert.That(with.Acceleration, Is.Positive);
+        var corridor = Catalog.Stratum(DefaultVessel.NativeDayBehind)!;
+        var reading = BotReading.Of(Catalog, set);
+        Assert.That((reading.Purpose, reading.Power, reading.Lack(corridor)), Is.EqualTo(((PurposeId?)Evidence, 0L, BotLack.None)));
+        Assert.That(BotReading.Of(Catalog, build).Lack(corridor), Is.EqualTo(BotLack.NoHoverEngine));
     }
 
     [Test]

@@ -297,6 +297,11 @@ public sealed record ReactorArchetype(
 /// site has one: at a field a bot works in the open. Its bot wears it without being told, so no launch can carry the wrong one.
 /// </para>
 /// <para>
+/// <see cref="HasGravity"/> is whether a bot has to hold itself up here, which takes a thruster that hovers
+/// (<see cref="ThrusterPart.Hovers"/>; frame sizes spec, Decision 8). Only a timed site has it: a field's bots are flown as in the void,
+/// and one that said otherwise would promise a weight nothing in its sums knows of.
+/// </para>
+/// <para>
 /// <see cref="Scan"/> is there on a site that has to be found before a launch may go to it, and null on one that is always there
 /// (<see cref="ContentCatalog.SitesToFind"/>).
 /// </para>
@@ -315,7 +320,8 @@ public sealed record StratumDefinition(
     string? Unlock = null,
     FieldRules? Field = null,
     PatternId? Disguise = null,
-    SiteScan? Scan = null)
+    SiteScan? Scan = null,
+    bool HasGravity = false)
 {
     /// <summary>
     /// The yields a trip goes there for. A site of a swarm and no rocks names an item and yields 0 of it, since a run has to

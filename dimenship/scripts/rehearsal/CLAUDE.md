@@ -33,7 +33,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the block from that cursor and not from a pushed event. Its motions carry the held
   button and a `Relative`, because Godot starts a drag on accumulated relative motion and not on position. A bay's picker lists bots by name, so its row is found by the frame after the name (`HM-K8 · HAULER`,
   `PickInBayPicker`), and which of two alike it takes is the roster's order. **The bots are built on Robotics as a player builds them**: NEW BOT and a choice on the FRAME row, or for the second fighter its line in the roster (`RosterList.Entry`) and CREATE COPY, then
-  the TOOL box and the side panel's FIT for the camera and the DEFENSE box's for the camouflage, and nothing for the copy; ASSEMBLE and CONFIRM ASSEMBLE stand under the card throughout. During the first
+  the TOOL box and the side panel's FIT for the camera, the THRUSTER box's for the hover engine and the DEFENSE box's for the camouflage, and nothing for the copy; ASSEMBLE and CONFIRM ASSEMBLE stand under the card throughout. During the first
   Rift trip it visits the EVENTS card and comes back by the trip's card. **While Mara checks, the
   scan, the miner's launch and the second fighter are pressed one after another**, and F8 is pressed only once all three are under way. **The fighters' lesson is scan, why,
   change, try, fly** (`docs/superpowers/specs/2026-12-30-pgc-demo-fights-design.md`): SCAN FOR SITES first, since it takes a minute; the EVENTS card (or nothing where the

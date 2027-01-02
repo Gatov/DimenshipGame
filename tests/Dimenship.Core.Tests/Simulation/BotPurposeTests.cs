@@ -71,6 +71,33 @@ public class BotPurposeTests
         Assert.That(Launch(engine, DefaultVessel.NativeDayBehind, 4), Is.InstanceOf<CommandAccepted>());
     }
 
+    /// <summary>Frame sizes spec, Decision 8: a bot has to hold itself up in the corridor, and a thruster made for the void does not.</summary>
+    [Test]
+    public void TheCorridor_RefusesABotWithNoWholeHoverEngine_ByName_AndTakesOneRepaired()
+    {
+        var set = Set(Evidence, DefaultVessel.Surveyor);
+        var broken = set.WithBroken("thruster");
+        var thrust = set.With("thruster", new FittingId("compact_thruster")).With("power", new FittingId("power_core_mk1"));
+        var engine = With(set.With("thruster", null), broken, thrust, broken.Repaired());
+
+        Assert.That(Refusal(Launch(engine, DefaultVessel.NativeDayBehind, 1)), Is.EqualTo("SE-K8 has no hover engine."));
+        Assert.That(Refusal(Launch(engine, DefaultVessel.NativeDayBehind, 2)), Does.EndWith(" has a broken thruster."));
+        Assert.That(Refusal(Launch(engine, DefaultVessel.NativeDayBehind, 3)), Does.EndWith(" has no hover engine."));
+        Assert.That(Launch(engine, DefaultVessel.NativeDayBehind, 4), Is.InstanceOf<CommandAccepted>());
+    }
+
+    [Test]
+    public void ABotsLackAtItsWork_NamesTheEngineBeforeTheCamouflage_AndOnlyWhereThereIsGravity()
+    {
+        BotLack LackOf(BotBuild build, ContentCatalog catalog) => BotReading.Of(catalog, build).LackAtItsWork(catalog);
+        var bare = Set(Evidence, DefaultVessel.Surveyor).With("thruster", null).With("defense", null);
+        var weightless = Shipped.Catalog with { Strata = Shipped.Catalog.Strata.Select(s => s with { HasGravity = false }).ToList() };
+
+        Assert.That(LackOf(bare, Shipped.Catalog), Is.EqualTo(BotLack.NoHoverEngine));
+        Assert.That(LackOf(bare, weightless), Is.EqualTo(BotLack.NoCamouflage));
+        Assert.That(LackOf(bare.With("tool", null), Shipped.Catalog), Is.EqualTo(BotLack.NoTool));
+    }
+
     [Test]
     public void ABotsLackAtItsWork_SaysThatNothingHidesIt_OnlyWhereItsSitesAskIt()
     {

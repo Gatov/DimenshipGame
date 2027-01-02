@@ -44,8 +44,9 @@ public class ShippedExpeditionTests
     }
 
     /// <summary>
-    /// The Surveyor is built for places with gravity and the Hauler for the void (world rules, section 5). No rule of a launch says so: a
-    /// site takes a tool's purpose, and no tool goes on both frames. So a part or a site that broke it would do it in silence, but for this.
+    /// The Surveyor is built for places with gravity and the Hauler for the void (world rules, section 5). A launch asks for an engine that
+    /// hovers where there is gravity, and nobody asks a frame to stay out of the void: no tool goes on both frames, and a part or a site that
+    /// broke that would do it in silence, but for this.
     /// </summary>
     [Test]
     public void EachShippedSite_TakesOneFrame_TheSurveyorUnderGravity_AndTheHaulerInTheVoid()
@@ -54,6 +55,7 @@ public class ShippedExpeditionTests
         {
             // The story's sites are at home. The rocks and the wrecks are in open space.
             var frame = site.Kind == MissionKind.Investigation ? DefaultVessel.Surveyor : DefaultVessel.Hauler;
+            Assert.That(site.HasGravity, Is.EqualTo(site.Kind == MissionKind.Investigation), $"{site.Id}");
             var tools = Shipped.Catalog.Fittings.Where(f => f.Tool?.Purpose == site.Purpose).ToList();
 
             Assert.That(Shipped.Catalog.Purpose(site.Purpose!.Value)!.BasicSets.Select(s => s.Frame), Is.EqualTo(new[] { frame }), $"{site.Id}");

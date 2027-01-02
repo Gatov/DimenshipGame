@@ -488,7 +488,7 @@ For the team. A writer can skip this section.
 | A moment moves further behind; lags of any amount | — | Not built: one lagging site ships, `native_day_behind` |
 | Ilan cannot go home, or where another version of him is close | — | Words only: no code reads it |
 | No dice | GDD §3; the kernel's determinism contract; `Mission.FieldSeed`, drawn at the launch and saved | `hazardPermille` is authored and unread, since a roll during a trip would break it |
-| The Surveyor is for gravity, the Hauler for the void | The `size` of each tool and thruster in `fittings.json`, so that none goes on both | No site says whether it has gravity, and no launch asks |
+| The Surveyor is for gravity, the Hauler for the void | The `size` of each tool and thruster in `fittings.json`, so that none goes on both; `gravity` on the corridor in `strata.json`, which then refuses a bot with no engine that `hovers` | No launch asks for a frame: a tool keeps each to its places |
 | A reactor's remainder is burnt or wasted | — | Not shown anywhere yet: ticket #98 |
 | Void dust gathered slowly | `extract_hydrogen` (20 kg a minute), the Emergency Dust Collector | The ids still say hydrogen |
 | The day-behind stratum opens with Mara's request | `strata.json` `native_day_behind`, `unlock: lawyer_request` | |
@@ -499,7 +499,7 @@ For the team. A writer can skip this section.
 ## 11. Revision notes
 
 - 2027-01-02: §5 and §10: the Surveyor is built for places with gravity and the Hauler for the void, and each has its own
-  kind of engine (the owner; `docs/superpowers/specs/2027-01-02-frame-sizes-design.md`, Decisions 6 and 7).
+  kind of engine (the owner; `docs/superpowers/specs/2027-01-02-frame-sizes-design.md`, Decisions 6 to 8).
 - 2026-12-31: §4.2 and §10: the craft is never wholly there (`docs/superpowers/specs/2026-12-31-craft-half-there-design.md`, Decision 1).
 - 2026-12-31: the owner settles six rules, said while a pitch for PGC was being worded. §2.1: home is the Native Strata,
   and it is very far from the ship. §2.4: the lagging strata show what led to the murder too, and a moment of home is

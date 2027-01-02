@@ -50,7 +50,7 @@ nearly a whole trip while a 300 kg miner does not.
 | Launch Pad, with its craft | 6,000 kg metal | 30,000 kg |
 | Miner: a Hauler with the mining set | 300 kg metal | 1,500 kg |
 | **Opening stock** | 6,200 kg metal + 1,500 kg Matter Mix | **32,500 kg, 1,000 left over** |
-| Evidence bot: a Surveyor with the camera and camouflage | 85 kg metal + 35 kg Technical Materials | 7,500 kg (7,425 before rounding to whole runs) |
+| Evidence bot: a Surveyor with the camera, the hover engine and camouflage | 100 kg metal + 35 kg Technical Materials | 7,500 kg |
 | **One Shallow Rift trip** | | **8,000 kg, 500 over** |
 
 The pad takes 6,000 of the 6,200 kg of metal. The miner takes the last 200 kg and 100 kg refined from
@@ -285,7 +285,7 @@ A bot is a frame and what is fitted to it (`docs/superpowers/specs/2026-12-25-bo
 
 - **The sums of two builds are fixed, and the parts are shared out within them.** The Hauler with the laser, the standard thruster and the
   core Mk1 costs, carries and flies what the Extraction Bot did, and the Surveyor with the camera alone costs what the Evidence Bot did. Camouflage
-  adds 20 kg of metal to that, which is the same two reactor runs, so
+  adds 20 kg of metal to that and the hover engine 15, which is the same two reactor runs, so
   the opening and the demo stand on the numbers they had. `ShippedBotTests` and `DesignOrderTests` hold both.
 - **A frame's size keeps the two apart** (`docs/superpowers/specs/2027-01-02-frame-sizes-design.md`, Decision 3). Space alone did not: the laser, a
   thruster and the largest core fitted in a Surveyor, which was then a Hauler with less hold. The heavy parts and the weapons are now the Hauler's alone and the
@@ -311,7 +311,7 @@ A bot is a frame and what is fitted to it (`docs/superpowers/specs/2026-12-25-bo
   and needs none, and pays in mass. Nothing that ships needs more than the Mk1 yet: the other two are room for sensors and defense, on a
   Hauler alone.
 - **The Surveyor has 300 of power of its own**: 150 for the camera, 50 for the camouflage and 100 for the hover engine, so it runs all three with no core
-  and nothing to spare. The demo's evidence bot is the first two, by hand. The engine's 15 kg of metal bring the bot to 7,500 kg of rock, still
+  and nothing to spare. The demo's evidence bot has the three, fitted by hand. The engine's 15 kg of metal bring the bot to 7,500 kg of rock, still
   within the 8,000 one trip brings.
 - **Camouflage takes 50 of power**, a third of the camera's. Its 20 kg of metal keep the bot within the rock one trip brings. Its strength is a
   first guess, like that of every fitting that fights nobody.

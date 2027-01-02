@@ -8,7 +8,8 @@ namespace Dimenship.Core.Tests.Presentation;
 public class BotLackTextTests
 {
     private static BotReading Reading(bool thruster) =>
-        new(1, 0, 1, 1, 0, 0, 0, 0, null, thruster, Weapon: null, ToolIsBroken: false, IsFed: true, RepairedPower: 0, RepairedAcceleration: 0, Armour: 0, HasCamouflage: false, CamouflageIsBroken: false);
+        new(1, 0, 1, 1, 0, 0, 0, 0, null, thruster, Weapon: null, ToolIsBroken: false, IsFed: true, RepairedPower: 0, RepairedAcceleration: 0, Armour: 0, HasCamouflage: false,
+            CamouflageIsBroken: false, Hovers: false);
 
     [TestCase(BotLack.NoTool, false, "NO TOOL")]
     [TestCase(BotLack.ShortOfPower, true, "SHORT OF POWER")]
@@ -18,6 +19,7 @@ public class BotLackTextTests
     [TestCase(BotLack.BrokenTool, true, "BROKEN TOOL")]
     [TestCase(BotLack.BrokenPowerCore, true, "BROKEN POWER CORE")]
     [TestCase(BotLack.BrokenThruster, true, "BROKEN THRUSTER")]
+    [TestCase(BotLack.NoHoverEngine, true, "NO HOVER ENGINE")]
     public void EachLack_HasItsWords(BotLack lack, bool thruster, string words) =>
         Assert.That(BotLackText.Of(lack, Reading(thruster)), Is.EqualTo(words));
 

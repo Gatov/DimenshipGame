@@ -968,6 +968,11 @@ public sealed partial class JsonContentSource
             var botLimit = read.Count(dto.BotLimit, $"{at}.botLimit");
             var unlockValid = read.StoryFlag(dto.Unlock, $"{at}.unlock");
             var disguiseValid = Disguise(dto, patterns, $"{at}.disguise", read);
+            if (dto.Gravity == true && dto.Field is not null)
+            {
+                read.Refuse($"{at}.gravity", "is on a field, whose bots fly through the void; only a timed site has it.");
+            }
+
             long? goodFor = null;
             if (dto.Scan is { } found)
             {
@@ -1069,7 +1074,8 @@ public sealed partial class JsonContentSource
                 new StratumId(id), label, kind.Value, purpose?.Id, yields, transit.Value,
                 work, energy.Value, hazard.Value, botLimit.Value, dto.Unlock, field,
                 dto.Disguise is { } worn ? new PatternId(worn) : null,
-                goodFor is { } lasts ? new SiteScan(lasts, dto.Scan?.After is { } waits ? new StratumId(waits) : null) : null));
+                goodFor is { } lasts ? new SiteScan(lasts, dto.Scan?.After is { } waits ? new StratumId(waits) : null) : null,
+                dto.Gravity ?? false));
         }
 
         return result;

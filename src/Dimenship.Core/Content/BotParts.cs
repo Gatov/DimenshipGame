@@ -152,8 +152,12 @@ public sealed record PatternDefinition(PatternId Id, string Label);
 /// </summary>
 public sealed record ToolPart(PurposeId Purpose, long CutsPerTick, WeaponPart? Weapon = null);
 
-/// <summary>What a thruster adds: its force in kg·mm per tick², and the ticks of a flight it spends turning, whatever the mass.</summary>
-public sealed record ThrusterPart(long Force, long TurnTicks);
+/// <summary>
+/// What a thruster adds: its force in kg·mm per tick², and the ticks of a flight it spends turning, whatever the mass.
+/// <paramref name="Hovers"/> is one that holds a bot up where things weigh something (<see cref="StratumDefinition.HasGravity"/>). It is the
+/// part's to say and not read off its size: the two agree today, and a small thruster for the void would pass for an engine by it.
+/// </summary>
+public sealed record ThrusterPart(long Force, long TurnTicks, bool Hovers = false);
 
 /// <summary>
 /// The work a tool does (bot equipment spec, Decision 1), and so what a bot is for: the kinds of target its programs may name,

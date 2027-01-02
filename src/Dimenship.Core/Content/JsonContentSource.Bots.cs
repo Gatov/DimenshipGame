@@ -306,7 +306,7 @@ public sealed partial class JsonContentSource
 
         var force = read.Positive(dto!.Force, BotPartLimits.MostForce, "kg·mm per tick²; a force is at most", $"{at}.force");
         var turn = read.Positive(dto.TurnTicks, FieldRules.LongestTicks, "ticks; a flight turns for at most", $"{at}.turnTicks");
-        return force is null || turn is null ? null : new ThrusterPart(force.Value, turn.Value);
+        return force is null || turn is null ? null : new ThrusterPart(force.Value, turn.Value, dto.Hovers ?? false);
     }
 
     /// <summary>

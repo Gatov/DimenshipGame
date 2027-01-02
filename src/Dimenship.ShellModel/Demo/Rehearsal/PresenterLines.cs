@@ -36,7 +36,7 @@ public static class PresenterLines
         new("automate_pad", null, "I have just done that by hand, and I do not want to do it again. So I tell the pad: if you carry cargo, unload it."),
         new("automate_pad", "drag UNLOAD", "That is a program, two lines of it. What you read there is what runs."),
         new("evidence_bot", null, "She has a clip of me in that corridor, and I have my word. But in a stratum that runs a day behind, that night has not happened yet."),
-        new("evidence_bot", "press the TOOL box", "It needs a camera. And the next part makes it pass for a ceiling light."),
+        new("evidence_bot", "press the TOOL box", "It needs a camera, and something to hold it up. And the last part makes it pass for a ceiling light."),
         new("watch", "press CONFIRM LAUNCH", "It was never going to fight anything. Its whole job is not to be seen. Count the lights: one of them is mine."),
         new("lead", null, "She is alone. In the clip they have at home, I am walking beside her."),
         new("answer", null, "It is not proof. Every record can be forged; that is how I was framed. What a person saw cannot be. So the bot brings back who to ask."),

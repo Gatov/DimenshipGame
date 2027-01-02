@@ -18,13 +18,15 @@ namespace Dimenship.ShellModel.Demo;
 /// </para>
 /// </summary>
 /// <param name="CameraFitted">Whether an evidence bot has its camera, drawn, ordered or made (<see cref="PublisherDemo.CameraFitted"/>).</param>
+/// <param name="HoverEngineFitted">Whether one has its hover engine, the same three ways (<see cref="PublisherDemo.HoverEngineFitted"/>).</param>
 /// <param name="CamouflageFitted">Whether one has its camouflage, the same three ways (<see cref="PublisherDemo.CamouflageFitted"/>).</param>
 /// <param name="AskedWhy">Whether a bot was picked on the replay of a trip a crew flew (<c>MissionMonitorModel.AskedACrewWhy</c>).</param>
 /// <param name="TriedLesson">Whether a simulation was run whose every copy flew the miners' lesson (<see cref="PublisherDemo.TriesTheLesson"/>).</param>
 /// <param name="AskedFightWhy">Whether a lane was picked on the replay of a fight (<c>MissionMonitorModel.AskedAFightWhy</c>).</param>
 /// <param name="TriedFight">Whether twenty swarms were fought by copies that all stay in the fight (<see cref="PublisherDemo.TriesTheFight"/>).</param>
 public readonly record struct ShellFacts(
-    bool CameraFitted = false, bool CamouflageFitted = false, bool AskedWhy = false, bool TriedLesson = false, bool AskedFightWhy = false, bool TriedFight = false);
+    bool CameraFitted = false, bool HoverEngineFitted = false, bool CamouflageFitted = false, bool AskedWhy = false, bool TriedLesson = false,
+    bool AskedFightWhy = false, bool TriedFight = false);
 
 /// <summary>
 /// What the director shows an objective: the snapshot, and the things the kernel cannot say,

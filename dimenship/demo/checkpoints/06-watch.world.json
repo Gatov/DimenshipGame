@@ -1,11 +1,11 @@
 {
   "saveVersion": 22,
-  "contentVersion": "0.17.0",
-  "savedAtTick": 803,
+  "contentVersion": "0.18.0",
+  "savedAtTick": 805,
   "state": {
     "scenarioId": "campaign",
     "clock": {
-      "tick": 803,
+      "tick": 805,
       "autoPauseOnCriticalAlert": false
     },
     "randomStreams": [
@@ -27,11 +27,11 @@
             },
             {
               "item": "basic_metals",
-              "amount": 115000
+              "amount": 100000
             },
             {
               "item": "hydrogen",
-              "amount": 248400
+              "amount": 249200
             },
             {
               "item": "mission_dock_construction_unit",
@@ -65,7 +65,7 @@
           "stock": [
             {
               "item": "hydrogen",
-              "amount": 10800
+              "amount": 10000
             }
           ]
         },
@@ -165,12 +165,12 @@
           ],
           "current": 1,
           "status": "RunningTask",
-          "powerDrawLastTick": 211,
+          "powerDrawLastTick": 210,
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
             "head": 20,
-            "measured": 593,
+            "measured": 595,
             "working": [
               10,
               10,
@@ -192,7 +192,7 @@
               10,
               10,
               10,
-              3,
+              5,
               10,
               10,
               10,
@@ -693,7 +693,7 @@
             "windowTicks": 600,
             "bucketTicks": 10,
             "head": 20,
-            "measured": 593,
+            "measured": 595,
             "working": [
               10,
               10,
@@ -777,7 +777,7 @@
               10,
               10,
               10,
-              3,
+              5,
               10,
               10,
               10,
@@ -1742,7 +1742,7 @@
             "windowTicks": 600,
             "bucketTicks": 10,
             "head": 20,
-            "measured": 593,
+            "measured": 595,
             "working": [
               0,
               0,
@@ -1763,7 +1763,7 @@
               1,
               10,
               10,
-              5,
+              7,
               0,
               0,
               0,
@@ -1825,8 +1825,8 @@
               0,
               0,
               0,
-              5,
               3,
+              5,
               10,
               10,
               10,
@@ -3316,7 +3316,7 @@
             "windowTicks": 600,
             "bucketTicks": 10,
             "head": 5,
-            "measured": 597,
+            "measured": 599,
             "working": [
               0,
               0,
@@ -3385,7 +3385,7 @@
               10,
               10,
               10,
-              7,
+              9,
               10,
               10,
               10,
@@ -4754,7 +4754,7 @@
       ],
       "energy": {
         "capacity": 11000,
-        "drawLastTick": 6602,
+        "drawLastTick": 6601,
         "capHits": 0,
         "starvedTicks": 0
       },
@@ -4792,7 +4792,7 @@
           "lotsDone": 13,
           "runLots": 1,
           "runAwaitingDeposit": false,
-          "ticksDoneThisRun": 23,
+          "ticksDoneThisRun": 25,
           "movedQuantity": 0,
           "loadedQuantity": 0,
           "enqueuedAtTick": 0,
@@ -4923,8 +4923,8 @@
           "runLots": 0,
           "runAwaitingDeposit": false,
           "ticksDoneThisRun": 0,
-          "movedQuantity": 248400,
-          "loadedQuantity": 249200,
+          "movedQuantity": 249200,
+          "loadedQuantity": 250000,
           "enqueuedAtTick": 0,
           "firstStartedAtTick": 61,
           "purpose": "None",
@@ -5098,6 +5098,7 @@
                   },
                   {
                     "socket": "thruster",
+                    "fitting": "hover_engine",
                     "broken": false
                   },
                   {
@@ -5126,7 +5127,7 @@
           "loadedQuantity": 0,
           "enqueuedAtTick": 404,
           "firstStartedAtTick": 770,
-          "completedAtTick": 795,
+          "completedAtTick": 797,
           "purpose": "None",
           "history": [
             {
@@ -5134,11 +5135,11 @@
               "outcome": "Started"
             },
             {
-              "tick": 795,
+              "tick": 797,
               "outcome": "RunCompleted"
             },
             {
-              "tick": 795,
+              "tick": 797,
               "outcome": "Completed"
             }
           ]
@@ -5404,6 +5405,7 @@
               },
               {
                 "socket": "thruster",
+                "fitting": "hover_engine",
                 "broken": false
               },
               {
@@ -5985,7 +5987,7 @@
           }
         },
         {
-          "tick": 795,
+          "tick": 797,
           "category": "Production",
           "code": "JobFinished",
           "subject": "factory_a",
@@ -5994,14 +5996,14 @@
           }
         },
         {
-          "tick": 803,
+          "tick": 805,
           "category": "Logistics",
           "code": "BotEnrolled",
           "subject": "3",
           "data": {}
         },
         {
-          "tick": 803,
+          "tick": 805,
           "category": "Planning",
           "code": "OrderCompleted",
           "subject": "order",

@@ -315,6 +315,9 @@ public sealed record StratumDto
     /// <summary>Optional, and only on a timed site: the pattern in <c>patterns.json</c> a bot has to wear here.</summary>
     public string? Disguise { get; init; }
 
+    /// <summary>Optional, and only on a timed site: whether things weigh something here, so that a bot has to hold itself up.</summary>
+    public bool? Gravity { get; init; }
+
     /// <summary>Optional, and on one site at most: the site has to be found before a launch may go to it.</summary>
     public SiteScanDto? Scan { get; init; }
 
@@ -793,6 +796,9 @@ public sealed record ThrusterDto
     public long? Force { get; init; }
 
     public long? TurnTicks { get; init; }
+
+    /// <summary>Optional: true for one that holds a bot up where there is gravity, and absent for one made for the void.</summary>
+    public bool? Hovers { get; init; }
 }
 
 /// <summary><c>catalog/computers.json</c>: the computers a vessel may have (micro-cores spec, Decision 2).</summary>

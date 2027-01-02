@@ -208,15 +208,16 @@ public static class PublisherDemo
             new[]
             {
                 "She won't take my word. But one stratum runs a day behind home, and there that night hasn't happened yet. A machine of mine could be in that corridor at 02:14 and film who really walks it.",
-                "The frame comes with nothing to film with and nothing to hide it. Fit the camera, and the camouflage that makes it pass for a ceiling light, then have the factory make it.",
+                "The frame comes with nothing to film with, nothing to hold it up and nothing to hide it. Fit the camera, the hover engine that carries it, and the camouflage that makes it pass for a ceiling light, then have the factory make it.",
             },
             new[]
             {
                 new Objective("The camera is fitted", d => d.CameraFitted, Screen: InRobotics),
+                new Objective("The hover engine is fitted", d => d.Facts.HoverEngineFitted, Screen: InRobotics),
                 new Objective("The camouflage is fitted", d => d.Facts.CamouflageFitted, Screen: InRobotics),
                 new Objective("An evidence bot is assembled", d => Assembled(d.Snapshot, Evidence), Screen: InRobotics),
             },
-            "Open Robotics and press NEW BOT, then SURVEYOR. Press the TOOL box and fit the High-Res Evidence Camera, then the DEFENSE box and fit the Camouflage. Then press ASSEMBLE and CONFIRM ASSEMBLE.",
+            "Open Robotics and press NEW BOT, then SURVEYOR. Press the TOOL box and fit the High-Res Evidence Camera, the THRUSTER box and fit the Hover Engine, then the DEFENSE box and fit the Camouflage. Then press ASSEMBLE and CONFIRM ASSEMBLE.",
             BotArt.Picture(new ItemId("surveyor"), new FittingId("high_res_evidence_camera"))),
 
         Directive(5, "watch", "Watch the night again",
@@ -333,7 +334,7 @@ public static class PublisherDemo
     /// before the glass rises over it. A constant and not a site's or a
     /// scenario's, because the wait exists only in the demo; the campaign's lag is the evidence spec's, not yet built.
     /// <para>
-    /// Measured on the playthrough (<see cref="DemoPlaythrough"/>): the lead goes in at tick 1053 and the second fight's crew is home at 1906, 853 on. A
+    /// Measured on the playthrough (<see cref="DemoPlaythrough"/>): the lead goes in at tick 1055 and the second fight's crew is home at 1908, 853 on. A
     /// presenter adds <see cref="PresenterTicks"/> (820), so 853 plus 820 leaves 27 to spare of 1700, which is 340 seconds at the demo's ×5
     /// and much of it fast-forwarded: a quicker presenter presses F8 once the report is read. A slower one gets her reply during the trip: its line ticks, and
     /// the glass waits for the craft, since the trip is a step of the same beat. A content change that moves the gap moves this by hand, and
@@ -378,21 +379,31 @@ public static class PublisherDemo
 
     /// <summary>
     /// Whether an evidence bot has its camouflage (camouflage spec, Decision 7), read off the draft, an order and the roster as
-    /// <see cref="CameraFitted"/> is. The draft's need not have its camera yet, since the player may fit the two in either order.
+    /// <see cref="CameraFitted"/> is.
+    /// </summary>
+    public static bool CamouflageFitted(ContentCatalog catalog, WorldSnapshot snapshot, BotDesign? draft) =>
+        Carries(catalog, snapshot, draft, reading => reading.HasCamouflage);
+
+    /// <summary>The same of its hover engine (frame sizes spec, Decision 8), which the corridor asks for as it does the camouflage.</summary>
+    public static bool HoverEngineFitted(ContentCatalog catalog, WorldSnapshot snapshot, BotDesign? draft) =>
+        Carries(catalog, snapshot, draft, reading => reading.Hovers);
+
+    /// <summary>
+    /// Whether an evidence bot carries a part. The draft's need not have its camera yet, since the player may fit them in any order.
     /// <para>
-    /// A bot of the roster counts once it is back from the factory. One made without camouflage has already ticked the line that asks for a
+    /// A bot of the roster counts once it is back from the factory. One made without the part has already ticked the line that asks for a
     /// bot, so this is the line its refit ends the beat by, and the next beat must not open on a bot that is still away.
     /// </para>
     /// </summary>
-    public static bool CamouflageFitted(ContentCatalog catalog, WorldSnapshot snapshot, BotDesign? draft)
+    private static bool Carries(ContentCatalog catalog, WorldSnapshot snapshot, BotDesign? draft, Func<BotReading, bool> part)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(snapshot);
-        return (draft is not null && BotReading.Of(catalog, draft.Build).HasCamouflage)
-            || BotOrder.UnderWay(snapshot, Hidden)
-            || snapshot.Bots.Any(b => b.Factory is null && Hidden(b.Build));
+        return (draft is not null && part(BotReading.Of(catalog, draft.Build)))
+            || BotOrder.UnderWay(snapshot, Fitted)
+            || snapshot.Bots.Any(b => b.Factory is null && Fitted(b.Build));
 
-        bool Hidden(BotBuild build) => BotReading.Of(catalog, build) is { HasCamouflage: true } reading && reading.Purpose == Evidence;
+        bool Fitted(BotBuild build) => BotReading.Of(catalog, build) is var reading && reading.Purpose == Evidence && part(reading);
     }
 
     /// <summary>
@@ -407,8 +418,8 @@ public static class PublisherDemo
     /// </para>
     /// </summary>
     public static ShellFacts Facts(ContentCatalog catalog, WorldSnapshot snapshot, BotDesign? draft, MissionMonitorModel? missions) =>
-        new(CameraFitted(catalog, snapshot, draft), CamouflageFitted(catalog, snapshot, draft), missions?.AskedACrewWhy == true, Tried(missions, TriesTheLesson),
-            missions?.AskedAFightWhy == true, Tried(missions, TriesTheFight));
+        new(CameraFitted(catalog, snapshot, draft), HoverEngineFitted(catalog, snapshot, draft), CamouflageFitted(catalog, snapshot, draft),
+            missions?.AskedACrewWhy == true, Tried(missions, TriesTheLesson), missions?.AskedAFightWhy == true, Tried(missions, TriesTheFight));
 
     /// <summary>
     /// Whether any simulation run tried a lesson. The overlay asks on every frame of every beat, so with none run

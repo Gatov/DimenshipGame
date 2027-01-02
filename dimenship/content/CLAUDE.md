@@ -121,10 +121,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `FieldRules.LongestTicks`, so no sum of a reading wraps. **A tool whose purpose has targets cuts at least 1 or is a `weapon`** (`bestRange`, the distance its bot circles at, `farRange`, `damage`, `fireTicks` and `turnSpeed`, in millionths of a radian a tick), or its bot would stand at a rock to the work
   limit, and **no thruster may fly a frame, bare but for itself, past `FieldRules.LongestDistance`** a tick squared, which is as far as `Flight`'s sums hold. A catalog with no bots leaves both files' lists empty. **What a
   bot can do is read from these and nowhere else**: an item's `mining`, `letters` and `targets` are refused as unknown fields, and so is a schematic that makes or takes a bot. Shipped: two frames
-  (`hauler`, large, and `surveyor`, small), three thrusters, three power fittings, a laser, a camera, two weapons, an armour plate and camouflage; nothing fits a `sensor` socket yet.
+  (`hauler`, large, and `surveyor`, small), four thrusters, three power fittings, a laser, a camera, two weapons, an armour plate and camouflage; nothing fits a `sensor` socket yet.
 - **Camouflage is a defense fitting that is no armour** (`2026-12-29-camouflage-design.md`, Decisions 1 to 3): `"camouflage": true`, refused in any other
   socket. Code that means armour asks `FittingDefinition.Part` and never the socket's kind. A timed site's optional `disguise` names a
-  pattern of `catalog/patterns.json`, refused on a field; a new look is a pattern and no new part.
+  pattern of `catalog/patterns.json`, refused on a field; a new look is a pattern and no new part. **Its optional `gravity`**, refused on a field too, takes no bot without a
+  thruster that `hovers` (`2027-01-02-frame-sizes-design.md`, Decision 8).
 - **The hangar and the bot tier are content** (launch holoscreen spec, Decisions 1 and 2). `storages.json`
   ships a `hangar` archetype (`capacityPermille` 30: six bots, the arithmetic is in its notes), the
   default vessel a placed `hangar` node under the Launch Pads and between them (one for the vessel, not

@@ -29,6 +29,9 @@ public enum BotLack
 
     /// <summary>The same with camouflage fitted and broken, which a repair mends.</summary>
     BrokenCamouflage,
+
+    /// <summary>No thruster that hovers, at a site with gravity (frame sizes spec, Decision 8). One that is there and broken is <see cref="BrokenThruster"/>.</summary>
+    NoHoverEngine,
 }
 
 /// <summary>
@@ -48,7 +51,8 @@ public enum BotLack
 /// supplies what the thruster draws, which it has the first call on. <see cref="RepairedPower"/> and <see cref="RepairedAcceleration"/> are
 /// what the two would be with every broken part whole, and tell a bot that wants a repair from one that never could.
 /// <see cref="Armour"/> is what its whole plates take between them before anything under them is hurt. <see cref="HasCamouflage"/> is
-/// whether whole camouflage is fitted, and <see cref="CamouflageIsBroken"/> whether broken camouflage is.
+/// whether whole camouflage is fitted, and <see cref="CamouflageIsBroken"/> whether broken camouflage is. <see cref="Hovers"/> is whether its
+/// thruster is one that holds it up under gravity, whole or broken, as <see cref="HasThruster"/> is of any.
 /// </para>
 /// </summary>
 public sealed record BotReading(
@@ -69,7 +73,8 @@ public sealed record BotReading(
     long RepairedAcceleration,
     long Armour,
     bool HasCamouflage,
-    bool CamouflageIsBroken)
+    bool CamouflageIsBroken,
+    bool Hovers)
 {
     /// <summary>
     /// Reads a build whose ids the catalog has, and throws for one it lacks. A build over its volume is still read, with a hold below nothing, since a screen shows one before it is
@@ -112,7 +117,7 @@ public sealed record BotReading(
             thruster?.TurnTicks ?? 0, toolIsBroken ? 0 : tool?.CutsPerTick ?? 0, frame.Power + whole.Sum(f => f.Power), tool?.Purpose,
             thruster is not null, tool?.Weapon, toolIsBroken, Feeds(frame.Power, whole), repairedPower, repairedAcceleration,
             whole.Where(f => f.Part == PartKind.Armour).Sum(f => f.Strength ?? 0),
-            whole.Any(f => f.IsCamouflage), camouflageIsBroken);
+            whole.Any(f => f.IsCamouflage), camouflageIsBroken, thruster is { Hovers: true });
     }
 
     /// <summary>
@@ -152,7 +157,8 @@ public sealed record BotReading(
 
     /// <summary>
     /// The first thing that keeps the bot from its work, or <see cref="BotLack.None"/>. A thruster and a hold are asked for
-    /// only <paramref name="atField"/>: a timed site has no rocks for a bot to fly to and no loads for it to carry.
+    /// only <paramref name="atField"/>: a timed site has no rocks for a bot to fly to and no loads for it to carry. One with gravity asks for an
+    /// engine all the same, which is the site's to say (<see cref="Lack(StratumDefinition)"/>).
     /// </summary>
     public BotLack Lack(bool atField) =>
         Lack(needsTool: true, isShort: Power < 0, leastAcceleration: atField ? 1 : 0, needsHold: atField);
@@ -176,8 +182,8 @@ public sealed record BotReading(
     }
 
     /// <summary>
-    /// The same for a trip to <paramref name="site"/>, whichever way it authors its work. The disguise is told last: a bot that could not
-    /// film if it were hidden wants its camera first.
+    /// The same for a trip to <paramref name="site"/>, whichever way it authors its work. What the site itself asks for is told last, the
+    /// engine and then the disguise: a bot that could not film if it were hidden wants its camera first.
     /// </summary>
     public BotLack Lack(StratumDefinition site)
     {
@@ -187,8 +193,10 @@ public sealed record BotReading(
             return Lack(field);
         }
 
-        var lack = Lack(atField: false);
-        return lack != BotLack.None || site.Disguise is null || HasCamouflage ? lack
+        var lack = Lack(needsTool: true, isShort: Power < 0, leastAcceleration: site.HasGravity && Hovers ? 1 : 0, needsHold: false);
+        return lack != BotLack.None ? lack
+            : site.HasGravity && !Hovers ? BotLack.NoHoverEngine
+            : site.Disguise is null || HasCamouflage ? BotLack.None
             : CamouflageIsBroken ? BotLack.BrokenCamouflage
             : BotLack.NoCamouflage;
     }

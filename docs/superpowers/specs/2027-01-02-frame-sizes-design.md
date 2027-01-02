@@ -1,10 +1,10 @@
 # A Frame's Size Says What Goes on It: Design
 
 Date: 2027-01-02
-Status: Built, and amended twice the same day by the owner: Decision 6 (only the Hauler fights, and the Surveyor is built for gravity) and Decision 7
-(the Surveyor has a hover engine and takes no other thruster). The owner's are the two sizes, and that the small frame takes no mining equipment, no
-big power source, no weapon and no thruster of the void, and the large one no camouflage. The rest of the table is its author's, and so are the hover
-engine's numbers, listed under *Calls to check*.
+Status: Built, and amended three times the same day by the owner: Decision 6 (only the Hauler fights, and the Surveyor is built for gravity), Decision 7
+(the Surveyor has a hover engine and takes no other thruster) and Decision 8 (the corridor asks for it). The owner's are the two sizes, that the small
+frame takes no mining equipment, no big power source, no weapon and no thruster of the void, and that the large one takes no camouflage. The rest of the
+table is its author's, and so are the hover engine's numbers, listed under *Calls to check*.
 
 ## Goal
 
@@ -22,6 +22,7 @@ was one too, until Decision 7.)
   Also, surveyor bot is for gravity".
 - The owner, asked whether the two lighter thrusters should be closed to it as well: "yes, surveyor shouldn't take those thrusters either. But it
   should have hover something engine".
+- The owner, asked whether the corridor should refuse a bot with no engine: "yes, corridor mission should require the hover engine".
 - `2026-12-25-bot-equipment-and-robotics-design.md` ("the equipment spec"), Decisions 1, 3, 6 and 12, and its third call to check: "either frame can
   be made into a miner". **That no longer holds.**
 - `2026-12-29-camouflage-design.md`, Decision 6 and its third call to check: AUTO FIT's story set on both frames. **Only the Surveyor has one now.**
@@ -84,10 +85,9 @@ Both weapons are `large`, and the Surveyor's fighting set is gone. The Surveyor 
 nothing weighs anything (`docs/design/world-rules.md`, section 5). Every site there is agrees: the corridor is at home, and the rocks and the two
 wrecks are in open space.
 
-**No launch asks about gravity**, and no site says whether it has any. A site takes a tool's purpose and no tool goes on both frames, so each frame is
-already kept to its places. A rule of its own could be broken by nothing a player can build, and a field nothing reads is state ahead of its system
-(#108). `EachShippedSite_TakesOneFrame_TheSurveyorUnderGravity_AndTheHaulerInTheVoid` holds it, and fails the day a tool or a site breaks it. A mine
-under gravity, or a small weapon, is when the rule needs a field.
+**No launch asks for a frame.** A site takes a tool's purpose and no tool goes on both frames, so each frame is already kept to its places, and a rule
+about frames could be broken by nothing a player can build. `EachShippedSite_TakesOneFrame_TheSurveyorUnderGravity_AndTheHaulerInTheVoid` holds it, and
+fails the day a tool or a site breaks it. What a launch does ask is whether the bot can hold itself up (Decision 8).
 
 *Rejected:* a loader rule that a weapon is always `large`. The owner speaks of the weapons there are now, and `NoWeapon_GoesOnTheSurveyor` asks it of
 each that ships.
@@ -95,7 +95,7 @@ each that ships.
 ### 7. The Surveyor has a hover engine, and no other thruster
 
 The three thrusters there were push a bot through the void, so they are `large`, the Hauler's. The **Hover Engine** is new, `small`, and goes in the
-same THRUSTER socket. To the kernel it is a thruster like any other: no new kind of fitting, no new socket and no rule of its own.
+same THRUSTER socket. It is a thruster, and no new kind of fitting or socket.
 
 | | Hover Engine | Compact Thruster, beside it |
 |---|---|---|
@@ -107,23 +107,39 @@ same THRUSTER socket. To the kernel it is a thruster like any other: no new kind
 - **The Surveyor's own power goes from 200 to 300**, so the camera (150), the camouflage (50) and the engine (100) run on it with no core and nothing
   to spare. Without that the camera and the camouflage leave nothing, and a Surveyor with an engine would need a core as well.
 - **AUTO FIT's story set has it.** With it the evidence bot takes 100 kg of metal where it took 85, and 7,500 kg of rock in all: one trip still pays.
-- **The corridor does not ask for it.** A timed site asks for no thruster (equipment spec, Decision 6), so a Surveyor with the camera and the camouflage
-  still goes. The demo fits those two by hand, as it did, and its steps and its bot are unchanged.
-- **It moves a bot and does nothing else**, and a bot moves by it only in a field. No field there is takes a Surveyor, so its force is a placeholder.
+- **How fast it flies a bot matters nowhere yet.** A bot is flown by its thruster only in a field, and no field takes a Surveyor, so its force and its
+  turn are placeholders.
 
-*Rejected:* asking for the engine in the corridor. It would add a part to the demo's steps and to its evidence checklist, which is the owner's call.
-*Also rejected:* a socket kind of its own, which would put an empty box on every Hauler or a second one on the Surveyor.
+*Rejected:* a socket kind of its own, which would put an empty box on every Hauler or a second one on the Surveyor.
+
+### 8. A place with gravity asks for an engine that hovers
+
+Content says both halves, as it does of a disguise (camouflage spec, Decision 3). A timed site may have `"gravity": true`, and a thruster may have
+`"hovers": true`. The corridor has gravity and the Hover Engine hovers. A launch to a site with gravity refuses a bot with no such thruster, by name
+(`SE-K8 has no hover engine.`), and one whose engine is broken as it refuses any broken thruster. Robotics says `NO HOVER ENGINE` on the bot's card.
+
+- **It is told after the camera and before the camouflage**: what keeps a bot from its work, in the order the parts are fitted.
+- **Gravity on a field is refused.** A field's bots fly as in the void, and its sums know no weight.
+- **A field does not refuse a bot that hovers.** Nothing that hovers carries a tool any field takes, so the rule would have nobody to turn away.
+
+*Rejected:* asking the corridor for any thruster at all, which today comes to the same. The reason a player reads would be `has no thruster`, and a small
+thruster for the void, the day there is one, would hang a bot from a ceiling.
+*Also rejected:* naming the engine's id at the site. A second engine would be refused there until somebody remembered to list it.
+
+**The demo's bot has one part more.** DIRECTIVE 4 asks for the camera, the hover engine and the camouflage, each with its line, and the briefing, the
+hint, the autopilot and the rehearsal sheet say so. The bot takes 100 kg of metal where it took 85 and is home two ticks later, so every beat from there
+on opens two ticks later. Nothing else in it moves.
 
 ## What follows
 
 - **No shipped build is over its frame's space any more.** A Surveyor's largest parts take 600 of its 1,200 kg, and a Hauler's 1,550 of 2,400. The rule
   stays, for parts to come, and its tests use frames of their own.
-- **The demo plays as it did.** It builds a Hauler to mine, a Surveyor to film and Haulers to fight. Its checkpoints were recorded again and differ in
-  the content version alone.
+- **The demo builds the same bots for the same work**, a Hauler to mine, a Surveyor to film and Haulers to fight, and the Surveyor with one part more
+  (Decision 8). Its checkpoints were recorded again.
 - **A Surveyor is a witness or nothing, for now.** The core Mk1 and the armour plate still go on it, and neither does anything for it yet: all it can
   be given runs on its own power, and it has to wear camouflage where the plate would be.
 - **Nothing that goes on a Surveyor can leave it short of power.** The rule stays, for parts to come, and its tests give a Surveyor a part no order would.
-- **Saves made before are reported as drift**, as on any change of content (0.17.0). A saved bot that breaks the table is named with its reason, and
+- **Saves made before are reported as drift**, as on any change of content (0.18.0). A saved bot that breaks the table is named with its reason, and
   nothing is taken off it.
 
 ## How we know it works
@@ -131,15 +147,17 @@ same THRUSTER socket. To the kernel it is a thruster like any other: no new kind
 1. `FrameSizeTests` holds the whole table, so a new part with no thought given to its size fails a test.
 2. The loader refuses a frame without a size, a size it does not know, and a basic set its frame does not take; each by a test that breaks one thing.
 3. `RoboticsScreenTests` holds the listed refusal, the lost parts and their note, and the box with nothing to fit.
-4. The demo's playthrough, its checkpoints and the replays' scripts run with no change to them.
-5. `NoThruster_GoesOnBothFrames` asks it of every thruster there is, and `ShippedBotTests` holds the Surveyor's set: its cost, and its power with and
-   without the engine.
+4. The demo's playthrough and its checkpoints run with the one part more, and the replays' scripts with no change to them.
+5. `NoThruster_GoesOnBothFrames` asks it of every thruster there is, and `ShippedBotTests` holds the Surveyor's set: its cost, and that the corridor
+   takes it and not one without the engine.
+6. `GravityLoaderTests` breaks each rule of Decision 8 by itself, and `BotPurposeTests` launches a bot with no engine, a broken one, a thruster of the
+   void and a repaired one at the corridor.
 
 ## Calls to check
 
 1. **The camera is the Surveyor's alone**, as the camouflage is.
 2. **The core Mk1 and the armour plate still go on a Surveyor**, though nothing it does today needs them.
 3. **The hover engine's numbers**, and the Surveyor's 300 of power that pays for it.
-4. **The corridor, and so the demo, does not ask for a hover engine.**
+4. **The demo's words for it**, in DIRECTIVE 4 and on the presenter's sheet, and whether that beat still fits its 40 seconds by hand.
 
-Settled by the owner, 2027-01-02: no weapon and no thruster of the void on a Surveyor, and no camouflage on a Hauler.
+Settled by the owner, 2027-01-02: no weapon and no thruster of the void on a Surveyor, no camouflage on a Hauler, and a hover engine for the corridor.
