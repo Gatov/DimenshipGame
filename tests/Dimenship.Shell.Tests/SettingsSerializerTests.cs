@@ -22,7 +22,8 @@ public class SettingsSerializerTests
                 MusicVolumePermille: 0,
                 MusicEnabled: false,
                 EffectsVolumePermille: 1000,
-                EffectsEnabled: true));
+                EffectsEnabled: true),
+            new GameplaySettings(AskBeforeSkip: false));
 
         var result = SettingsSerializer.Load(SettingsSerializer.ToJson(original), Defaults);
 
@@ -161,7 +162,8 @@ public class SettingsSerializerTests
         const string json = """
             { "Graphics": { "Mode": "Windowed", "Width": 1280, "Height": 720,
               "UiScalePermille": 1000, "Backdrop": true, "FrostedPanels": true,
-              "ReduceMotion": false } }
+              "ReduceMotion": false },
+              "Gameplay": { "AskBeforeSkip": true } }
             """;
 
         var result = SettingsSerializer.Load(json, Defaults);
@@ -223,5 +225,62 @@ public class SettingsSerializerTests
         Assert.That(result.State.Graphics.ReduceMotion, Is.False, "motion is on unless a player turned it off");
         Assert.That(result.State.Graphics.FrostedPanels, Is.False, "the fields the file has must survive");
         Assert.That(result.Warnings.Count(w => w.Contains("ReduceMotion")), Is.EqualTo(1));
+    }
+
+    /// <summary>The question before a skip is on until the player ticks it off: a default of off would jump a new player's clock unasked.</summary>
+    [Test]
+    public void ByDefault_ASkipAsksFirst()
+    {
+        Assert.That(Defaults.Gameplay.AskBeforeSkip, Is.True);
+    }
+
+    /// <summary>
+    /// Every settings file written before the gameplay group has none. It must open as it did, ask before skipping, and say
+    /// once what it lacked; read as unusable it would be put aside as <c>.bad</c> and the player's resolution and volumes with it.
+    /// </summary>
+    [Test]
+    public void Load_AFileFromBeforeTheGameplayGroup_KeepsWhatItHas_AndAsksBeforeSkipping()
+    {
+        const string json = """
+            { "Graphics": { "Mode": "BorderlessFullscreen", "Width": 2560, "Height": 1440,
+              "UiScalePermille": 1250, "Backdrop": true, "FrostedPanels": false, "ReduceMotion": true },
+              "Sound": { "MasterVolumePermille": 640, "MusicVolumePermille": 300, "MusicEnabled": false,
+              "EffectsVolumePermille": 800, "EffectsEnabled": true } }
+            """;
+
+        var result = SettingsSerializer.Load(json, Defaults);
+
+        Assert.That(result.State.Gameplay.AskBeforeSkip, Is.True);
+        Assert.That(result.State.Graphics.Mode, Is.EqualTo(WindowMode.BorderlessFullscreen), "the groups the file has must survive");
+        Assert.That(result.State.Sound.MasterVolumePermille, Is.EqualTo(640), "the groups the file has must survive");
+        Assert.That(result.Warnings, Has.Count.EqualTo(1));
+        Assert.That(result.Warnings[0], Does.Contain("gameplay"));
+        Assert.That(result.UsedDefault, Is.False, "or the store would put the player's file aside");
+    }
+
+    [Test]
+    public void Load_AGameplayGroupWithNoFlag_AsksBeforeSkipping_AndSaysTheFieldWasMissing()
+    {
+        const string json = """
+            { "Graphics": { "Mode": "Windowed", "Width": 1920, "Height": 1080,
+              "UiScalePermille": 1000, "Backdrop": true, "FrostedPanels": true, "ReduceMotion": false },
+              "Sound": { "MasterVolumePermille": 800, "MusicVolumePermille": 800, "MusicEnabled": true,
+              "EffectsVolumePermille": 800, "EffectsEnabled": true },
+              "Gameplay": {} }
+            """;
+
+        var result = SettingsSerializer.Load(json, Defaults);
+
+        Assert.That(result.State.Gameplay.AskBeforeSkip, Is.True);
+        Assert.That(result.Warnings.Count(w => w.Contains("AskBeforeSkip")), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void ToJson_WritesTheGameplayGroup()
+    {
+        var json = SettingsSerializer.ToJson(Defaults with { Gameplay = new GameplaySettings(AskBeforeSkip: false) });
+
+        Assert.That(json, Does.Contain("\"Gameplay\""));
+        Assert.That(json, Does.Contain("\"AskBeforeSkip\": false"));
     }
 }

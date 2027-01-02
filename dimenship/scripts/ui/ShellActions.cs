@@ -25,7 +25,13 @@ public sealed class ShellActions
 {
     public required Action<PanelId> FocusRequested { get; init; }
     public required Action PauseToggled { get; init; }
-    public required Action StepRequested { get; init; }
+
+    /// <summary>
+    /// The status bar's SKIP, and its key: take the clock to the end of the first wait to end, asking first unless the
+    /// player said not to (<c>docs/superpowers/specs/2027-01-02-skip-to-the-next-event-design.md</c>). The key does what
+    /// the button does, the question included, so there is no second way to jump the clock that nothing explains.
+    /// </summary>
+    public required Action SkipRequested { get; init; }
     public required Action SpeedUpRequested { get; init; }
     public required Action SpeedDownRequested { get; init; }
     public required Action InspectorToggled { get; init; }
@@ -190,7 +196,7 @@ public sealed class ShellActions
                 PauseToggled();
                 break;
             case Key.Period when !key.CtrlPressed:
-                StepRequested();
+                SkipRequested();
                 break;
             case Key.Bracketright when !key.CtrlPressed:
                 SpeedUpRequested();

@@ -9,7 +9,7 @@ namespace Dimenship.Ui;
 /// <para>
 /// Static rather than an autoload because the start screen and the shell are separate scenes with
 /// no shared root: a settings menu reachable from both has to outlive <c>ChangeSceneToFile</c>,
-/// and an autoload would be a node in the tree that exists solely to hold eleven values. The file is
+/// and an autoload would be a node in the tree that exists solely to hold twelve values. The file is
 /// read once, on first use.
 /// </para>
 /// <para>

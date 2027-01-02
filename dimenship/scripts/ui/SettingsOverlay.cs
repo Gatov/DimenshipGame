@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
+using Dimenship.ShellModel;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -54,7 +55,7 @@ public sealed partial class SettingsOverlay : Control
 
     /// <summary>
     /// The order is the conventional one, and the tab the menu opens on is deliberately not the
-    /// first: Gameplay has nothing in it yet, and landing on an empty tab reads as a broken menu.
+    /// first: Gameplay holds one switch, and what a player opens this menu for is the window and the volume.
     /// </summary>
     public enum SettingsTab
     {
@@ -237,32 +238,25 @@ public sealed partial class SettingsOverlay : Control
     }
 
     /// <summary>
-    /// A stub, said out loud, in the register <see cref="PlaceholderPanel"/> uses for the focus
-    /// views that do not exist yet. The alternative — a difficulty dropdown and an autosave
-    /// interval persisted to a file nothing reads — would look finished and be a lie.
+    /// One switch, whether SKIP asks before it jumps the clock (skip spec, Decision 10): this is where a player who
+    /// ticked DON'T ASK AGAIN turns the question back on, and without it that tick could never be undone. Under it, said
+    /// out loud, what is not here yet. The alternative, a difficulty dropdown and an autosave interval persisted to a
+    /// file nothing reads, would look finished and be a lie: a setting arrives with the thing that reads it.
     /// </summary>
     private void BuildGameplay()
     {
-        // The column takes the pane's width and centres its lines. A CenterContainer gives a child only the width it cannot do
-        // without, which for a sentence that wraps is one word, and the pane then grows by a line a word.
-        var column = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center };
-        _body.AddChild(column);
+        AddRow(
+            SkipWords.Setting,
+            Toggle(Settings.Current.Gameplay.AskBeforeSkip, on => CommitGameplay(g => g with { AskBeforeSkip = on })),
+            SkipWords.SettingNote);
 
-        var heading = new Label { Text = "GAMEPLAY", HorizontalAlignment = HorizontalAlignment.Center };
-        heading.AddThemeColorOverride("font_color", ShellPalette.TextDim);
-        heading.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
-        column.AddChild(heading);
+        _body.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
 
-        var body = new Label
-        {
-            Text = "Difficulty, autosave cadence and auto-pause on a critical alert belong here.\n"
-                 + "None is offered yet: each names a system the simulation does not have, and a "
-                 + "switch with nothing behind it is worse than an empty tab.",
-            HorizontalAlignment = HorizontalAlignment.Center,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-        };
-        body.AddThemeColorOverride("font_color", ShellPalette.TextFaint);
-        column.AddChild(body);
+        var note = ShellTheme.Wrapped(
+            "Difficulty, autosave cadence and auto-pause on a critical alert belong here too. None is offered yet: "
+            + "each names a system the simulation does not have.",
+            ShellTheme.Note);
+        _body.AddChild(note);
     }
 
     private void BuildGraphics()
@@ -354,6 +348,10 @@ public sealed partial class SettingsOverlay : Control
     /// </summary>
     private void CommitGraphics(Func<GraphicsSettings, GraphicsSettings> revise) =>
         Commit(Settings.Current with { Graphics = revise(Settings.Current.Graphics) });
+
+    /// <summary>As <see cref="CommitGraphics"/>, for a gameplay setting.</summary>
+    private void CommitGameplay(Func<GameplaySettings, GameplaySettings> revise) =>
+        Commit(Settings.Current with { Gameplay = revise(Settings.Current.Gameplay) });
 
     /// <summary>As <see cref="CommitGraphics"/>, for a sound setting.</summary>
     private void CommitSound(Func<SoundSettings, SoundSettings> revise) =>

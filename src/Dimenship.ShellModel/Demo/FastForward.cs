@@ -5,11 +5,30 @@ using Dimenship.Core.State;
 namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
-/// The presenter's fast-forward: run the factory through a wait and stop where the wait ends. A
+/// What is under way that a press could wait out, by kind, so the question a press asks can name it
+/// (<see cref="SkipWords.Waits"/>) and the button is lit by the very sum the press then runs on. It is counted here, by the
+/// rules <see cref="FastForward"/> ends a wait by, and never a second time in a view: a button lit for a wait the press
+/// does not see would be pressed for nothing.
+/// </summary>
+/// <param name="Crafts">Missions anywhere from Preparing through Unloading.</param>
+/// <param name="Orders">Orders active and not held.</param>
+/// <param name="Scan">Whether the computer scans and has the micro-cores for it.</param>
+/// <param name="Unloads">A pad's hauls home (<see cref="HaulPurpose.Unload"/>), one an item.</param>
+/// <param name="Hauls">Other work no order owns that has an end: a seeded transfer of a stated quantity.</param>
+public readonly record struct WaitCount(int Crafts, int Orders, bool Scan, int Unloads, int Hauls)
+{
+    public bool Any => Crafts > 0 || Orders > 0 || Scan || Unloads > 0 || Hauls > 0;
+}
+
+/// <summary>
+/// Running the vessel through a wait and stopping where the wait ends: the presenter's F8 and the status bar's SKIP
+/// (<c>docs/superpowers/specs/2027-01-02-skip-to-the-next-event-design.md</c>). A
 /// presenter standing in front of an audience cannot sit through a bot being assembled or a craft
 /// flying a round trip, and cannot be trusted to release a held key on the exact tick it is
-/// delivered. This is the rule for where time stops, kept apart from the shell so it is tested
-/// without an engine to boot and cannot disagree with the director about what counts as an end.
+/// delivered; a player waiting for the same things has minutes of ×30 to watch. This is the rule for where time stops, kept
+/// apart from the shell so it is tested
+/// without an engine to boot and cannot disagree with the director about what counts as an end. The two presses differ in
+/// one thing, <c>throughTrips</c>, and share the rest, so they cannot disagree about what a wait is.
 /// <para>
 /// It is built from three callbacks and changes nothing itself. The shell binds them to the
 /// driver, which is how a faulted driver (one that will not advance) is noticed and stops the loop
@@ -33,11 +52,20 @@ public static class FastForward
     /// it to finish would run the whole <see cref="Cap"/> for nothing.
     /// </para>
     /// </summary>
-    public static bool SomethingUnderWay(WorldSnapshot snapshot) =>
-        snapshot.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase))
-        || Running(snapshot).Any()
-        || ScanWorks(snapshot)
-        || WorkWithAnEnd(snapshot).Any();
+    public static bool SomethingUnderWay(WorldSnapshot snapshot) => Count(snapshot).Any;
+
+    /// <summary>What <see cref="SomethingUnderWay"/> is true of, by kind: the one sum, so the two cannot disagree.</summary>
+    public static WaitCount Count(WorldSnapshot snapshot)
+    {
+        var work = WorkWithAnEnd(snapshot).ToList();
+        var unloads = work.Count(t => t.Purpose == HaulPurpose.Unload);
+        return new WaitCount(
+            snapshot.Missions.Count(m => MissionPhases.IsUnderWay(m.Phase)),
+            Running(snapshot).Count(),
+            ScanWorks(snapshot),
+            unloads,
+            work.Count - unloads);
+    }
 
     /// <summary>The orders under way: active and not held (room programs spec, Decision 2).</summary>
     private static IEnumerable<OrderReading> Running(WorldSnapshot snapshot) =>
@@ -92,13 +120,20 @@ public static class FastForward
     /// A mission or order that appeared since, or was already finished, is not an end: only a wait
     /// that was seen running can be seen to stop.
     /// </summary>
-    public static bool WaitEnded(WorldSnapshot before, WorldSnapshot now)
+    /// <param name="before">The snapshot the wait was seen running in.</param>
+    /// <param name="now">The snapshot a tick later.</param>
+    /// <param name="throughTrips">
+    /// Whether a craft away hides every other end, which is the presenter's press and the default. The status bar's SKIP
+    /// passes false: the player asked for the next event whichever it is, and an order that finished ten minutes before the
+    /// craft lands is one, so a press that flew on past it would have skipped the thing it was pressed for.
+    /// </param>
+    public static bool WaitEnded(WorldSnapshot before, WorldSnapshot now, bool throughTrips = true)
     {
         if (before.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase)
                 && now.Mission(m.Id) is { } after && !MissionPhases.IsUnderWay(after.Phase)))
             return true;
 
-        if (now.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase)))
+        if (throughTrips && now.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase)))
             return false;
 
         if (Running(before).Any(o => now.Order(o.Id) is not { State: OrderState.Active }))
@@ -143,12 +178,14 @@ public static class FastForward
     /// for her would see nothing under way and advance nothing, and the presenter would stand
     /// talking over a still screen until the reply came at the clock's own speed.
     /// </param>
+    /// <param name="throughTrips">As <see cref="WaitEnded"/>'s: true for the presenter's press, false for the player's.</param>
     public static long Run(
         Func<WorldSnapshot> snapshot,
         Action advanceOneTick,
         Func<WorldSnapshot, bool> objectiveReady,
         long cap = Cap,
-        bool storyPending = false)
+        bool storyPending = false,
+        bool throughTrips = true)
     {
         var before = snapshot();
         if (!storyPending && !SomethingUnderWay(before))
@@ -164,7 +201,7 @@ public static class FastForward
             if (ReferenceEquals(now, before))
                 break;
 
-            if (WaitEnded(before, now) || objectiveReady(now))
+            if (WaitEnded(before, now, throughTrips) || objectiveReady(now))
                 break;
 
             before = now;

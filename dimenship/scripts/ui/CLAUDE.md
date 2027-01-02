@@ -29,7 +29,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   left unwired is a compile error rather than a button that does nothing; `ShellContext.PlanOrder`
   (the engine's `PlanOrder` through `SimulationDriver`) is required the same way. A refusal is worded by
   `Labels.Refusal` and nowhere else.
-  Current bindings: `Space` pause, `.` step, `[` / `]` speed, `Esc` release focus, `Ctrl+I`
+  Current bindings: `Space` pause, `.` skip to the next event, `[` / `]` speed, `Esc` release focus, `Ctrl+I`
   inspector, `` Ctrl+` `` console, `Ctrl+1..9` focus views. `ShellActions.Suspended` holds all of
   them while a modal surface is up, and nothing sets it.
 - **`ShellRoot` wires three classes and is none of them.** It opens the shell, delivers snapshots and holds the command
@@ -55,7 +55,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `docs/superpowers/specs/2026-08-20-settings-design.md`.
 - `SettingsOverlay` is a `Control` over the running scene, never a `Window`: the frost shader
   samples `SCREEN_UV`, and a second viewport would sample nothing. It carries its own theme, so it
-  never depends on the scene it opens over having one. Its Gameplay tab is a deliberate, labelled stub.
+  never depends on the scene it opens over having one. Its Gameplay tab holds one switch, `ASK BEFORE SKIPPING`
+  (`GameplaySettings.AskBeforeSkip`), over a sentence saying what is not offered yet: a setting arrives with what reads it.
   **An overlay that fills the window from its own `_Ready` sets anchors and offsets both** (`SetAnchorsAndOffsetsPreset`): it is in the tree
   by then, and `SetAnchorsPreset` alone keeps its empty rect, so its scrim covers nothing and stops no click.
 - **The audio buses are `Master`, `Music` and `SFX`; only Music has a source.**
@@ -165,6 +166,18 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   headings no longer use `StateWarn`, nor do a busy conveyor (`FlowHigh`, the accent brightened) or the power readings (DRAW and RESERVE read in `TextPrimary` or the accent, RESERVE in `StateFault` at zero; issue #80); the title bar's `▮ DIMENSHIP` brand is the one amber that is identity and not state. A new Sandbox starts paused and a Campaign (the demo shell) at ×1. **In both, a finished order resets the speed
   to ×1 and never stops the clock** (`SimulationDriver.CheckOrderCompleted`, one rule with no mode flag); a clock
   already paused stays paused and resumes at ×1, so a jump still lands paused and the player's own PAUSE is unchanged.
+- **SKIP, right of ×30, takes the clock to the end of the first wait to end** (`docs/superpowers/specs/2027-01-02-skip-to-the-next-event-design.md`;
+  `.` is its key, and there is no one-tick step outside the Debug menu's `Advance 1 tick`). Where the clock stops is `FastForward`'s rule, the
+  presenter's F8 with `throughTrips: false`, run by `SimulationDriver.Skip`, which lands as a finished order does. **What the button stands on
+  is one `SkipState`, and what a press does is `SkipPress`'s** (`Dimenship.ShellModel`, tested): the bar is handed the state and lights the
+  button by it, `SkipCommand` gathers it (the waits counted once a snapshot; the story's reply, the fault and `Suspended` every frame) and
+  owns the question, and `ShellRoot` only wires `ShellActions.SkipRequested`. Off while nothing is under way (`NOTHING UNDER WAY`), on a
+  fault and while a modal surface is up.
+  - **The question (`SkipAsk`) holds no keys and stops no clock**, so no button of it takes the keyboard's focus, **nor any control of the
+    clock on the bar** (`StatusBar.AddButton`): a focused one takes Space as a press of itself, and the Space meant to pause after a skip
+    would press ×30 again. Enter is SKIP, Esc and a press elsewhere are BACK. It closes by itself when `SkipPress.Withdrawn` says so, asked
+    every frame.
+  - **DON'T ASK AGAIN is written only on SKIP**, through `Settings.Change`, and the Gameplay tab is where it is undone.
 - **A decision goes in a projection or a shell model, and Godot code draws what it is handed.** Nothing under
   `dimenship/scripts/` is reached by a unit test, so a rule written there is checked by eye. What a fact means is the
   kernel's (`src/Dimenship.Core/Presentation`); which rows, words and commands a screen shows is `Dimenship.ShellModel`'s;

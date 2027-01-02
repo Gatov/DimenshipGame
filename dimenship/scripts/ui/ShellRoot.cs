@@ -62,6 +62,12 @@ public sealed partial class ShellRoot : Control
     private LayoutController _layout = null!;
     private WorldSnapshot? _lastSnapshot;
 
+    /// <summary>The status bar's SKIP: its state, its question and the jump. Built before the tree, which draws its button.</summary>
+    private SkipCommand _skip = null!;
+
+    /// <summary>The status bar, for the button SKIP's question stands over; null until the tree is built.</summary>
+    private StatusBar? _statusBar;
+
     /// <summary>The nebula and its scrim, which the Backdrop setting shows and hides. Empty when the texture is missing.</summary>
     private Control[] _nebula = [];
 
@@ -107,6 +113,7 @@ public sealed partial class ShellRoot : Control
         AddChild(_driver);
 
         _actions = WireActions();
+        _skip = new SkipCommand(this, _driver, _actions, () => _demo, () => _statusBar?.SkipButton);
         _context = new ShellContext(_actions)
         {
             Catalog = ShellContent.Catalog,
@@ -348,7 +355,7 @@ public sealed partial class ShellRoot : Control
                 _demo?.Handle(command);
             }
         },
-        StepRequested = _driver.Step,
+        SkipRequested = () => _skip.Request(),
         Execute = _driver.Execute,
         // Parks the facility on the context, then invokes FocusRequested (above) rather than
         // repeating its layout persistence and rail highlighting here.
@@ -547,7 +554,8 @@ public sealed partial class ShellRoot : Control
         var foot = new MarginContainer();
         foot.AddThemeConstantOverride("margin_left", ShellPalette.SpaceLg);
         foot.AddThemeConstantOverride("margin_right", ShellPalette.SpaceLg);
-        foot.AddChild(new StatusBar(_driver, _actions, () => _context.Verbose) { Name = "StatusBar" });
+        _statusBar = new StatusBar(_driver, _actions, () => _context.Verbose, () => _skip.State) { Name = "StatusBar" };
+        foot.AddChild(_statusBar);
         column.AddChild(foot);
 
         _layout = new LayoutController(
@@ -853,20 +861,26 @@ public sealed partial class ShellRoot : Control
         if (OS.IsDebugBuild())
         {
             var debug = Menu("Debug");
+            debug.GetPopup().AddItem("Advance 1 tick", 2);
             debug.GetPopup().AddItem("Advance 1 hour", 0);
             debug.GetPopup().AddItem("Go to launch pad", 1);
 
-            // One tick is one simulated second, so an hour is Units.TicksPerHour — not 60, which
-            // is a minute, and not a Step() loop, which no-ops unless the sim is paused.
+            // One tick at a time is a developer's reading of the kernel and stands here, not among the player's speeds
+            // (skip spec, Decision 7). One tick is one simulated second, so an hour is Units.TicksPerHour, not 60, which
+            // is a minute. Both advance whether or not the clock is paused.
             debug.GetPopup().IdPressed += id =>
             {
-                if (id == 1)
+                switch (id)
                 {
-                    _actions.GoToLaunchPadRequested();
-                }
-                else
-                {
-                    _driver.AdvanceTicks(Units.TicksPerHour);
+                    case 1:
+                        _actions.GoToLaunchPadRequested();
+                        break;
+                    case 2:
+                        _driver.AdvanceTicks(1);
+                        break;
+                    default:
+                        _driver.AdvanceTicks(Units.TicksPerHour);
+                        break;
                 }
             };
             bar.AddChild(debug);
