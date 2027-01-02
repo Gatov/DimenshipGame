@@ -142,8 +142,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   flat through `IconSlot.SetGlyph`, as the graph's icons are. The craft stands in the icon's place because a pad's mission line already fills its
   card. A hangar's narrow card still lists who is in.
 - **A reactor, a factory and the dust collector draw the last ten minutes of their work on their card**
-  (`docs/superpowers/specs/2027-01-02-busyness-chart-on-buildings-design.md`): sixty bars of ten seconds, each the share the building worked,
-  in one colour. The bars are the kernel's (`ExecutorState.Worked`, off the window the inspector's TIME rows sum), so the chart is right after a
+  (`docs/superpowers/specs/2027-01-02-busyness-chart-on-buildings-design.md`): sixty bars of ten seconds, each the share the building worked
+  in `Accent` and, standing on that, the share it spent changing over, a dark body under a bright cap
+  (`2027-01-02-changeovers-on-the-busyness-chart-design.md`). Every other stop is empty floor, and no bar is ever amber: a changeover is routine.
+  The bars are the kernel's (`ExecutorState.History`, off the window the inspector's TIME rows sum), so the chart is right after a
   load or a jump and cannot contradict them. `WorkRow` says who has a chart and what the row beside it reads: only `4 ORDERED`, since the chart
   keeps a **fixed width** (120 units, at the row's right end) and the buffer's percent gave it its room; the gauge still draws the buffer. A pad
   and an unbuilt slot have no chart and read `BUF 0%` as before. It is `BusyChartView`, the computer's control, and adds no row: the card is

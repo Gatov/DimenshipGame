@@ -341,7 +341,7 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
 - A facility's `UtilizationWindow` is filled once per tick, after its step, through `UtilizationWindow.CategoryOf` and nowhere
   else: by its `RoomWait` for a room on its program, by its status and `BlockReason` for any other. Its categories sum to
   `Measured` exactly, and `Measured` is the divisor, not `WindowTicks`. A new `PostponeReason` must be placed in `CategoryOf`,
-  or the tick that first reports it throws. `WorkedPermille` is the same window a bucket at a time, oldest first, and the snapshot carries it as `ExecutorState.Worked` for a card's chart.
+  or the tick that first reports it throws. `Bars` is the same window a bucket at a time, oldest first, the worked share and the changing over share of each as one `WorkBar`, and the snapshot carries it as `ExecutorState.History` for a card's chart.
 - The `TaskRegistry` retires finished tasks into a bounded window (512), as does the journal. Do not
   make either unbounded.
 

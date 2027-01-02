@@ -176,6 +176,16 @@ public static class ShellPalette
     public static readonly Color LaneMark = TextTitle;
 
     /// <summary>
+    /// A changeover on a facility's chart (<see cref="BusyChartView"/>;
+    /// <c>docs/superpowers/specs/2027-01-02-changeovers-on-the-busyness-chart-design.md</c>, Decisions 3 and 4): a body much darker than
+    /// the work beside it, under a cap brighter than it. By brightness and not by a hue, so the two are told apart at two
+    /// pixels a bar and by a player who sees no difference between blue and violet. Not <see cref="StateWarn"/>: a changeover
+    /// ends by itself and asks nothing of the player. Declared below the colours they are made of.
+    /// </summary>
+    public static readonly Color ChartChangeover = new(TextFaint, 0.6f);
+    public static readonly Color ChartChangeoverCap = TextTitle;
+
+    /// <summary>
     /// A miner's laser at a rock: the core of its beam, the soft glow about it, and the white-hot point it cuts at, which
     /// three in ten of the specks it throws off still have. Brighter and greener than the art they cross, so the one thing
     /// at work on a stage of outlines is seen first. The glow is <see cref="StateOk"/>'s hue and is declared below it.

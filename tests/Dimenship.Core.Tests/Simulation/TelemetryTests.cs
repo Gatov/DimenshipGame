@@ -59,9 +59,10 @@ public class TelemetryTests
         engine.Advance(25);
 
         var executor = engine.Snapshot.Executors.Single(e => e.Id == Reactor);
-        Assert.That(executor.Worked.Permille, Is.EqualTo(new[] { 100, 0, 0 }));
-        Assert.That(executor.Worked.Permille.Sum() / 100, Is.EqualTo(executor.Utilization.Working));
-        Assert.That(executor.Worked, Is.EqualTo(new WorkHistory(new[] { 100, 0, 0 })), "by its shares, or two snapshots of one world would differ");
+        var bars = new[] { new WorkBar(100, 0), new WorkBar(0, 0), new WorkBar(0, 0) };
+        Assert.That(executor.History.Bars, Is.EqualTo(bars));
+        Assert.That(executor.History.Bars.Sum(b => b.Worked) / 100, Is.EqualTo(executor.Utilization.Working));
+        Assert.That(executor.History, Is.EqualTo(new WorkHistory(bars)), "by its shares, or two snapshots of one world would differ");
     }
 
     [Test]

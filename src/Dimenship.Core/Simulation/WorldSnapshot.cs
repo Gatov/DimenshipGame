@@ -86,21 +86,32 @@ public sealed record UtilizationReading(
     long Held);
 
 /// <summary>
-/// A facility's window a bucket at a time (<see cref="UtilizationWindow.WorkedPermille"/>): the share of each bucket it worked,
-/// in permille, oldest first, one entry for each bucket that holds ticks.
+/// One bucket of a facility's window: the share of it the facility worked and the share it spent changing over, each in permille of
+/// the ticks the bucket holds. Each is rounded down by itself, so the two never pass 1000 and a view may draw one on the other.
+/// What is left of the 1000 is every other stop, and is not told apart here: the player chose the changeover, and it ends by itself,
+/// while a wait has a cause, which the inspector's shares name.
 /// <para>
-/// A type of its own for the sake of its equality, which is by the shares and not by the list that holds them: two snapshots
+/// The two are one value and not two lists, which could come to be of different lengths or moved on by different steps.
+/// </para>
+/// </summary>
+public readonly record struct WorkBar(int Worked, int ChangingOver);
+
+/// <summary>
+/// A facility's window a bucket at a time (<see cref="UtilizationWindow.Bars"/>): oldest first, one entry for each bucket that holds
+/// ticks.
+/// <para>
+/// A type of its own for the sake of its equality, which is by the bars and not by the list that holds them: two snapshots
 /// of one world must be equal, and a record that held a bare list would make every facility differ from itself.
 /// </para>
 /// </summary>
-public sealed record WorkHistory(IReadOnlyList<int> Permille)
+public sealed record WorkHistory(IReadOnlyList<WorkBar> Bars)
 {
     /// <summary>Of a facility that has recorded nothing.</summary>
-    public static readonly WorkHistory None = new(Array.Empty<int>());
+    public static readonly WorkHistory None = new(Array.Empty<WorkBar>());
 
-    public bool Equals(WorkHistory? other) => other is not null && Permille.SequenceEqual(other.Permille);
+    public bool Equals(WorkHistory? other) => other is not null && Bars.SequenceEqual(other.Bars);
 
-    public override int GetHashCode() => Permille.Count;
+    public override int GetHashCode() => Bars.Count;
 }
 
 /// <summary>
@@ -191,12 +202,12 @@ public sealed record ExecutorState(
     public CoreShare? Cores { get; init; }
 
     /// <summary>
-    /// How much of each ten seconds of the window this facility worked, oldest first: the bars of its chart.
+    /// How much of each ten seconds of the window this facility worked and spent changing over, oldest first: the bars of its chart.
     /// <see cref="Utilization"/> is the same window summed, which says how much and not when. Here and not in a view's own
     /// memory, because a view's starts empty after every load and sees one tick in thirty at speed, and would be a second
     /// count that the inspector's shares could contradict.
     /// </summary>
-    public WorkHistory Worked { get; init; } = WorkHistory.None;
+    public WorkHistory History { get; init; } = WorkHistory.None;
 }
 
 /// <summary>

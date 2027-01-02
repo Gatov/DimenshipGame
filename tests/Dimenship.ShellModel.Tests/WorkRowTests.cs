@@ -26,12 +26,12 @@ public class WorkRowTests
         {
             var row = Row(snapshot, id);
 
-            Assert.That(row.Bars, Is.SameAs(Of(snapshot, id).Worked.Permille), $"{id}: the bars are the kernel's and nothing is worked out again");
+            Assert.That(row.Bars, Is.SameAs(Of(snapshot, id).History.Bars), $"{id}: the bars are the kernel's and nothing is worked out again");
             Assert.That(row.Bars, Has.Count.EqualTo(3), $"{id}: twenty-five ticks are three buckets");
             Assert.That(row.Words, Is.Empty, $"{id}: the buffer's percent and what a source makes gave way to the chart");
         }
 
-        Assert.That(Row(snapshot, DefaultVessel.Extractor01).Bars, Is.All.EqualTo(1000), "the collector never stops");
+        Assert.That(Row(snapshot, DefaultVessel.Extractor01).Bars, Is.All.EqualTo(new WorkBar(1000, 0)), "the collector never stops");
     }
 
     [Test]

@@ -844,6 +844,10 @@ public class RoomTests
         Assert.That(Job(engine, order).FirstStartedAtTick, Is.EqualTo(61), "60 ticks of changeover, then the run");
         Assert.That(reactor.Configured, Is.EqualTo(SeparateTechnical));
         Assert.That(engine.Snapshot.Executors.Single(e => e.Id == ReactorA).Utilization.SwitchingOver, Is.EqualTo(60));
+        Assert.That(
+            engine.Snapshot.Executors.Single(e => e.Id == ReactorA).History.Bars.Take(7).Select(b => b.ChangingOver),
+            Is.EqualTo(new[] { 1000, 1000, 1000, 1000, 1000, 1000, 0 }),
+            "its card's chart marks the minute it took, and not what follows");
     }
 
     [Test]
