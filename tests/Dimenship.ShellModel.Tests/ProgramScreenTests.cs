@@ -376,26 +376,26 @@ public class ProgramScreenTests
         Assert.That(_screen.KeptAway, Is.EqualTo(new[] { "HM-B3 IS AT FACTORY AND KEEPS NEAREST ROCK" }));
     }
 
-    /// <summary>What a bot is for is its tool's, so a surveyor with a laser is given the miners' program and a hauler with a camera none.</summary>
+    /// <summary>What a bot is for is its tool's, so a surveyor with a gun is given the fighters' program and a hauler with a laser keeps its own.</summary>
     [Test]
     public void GiveToAll_GivesAProgramToEveryBotOfThePurposeAtHome_OfEitherFrame()
     {
+        _vessel.PutInHangar(TripRuns.Set(Fights.Fighting, Miner));
         _vessel.PutInHangar(TripRuns.Set(Mining, Miner));
-        _vessel.PutInHangar(TripRuns.Set(Evidence, Miner));
-        _vessel.PutInHangar(TripRuns.Set(Mining, Surveyor));
+        _vessel.PutInHangar(TripRuns.Set(Fights.Fighting, Surveyor));
         _vessel.PutInHangar(Vessel.Bare(Surveyor));
         _vessel.Engine.Advance(1);
-        var own = ((CommandAccepted)_vessel.Engine.Execute(new CloneProgram(NearestRock, null))).Program!.Value;
+        var own = ((CommandAccepted)_vessel.Engine.Execute(new CloneProgram(Fights.Fighter.Id, null))).Program!.Value;
         See();
-        _screen.PickPurpose(Mining);
+        _screen.PickPurpose(Fights.Fighting);
         _screen.Show(own);
 
         Assert.That(_screen.Run(), Is.True);
         See();
 
         Assert.That(_screen.Refused, Is.Null);
-        Assert.That(Kept(), Is.EqualTo(new ProgramId?[] { own, null, own, null }));
-        Assert.That(_vessel.Engine.Snapshot.NewBotPrograms[Mining], Is.EqualTo(own));
+        Assert.That(Kept(), Is.EqualTo(new ProgramId?[] { own, NearestRock, own, null }));
+        Assert.That(_vessel.Engine.Snapshot.NewBotPrograms[Fights.Fighting], Is.EqualTo(own));
     }
 
     [Test]

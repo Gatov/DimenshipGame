@@ -584,7 +584,7 @@ internal sealed class RandomPlayer
     /// <summary>
     /// Half the time a purpose's basic set, or a session would soon have no bot fit to send out; else the bot's build with one
     /// to three sockets changed, to a random fitting that goes there or to nothing: a bot that cannot work among them, and
-    /// never one larger than its frame by the sum of the volumes here, so the plan has no such excuse.
+    /// never one with a part for another size or larger than its frame by the sum of the volumes here, so the plan has no such excuse.
     /// </summary>
     private BotBuild ARandomRefit(BotBuild from)
     {
@@ -601,7 +601,7 @@ internal sealed class RandomPlayer
             for (var changes = _botRandom.Next(1, 4); changes > 0; changes--)
             {
                 var socket = _botRandom.OneOf(frame.Sockets);
-                var fits = Catalog.Fittings.Where(f => f.Kind == socket.Kind).Select(f => (FittingId?)f.Id).Append(null).ToList();
+                var fits = Catalog.Fittings.Where(f => f.Kind == socket.Kind && frame.Takes(f.Size)).Select(f => (FittingId?)f.Id).Append(null).ToList();
                 to = to.With(socket.Name, _botRandom.OneOf(fits));
             }
 

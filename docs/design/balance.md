@@ -287,6 +287,10 @@ A bot is a frame and what is fitted to it (`docs/superpowers/specs/2026-12-25-bo
   core Mk1 costs, carries and flies what the Extraction Bot did, and the Surveyor with the camera alone costs what the Evidence Bot did. Camouflage
   adds 20 kg of metal to that, which is the same two reactor runs, so
   the opening and the demo stand on the numbers they had. `ShippedBotTests` and `DesignOrderTests` hold both.
+- **A frame's size keeps the two apart** (`docs/superpowers/specs/2027-01-02-frame-sizes-design.md`, Decision 3). Space alone did not: the laser, a
+  thruster and the largest core fitted in a Surveyor, which was then a Hauler with less hold. The heavy parts are now the Hauler's alone and the
+  camera and the camouflage the Surveyor's. No part's numbers changed, and no shipped build comes near its frame's space: 950 of 1,200 kg and 1,550
+  of 2,400 at the most.
 - **The hold is the volume left over.** Every fitting takes the place of the load it could have carried, kilogram for kilogram, so each
   gain has one price the player can read. The Hauler has twice the Surveyor's volume, and that is what the frame is for.
 - **The three thrusters are one trade.** More force costs more volume, more power and a slower turn, so a faster bot
@@ -304,7 +308,8 @@ A bot is a frame and what is fitted to it (`docs/superpowers/specs/2026-12-25-bo
   `docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`): the fights were tuned with them as they are, so they are part of what *Fights* rests on.
 - **The three power cores differ in what they cost the bot.** The Mk1 is the light, plain one, and runs any miner that can be built with one tool and
   one thruster. The Mk2 supplies the most and takes Technical Materials, which only mining makes. The Endurance Cell stands between them
-  and needs none, and pays in mass. Nothing that ships needs more than the Mk1 yet: the other two are room for sensors and defense.
+  and needs none, and pays in mass. Nothing that ships needs more than the Mk1 yet: the other two are room for sensors and defense, on a
+  Hauler alone.
 - **The Surveyor has 200 of power of its own**, so it runs the camera and the camouflage with no core and nothing to spare, and the demo's evidence bot is two fittings by hand.
 - **Camouflage takes 50 of power because that is all the Surveyor has left beside the camera.** So the evidence bot needs no core, and anything more on it does. Its
   20 kg of metal keep the bot within the rock one trip brings. Its strength is a first guess, like that of every fitting that fights nobody.

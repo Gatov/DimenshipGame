@@ -381,20 +381,20 @@ public class RefitTests
     }
 
     [Test]
-    public void ItIsRefused_AwayFromTheHangar_WithARefitOrdered_WithNothingToChange_OverItsVolume_AndWithNoLineBothWays()
+    public void ItIsRefused_AwayFromTheHangar_WithARefitOrdered_WithNothingToChange_WithAPartForAnotherSize_AndWithNoLineBothWays()
     {
         var engine = Vessel(metal: 0);
         var away = Put(engine, Miner);
         var ordered = Put(engine, Miner);
-        var small = Put(engine, Shipped.BasicSet("mining", Surveyor));
+        var small = Put(engine, Shipped.BasicSet("combat", Surveyor));
         Assert.That(Launch(engine, away), Is.TypeOf<CommandAccepted>());
         Refitted(engine, ordered, Quick);
 
-        var tooLarge = small.Build.With("thruster", new FittingId("heavy_thruster")).With("power", new FittingId("endurance_cell"));
+        var tooLarge = small.Build.With("thruster", new FittingId("heavy_thruster"));
         AssertRefused(engine, away.Id, Quick, "HM-K8 is not in the hangar.");
         AssertRefused(engine, ordered.Id, Miner.With("tool", null), "HM-B3 already has a refit ordered.");
-        AssertRefused(engine, small.Id, small.Build, "SM-K8 is already built so.");
-        AssertRefused(engine, small.Id, tooLarge, "A Surveyor has 1,200 kg of space, and these fittings take 1,250 kg.");
+        AssertRefused(engine, small.Id, small.Build, "SF-K8 is already built so.");
+        AssertRefused(engine, small.Id, tooLarge, "Heavy Thruster goes only on a large frame.");
         AssertRefused(engine, small.Id, small.Build.With("power", new FittingId("compact_thruster")), "Compact Thruster does not go in a power socket.");
         AssertRefused(engine, new BotId(99), Quick, "There is no bot 99.");
 
@@ -523,8 +523,8 @@ public class RefitTests
         var engine = Vessel();
         var bot = Put(engine, Miner);
 
-        AssertRefused(engine, bot.Id, Shipped.BasicSet("mining", Surveyor), "A bot's frame cannot be changed.");
-        Assert.That(() => bot.Build = Shipped.BasicSet("mining", Surveyor), Throws.InvalidOperationException, "nor by anything that writes a bot's build");
+        AssertRefused(engine, bot.Id, Shipped.BasicSet("combat", Surveyor), "A bot's frame cannot be changed.");
+        Assert.That(() => bot.Build = Shipped.BasicSet("combat", Surveyor), Throws.InvalidOperationException, "nor by anything that writes a bot's build");
         Assert.That(bot.Build, Is.EqualTo(Miner));
     }
 
@@ -563,8 +563,8 @@ public class RefitTests
         var engine = Vessel();
         var bot = Put(engine, Miner);
         var orders = refitFirst
-            ? new[] { Refitted(engine, bot, Quick, FactoryA), Order(engine, Design("evidence", Hauler), FactoryA) }
-            : new[] { Order(engine, Design("evidence", Hauler), FactoryA), Refitted(engine, bot, Quick, FactoryA) };
+            ? new[] { Refitted(engine, bot, Quick, FactoryA), Order(engine, Design("combat", Hauler), FactoryA) }
+            : new[] { Order(engine, Design("combat", Hauler), FactoryA), Refitted(engine, bot, Quick, FactoryA) };
 
         var changedFor = new List<TaskId>();
         Until(engine, () => orders.All(o => o.IsFinished), () =>
@@ -591,7 +591,7 @@ public class RefitTests
 
         Until(engine, () => refit.IsFinished);
         Assert.That(engine.State.Bots.Bots.Select(b => (b.Name, b.Build)),
-            Is.EqualTo(new[] { ("HM-K8", Miner.With("tool", null)), ("HE-K8", Shipped.BasicSet("evidence", Hauler)) }));
+            Is.EqualTo(new[] { ("HM-K8", Miner.With("tool", null)), ("HF-K8", Shipped.BasicSet("combat", Hauler)) }));
     }
 
     /// <summary>
@@ -625,7 +625,7 @@ public class RefitTests
             Line(engine, FactoryAHangar).Belt.AddRange(new BeltSlot?[longer]);
             Line(engine, FactoryAHangar).LengthTicks += longer;
             var bot = Put(engine, Miner);
-            var made = Order(engine, Design("evidence", Hauler), FactoryB);
+            var made = Order(engine, Design("combat", Hauler), FactoryB);
             Until(engine, () => engine.State.Clock.Tick >= wait);
             var refit = Refitted(engine, bot, Miner.With("tool", null), FactoryA);
             Until(engine, () => made.Delivered > 0 || refit.Delivered > 0);
@@ -653,14 +653,14 @@ public class RefitTests
         Accept(engine, new SetNewBotProgram(Mining, forNew));
 
         var programs = new List<ProgramId?>();
-        foreach (var to in new[] { Quick, Quick.With("tool", new FittingId("high_res_evidence_camera")), Quick })
+        foreach (var to in new[] { Quick, Quick.With("tool", new FittingId("rail_gun_mk1")), Quick.With("tool", null), Quick })
         {
             var order = Refitted(engine, bot, to);
             Until(engine, () => order.IsFinished);
             programs.Add(bot.Program);
         }
 
-        Assert.That(programs, Is.EqualTo(new ProgramId?[] { own, null, forNew }), "another thruster, then a camera, then the laser again");
+        Assert.That(programs, Is.EqualTo(new ProgramId?[] { own, new ProgramId("basic_fighter"), null, forNew }), "another thruster, then a gun, then no tool, then the laser again");
     }
 
     [Test]
@@ -668,11 +668,11 @@ public class RefitTests
     {
         var engine = Vessel();
         var bot = Put(engine, Miner);
-        var order = Refitted(engine, bot, Miner.With("tool", new FittingId("high_res_evidence_camera")));
+        var order = Refitted(engine, bot, Miner.With("tool", new FittingId("rail_gun_mk1")));
         Until(engine, () => order.IsFinished);
 
         Assert.That((bot.Id, bot.Name, bot.Letters, bot.Serial), Is.EqualTo((new BotId(1), "HM-K8", "HM", 1L)));
-        Assert.That(engine.Snapshot.Bots.Single().Purpose, Is.EqualTo(new PurposeId("evidence")));
+        Assert.That(engine.Snapshot.Bots.Single().Purpose, Is.EqualTo(new PurposeId("combat")));
     }
 
     /// <summary>
@@ -684,7 +684,7 @@ public class RefitTests
     {
         var engine = Vessel();
         var bot = Put(engine, Miner);
-        Order(engine, Design("evidence", Hauler), FactoryB);
+        Order(engine, Design("combat", Hauler), FactoryB);
         Until(engine, () => Line(engine, FactoryBHangar).Belt[0] is not null);
         Refitted(engine, bot, Miner.With("tool", null), FactoryA);
 
@@ -695,7 +695,7 @@ public class RefitTests
         Assert.That(WorldSave.Read(WorldSave.Write(engine.Catalog, engine.State), engine.Catalog, Shipped.ReadyScenarios).Errors, Is.Empty);
 
         Until(engine, () => engine.State.Orders.Ranked.Count == 0);
-        Assert.That(engine.State.Bots.Bots.Select(b => (b.Name, b.Hangar)), Is.EqualTo(new[] { ("HM-K8", (StorageId?)Hangar), ("HE-K8", Hangar) }));
+        Assert.That(engine.State.Bots.Bots.Select(b => (b.Name, b.Hangar)), Is.EqualTo(new[] { ("HM-K8", (StorageId?)Hangar), ("HF-K8", Hangar) }));
     }
 
     [Test]

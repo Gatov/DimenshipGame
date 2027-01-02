@@ -364,7 +364,7 @@ public static class PublisherDemo
     /// restored with ASSEMBLE already pressed: there is no draft then, and the line would ask for a camera that is in.
     /// <para>
     /// A function of its own and not the objective's, because the <paramref name="draft"/> is the screen's and no snapshot has
-    /// it. By the tool's purpose, as every line that asks for a bot is, so a camera on either frame will do.
+    /// it. By the tool's purpose, as every line that asks for a bot is, so a camera does it on whatever frame takes one.
     /// </para>
     /// </summary>
     public static bool CameraFitted(ContentCatalog catalog, WorldSnapshot snapshot, BotDesign? draft)

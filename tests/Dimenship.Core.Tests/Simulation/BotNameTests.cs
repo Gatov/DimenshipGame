@@ -42,10 +42,10 @@ public class BotNameTests
         var engine = Shipped.StockedEngine();
         Put(engine, DefaultVessel.Hauler, "mining");
         Put(engine, DefaultVessel.Surveyor, "evidence");
-        Put(engine, DefaultVessel.Surveyor, "mining");
+        Put(engine, DefaultVessel.Surveyor, "combat");
         Put(engine, DefaultVessel.Hauler, null);
 
-        Assert.That(Names(engine), Is.EqualTo(new[] { "HM-K8", "SE-K8", "SM-K8", "H-K8" }));
+        Assert.That(Names(engine), Is.EqualTo(new[] { "HM-K8", "SE-K8", "SF-K8", "H-K8" }));
     }
 
     /// <summary>One count for a frame would have its second bot start at B3, and one for a purpose would give two frames' bots one serial.</summary>
@@ -55,16 +55,16 @@ public class BotNameTests
         var engine = Shipped.StockedEngine();
         foreach (var (frame, purpose) in new[]
                  {
-                     (DefaultVessel.Hauler, "mining"), (DefaultVessel.Hauler, "evidence"), (DefaultVessel.Hauler, "mining"),
-                     (DefaultVessel.Surveyor, "mining"), (DefaultVessel.Hauler, null), (DefaultVessel.Hauler, (string?)null),
+                     (DefaultVessel.Hauler, "mining"), (DefaultVessel.Hauler, "combat"), (DefaultVessel.Hauler, "mining"),
+                     (DefaultVessel.Surveyor, "combat"), (DefaultVessel.Hauler, null), (DefaultVessel.Hauler, (string?)null),
                  })
         {
             Put(engine, frame, purpose);
         }
 
-        Assert.That(Names(engine), Is.EqualTo(new[] { "HM-K8", "HE-K8", "HM-B3", "SM-K8", "H-K8", "H-B3" }));
+        Assert.That(Names(engine), Is.EqualTo(new[] { "HM-K8", "HF-K8", "HM-B3", "SF-K8", "H-K8", "H-B3" }));
         Assert.That(engine.State.Bots.Bots.Select(b => b.Serial), Is.EqualTo(new long[] { 1, 1, 2, 1, 1, 2 }));
-        Assert.That(engine.State.Bots.NextSerial, Is.EquivalentTo(new Dictionary<string, long> { ["HM"] = 2, ["HE"] = 1, ["SM"] = 1, ["H"] = 2 }));
+        Assert.That(engine.State.Bots.NextSerial, Is.EquivalentTo(new Dictionary<string, long> { ["HM"] = 2, ["HF"] = 1, ["SF"] = 1, ["H"] = 2 }));
     }
 
     [Test]

@@ -116,7 +116,7 @@ public sealed class RoboticsScreen : IParked
     /// <summary>The one bot being designed, kept while the player looks at others, or null.</summary>
     public BotDesign? Draft { get; private set; }
 
-    /// <summary>The labels of the fittings the draft lost at its last change of frame, for want of their sockets.</summary>
+    /// <summary>The labels of the fittings the draft lost at its last change of frame, for want of their sockets or because they go on none of its size.</summary>
     public IReadOnlyList<string> Dropped { get; private set; } = Array.Empty<string>();
 
     /// <summary>Why the last press did nothing, until the next one. Its command says which control to show it by.</summary>
@@ -270,7 +270,7 @@ public sealed class RoboticsScreen : IParked
     }
 
     /// <summary>
-    /// Moves the draft to another frame with every fitting that has its socket there (<see cref="SocketBoxes.OnFrame"/>), and
+    /// Moves the draft to another frame with every fitting that may go in its socket there (<see cref="SocketBoxes.OnFrame"/>), and
     /// names the rest in <see cref="Dropped"/>. The frame it is on already changes nothing.
     /// </summary>
     public void UseFrame(ItemId frame)
@@ -575,11 +575,13 @@ public sealed class RoboticsScreen : IParked
             return Array.Empty<FittingChoice>();
         }
 
-        var fittings = OnOffer.Where(f => f.Kind == socket.Kind).ToList();
-        if (fittings.Count == 0)
+        if (!SocketBoxes.IsAnythingFor(_catalog, OnOffer, build, socket))
         {
             return Array.Empty<FittingChoice>();
         }
+
+        // One for a frame of another size is listed and refused, so that the player reads which frame it is for.
+        var fittings = OnOffer.Where(f => f.Kind == socket.Kind).ToList();
 
         var now = BotReading.Of(_catalog, build);
         var (inBox, carried) = (SocketBoxes.In(_catalog, build, socket), SocketBoxes.In(_catalog, Bot?.Build ?? build, socket));
@@ -614,7 +616,7 @@ public sealed class RoboticsScreen : IParked
         var lack = BotFigures.Lack(reading, _catalog);
         var notes = Dropped.Count == 0
             ? Array.Empty<string>()
-            : new[] { $"NO SOCKET FOR: {string.Join(", ", Dropped).ToUpperInvariant()}" };
+            : new[] { $"THE {_words.Item(draft.Build.Frame)} TAKES NO: {string.Join(", ", Dropped)}".ToUpperInvariant() };
         return new BotCard(
             null, NewBotName, draft.Build.Frame, BotArt.Picture(_catalog, draft.Build), _words.Item(draft.Build.Frame), PurposeLabel(reading), BotPlace.Draft,
             Program(snapshot, reading.Purpose, BotOrder.StartsOn(snapshot, _catalog, draft), null), null,

@@ -22,7 +22,10 @@ internal static class Runs
     /// <summary>What a new miner is fitted with: the mining purpose's basic set for its frame.</summary>
     public static BotBuild MinerBuild { get; } = Set(Mining, Miner);
 
-    /// <summary>A purpose's basic set on a frame: either frame may be fitted for either purpose.</summary>
+    /// <summary>A miner that is not the basic one, slower and with more room, for a crew of two that are not alike.</summary>
+    public static BotBuild SlowBuild { get; } = MinerBuild.With("thruster", new FittingId("compact_thruster"));
+
+    /// <summary>A purpose's basic set on a frame. It throws for a frame whose size takes no tool for the purpose.</summary>
     public static BotBuild Set(PurposeId purpose, ItemId frame) => Shipped.BasicSet(purpose.Value, frame);
 
     public static StratumDefinition Rift => Vessel.Catalog.Stratum(RiftId)!;

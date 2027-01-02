@@ -62,7 +62,7 @@ public static class BotOrder
 
     /// <summary>
     /// Whether a new bot whose first tool is for <paramref name="purpose"/> is ordered and not finished. Asked by purpose and
-    /// not by frame, since either frame may be built for either work. It is what keeps the replay's policies and the demo's
+    /// not by frame, since one frame is built for more than one work. It is what keeps the replay's policies and the demo's
     /// playthrough from ordering a second miner on every tick the first is being made.
     /// </summary>
     public static bool UnderWay(WorldSnapshot snapshot, ContentCatalog catalog, PurposeId purpose) =>

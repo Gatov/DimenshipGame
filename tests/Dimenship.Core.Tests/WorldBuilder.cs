@@ -236,7 +236,7 @@ internal sealed class WorldBuilder
     public static FrameDefinition Frame(
         char letter, long volume = 2_400_000, long mass = 1_400_000, long power = 0, long energy = 0,
         params ItemAmount[] cost) =>
-        new(letter, volume, mass, power, cost, new EnergyAmount(energy), new[]
+        new(letter, FrameSize.Large, volume, mass, power, cost, new EnergyAmount(energy), new[]
         {
             new SocketDefinition("tool", SocketKind.Tool),
             new SocketDefinition("thruster", SocketKind.Thruster),

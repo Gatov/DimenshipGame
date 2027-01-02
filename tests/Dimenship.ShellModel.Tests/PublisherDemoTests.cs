@@ -895,8 +895,8 @@ public class PublisherDemoTests
     }
 
     /// <summary>
-    /// Either frame can be built for either work, so a miner on a Surveyor is a miner to every beat, and a camera on a Hauler
-    /// makes no extraction bot.
+    /// A Hauler may fight as well as mine and a Surveyor as well as film, so a beat that counted frames would take a fighter for its
+    /// extraction bot or for its evidence bot.
     /// </summary>
     [Test]
     public void TheObjectives_CountBotsByPurpose_WhateverTheirFrame()
@@ -906,19 +906,25 @@ public class PublisherDemoTests
 
         var vessel = new Vessel();
         vessel.Commission(new ExecutorId("dock_a"));
-        vessel.PutInHangar(Runs.Set(Runs.Evidence, HaulerFrame));
+        vessel.PutInHangar(Runs.Set(Fights.Fighting, HaulerFrame));
+        vessel.PutInHangar(Runs.Set(Fights.Fighting, SurveyorFrame));
+        vessel.Tick();
+        var fighting = vessel.Engine.Snapshot;
+        Assert.That(new[] { Done("rift", 0, fighting), Done("evidence_bot", 2, fighting), Done("watch", 0, fighting) }, Is.All.False, "both frames, and both with a gun");
+
+        vessel.PutInHangar(Runs.Set(Runs.Evidence, SurveyorFrame));
         vessel.Tick();
         var filming = vessel.Engine.Snapshot;
-        Assert.That(new[] { Done("evidence_bot", 2, filming), Done("watch", 0, filming) }, Is.All.True, "a Hauler with the camera");
+        Assert.That(new[] { Done("evidence_bot", 2, filming), Done("watch", 0, filming) }, Is.All.True, "the camera");
         Assert.That(Done("rift", 0, filming), Is.False);
 
-        vessel.PutInHangar(Runs.Set(Runs.Mining, SurveyorFrame));
+        vessel.PutInHangar(Runs.Set(Runs.Mining, HaulerFrame));
         vessel.Tick();
         var one = vessel.Engine.Snapshot;
-        Assert.That(Done("rift", 0, one), Is.True, "a Surveyor with the laser");
+        Assert.That(Done("rift", 0, one), Is.True, "the laser");
         Assert.That(Done("second_miner", 0, one), Is.False, "the other Hauler is no second miner");
 
-        vessel.PutInHangar(Runs.Set(Runs.Mining, SurveyorFrame));
+        vessel.PutInHangar(Runs.Set(Runs.Mining, HaulerFrame));
         vessel.Tick();
         Assert.That(Done("second_miner", 0, vessel.Engine.Snapshot), Is.True);
 
@@ -927,7 +933,7 @@ public class PublisherDemoTests
             vessel.Engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Runs.RiftId, miners)),
             Is.InstanceOf<CommandAccepted>());
         vessel.Tick();
-        Assert.That(Done("second_miner", 1, vessel.Engine.Snapshot), Is.True, "a crew of two Surveyors");
+        Assert.That(Done("second_miner", 1, vessel.Engine.Snapshot), Is.True, "a crew of two");
         Assert.That(Done("second_miner", 0, vessel.Engine.Snapshot), Is.True, "and both are still the vessel's");
         Assert.That(Done("rift", 0, vessel.Engine.Snapshot), Is.False, "but neither is in the hangar");
     }

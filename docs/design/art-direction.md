@@ -162,7 +162,7 @@ About 100 drawings ship in the build, all under `dimenship/assets/` in the repos
 | `missions/scenes/` | `shallow_rift`, `native_day_behind` (+ JSON) | Mission sites: the asteroid belt, and the corridor outside the victim's lab. |
 | `missions/glyphs/` | `craft`, `craft_drive`, `miner`, `surveyor`, `lamp`, `hauler`, `turret`, `fighter`, `drone`, `evidence_*`, `cleaner_*` (+ JSON) | The actors on a mission scene, and the small pictures for lists of the Surveyor and of a bot in camouflage. The evidence bot and the cleaner are pieces, and a file beside them says how they join. |
 | `missions/rocks/` | `pebble_1` to `pebble_5` | Asteroids a miner works, shrinking as they are cut and ending in dust. |
-| `loadouts/frames/` | `surveyor_frame`, `hauler_frame`, each also as `.camouflaged` (+ JSON) | The two robot chassis, with their ports, and the ceiling light each becomes with camouflage fitted. The Surveyor is an open chassis: no armour, its works on show. |
+| `loadouts/frames/` | `surveyor_frame`, `hauler_frame`, `surveyor_frame.camouflaged` (+ JSON) | The two robot chassis, with their ports, and the ceiling light the Surveyor becomes with camouflage fitted. The Surveyor is an open chassis: no armour, its works on show. |
 | `loadouts/tools/` | `mining_laser_mk1`, `pulse_gun_mk1`, `rail_gun_mk1`, `high_res_evidence_camera` | Each tool as it sits on a chassis, drawn over its tool port. The dust collector's cone belongs to the mining laser. |
 | `loadouts/fittings/` | 8: `mining_laser_mk1`, `high_res_evidence_camera`, three thrusters and three power cores | What goes in a robot's sockets, one drawing for each that ships. |
 | `icons/facility/` | 6 | Factory, extractor, matter reactor, mission dock, power, storage. |

@@ -19,35 +19,38 @@ namespace Dimenship.Core.Tests.Presentation;
 public class BotOrderTests
 {
     private static readonly PurposeId Mining = new("mining");
-    private static readonly PurposeId Evidence = new("evidence");
+    private static readonly PurposeId Fighting = new("combat");
 
     [Test]
     public void New_IsOneOfTheFrame_ForTheHangar_BeforeAnyPadIsBuilt()
     {
         var opening = Shipped.Engine().Snapshot;
         Assert.That(opening.Executors.Where(e => e.Type == FacilityType.MissionDock).Select(e => e.Built), Is.EqualTo(new[] { false, false }), "fixture");
-        var design = Design("evidence", DefaultVessel.Hauler);
+        var design = Design("combat", DefaultVessel.Hauler);
 
         Assert.That(BotOrder.New(opening, design),
             Is.EqualTo(new OrderRequest(new ItemAmount(DefaultVessel.Hauler, 1_000), DefaultVessel.Hangar, Design: design)));
     }
 
-    /// <summary>A miner on a Surveyor is a miner under way, and a camera on a Hauler is none.</summary>
+    /// <summary>A Hauler with a laser is a miner under way and no fighter, and a gun is one on either frame.</summary>
     [Test]
     public void UnderWay_AsksWhatTheBotIsFor_AndNeverItsFrame()
     {
         var engine = WithHold(new ItemAmount(DefaultVessel.BasicMetals, 1_000_000), new ItemAmount(DefaultVessel.TechnicalMaterials, 100_000));
         Assert.That(UnderWay(Mining), Is.False, "before any order");
 
-        var camera = Order(engine, Design("evidence", DefaultVessel.Hauler));
-        Assert.That((UnderWay(Mining), UnderWay(Evidence)), Is.EqualTo((false, true)));
+        var fighter = Order(engine, Design("combat", DefaultVessel.Hauler));
+        Assert.That((UnderWay(Mining), UnderWay(Fighting)), Is.EqualTo((false, true)));
 
-        var miner = Order(engine, Design("mining", DefaultVessel.Surveyor));
-        Assert.That(engine.Execute(new CancelOrder(camera.Id)), Is.InstanceOf<CommandAccepted>());
-        Assert.That((UnderWay(Mining), UnderWay(Evidence)), Is.EqualTo((true, false)));
+        var miner = Order(engine, Design("mining", DefaultVessel.Hauler));
+        Assert.That(engine.Execute(new CancelOrder(fighter.Id)), Is.InstanceOf<CommandAccepted>());
+        Assert.That((UnderWay(Mining), UnderWay(Fighting)), Is.EqualTo((true, false)));
 
         RunUntilComplete(engine, miner.Id, 5_000);
         Assert.That(UnderWay(Mining), Is.False, "once the order completes");
+
+        Order(engine, Design("combat", DefaultVessel.Surveyor));
+        Assert.That((UnderWay(Mining), UnderWay(Fighting)), Is.EqualTo((false, true)), "the smaller frame");
 
         bool UnderWay(PurposeId purpose) => BotOrder.UnderWay(engine.Snapshot, engine.Catalog, purpose);
     }
@@ -161,7 +164,7 @@ public class BotOrderTests
 
         Assert.That(Starts(Design("mining", DefaultVessel.Hauler, written)), Is.EqualTo(written));
         Assert.That(Starts(Design("mining", DefaultVessel.Hauler, gone)), Is.EqualTo(engine.Snapshot.NewBotPrograms[Mining]));
-        Assert.That(Starts(Design("evidence", DefaultVessel.Hauler, written)), Is.Null, "it is for another tool");
+        Assert.That(Starts(Design("evidence", DefaultVessel.Surveyor, written)), Is.Null, "it is for another tool");
         Assert.That(Starts(new BotDesign(BotBuilds.Empty(engine.Catalog, DefaultVessel.Hauler), written)), Is.Null, "no tool at all");
 
         ProgramId? Starts(BotDesign design)

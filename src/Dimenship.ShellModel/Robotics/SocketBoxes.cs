@@ -6,7 +6,7 @@ namespace Dimenship.ShellModel.Robotics;
 /// <summary>
 /// One box beside the drawing, by the socket's name, which the drawing's sidecar places it by. <paramref name="Content"/> is
 /// the fitting's label or the words for none, and <paramref name="Mark"/> is set while the box holds something other than the
-/// bot does. <paramref name="Fits"/> is false for a kind of socket there is nothing to fit in. <paramref name="Broken"/> is a fitting that is there and does
+/// bot does. <paramref name="Fits"/> is false for a socket there is nothing to fit in, by its kind and the frame's size. <paramref name="Broken"/> is a fitting that is there and does
 /// nothing, which a view colours by: one that read the word off <paramref name="Content"/> would miss it in another wording.
 /// </summary>
 public sealed record SocketBox(string Socket, string Kind, FittingId? Fitting, string Content, string? Mark, bool Fits, bool Picked, bool Broken = false)
@@ -36,14 +36,15 @@ public static class SocketBoxes
     /// <summary>
     /// The boxes of <paramref name="shown"/> in the frame's order, those that differ from <paramref name="own"/> marked with
     /// <paramref name="mark"/>. The two may be on different frames, since a copy can be moved to another. <paramref name="onOffer"/> is what there is to
-    /// fit: a kind the story still keeps back has nothing to fit yet, and a box that opened on an empty list would say that something is coming.
+    /// fit: a kind the story still keeps back has nothing to fit yet, and a box that opened on an empty list would say that something is coming
+    /// (<see cref="IsAnythingFor"/>).
     /// </summary>
     public static IReadOnlyList<SocketBox> Of(
         ContentCatalog catalog, IReadOnlyList<FittingDefinition> onOffer, BotBuild shown, BotBuild own, string mark, string? picked) =>
         Sockets(catalog, shown).Select(socket =>
         {
             var held = In(catalog, shown, socket);
-            var fits = onOffer.Any(f => f.Kind == socket.Kind);
+            var fits = IsAnythingFor(catalog, onOffer, shown, socket);
             return new SocketBox(
                 socket.Name, socket.Kind.ToString().ToUpperInvariant(), held.Fitting,
                 held.Fitting is { } id ? (catalog.Fitting(id)?.Label ?? id.Value) + (held.Broken ? Broken : "") : fits ? Empty : NothingToFit,
@@ -63,7 +64,16 @@ public static class SocketBoxes
         return changes.Count == 0 ? null : string.Join(" · ", changes);
     }
 
-    public static IReadOnlyList<SocketDefinition> Sockets(ContentCatalog catalog, BotBuild build) => catalog.Item(build.Frame)!.Frame!.Sockets;
+    public static IReadOnlyList<SocketDefinition> Sockets(ContentCatalog catalog, BotBuild build) => FrameOf(catalog, build).Sockets;
+
+    private static FrameDefinition FrameOf(ContentCatalog catalog, BotBuild build) => catalog.Item(build.Frame)!.Frame!;
+
+    /// <summary>
+    /// Whether anything on offer may go in this socket of the build. A list of parts that are all for the other size of frame offers as
+    /// little as an empty one, and is not opened either.
+    /// </summary>
+    internal static bool IsAnythingFor(ContentCatalog catalog, IReadOnlyList<FittingDefinition> onOffer, BotBuild build, SocketDefinition socket) =>
+        onOffer.Any(f => f.Kind == socket.Kind && FrameOf(catalog, build).Takes(f.Size));
 
     /// <summary>
     /// The socket of <paramref name="build"/> of this name <b>and</b> kind, and an empty one for a frame with none such. By the name alone, a
@@ -74,8 +84,8 @@ public static class SocketBoxes
         Sockets(catalog, build).Contains(socket) ? build.Sockets.First(s => s.Socket == socket.Name) : new SocketFitting(socket.Name, null);
 
     /// <summary>
-    /// <paramref name="build"/> moved to another frame: each fitting whose socket the new frame has too stays in it, and the labels
-    /// of the rest are answered as dropped. None is put in another socket, where the player did not put it.
+    /// <paramref name="build"/> moved to another frame: each fitting whose socket the new frame has too, and that goes on a frame of its
+    /// size, stays in it, and the labels of the rest are answered as dropped. None is put in another socket, where the player did not put it.
     /// </summary>
     public static (BotBuild Build, IReadOnlyList<string> Dropped) OnFrame(ContentCatalog catalog, BotBuild build, ItemId frame)
     {
@@ -88,7 +98,8 @@ public static class SocketBoxes
                 continue;
             }
 
-            if (Sockets(catalog, moved).Contains(socket))
+            // One the catalog has lost stays, for the kernel to name as it refuses the build.
+            if (Sockets(catalog, moved).Contains(socket) && FrameOf(catalog, moved).Takes(catalog.Fitting(fitting)?.Size))
             {
                 moved = moved.With(socket.Name, fitting);
             }

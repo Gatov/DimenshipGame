@@ -8,7 +8,7 @@ namespace Dimenship.Core.Programs;
 /// program speaks about whatever runs it, so the words it may use, the rules it may have and the programs a
 /// screen lists beside it all follow from this one value.
 /// <para>
-/// A purpose and not a frame, because either frame may carry any tool, and a program written for a frame could not be given
+/// A purpose and not a frame, because one tool may go on several frames, and a program written for a frame could not be given
 /// to a bot that does the same work on the other. It converts from <see cref="FacilityType"/> so the facilities' code
 /// still says <c>program.For == FacilityType.Factory</c>.
 /// </para>

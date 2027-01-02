@@ -111,7 +111,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   else. A preset that uses a find ships like any other and is listed once the vessel has it all.
 - **Frames, fittings and purposes are content** (bot equipment spec, `2026-12-25-bot-equipment-and-robotics-design.md`,
   Decisions 1 and 3; the loader's half is `JsonContentSource.Bots.cs`). A bot's item requires a `frame`, refused on anything else:
-  its letter, volume, mass, power, cost, work, energy and `sockets`, each a `name` and a `kind`, at most one tool and one thruster.
+  its letter, `size`, volume, mass, power, cost, work, energy and `sockets`, each a `name` and a `kind`, at most one tool and one thruster.
+  **`size` is `small` or `large`, and a fitting's optional `size` is the one it goes on** (`2027-01-02-frame-sizes-design.md`; absent is any); a new part needs a row
+  in `FrameSizeTests`, and a work no tool of a frame's size does has no basic set there.
   `catalog/fittings.json` holds what goes in them: `tool` is authored exactly on a tool and `thruster` exactly on a thruster, and
   no fitting is an item. `catalog/purposes.json` holds the work a tool is for: its letter, its `targets` (required, may be empty)
   and at least one basic set, at most one a frame, held to `BotBuilds.Fault` as a player's build is. A cost is in items that weigh
@@ -119,7 +121,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `FieldRules.LongestTicks`, so no sum of a reading wraps. **A tool whose purpose has targets cuts at least 1 or is a `weapon`** (`bestRange`, the distance its bot circles at, `farRange`, `damage`, `fireTicks` and `turnSpeed`, in millionths of a radian a tick), or its bot would stand at a rock to the work
   limit, and **no thruster may fly a frame, bare but for itself, past `FieldRules.LongestDistance`** a tick squared, which is as far as `Flight`'s sums hold. A catalog with no bots leaves both files' lists empty. **What a
   bot can do is read from these and nowhere else**: an item's `mining`, `letters` and `targets` are refused as unknown fields, and so is a schematic that makes or takes a bot. Shipped: two frames
-  (`hauler`, `surveyor`), three thrusters, three power fittings, a laser, a camera, two weapons, an armour plate and camouflage; nothing fits a `sensor` socket yet.
+  (`hauler`, large, and `surveyor`, small), three thrusters, three power fittings, a laser, a camera, two weapons, an armour plate and camouflage; nothing fits a `sensor` socket yet.
 - **Camouflage is a defense fitting that is no armour** (`2026-12-29-camouflage-design.md`, Decisions 1 to 3): `"camouflage": true`, refused in any other
   socket. Code that means armour asks `FittingDefinition.Part` and never the socket's kind. A timed site's optional `disguise` names a
   pattern of `catalog/patterns.json`, refused on a field; a new look is a pattern and no new part.

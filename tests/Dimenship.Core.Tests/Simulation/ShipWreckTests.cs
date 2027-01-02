@@ -47,9 +47,12 @@ public class ShipWreckTests
         Assert.That(Shipped.StockedEngine().Snapshot.Programs.Select(p => p.Id), Has.None.EqualTo(swarm));
     }
 
-    /// <summary>Two, so that range against following is a choice from the first build, and one plate, which either frame can carry (Decision 8).</summary>
+    /// <summary>
+    /// Two, so that range against following is a choice from the first build, and one plate, which either frame can carry (Decision 8). The
+    /// long gun is the Hauler's alone (frame sizes spec, Decision 3).
+    /// </summary>
     [Test]
-    public void TwoWeaponsShip_AndOnePlate_AndEitherFrameCarriesThem()
+    public void TwoWeaponsShip_AndOnePlate_AndEitherFrameCarriesThePlateAndAWeapon()
     {
         var weapons = Shipped.Catalog.Fittings.Where(f => f.Tool?.Weapon is not null).ToList();
         var plate = Shipped.Catalog.Fittings.Single(f => f.Part == PartKind.Armour);
@@ -60,10 +63,11 @@ public class ShipWreckTests
         {
             var set = Shipped.Catalog.Purpose(Fighting)!.BasicSet(frame)!;
             Assert.That(set.Sockets.Single(s => s.Socket == "defense").Fitting, Is.EqualTo(plate.Id), "the shipped program keeps a bot without armour at the craft");
-            foreach (var weapon in weapons)
+            var carried = weapons.Where(w => BotBuilds.Fault(Shipped.Catalog, set.With("tool", w.Id)) is null).ToList();
+            Assert.That(carried, Has.Count.EqualTo(frame == DefaultVessel.Hauler ? 2 : 1), $"{frame}");
+            foreach (var weapon in carried)
             {
                 var build = set.With("tool", weapon.Id);
-                Assert.That(BotBuilds.Fault(Shipped.Catalog, build), Is.Null, $"{weapon.Id} on {frame}");
                 Assert.That(BotReading.Of(Shipped.Catalog, build).Lack(Site.Field!), Is.EqualTo(BotLack.None), $"{weapon.Id} on {frame}");
             }
         }

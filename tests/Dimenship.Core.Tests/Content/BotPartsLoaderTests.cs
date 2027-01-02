@@ -22,7 +22,7 @@ public class BotPartsLoaderTests
               "items": [
                 { "id": "ore", "label": "Ore", "holdCapacity": 1000000, "bot": false, "unit": "kg", "scrap": true },
                 { "id": "digger", "label": "Digger", "holdCapacity": 500000, "bot": true, "unit": "count",
-                  "frame": { "letter": "A", "volume": 5000, "mass": 2000, "power": 10, "cost": [ { "item": "ore", "quantity": 100 } ],
+                  "frame": { "letter": "A", "size": "large", "volume": 5000, "mass": 2000, "power": 10, "cost": [ { "item": "ore", "quantity": 100 } ],
                              "energy": 1, "sockets": [ { "name": "nose", "kind": "tool" }, { "name": "tail", "kind": "thruster" }, { "name": "belly", "kind": "power" } ] } },
                 { "id": "part", "label": "Part", "holdCapacity": 500000, "bot": false, "unit": "count" },
                 { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "bot": false, "unit": "kg" }
@@ -274,6 +274,29 @@ public class BotPartsLoaderTests
         AssertFittingRefused("\"force\": 7000", "\"force\": 1300003", "fittings[1].thruster.force", "a Digger at 500001 mm");
     }
 
+    /// <summary>A thruster is held to the frames it goes on: one too strong for a frame that cannot have it flies nothing too fast.</summary>
+    [Test]
+    public void AThruster_IsNotHeldToAFrameOfAnotherSize()
+    {
+        var other = Valid().Edit(ContentTree.Fittings, "\"force\": 7000", "\"force\": 1300003")
+            .Edit(ContentTree.Fittings, "\"kind\": \"thruster\"", "\"kind\": \"thruster\", \"size\": \"small\"").Load();
+
+        Assert.That(other.Errors, Is.Empty, Report(other));
+    }
+
+    [Test]
+    public void AFramesSize_IsRequired_AndAFittingsIsOptional_AndBothAreOfTheKnownOnes()
+    {
+        var sized = Valid().Edit(ContentTree.Fittings, "\"kind\": \"tool\"", "\"kind\": \"tool\", \"size\": \"large\"").Load();
+        Assert.That(sized.Errors, Is.Empty, Report(sized));
+        Assert.That(sized.Catalog!.Item(new("digger"))!.Frame!.Size, Is.EqualTo(FrameSize.Large));
+        Assert.That(sized.Catalog.Fittings.Select(f => f.Size), Is.EqualTo(new FrameSize?[] { FrameSize.Large, null, null }));
+
+        AssertItemRefused("\"size\": \"large\", ", "", $"{Frame}.size", "is required");
+        AssertItemRefused("\"size\": \"large\"", "\"size\": \"huge\"", $"{Frame}.size", "'huge' is not a frame size. Known: small, large.");
+        AssertFittingRefused("\"kind\": \"tool\"", "\"kind\": \"tool\", \"size\": \"huge\"", "fittings[0].size", "'huge' is not a frame size. Known: small, large.");
+    }
+
     [Test]
     public void TheLargestNumbersTheLoaderTakes_AreReadWithoutWrapping()
     {
@@ -321,6 +344,9 @@ public class BotPartsLoaderTests
         AssertRefused(
             Valid().Edit(ContentTree.Fittings, "\"volume\": 1000", "\"volume\": 4000"),
             ContentTree.Purposes, "purposes[0].basicSets[0]", "A Digger has 5 kg of space, and these fittings take 5.2 kg.");
+        AssertRefused(
+            Valid().Edit(ContentTree.Fittings, "\"kind\": \"power\"", "\"kind\": \"power\", \"size\": \"small\""),
+            ContentTree.Purposes, "purposes[0].basicSets[0]", "Cell goes only on a small frame.");
     }
 
     [Test]

@@ -116,8 +116,8 @@ public static class BotBuilds
 
     /// <summary>
     /// Why the build may not be made, in the player's words, or null when it may. Only what cannot be fitted is a fault: a
-    /// fitting in a socket of another kind, and fittings larger than the frame. A bot that can do no work is allowed, and
-    /// <see cref="BotReading.Lack"/> says why it cannot.
+    /// fitting in a socket of another kind, one for a frame of another size, and fittings larger than the frame. A bot that can do no
+    /// work is allowed, and <see cref="BotReading.Lack"/> says why it cannot.
     /// </summary>
     public static string? Fault(ContentCatalog catalog, BotBuild build) => Fault(catalog.Items, catalog.Fittings, build);
 
@@ -148,7 +148,7 @@ public static class BotBuilds
         {
             var held = build.Sockets[i];
             var fitting = fittings.FirstOrDefault(f => f.Id == held.Fitting);
-            if (SocketFault(fitting, frame.Sockets[i].Kind, held) is { } fault)
+            if (SocketFault(fitting, frame, frame.Sockets[i].Kind, held) is { } fault)
             {
                 fit = false;
                 yield return ($".sockets[{i}].{(held.Fitting is null ? "broken" : "fitting")}", fault);
@@ -165,14 +165,22 @@ public static class BotBuilds
     }
 
     /// <summary>
-    /// What is wrong in one socket of a kind, or null: <paramref name="fitting"/> is what <paramref name="held"/> names, null for one that is lost or
-    /// for none.
+    /// What is wrong in one socket of a kind on a frame, or null: <paramref name="fitting"/> is what <paramref name="held"/> names, null
+    /// for one that is lost or for none. A part for another size says which it is for, since that is the frame to put it on.
     /// </summary>
-    private static string? SocketFault(FittingDefinition? fitting, SocketKind kind, SocketFitting held) =>
+    private static string? SocketFault(FittingDefinition? fitting, FrameDefinition frame, SocketKind kind, SocketFitting held) =>
         held.Fitting is not { } id ? held.Broken ? $"There is nothing in the {Word(kind)} socket to be broken." : null
         : fitting is null ? $"There is no fitting '{id}'."
         : fitting.Kind != kind ? $"{fitting.Label} does not go in a {Word(kind)} socket."
+        : !frame.Takes(fitting.Size) ? $"{fitting.Label} goes only on a {Word(fitting.Size!.Value)} frame."
         : null;
+
+    private static string Word(FrameSize size) => size switch
+    {
+        FrameSize.Small => "small",
+        FrameSize.Large => "large",
+        _ => throw new ArgumentOutOfRangeException(nameof(size), size, "a frame size with no word."),
+    };
 
     private static string Word(SocketKind kind) => kind switch
     {

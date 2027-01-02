@@ -123,6 +123,25 @@ public class BotReadingTests
             BotBuilds.Fault(Catalog, Build(thruster: Laser)),
             Is.EqualTo("Mining Laser Mk1 does not go in a thruster socket."));
 
+    /// <summary>The words name the size the part is for, which is the frame to put it on; the space has nothing to do with it.</summary>
+    [Test]
+    public void AFittingForFramesOfAnotherSize_IsAFault_AndOneForAnySize_IsNone()
+    {
+        static ContentCatalog With(FrameSize frame, FrameSize? part) => Catalog with
+        {
+            Items = Catalog.Items.Select(i => i.Id == Hauler ? i with { Frame = i.Frame! with { Size = frame } } : i).ToList(),
+            Fittings = Catalog.Fittings.Select(f => f.Id == Laser ? f with { Size = part } : f).ToList(),
+        };
+
+        Assert.That(BotBuilds.Fault(With(FrameSize.Small, FrameSize.Large), Build(Laser)), Is.EqualTo("Mining Laser Mk1 goes only on a large frame."));
+        Assert.That(BotBuilds.Fault(With(FrameSize.Large, FrameSize.Small), Build(Laser)), Is.EqualTo("Mining Laser Mk1 goes only on a small frame."));
+        foreach (var size in Enum.GetValues<FrameSize>())
+        {
+            Assert.That(BotBuilds.Fault(With(size, size), Build(Laser)), Is.Null, $"{size}");
+            Assert.That(BotBuilds.Fault(With(size, null), Build(Laser)), Is.Null, $"{size}");
+        }
+    }
+
     [Test]
     public void ABuildWithNoTool_IsNoFault()
     {

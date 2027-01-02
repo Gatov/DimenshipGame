@@ -29,6 +29,31 @@ internal static class Shipped
     /// <summary>What the demo builds on a frame: a hauler for mining, and a surveyor for evidence. A test's shorthand and no rule.</summary>
     public static BotBuild BasicSet(ItemId kind) => BasicSet(kind.Value == "hauler" ? "mining" : "evidence", kind);
 
+    /// <summary>
+    /// The shipped catalog with every fitting for any frame, and the miner's and the story's sets for both. For a rule that no bot's frame
+    /// may decide: as shipped the laser is never on a Surveyor nor the camera on a Hauler, so a kernel that read the frame would answer
+    /// right by luck.
+    /// </summary>
+    public static ContentCatalog AnyFrame => AnyFrames.Value;
+
+    private static readonly Lazy<ContentCatalog> AnyFrames = new(() =>
+    {
+        var hauler = new ItemId("hauler");
+        var surveyor = new ItemId("surveyor");
+        var miner = BasicSet("combat", surveyor).With("tool", new FittingId("mining_laser_mk1")).With("defense", null);
+        var camera = (BasicSet("evidence", surveyor) with { Frame = hauler }).With("power", new FittingId("power_core_mk1"));
+        return Catalog with
+        {
+            Fittings = Catalog.Fittings.Select(f => f with { Size = null }).ToList(),
+            Purposes = Catalog.Purposes.Select(p => p.Id.Value switch
+            {
+                "mining" => p with { BasicSets = p.BasicSets.Append(miner).ToList() },
+                "evidence" => p with { BasicSets = p.BasicSets.Append(camera).ToList() },
+                _ => p,
+            }).ToList(),
+        };
+    });
+
     public static Scenario DefaultVessel
     {
         get

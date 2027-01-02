@@ -42,6 +42,17 @@ public enum PartKind
 public sealed record SocketDefinition(string Name, SocketKind Kind);
 
 /// <summary>
+/// How large a frame is, which says what may be fitted on it (frame sizes spec, Decision 1). A class of its own and not read off
+/// <see cref="FrameDefinition.Volume"/>, because a retune of a frame's space would then move parts on and off it without a word.
+/// Nothing saves one: a build is its frame and its fittings, and the catalog says the rest.
+/// </summary>
+public enum FrameSize
+{
+    Small,
+    Large,
+}
+
+/// <summary>
 /// What a bot item is before anything is fitted (bot equipment spec, Decision 1): how much space and mass it has, what it
 /// gives in power by itself, what it takes to build, and its sockets in the order content lists them.
 /// <para>
@@ -53,15 +64,27 @@ public sealed record SocketDefinition(string Name, SocketKind Kind);
 /// <see cref="Volume"/> and <see cref="Mass"/> are milli-kilograms, volume being counted in the load it would hold;
 /// <see cref="Power"/> is in thousandths of what a screen shows. <see cref="Letter"/> begins the name of a bot built on it.
 /// </para>
+/// <para>
+/// <see cref="Size"/> is which fittings it takes, and its space how many of them: a part that is small enough to go in may still be
+/// one that a frame of this size does not carry.
+/// </para>
 /// </summary>
 public sealed record FrameDefinition(
     char Letter,
+    FrameSize Size,
     long Volume,
     long Mass,
     long Power,
     IReadOnlyList<ItemAmount> Cost,
     EnergyAmount Energy,
-    IReadOnlyList<SocketDefinition> Sockets);
+    IReadOnlyList<SocketDefinition> Sockets)
+{
+    /// <summary>
+    /// Whether it takes a fitting made for frames of <paramref name="size"/>, null being any. Asked here alone, so the build rule, the
+    /// loader and a screen that moves a build to another frame cannot answer apart.
+    /// </summary>
+    public bool Takes(FrameSize? size) => size is null || size == Size;
+}
 
 /// <summary>
 /// Something that goes in one kind of socket (bot equipment spec, Decision 1). It is no item: nothing makes one to stock and
@@ -84,6 +107,10 @@ public sealed record FrameDefinition(
 /// <see cref="IsCamouflage"/> is a defense fitting that hides its bot and stops nothing (camouflage spec, Decision 1). What it
 /// looks like is the site's to name (<see cref="StratumDefinition.Disguise"/>) and not its own, or every new look would be a refit.
 /// </para>
+/// <para>
+/// <see cref="Size"/> is the one size of frame it goes on (frame sizes spec, Decision 2), and null for a fitting that goes on any. It is
+/// the size and never a frame's id, so a third frame is held to the rules the day it is declared.
+/// </para>
 /// </summary>
 public sealed record FittingDefinition(
     FittingId Id,
@@ -98,7 +125,8 @@ public sealed record FittingDefinition(
     ThrusterPart? Thruster,
     long? Strength = null,
     string? Unlock = null,
-    bool IsCamouflage = false)
+    bool IsCamouflage = false,
+    FrameSize? Size = null)
 {
     /// <summary>What it is to its bot, which its socket's kind does not say of the defense one.</summary>
     public PartKind Part => Kind switch
@@ -133,7 +161,7 @@ public sealed record ThrusterPart(long Force, long TurnTicks);
 /// one a frame.
 /// <para>
 /// Content and not an enum, so gas or combat is a catalog edit. A purpose is asked of the tool and never of the frame, since
-/// either frame may carry any tool.
+/// two frames may carry the same tool, and one frame carries tools of several purposes.
 /// </para>
 /// <para>
 /// <see cref="Unlock"/> is the story flag this work waits for, with every tool and program for it, or null for one open from the start

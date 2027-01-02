@@ -1,0 +1,66 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Simulation;
+using NUnit.Framework;
+
+namespace Dimenship.Core.Tests.Content;
+
+/// <summary>
+/// What each shipped frame takes (frame sizes spec, Decision 3). The table is written out here, so that a part added to the catalog
+/// without a thought for its size fails a test and not a player.
+/// </summary>
+public class FrameSizeTests
+{
+    private static readonly string[] LargeOnly =
+        { "mining_laser_mk1", "heavy_thruster", "power_core_mk2", "endurance_cell", "rail_gun_mk1" };
+
+    private static readonly string[] SmallOnly = { "high_res_evidence_camera", "camouflage" };
+
+    private static readonly string[] Either =
+        { "compact_thruster", "standard_thruster", "power_core_mk1", "pulse_gun_mk1", "armour_plate_mk1" };
+
+    private static FrameDefinition Frame(ItemId item) => Shipped.Catalog.Item(item)!.Frame!;
+
+    [Test]
+    public void TheSurveyorIsSmall_AndTheHaulerLarge() =>
+        Assert.That(
+            Shipped.Catalog.Items.Where(i => i.Frame is not null).Select(i => (i.Id, i.Frame!.Size)),
+            Is.EquivalentTo(new[] { (DefaultVessel.Hauler, FrameSize.Large), (DefaultVessel.Surveyor, FrameSize.Small) }));
+
+    [Test]
+    public void EveryShippedFitting_IsInTheTable_AndOnTheFramesItSays()
+    {
+        Assert.That(Shipped.Catalog.Fittings.Select(f => f.Id.Value), Is.EquivalentTo(LargeOnly.Concat(SmallOnly).Concat(Either)));
+        foreach (var fitting in Shipped.Catalog.Fittings)
+        {
+            var (hauler, surveyor) = (FaultOn(DefaultVessel.Hauler, fitting), FaultOn(DefaultVessel.Surveyor, fitting));
+            Assert.That(hauler, SmallOnly.Contains(fitting.Id.Value) ? Is.EqualTo($"{fitting.Label} goes only on a small frame.") : Is.Null, fitting.Label);
+            Assert.That(surveyor, LargeOnly.Contains(fitting.Id.Value) ? Is.EqualTo($"{fitting.Label} goes only on a large frame.") : Is.Null, fitting.Label);
+        }
+    }
+
+    /// <summary>A socket nothing of the frame's size goes in would be drawn for nothing. The sensor's has nothing yet on either.</summary>
+    [Test]
+    public void EachFrame_HasSomethingForEverySocketThatHasAnything()
+    {
+        foreach (var frame in new[] { DefaultVessel.Hauler, DefaultVessel.Surveyor })
+        {
+            foreach (var socket in Frame(frame).Sockets.Where(s => s.Kind != SocketKind.Sensor))
+            {
+                Assert.That(Shipped.Catalog.Fittings.Any(f => f.Kind == socket.Kind && Frame(frame).Takes(f.Size)), Is.True, $"{socket.Name} on {frame}");
+            }
+        }
+    }
+
+    /// <summary>A weapon on the smaller frame has to be fed by what that frame takes, or its fighter could be built and never leave.</summary>
+    [Test]
+    public void TheSmallFramesPower_CarriesItsGun_ItsThrusterAndItsPlate()
+    {
+        var build = Shipped.BasicSet("combat", DefaultVessel.Surveyor).With("thruster", new FittingId("standard_thruster"));
+
+        Assert.That(BotBuilds.Fault(Shipped.Catalog, build), Is.Null);
+        Assert.That(BotReading.Of(Shipped.Catalog, build).Power, Is.GreaterThanOrEqualTo(0));
+    }
+
+    private static string? FaultOn(ItemId frame, FittingDefinition fitting) =>
+        BotBuilds.Fault(Shipped.Catalog, BotBuilds.Empty(Shipped.Catalog, frame).With(Frame(frame).Sockets.Single(s => s.Kind == fitting.Kind).Name, fitting.Id));
+}

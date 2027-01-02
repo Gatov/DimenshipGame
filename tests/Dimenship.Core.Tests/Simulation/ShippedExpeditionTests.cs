@@ -44,13 +44,17 @@ public class ShippedExpeditionTests
     }
 
     [Test]
-    public void EachShippedSite_TakesBotsOfOnePurpose_ThatEitherFrameCanBeFittedFor()
+    public void EachShippedSite_TakesBotsOfOnePurpose_ThatSomeFrameIsFittedFor()
     {
         foreach (var site in Shipped.Catalog.Strata)
         {
-            Assert.That(
-                Shipped.Catalog.Purpose(site.Purpose!.Value)!.BasicSets.Select(s => s.Frame),
-                Is.EquivalentTo(new[] { DefaultVessel.Hauler, DefaultVessel.Surveyor }), $"{site.Id}");
+            ItemId[] fitted = site.Kind switch
+            {
+                MissionKind.Mining => new[] { DefaultVessel.Hauler },
+                MissionKind.Combat => new[] { DefaultVessel.Hauler, DefaultVessel.Surveyor },
+                _ => new[] { DefaultVessel.Surveyor },
+            };
+            Assert.That(Shipped.Catalog.Purpose(site.Purpose!.Value)!.BasicSets.Select(s => s.Frame), Is.EquivalentTo(fitted), $"{site.Id}");
         }
     }
 

@@ -18,9 +18,6 @@ public sealed class SimulatedTripTests
 {
     private static readonly ExecutorId DockA = new("dock_a");
 
-    /// <summary>A miner on the other frame, which carries less: two copies that are not alike.</summary>
-    private static BotBuild SmallMiner => Runs.Set(Runs.Mining, new ItemId("surveyor"));
-
     private static PastField FieldOf(Vessel vessel) => PastFields.Of(vessel.Engine.Snapshot, Vessel.Catalog)[0];
 
     /// <summary>The shipped vessel with a trip of these bots home from the Rift.</summary>
@@ -54,7 +51,7 @@ public sealed class SimulatedTripTests
     public void TheCrewATripFlewWith_OnItsOwnField_FliesThatTripsRun()
     {
         var one = FieldOf(HomeWith(Runs.MinerBuild));
-        var two = FieldOf(HomeWith(Runs.MinerBuild, SmallMiner));
+        var two = FieldOf(HomeWith(Runs.MinerBuild, Runs.SlowBuild));
 
         Assert.That(SimulatedTrip.AsFlown(one), Has.Count.EqualTo(1));
         Assert.That(SimulatedTrip.AsFlown(two).Select(c => c.Bay), Is.EqualTo(new[] { 1, 2 }));
@@ -77,7 +74,7 @@ public sealed class SimulatedTripTests
     [Test]
     public void ACrewGivenOutOfBayOrder_IsFlownInBayOrder()
     {
-        var field = FieldOf(HomeWith(Runs.MinerBuild, SmallMiner));
+        var field = FieldOf(HomeWith(Runs.MinerBuild, Runs.SlowBuild));
         var crew = SimulatedTrip.AsFlown(field);
         Assert.That(crew[0].Build, Is.Not.EqualTo(crew[1].Build), "fixture: which bot is in which bay can be told");
 

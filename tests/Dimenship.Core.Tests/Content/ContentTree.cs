@@ -84,7 +84,7 @@ internal static class ContentTree
     /// bots need two letters.
     /// </summary>
     public static string Frame(char letter = 'A') =>
-        $"\"frame\": {{ \"letter\": \"{letter}\", \"volume\": 1000, \"mass\": 1000, \"power\": 0, \"cost\": [], \"energy\": 1, " +
+        $"\"frame\": {{ \"letter\": \"{letter}\", \"size\": \"large\", \"volume\": 1000, \"mass\": 1000, \"power\": 0, \"cost\": [], \"energy\": 1, " +
         "\"sockets\": [ { \"name\": \"tool\", \"kind\": \"tool\" } ] }";
 
     /// <summary>

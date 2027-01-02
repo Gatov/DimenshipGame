@@ -17,6 +17,13 @@ public sealed partial class JsonContentSource
             ["defense"] = SocketKind.Defense,
         };
 
+    private static readonly IReadOnlyDictionary<string, FrameSize> FrameSizes =
+        new Dictionary<string, FrameSize>
+        {
+            ["small"] = FrameSize.Small,
+            ["large"] = FrameSize.Large,
+        };
+
     /// <summary>
     /// The items with each bot's frame on it. After the items and not with them, because a frame costs items that may be
     /// declared below it. Required on a bot, since one with no volume, sockets or cost could be neither built nor fitted, and
@@ -60,6 +67,7 @@ public sealed partial class JsonContentSource
     {
         var before = read.Faults;
         var letter = Letter(dto.Letter, item, letters, "frames", $"{at}.letter", read);
+        var size = read.Named(FrameSizes, "frame size", dto.Size, $"{at}.size");
         var volume = Kilograms(dto.Volume, "volume", $"{at}.volume", read);
         var mass = Kilograms(dto.Mass, "mass", $"{at}.mass", read);
         var power = Power(dto.Power, $"{at}.power", read);
@@ -70,7 +78,7 @@ public sealed partial class JsonContentSource
         return read.Faults > before
             ? null
             : new FrameDefinition(
-                letter!.Value, volume!.Value, mass!.Value, power!.Value, cost,
+                letter!.Value, size!.Value, volume!.Value, mass!.Value, power!.Value, cost,
                 new EnergyAmount(energy!.Value), sockets);
     }
 
@@ -146,7 +154,10 @@ public sealed partial class JsonContentSource
             var energy = read.Positive(dto.Energy, $"{at}.energy");
             var tool = Tool(dto.Tool, kind, purposes, $"{at}.tool", read);
             var thruster = Thruster(dto.Thruster, kind, $"{at}.thruster", read);
-            CheckAcceleration(thruster, mass, items, $"{at}.thruster.force", read);
+
+            // Optional, and never every size in so many words: a part for any frame says nothing.
+            var size = dto.Size is null ? null : read.Named(FrameSizes, "frame size", dto.Size, $"{at}.size");
+            CheckAcceleration(thruster, mass, size, items, $"{at}.thruster.force", read);
             var strength = dto.Strength is null ? null : Strength(dto.Strength, $"{at}.strength", read);
             read.StoryFlag(dto.Unlock, $"{at}.unlock");
             if (dto.Unlock is not null && kind == SocketKind.Tool)
@@ -166,7 +177,7 @@ public sealed partial class JsonContentSource
 
             result.Add(new FittingDefinition(
                 new FittingId(id!), label!, kind!.Value, volume!.Value, mass!.Value, power!.Value, cost,
-                new EnergyAmount(energy!.Value), tool, thruster, strength, dto.Unlock, dto.Camouflage == true));
+                new EnergyAmount(energy!.Value), tool, thruster, strength, dto.Unlock, dto.Camouflage == true, size));
         }
 
         return result;
@@ -304,7 +315,7 @@ public sealed partial class JsonContentSource
     /// wide, and <see cref="Trips.Flight"/>'s sums, which multiply the acceleration by a time squared, hold only up to there.
     /// </summary>
     private static void CheckAcceleration(
-        ThrusterPart? thruster, long? mass, IReadOnlyList<ItemDefinition> items, string at, ContentFields read)
+        ThrusterPart? thruster, long? mass, FrameSize? size, IReadOnlyList<ItemDefinition> items, string at, ContentFields read)
     {
         if (thruster is not { Force: > 0 and <= BotPartLimits.MostForce } || mass is not (> 0 and <= BotPartLimits.MostKilograms))
         {
@@ -313,7 +324,7 @@ public sealed partial class JsonContentSource
 
         foreach (var item in items)
         {
-            if (item.Frame is { } frame && frame.Sockets.Any(s => s.Kind == SocketKind.Thruster)
+            if (item.Frame is { } frame && frame.Takes(size) && frame.Sockets.Any(s => s.Kind == SocketKind.Thruster)
                 && BotReading.Accelerates(thruster.Force, frame.Mass + mass.Value) is var acceleration and > FieldRules.LongestDistance)
             {
                 read.Refuse(

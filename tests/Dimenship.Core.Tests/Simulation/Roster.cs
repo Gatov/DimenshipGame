@@ -31,7 +31,7 @@ internal static class Roster
     /// <summary>
     /// What a test means by a bot when it names only the frame: a surveyor to gather evidence and any other to mine, as the
     /// demo builds them; else the first basic set there is for the frame, and else the bare frame. A shorthand of the tests
-    /// and no rule of the game, where either frame is built for either work.
+    /// and no rule of the game, where a frame is built for whatever its tools are for.
     /// </summary>
     public static BotBuild Usual(ContentCatalog catalog, ItemId kind) =>
         catalog.Purpose(new PurposeId(kind.Value == "surveyor" ? "evidence" : "mining"))?.BasicSet(kind)

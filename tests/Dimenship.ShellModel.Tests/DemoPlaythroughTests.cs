@@ -122,7 +122,7 @@ public class DemoPlaythroughTests
         vessel.Commission(new ExecutorId("dock_a"));
         vessel.Put(vessel.Engine.State.Vessel.Hold, new ItemId("basic_metals"), 2_000_000);
         vessel.Put(vessel.Engine.State.Vessel.Hold, new ItemId("technical_materials"), 200_000);
-        vessel.PutInHangar(Runs.Set(Runs.Mining, new ItemId("surveyor")).With("power", new FittingId("power_core_mk2")));
+        vessel.PutInHangar(Runs.MinerBuild.With("thruster", new FittingId("heavy_thruster")).With("power", new FittingId("power_core_mk2")));
         vessel.Tick();
         PlayFrom("second_miner", vessel, () => vessel.Engine.Snapshot.Bots.Count == 2);
 

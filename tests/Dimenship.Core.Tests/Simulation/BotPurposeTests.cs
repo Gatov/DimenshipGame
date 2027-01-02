@@ -11,8 +11,9 @@ namespace Dimenship.Core.Tests.Simulation;
 
 /// <summary>
 /// What a bot is for is what its tool is for, and never its frame (bot equipment spec, Decisions 4 and 5): which bots a site
-/// takes, which program a new one starts on, and that the frames may be mixed in one crew. Every world here is the shipped
-/// vessel, where both frames may carry either tool, so a rule that read the frame would answer some bot wrong.
+/// takes, which program a new one starts on, and that the frames may be mixed in one crew. Every world here is the shipped vessel
+/// over <see cref="Shipped.AnyFrame"/>, where both frames may carry either tool, so a rule that read the frame would answer some bot
+/// wrong. What each frame takes as shipped is <c>FrameSizeTests</c>'s.
 /// </summary>
 public class BotPurposeTests
 {
@@ -21,7 +22,7 @@ public class BotPurposeTests
     private static readonly ProgramId NearestRock = new("nearest_rock");
     private static readonly StorageId Hangar = DefaultVessel.Hangar;
 
-    private static ContentCatalog Catalog => Shipped.Catalog;
+    private static ContentCatalog Catalog => Shipped.AnyFrame;
 
     private static BotBuild Set(PurposeId purpose, ItemId frame) => Catalog.Purpose(purpose)!.BasicSets.Single(s => s.Frame == frame);
 

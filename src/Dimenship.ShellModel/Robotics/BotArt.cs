@@ -26,11 +26,12 @@ public static class BotArt
     /// <summary>
     /// A frame's line art, large, with nothing on its tool port: the bare machine, or the lamp it passes for once it is
     /// <paramref name="camouflaged"/>. Two whole drawings and not a shell over the frame, because line art hides nothing and the works would
-    /// show through it. A frame drawn as a lamp before anyone fitted a disguise left the fitting nothing to change.
+    /// show through it. A frame drawn as a lamp before anyone fitted a disguise left the fitting nothing to change. Only a frame that takes
+    /// camouflage has the second (<see cref="FrameDefinition.Takes"/>).
     /// </summary>
     public static string Drawing(ItemId frame, bool camouflaged = false) => $"{Frames}/{frame}_frame{(camouflaged ? ".camouflaged" : string.Empty)}.svg";
 
-    /// <summary>Where the frame's sockets are on both its <see cref="Drawing"/>s, and their boxes beside it. One file, so no box moves as camouflage goes in.</summary>
+    /// <summary>Where the frame's sockets are on each <see cref="Drawing"/> it has, and their boxes beside it. One file, so no box moves as camouflage goes in.</summary>
     public static string Placement(ItemId frame) => $"{Frames}/{frame}_frame.json";
 
     /// <summary>A tool's line art, large, as it is mounted on a frame (<see cref="MountedArt"/>).</summary>
@@ -55,7 +56,7 @@ public static class BotArt
         build.Sockets.Any(s => s.Fitting is { } fitting && catalog.Fitting(fitting) is { IsCamouflage: true });
 
     /// <summary>
-    /// A bot seen small, on a list. With camouflage it is the lamp it passes for, on either frame. Else the Hauler's shows its tool: the miner's cone,
+    /// A bot seen small, on a list. With camouflage it is the lamp it passes for. Else the Hauler's shows its tool: the miner's cone,
     /// a barrel, or a bare nose. The Surveyor's is one for all, since its tool is too small to read there.
     /// </summary>
     public static string Glyph(ContentCatalog catalog, BotBuild build)

@@ -25,9 +25,9 @@ and tested in `src/Dimenship.ShellModel/Robotics/`; read their notes in `src/Dim
   logs a warning when a box stands taller than `StageGeometry.BoxHeight`.
 - **A broken part is coloured by `SocketBox.Broken`, never by its words.** REPAIR stands beside the one button only while the strip says it can
   (`CanRepair`), and it plans, so it needs no second press.
-- **A new frame needs** two drawings (below), a sidecar with every socket on an `r=10` port, and a glyph. `BotArt.Glyph` answers
+- **A new frame needs** a drawing, and a second if it takes camouflage (below), a sidecar with every socket on an `r=10` port, and a glyph. `BotArt.Glyph` answers
   `<frame>.svg` by itself; the hauler's is by its tool, and a bot with camouflage is `lamp.svg` whatever its frame.
-- **A frame is drawn bare, and as a lamp once camouflage is in it**: `<frame>_frame.svg` has no plate on it and its works on show, and
+- **A frame is drawn bare, and one that takes camouflage as a lamp once that is in it**: `<frame>_frame.svg` has no plate on it and its works on show, and
   `<frame>_frame.camouflaged.svg` is the closed bowl it passes for. Two whole drawings, since line art hides nothing and the works would show through a
   shell laid over them, and **one sidecar for both**, so their ports are at the same places and no box moves as the camouflage goes in. Nothing of the
   disguise belongs in the bare one: a Surveyor drawn as the lamp from the start left the fitting nothing to change. `BotArt.Picture` chooses, off the build;

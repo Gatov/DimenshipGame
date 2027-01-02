@@ -709,6 +709,9 @@ public sealed record FrameDto
 {
     public string? Letter { get; init; }
 
+    /// <summary><c>small</c> or <c>large</c>: which fittings it takes.</summary>
+    public string? Size { get; init; }
+
     public long? Volume { get; init; }
 
     public long? Mass { get; init; }
@@ -768,6 +771,9 @@ public sealed record FittingDto
 
     /// <summary>Optional, and only on a defense fitting: it hides its bot, and is no armour.</summary>
     public bool? Camouflage { get; init; }
+
+    /// <summary>Optional: the one size of frame it goes on. Absent, it goes on any.</summary>
+    public string? Size { get; init; }
 
     public string? Notes { get; init; }
 }

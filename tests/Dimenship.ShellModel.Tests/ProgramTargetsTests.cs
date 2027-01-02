@@ -32,8 +32,8 @@ public class ProgramTargetsTests
     public void TheProgramsView_HasOneRowAPurposeWithPrograms_AndTheEvidenceBotsMission()
     {
         var vessel = new Vessel();
-        vessel.PutInHangar(Runs.Set(Runs.Mining, new ItemId("hauler")));
-        vessel.PutInHangar(Runs.Set(Runs.Mining, new ItemId("surveyor")));
+        vessel.PutInHangar(Runs.Set(Fights.Fighting, new ItemId("hauler")));
+        vessel.PutInHangar(Runs.Set(Fights.Fighting, new ItemId("surveyor")));
         vessel.Engine.Advance(1);
 
         var bots = ProgramTargets.Of(vessel.Engine.Snapshot, Vessel.Catalog).Single(g => g.Title == "BOTS").Targets;
@@ -43,7 +43,7 @@ public class ProgramTargetsTests
             new ProgramTarget(null, "Mining rocks", new ProgramId("nearest_rock"), true, Runs.Mining),
             new ProgramTarget(null, "Fighting drones", new ProgramId("basic_fighter"), true, new PurposeId("combat")),
             new ProgramTarget(null, "Story missions", null, true, Runs.Evidence),
-        }), "two frames that mine are one row");
+        }), "two frames that fight are one row");
     }
 
     /// <summary>Drone swarm spec, Decision 20: neither the row nor the program behind it is there before the story's flag.</summary>

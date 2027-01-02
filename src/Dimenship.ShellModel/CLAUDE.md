@@ -314,6 +314,9 @@ state: the bot picked, one draft, the refits planned, the socket picked, and the
   sends it. A broken part may also be chosen again in its own box, which mends that one. A damaged bot says so on its row (`CardWords.Damage`).
 - **What the story keeps back is not on offer** (`OnOffer`, by `StoryLock`): no purpose, fitting or program of it, and a kind of socket with nothing else reads
   `NOTHING TO FIT YET`.
+- **A part for the other size of frame is listed and refused, and never left out** (`2027-01-02-frame-sizes-design.md`, Decision 4), or the player would not learn
+  where it goes. A socket for which all on offer is of the other size reads `NOTHING TO FIT YET` too (`SocketBoxes.IsAnythingFor`), and a draft moved to the other
+  frame names what that frame does not take.
 - **The roster lists the vessel's bots, then the unfinished orders for new ones, then the draft.** An order cancelled once its bot is made is over and its bot is not
   met yet, so that bot shows no row until it lands in the hangar.
 - **An ordered refit says what it has still to change** (`SocketBoxes.Changes`), in the strip's notes, read off the order against the bot's

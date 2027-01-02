@@ -33,8 +33,8 @@ public class BotRecordTests
     [Test]
     public void TheRecord_CountsATripsOwnShare_FromTheMissionsKept()
     {
-        // The second carries less than the first, so the two shares are told apart.
-        var vessel = VesselWith(Runs.MinerBuild, Runs.Set(Runs.Mining, new ItemId("surveyor")));
+        // The second flies slower than the first and carries more, so the two shares are told apart.
+        var vessel = VesselWith(Runs.MinerBuild, Runs.SlowBuild);
         Launches.Send(vessel.Engine, DockA, Runs.RiftId, 2);
         Missions.AdvanceUntilAllHome(vessel.Engine);
 

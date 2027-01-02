@@ -621,15 +621,15 @@ public class WorldSaveTests
         var catalog = Shipped.Catalog;
         var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Launched(home: 1).State))!;
         var saved = tree["state"]!["bots"]!["bots"]![1]!;
-        saved["build"]!["sockets"]![0]!["fitting"] = "high_res_evidence_camera";
-        saved.AsObject().Remove("program");
+        saved["build"]!["sockets"]![0]!["fitting"] = "rail_gun_mk1";
+        saved["program"] = "basic_fighter";
 
         var result = WorldSave.Read(tree.ToJsonString(), catalog, Scenarios);
 
         Assert.That(result.Errors, Is.Empty);
         var bot = result.State!.Bots.Bots[1];
         Assert.That((bot.Letters, bot.Serial, bot.Name), Is.EqualTo(("HM", 2L, "HM-B3")));
-        Assert.That(new SimulationEngine(catalog, result.State).Snapshot.Bots[1].Purpose, Is.EqualTo(new PurposeId("evidence")));
+        Assert.That(new SimulationEngine(catalog, result.State).Snapshot.Bots[1].Purpose, Is.EqualTo(new PurposeId("combat")));
     }
 
     /// <summary>A trip's program is the one of the bot in the same bay, so it is for what that bot's tool was as it left.</summary>

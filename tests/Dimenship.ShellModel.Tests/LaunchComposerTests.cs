@@ -352,24 +352,19 @@ public class LaunchComposerTests
     }
 
     /// <summary>
-    /// A site takes what a tool is for, so a surveyor with a laser fills a bay at the Rift beside a hauler, and a hauler with
-    /// a camera or with no tool fills none.
+    /// A site takes what a tool is for, so a surveyor with a gun fills a bay at the ship wreck beside a hauler, and a hauler with
+    /// a laser or with no tool fills none.
     /// </summary>
     [Test]
     public void ACrew_IsPickedByWhatTheToolsAreFor_AndNotByFrame()
     {
-        var vessel = VesselWith();
-        vessel.PutInHangar(Runs.Set(Runs.Evidence, Hauler));
-        vessel.PutInHangar(Vessel.Bare(Hauler));
-        vessel.PutInHangar(Runs.Set(Runs.Mining, Surveyor));
-        vessel.PutInHangar(Runs.Set(Runs.Mining, Hauler));
-        vessel.Engine.Advance(1);
-        var composer = Composer(DockA, vessel);
+        var composer = AtTheShipWreck(
+            Runs.Set(Runs.Mining, Hauler), Vessel.Bare(Hauler), Runs.Set(Fights.Fighting, Surveyor), Runs.Set(Fights.Fighting, Hauler));
 
         Assert.That(composer.Stock.Select(b => (b.Name, b.Refused)),
-            Is.EqualTo(new[] { ("HE-K8", true), ("H-K8", true), ("SM-K8", false), ("HM-K8", false) }));
-        Assert.That(composer.BotsFor(2).Select(b => b.Name), Is.EqualTo(new[] { "HM-K8" }), "bay 1 holds the surveyor");
-        Assert.That(composer.ProgramsFor(1).Select(p => p.Id), Is.EqualTo(new[] { NearestRock }), "a program for mining, on either frame");
+            Is.EqualTo(new[] { ("HM-K8", true), ("H-K8", true), ("SF-K8", false), ("HF-K8", false) }));
+        Assert.That(composer.BotsFor(2).Select(b => b.Name), Is.EqualTo(new[] { "HF-K8" }), "bay 1 holds the surveyor");
+        Assert.That(composer.ProgramsFor(1).Select(p => p.Id), Has.One.EqualTo(Fights.Fighter.Id).And.None.EqualTo(NearestRock), "the programs for fights, on either frame");
     }
 
     [Test]
@@ -506,16 +501,16 @@ public class LaunchComposerTests
     [Test]
     public void TheEstimate_ReadsEachBaysOwnBuild()
     {
-        var light = Runs.Set(Runs.Mining, Surveyor);
-        var composer = Composer(DockA, VesselOf(Runs.MinerBuild, light, Grounded));
+        var slow = Runs.SlowBuild;
+        var composer = Composer(DockA, VesselOf(Runs.MinerBuild, slow, Grounded));
         TripRange Flown(params (BotBuild Build, int Bay)[] crew) => TripSamples.Fly(
             Runs.Rift, Runs.Dock, crew.Select(m => new CrewMember(m.Build, Runs.NearestRock, m.Bay)).ToList(), Vessel.Catalog);
 
         composer.Fill(2, Second);
-        Assert.That(composer.Estimate.Typical, Is.EqualTo(Flown((Runs.MinerBuild, 1), (light, 2))));
+        Assert.That(composer.Estimate.Typical, Is.EqualTo(Flown((Runs.MinerBuild, 1), (slow, 2))));
 
         composer.Fill(1, Third);
-        var alone = Flown((light, 2));
+        var alone = Flown((slow, 2));
         Assert.That(composer.Estimate.Typical, Is.EqualTo(alone), "the bot in bay 2 does it all");
         Assert.That(composer.Estimate.Saving, Is.Zero, "one bot works, so there is nothing for it to save against");
         Assert.That(composer.Bays.Select(b => b.Note), Is.EqualTo(new[] { "NO THRUSTER", null }), "and it is not the one that saves no time");

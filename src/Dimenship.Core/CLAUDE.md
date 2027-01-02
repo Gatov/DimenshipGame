@@ -87,7 +87,8 @@ and `2026-12-25-bot-equipment-and-robotics-design.md` ("the equipment spec").
   aboard. A program a bot keeps cannot be deleted.
 - **What a build can do is `BotReading.Of`'s to say, and nothing stores it** (equipment spec, Decisions 1 to 3). `BotBuild` is a
   frame and every socket it declares, named and never numbered, compared by value; `BotBuilds.Fault` refuses only what cannot
-  be fitted, and `BotReading.Lack` says why a bot that may be built can do no work. What a bot is for is its tool's purpose, never its frame.
+  be fitted, and `BotReading.Lack` says why a bot that may be built can do no work. Which size of frame a fitting goes on is `FrameDefinition.Takes` and
+  nowhere else (`2027-01-02-frame-sizes-design.md`). What a bot is for is its tool's purpose, never its frame.
 - **A new bot is one job in one factory, made to a design** (equipment spec, Decision 8): `Assemble(BotDesign)`. No recipe makes a bot, so
   a bot ordered as goods is refused, and no program can make one.
 - **A refit is one job in one factory too** (equipment spec, Decision 9; `OrderPlanner.RefitFault` lists what is refused). It takes the new parts from storage

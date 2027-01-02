@@ -18,10 +18,11 @@ public class BotArtTests
     /// <summary>Every tool that ships, and none.</summary>
     private static readonly FittingId?[] Tools = Vessel.Catalog.Fittings.Where(f => f.Tool is not null).Select(f => (FittingId?)f.Id).Append(null).ToArray();
 
-    /// <summary>A frame as it is, and as the lamp camouflage makes of it.</summary>
-    private static readonly bool[] Looks = { false, true };
-
     private static readonly FittingId Camouflage = Vessel.Catalog.Fittings.Single(f => f.IsCamouflage).Id;
+
+    /// <summary>A frame as it is, and as the lamp camouflage makes of it where the frame takes camouflage: no other has a second drawing.</summary>
+    private static bool[] LooksOf(ItemDefinition frame) =>
+        frame.Frame!.Takes(Vessel.Catalog.Fitting(Camouflage)!.Size) ? new[] { false, true } : new[] { false };
 
     /// <summary>
     /// The smallest stage the view gives, then the ones a 1920x1080 window comes to with the console open and closed. Boxes
@@ -65,7 +66,7 @@ public class BotArtTests
         foreach (var frame in Frames)
         {
             var art = FrameArtSerializer.Load(Read(BotArt.Placement(frame.Id))).Art!;
-            foreach (var camouflaged in Looks)
+            foreach (var camouflaged in LooksOf(frame))
             {
                 var ports = System.Xml.Linq.XDocument.Parse(Read(BotArt.Drawing(frame.Id, camouflaged))).Descendants()
                     .Where(e => e.Name.LocalName == "circle" && e.Attribute("r")!.Value == "10")
@@ -92,7 +93,7 @@ public class BotArtTests
 
             foreach (var frame in Frames)
             {
-                foreach (var camouflaged in Looks)
+                foreach (var camouflaged in LooksOf(frame))
                 {
                     Assert.That(PathOf(BotArt.Drawing(frame.Id, camouflaged)), Does.Exist, frame.Label);
                     foreach (var tool in Tools)
@@ -111,7 +112,7 @@ public class BotArtTests
     [Test]
     public void ABotsPicture_ShowsTheToolItHas()
     {
-        foreach (var (frame, camouflaged) in Frames.SelectMany(f => Looks.Select(look => (f, look))))
+        foreach (var (frame, camouflaged) in Frames.SelectMany(f => LooksOf(f).Select(look => (f, look))))
         {
             var strokes = new List<int>();
             foreach (var tool in Tools)
@@ -139,7 +140,9 @@ public class BotArtTests
     public void ABot_IsALamp_WithCamouflageInIt_AndNotBefore()
     {
         var plate = Vessel.Catalog.Fittings.First(f => f.Part == PartKind.Armour).Id;
-        foreach (var frame in Frames)
+        var disguised = Frames.Where(f => LooksOf(f).Contains(true)).ToList();
+        Assert.That(disguised, Is.Not.Empty);
+        foreach (var frame in disguised)
         {
             var bare = BotBuilds.Empty(Vessel.Catalog, frame.Id);
             var hidden = bare.With("defense", Camouflage);
@@ -159,7 +162,7 @@ public class BotArtTests
     {
         string Of(string? tool) => Path.GetFileNameWithoutExtension(GlyphOf(Build(new("hauler"), tool is null ? null : new FittingId(tool))));
 
-        Assert.That(new[] { Of("mining_laser_mk1"), Of("pulse_gun_mk1"), Of("high_res_evidence_camera"), Of(null) }, Is.EqualTo(new[] { "miner", "fighter", "hauler", "hauler" }));
+        Assert.That(new[] { Of("mining_laser_mk1"), Of("pulse_gun_mk1"), Of("rail_gun_mk1"), Of(null) }, Is.EqualTo(new[] { "miner", "fighter", "fighter", "hauler" }));
     }
 
     /// <summary>Godot's rasteriser takes the process down on a source that is not well-formed (<see cref="SvgSource"/>).</summary>
@@ -167,7 +170,7 @@ public class BotArtTests
     public void TheNewDrawings_AreWellFormed()
     {
         var drawings = Vessel.Catalog.Fittings.Select(f => BotArt.Fitting(f.Id))
-            .Concat(Frames.SelectMany(f => Looks.SelectMany(look => Tools.Select(t => GlyphOf(Build(f.Id, t, look))).Append(BotArt.Drawing(f.Id, look)))))
+            .Concat(Frames.SelectMany(f => LooksOf(f).SelectMany(look => Tools.Select(t => GlyphOf(Build(f.Id, t, look))).Append(BotArt.Drawing(f.Id, look)))))
             .Concat(Tools.OfType<FittingId>().Select(BotArt.Tool)).Distinct();
 
         foreach (var drawing in drawings)

@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
@@ -22,6 +23,7 @@ public class DesignOrderTests
 {
     private static readonly BotBuild BareHauler = BotBuilds.Empty(Shipped.Catalog, Hauler);
     private static readonly PurposeId Mining = new("mining");
+    private static readonly PurposeId Fighting = new("combat");
     private static readonly ProgramId NearestRock = new("nearest_rock");
 
     /// <summary>Two factories, each with its line to the hangar, as preparing Factory Beta's space builds it.</summary>
@@ -33,6 +35,9 @@ public class DesignOrderTests
     }
 
     private static ProgramId Written(SimulationEngine engine, string name) => FieldVessel.Write(engine, name, FieldVessel.SpreadOut);
+
+    private static ProgramId WrittenForFights(SimulationEngine engine, string name) =>
+        Accept(engine, new AddProgram(ProgramFor.OfPurpose(Fighting), name, engine.Catalog.FirstProgramFor(ProgramFor.OfPurpose(Fighting))!.Rules)).Program!.Value;
 
     /// <summary>The figures of the two bot recipes the designs replaced, with 20 kg of metal and 600 of energy on the second for its camouflage.</summary>
     [Test]
@@ -51,10 +56,10 @@ public class DesignOrderTests
     public void ADesign_IsMadeInOneFactory_AndItsBotEnrolledWithThatBuildAndProgram()
     {
         var engine = Vessel();
-        var spread = Written(engine, "Spread Out");
+        var own = WrittenForFights(engine, "Its Own");
 
-        // Neither the frame's usual work nor its usual set: a Surveyor that mines, flying what the player wrote.
-        var design = Design("mining", Surveyor, spread);
+        // Neither the frame's usual work nor its usual program: a Surveyor that fights, flying what the player wrote.
+        var design = Design("combat", Surveyor, own);
         var order = Order(engine, design, FactoryB);
 
         var job = Job(engine, order);
@@ -64,7 +69,7 @@ public class DesignOrderTests
         RunUntilComplete(engine, order.Id, 5_000);
 
         var bot = engine.State.Bots.Bots.Single();
-        Assert.That((bot.Build, bot.Program, bot.Hangar, bot.Name), Is.EqualTo((design.Build, (ProgramId?)spread, (StorageId?)Hangar, "SM-K8")));
+        Assert.That((bot.Build, bot.Program, bot.Hangar, bot.Name), Is.EqualTo((design.Build, (ProgramId?)own, (StorageId?)Hangar, "SF-K8")));
         Assert.That(engine.Available(Hangar, Surveyor), Is.EqualTo(1_000));
         Assert.That(engine.State.Bots.Homebound, Is.Empty, "nobody is owed a bot any more");
         Assert.That(engine.State.Journal.Events.Count(e => e.Code == EventCode.BotEnrolled), Is.EqualTo(1));
@@ -88,14 +93,12 @@ public class DesignOrderTests
     }
 
     [Test]
-    public void ItIsRefused_OverItsVolume_WithAFittingInTheWrongSocket_AndWithTheHangarFull()
+    public void ItIsRefused_WithAFittingForAnotherSize_OrInTheWrongSocket_AndWithTheHangarFull()
     {
         var engine = Vessel();
         var laser = new FittingId("mining_laser_mk1");
-        var tooLarge = Shipped.BasicSet("mining", Surveyor)
-            .With("thruster", new FittingId("heavy_thruster")).With("power", new FittingId("endurance_cell"));
 
-        AssertRefused(engine, new BotDesign(tooLarge, null), "A Surveyor has 1,200 kg of space, and these fittings take 1,250 kg.");
+        AssertRefused(engine, new BotDesign(Shipped.BasicSet("combat", Surveyor).With("tool", laser), null), "Mining Laser Mk1 goes only on a large frame.");
         AssertRefused(engine, new BotDesign(BareHauler.With("power", laser), null), "Mining Laser Mk1 does not go in a power socket.");
 
         // Planned while there was a place, and placed when there was none.
@@ -202,20 +205,21 @@ public class DesignOrderTests
         Accept(engine, new SetNewBotProgram(Mining, chosen));
 
         Order(engine, Design("mining", Hauler, gone));
-        Order(engine, Design("mining", Surveyor, Basic));
-        Order(engine, Design("evidence", Hauler, NearestRock));
+        Order(engine, Design("mining", Hauler, Basic));
+        Order(engine, Design("combat", Surveyor, NearestRock));
+        Order(engine, Design("evidence", Surveyor, NearestRock));
         Accept(engine, new DeleteProgram(gone));
-        Until(engine, () => engine.State.Bots.Bots.Count == 3);
+        Until(engine, () => engine.State.Bots.Bots.Count == 4);
 
         Assert.That(engine.State.Bots.Bots.Select(b => (b.Name, b.Program)),
-            Is.EquivalentTo(new[] { ("HM-K8", (ProgramId?)chosen), ("SM-K8", chosen), ("HE-K8", null) }));
+            Is.EquivalentTo(new[] { ("HM-K8", (ProgramId?)chosen), ("HM-B3", chosen), ("SF-K8", new ProgramId("basic_fighter")), ("SE-K8", null) }));
     }
 
     [Test]
     public void ACancelOnceTheUnitIsMade_StillEnrolsTheBotItWasMadeFor()
     {
         var engine = Vessel();
-        var design = Design("evidence", Hauler);
+        var design = Design("combat", Hauler);
         var order = Order(engine, design);
         Until(engine, () => Job(engine, order).IsFinished);
         Assert.That(engine.State.Bots.Homebound, Is.EqualTo(new[] { new Homebound(Hangar, Hauler, design, null) }));
@@ -274,7 +278,7 @@ public class DesignOrderTests
         static SimulationEngine Ordered()
         {
             var engine = Vessel();
-            Order(engine, Design("mining", Surveyor, Written(engine, "Spread Out")), FactoryA);
+            Order(engine, Design("combat", Surveyor, WrittenForFights(engine, "Its Own")), FactoryA);
             Order(engine, Design("mining", Hauler), FactoryA);
             return engine;
         }

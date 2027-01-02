@@ -86,8 +86,7 @@ public class ShippedBotTests
             Catalog.Purposes.SelectMany(p => p.BasicSets.Select(s => (p.Id, s.Frame))),
             Is.EqualTo(new[]
             {
-                (Mining, DefaultVessel.Hauler), (Mining, DefaultVessel.Surveyor),
-                (Evidence, DefaultVessel.Hauler), (Evidence, DefaultVessel.Surveyor),
+                (Mining, DefaultVessel.Hauler), (Evidence, DefaultVessel.Surveyor),
                 (Fighting, DefaultVessel.Hauler), (Fighting, DefaultVessel.Surveyor),
             }));
     }
