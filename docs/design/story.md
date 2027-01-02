@@ -216,7 +216,7 @@ the news of a faster stratum for a ship that was lost. If it finds one, I want t
 |---|---|
 | Central Computing is scanning | Click Central Computing and press SCAN FOR SITES. |
 | The miner is sent out again | LAUNCH on Launch Pad 1: MINING, the Shallow Rift, one bot. |
-| Two bots carry a weapon | Open Robotics and press NEW BOT. Beside COPY OF, press your fighter's name, then ASSEMBLE and CONFIRM ASSEMBLE. |
+| Two bots carry a weapon | Open Robotics and press your fighter in the list, then CREATE COPY, ASSEMBLE and CONFIRM ASSEMBLE. |
 | A ship wreck is found | The scan uses micro-cores nothing else needs. If it waits, hold an order. |
 | The craft is home | |
 

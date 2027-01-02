@@ -309,6 +309,7 @@ state: the bot picked, one draft, the refits planned, the socket picked, and the
   second opinion here would offer a press that does nothing.
 - **Every press the model hears of disarms the button**, and `See` disarms it when what it would order can no longer be ordered. The model
   gets no snapshot while its screen is closed, so whoever closes it calls `Back()`, or the next single press would send a bot off.
+- **A copy is of what a bot is, whole, and never of its planned refit.** `CopyOf` and `CreateCopy` take its program too; `CopyFrom`, a refit, takes its fittings alone, as AUTO FIT does. `CreateCopy` has a gate of its own (`SubjectGate`, by bot), taken back by every other press and by `Back()`.
 - **REPAIR plans and orders nothing** (drone swarm spec, Decision 7): it makes every broken socket of the plan whole and keeps the rest of it, and the one button
   sends it. A broken part may also be chosen again in its own box, which mends that one. A damaged bot says so on its row (`CardWords.Damage`).
 - **What the story keeps back is not on offer** (`OnOffer`, by `StoryLock`): no purpose, fitting or program of it, and a kind of socket with nothing else reads

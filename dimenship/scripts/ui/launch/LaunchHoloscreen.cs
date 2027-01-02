@@ -82,6 +82,16 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class LaunchHoloscreen : GlassScreen
 {
+    /// <summary>The glass's widest, in pixels: past it the flight plan's parts drift apart.</summary>
+    private const float MaxWidth = 1280f;
+
+    /// <summary>
+    /// The glass's width over its height, at most: the mockup's proportion, a little wider than 16:9
+    /// gives up, because the flight plan is a row of craft, route and site under a header and over a
+    /// readout, and at 16:9 on a short window the boxes of the two bays no longer cleared each other.
+    /// </summary>
+    private const float Aspect = 1.6f;
+
     /// <summary>The left rail's width: the type and site buttons and the hangar's rows.</summary>
     private const float RailWidth = 240f;
 
@@ -300,14 +310,15 @@ public sealed partial class LaunchHoloscreen : GlassScreen
     }
 
     /// <summary>
-    /// The glass every mission is shown on (<see cref="GlassScreen.Mission"/>), and the hangar's list fitted to it.
+    /// The glass as large as the room allows, at no wider than <see cref="Aspect"/> and <see cref="MaxWidth"/>, and the
+    /// hangar's list fitted to it: one size for every mission, whatever the screen has to say of it.
     /// </summary>
     protected override Vector2 Fit(Vector2 room)
     {
-        var size = GlassScreen.Mission(room);
-        _glassHeight = size.Y;
+        var width = Mathf.Min(room.X, MaxWidth);
+        _glassHeight = Mathf.Min(room.Y, width / Aspect);
         FitStock();
-        return size;
+        return new Vector2(width, _glassHeight);
     }
 
     /// <summary>
@@ -318,14 +329,12 @@ public sealed partial class LaunchHoloscreen : GlassScreen
     private void FitStock()
     {
         var content = _column.GetCombinedMinimumSize().Y + _column.GetParent<Control>().GetThemeStylebox("panel").GetMinimumSize().Y;
-        var height = MissionGlass.ListHeight(
-            _glassHeight,
-            content - _stockScroll.GetCombinedMinimumSize().Y,
-            ListHeight(_stockList, StockCards),
-            ListHeight(_stockList, FewestStockCards));
+        var left = _glassHeight - (content - _stockScroll.GetCombinedMinimumSize().Y);
 
-        // Setting a minimum to what it already is tells nobody, so a frame that moved nothing costs no layout.
-        _stockScroll.CustomMinimumSize = new Vector2(0, height);
+        // The least first and the whole list after, so a list shorter than the least is never stretched to it. Setting a
+        // minimum to what it already is tells nobody, so a frame that moved nothing costs no layout.
+        _stockScroll.CustomMinimumSize = new Vector2(
+            0, Mathf.Min(ListHeight(_stockList, StockCards), Mathf.Max(ListHeight(_stockList, FewestStockCards), left)));
     }
 
     private Control[] BuildHeader()
@@ -1041,9 +1050,17 @@ public sealed partial class LaunchHoloscreen : GlassScreen
 
             // Where the real bot is, for a setup that lists bots wherever they are: HAULER · AWAY · PAD 1.
             text.AddChild(RowNote(bot.Where is null ? Labels.Item(bot.Kind) : $"{Labels.Item(bot.Kind)} · {bot.Where}"));
-            if (status is not null)
+            var note = status is null ? null : RowNote(status);
+            if (!usable)
             {
-                text.AddChild(RowNote(status));
+                var veil = new Control { MouseFilter = MouseFilterEnum.Ignore };
+                CardVeil.Lay(card, veil, note);
+                text.AddChild(veil);
+            }
+
+            if (note is not null)
+            {
+                text.AddChild(note);
             }
         }
 
@@ -1052,7 +1069,7 @@ public sealed partial class LaunchHoloscreen : GlassScreen
 
     /// <summary>
     /// How tall a list of the rail stands (the hangar's bots, a simulation's past trips): all of it while it is short, else
-    /// its first <paramref name="whole"/> cards and half the next, which shows that there are more to scroll to. The glass is one size for every mission (<see cref="MissionGlass"/>), and a list that grew
+    /// its first <paramref name="whole"/> cards and half the next, which shows that there are more to scroll to. The glass is one size for every mission (<see cref="FitStock"/>), and a list that grew
     /// a card for each bot would outgrow it.
     /// </summary>
     private static float ListHeight(VBoxContainer list, int whole)
@@ -1224,7 +1241,8 @@ public sealed partial class LaunchHoloscreen : GlassScreen
                 Enabled: !bot.Refused,
                 Note: bot.Where,
                 Chip: Chip,
-                Current: bay.Bot == bot.Id);
+                Current: bay.Bot == bot.Id,
+                Refused: bot.Refused);
         }).ToList();
         if (choices.Count == 0)
         {

@@ -224,7 +224,17 @@ public static class CardWords
 {
     public const string AutoFit = "AUTO FIT";
     public const string Frame = "FRAME";
-    public const string CopyOf = "COPY OF";
+    /// <summary>A bot's own button: a new bot like this one.</summary>
+    public const string CreateCopy = "CREATE COPY";
+
+    /// <summary>The same button's second press, asked for only where the first would lose a design the player has begun.</summary>
+    public const string ReplaceDraft = "REPLACE THE DRAFT";
+
+    /// <summary>The card's list of bots to be like: a draft becomes a copy of one, and a bot is refitted to be like it. Not <see cref="CreateCopy"/>, which starts another bot.</summary>
+    public const string CopyFrom = "COPY FROM";
+
+    /// <summary>Why a bot cannot be made like one on the other frame: a factory changes what is fitted and never the frame.</summary>
+    public const string AnotherFrame = "ANOTHER FRAME";
     public const string Repair = "REPAIR";
 
     /// <summary><c>1 BROKEN PART</c>, or null for a bot with none.</summary>
@@ -253,8 +263,16 @@ public sealed record CardProgram(ProgramId? Id, string Label, bool CanChange, st
 /// <summary>One frame a draft can be built on.</summary>
 public sealed record FrameChoice(ItemId Frame, string Label, bool Picked);
 
-/// <summary>One bot a draft can be a copy of.</summary>
-public sealed record CopyChoice(BotId Bot, string Name);
+/// <summary>
+/// One bot to copy: what a draft can be made, or a bot on the card be refitted to. <paramref name="Purpose"/> stands beside the name in
+/// <see cref="Words"/>, because a name alone does not say which of three bots is the fighter. <paramref name="Refusal"/> is why the bot on the card
+/// cannot be made like it, and null for a draft, which can be any of them.
+/// </summary>
+public sealed record CopyChoice(BotId Bot, string Name, string Purpose, string? Refusal = null)
+{
+    /// <summary><c>HM-K8 · MINING ROCKS</c>, and after it why not, where it cannot be taken.</summary>
+    public string Words => Refusal is null ? $"{Name} · {Purpose}" : $"{Name} · {Purpose} · {Refusal}";
+}
 
 /// <summary>
 /// One material an order takes: how much, and in <paramref name="Words"/> where it comes from, which <paramref name="Source"/>
@@ -292,8 +310,9 @@ public sealed record CardStrip(
 /// <summary>
 /// Everything the card shows, of a bot or of the draft (<paramref name="Bot"/> null). The boxes, the figures and
 /// <paramref name="Lack"/> are of the bot as planned; <paramref name="Purpose"/>, <paramref name="Program"/> and
-/// <paramref name="Record"/> are of the bot as it is. <paramref name="Frames"/> and <paramref name="Copies"/> are the draft's first
-/// row and empty for a bot, whose frame never changes. <paramref name="CanFit"/> is false for a bot that is away or whose refit is
+/// <paramref name="Record"/> are of the bot as it is. <paramref name="Frames"/> is the draft's first row and empty for a bot, whose frame never
+/// changes. <paramref name="Copies"/> are the bots a draft can be a copy of, and for a bot the others it can be refitted to be like, which is none
+/// while nothing can be planned for it. <paramref name="CanFit"/> is false for a bot that is away or whose refit is
 /// ordered: its boxes can be looked at, and nothing can be planned for it.
 /// </summary>
 public sealed record BotCard(
@@ -301,5 +320,18 @@ public sealed record BotCard(
     IReadOnlyList<SocketBox> Boxes, IReadOnlyList<BotFigure> Figures, string? Lack,
     IReadOnlyList<FrameChoice> Frames, IReadOnlyList<CopyChoice> Copies, CardStrip Strip, bool CanFit)
 {
+    /// <summary>Whether <see cref="RoboticsScreen.CreateCopy"/> waits for its second press, which loses the draft.</summary>
+    public bool CopyArmed { get; init; }
+
     public bool IsDraft => Bot is null;
+
+    /// <summary>What COPY FROM does here. A draft takes everything of the other bot, and a refit its fittings alone.</summary>
+    public string CopyFromHelp => IsDraft
+        ? "Makes this new bot a copy of another one: its frame, fittings and program."
+        : "Plans a refit that gives this bot another one's fittings.";
+
+    /// <summary>What the next press of CREATE COPY does.</summary>
+    public string CreateCopyHelp => CopyArmed
+        ? "The new bot you were designing is lost."
+        : "Starts a new bot with this one's frame, fittings and program.";
 }

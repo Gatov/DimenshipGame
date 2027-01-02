@@ -11,7 +11,8 @@ and tested in `src/Dimenship.ShellModel/Robotics/`; read their notes in `src/Dim
   `See(ShellContext.Snapshot())` (`Send`), or the screen goes on offering what was just ordered. `OnUnmount` calls `Back()`,
   because a closed screen is shown no snapshots and an armed order would outlive a trip.
 - **NEW BOT has the middle of the screen while there is nothing yet** (`RoboticsScreen.NothingYet`: no bot, no order, no draft; `EmptyPrompt`),
-  and the roster's foot at any other time, never both.
+  and the right of the roster's head at any other time, never both.
+- **CREATE COPY and COPY FROM are two things.** CREATE COPY makes the draft a new bot like the one on the card, and asks first where that loses a design the player changed (`RoboticsScreen.CreateCopy`). COPY FROM plans a refit of the bot on the card to another's fittings (`CopyFrom`), and lists a bot on the other frame switched off, since a refit never changes the frame. On a draft COPY FROM makes it a copy, frame and program too, and takes any bot.
 - **Highlighting a fitting is not a press.** It is `SocketSidePanel`'s alone, since every press the model hears of disarms the
   order. For the same reason a box already picked is not picked again.
 - **No control is freed in its own handler.** Rows are filled in place and remade only when their number changes

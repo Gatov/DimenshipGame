@@ -256,7 +256,10 @@ public partial class Autopilot : Node
                 [
                     .. ScanForSites(),
                     .. Launch("MINING", "SHALLOW RIFT"),
-                    .. Assemble(ClickWhen("press the fighter's name beside COPY OF", () => Fighter() is { } name ? Choice(CardWords.CopyOf, name) : null)),
+                    Press("open Robotics", "Robotics"),
+                    ClickWhen("press the fighter in the list", () => Fighter() is { } name ? PanelSaying<RosterList.Entry>(name) : null),
+                    Press("press CREATE COPY", CardWords.CreateCopy),
+                    .. OrderTheBot(),
                     new("fast-forward (F8) until all three are done", FastForwardOutOf, Skips: true),
                 ];
 
@@ -383,7 +386,7 @@ public partial class Autopilot : Node
     /// <summary>The fighters' lesson, whose offered steps the autopilot holds its presses to.</summary>
     private const string FightersLesson = "fix_fighters";
 
-    /// <summary>The name of the fighter that was aboard from the start, as the COPY OF row has it.</summary>
+    /// <summary>The name of the fighter that was aboard from the start, as the roster has it.</summary>
     private string? Fighter() => Vessel()?.Bots.FirstOrDefault(bot => bot.Purpose == new PurposeId("combat"))?.Name;
 
     /// <summary>
@@ -671,6 +674,12 @@ public partial class Autopilot : Node
         Press("open Robotics", "Robotics"),
         Press("press NEW BOT", RoboticsScreen.NewBotName),
         .. design,
+        .. OrderTheBot(),
+    ];
+
+    /// <summary>The draft on the card ordered and waited for, however it was drawn.</summary>
+    private List<PresenterMove> OrderTheBot() =>
+    [
         Press("press ASSEMBLE", "ASSEMBLE"),
         Press("press CONFIRM ASSEMBLE", "CONFIRM ASSEMBLE"),
         FastForward(),

@@ -11,15 +11,12 @@ namespace Dimenship.Ui;
 public sealed partial class ChoiceButtons : HBoxContainer
 {
     private readonly string? _caption;
-    private readonly bool _marks;
     private HFlowContainer _buttons = null!;
 
     /// <param name="caption">Null where the choices say by themselves what is chosen.</param>
-    /// <param name="marks">Whether one of the choices is the one there now, and is drawn pressed.</param>
-    public ChoiceButtons(string? caption, bool marks)
+    public ChoiceButtons(string? caption)
     {
         _caption = caption;
-        _marks = marks;
     }
 
     /// <summary>Raised with the index of the choice pressed.</summary>
@@ -45,7 +42,7 @@ public sealed partial class ChoiceButtons : HBoxContainer
     {
         ShellTheme.Rows(_buttons, choices.Count, () =>
         {
-            var button = new Button { ToggleMode = _marks };
+            var button = new Button { ToggleMode = true };
             ShellTheme.ApplyGlass(button);
             Ladder.OnPress(button, () => Chosen(button.GetIndex()));
             return button;
@@ -54,11 +51,9 @@ public sealed partial class ChoiceButtons : HBoxContainer
         {
             var button = _buttons.GetChild<Button>(i);
             button.Text = choices[i].Text;
-            if (_marks)
-            {
-                // A press on the marked one lifts it, and nothing changes that would draw it again but this.
-                button.SetPressedNoSignal(choices[i].Marked);
-            }
+
+            // A press on the marked one lifts it, and nothing changes that would draw it again but this.
+            button.SetPressedNoSignal(choices[i].Marked);
         }
     }
 }

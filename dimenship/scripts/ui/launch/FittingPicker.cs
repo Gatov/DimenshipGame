@@ -9,7 +9,8 @@ namespace Dimenship.Ui;
 /// One row of a <see cref="FittingPicker"/> or of Robotics' side panel, drawn by
 /// a <see cref="PickerRow"/>: a name over a subline, an image (<c>res://</c> path,
 /// <see cref="LineArtThumb.Create"/>; null draws a cross), a chip and a note on the right, whether
-/// it can be chosen, and whether it is what the box holds now.
+/// it can be chosen, whether it is what the box holds now, and whether it is a bot the launch refuses, whose subline is
+/// then the reason and stands over a <see cref="CardVeil"/>. A row that only says something is not enabled and not refused.
 /// </summary>
 public sealed record PickerChoice(
     string Name,
@@ -18,7 +19,8 @@ public sealed record PickerChoice(
     bool Enabled = true,
     string? Note = null,
     string? Chip = null,
-    bool Current = false);
+    bool Current = false,
+    bool Refused = false);
 
 /// <summary>
 /// The choices one box offers, opened beside that box: the bots a craft bay can take on the launch

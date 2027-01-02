@@ -87,6 +87,9 @@ public class RoboticsScreenTests
         Assert.That(_screen.Roster, Has.Count.EqualTo(2));
         Assert.That(Card, Is.Not.Null);
         Assert.That(_screen.AutoFits.Select(p => p.Id.Value), Does.Not.Contain("combat"));
+        _screen.Pick(First);
+        Assert.That(Card.Copies, Is.Empty, "the miner cannot be made a fighter yet, and is not told of it");
+        _screen.Pick(Second);
         foreach (var socket in Bot(Second).Build.Sockets)
         {
             _screen.PickSocket(socket.Socket);
@@ -875,12 +878,102 @@ public class RoboticsScreenTests
         Accept(new LaunchExpedition(DockA, Runs.RiftId, new[] { Second }));
 
         _screen.NewBot();
-        Assert.That(Card.Copies, Is.EqualTo(new[] { new CopyChoice(First, Bot(First).Name), new CopyChoice(Second, Bot(Second).Name) }));
+        Assert.That(Card.Copies, Is.EqualTo(new[] { new CopyChoice(First, Bot(First).Name, "MINING ROCKS"), new CopyChoice(Second, Bot(Second).Name, "MINING ROCKS") }));
         Assert.That(Card.Frames, Is.EqualTo(new[] { new FrameChoice(Hauler, "HAULER", true), new FrameChoice(Surveyor, "SURVEYOR", false) }));
         _screen.CopyOf(Second);
 
         Assert.That(_screen.Draft, Is.EqualTo(new BotDesign(built, written)));
         Assert.That((Card.FrameLabel, Card.Program.Label, Card.Record), Is.EqualTo(("SURVEYOR", "Spread Out", (string?)null)));
+    }
+
+    [Test]
+    public void CreateCopy_MakesTheDraftLikeTheBotOnTheCard_WhereverItIs()
+    {
+        Open(Runs.MinerBuild, Runs.MinerBuild.With("thruster", Compact));
+        Accept(new LaunchExpedition(DockA, Runs.RiftId, new[] { Second }));
+        _screen.Pick(Second);
+
+        Assert.That(_screen.CreateCopy(), Is.True);
+        Assert.That((Card.IsDraft, _screen.Draft!.Build), Is.EqualTo((true, Bot(Second).Build)));
+        Assert.That(_screen.CreateCopy(), Is.False, "the draft is no bot to copy");
+
+        _screen.Pick(First);
+        Assert.That(_screen.CreateCopy(), Is.True, "a copy nobody has changed is not worth asking about");
+        Assert.That(_screen.Draft!.Build, Is.EqualTo(Runs.MinerBuild));
+    }
+
+    [Test]
+    public void CreateCopy_AsksBeforeItLosesADesignThePlayerChanged()
+    {
+        Open(Runs.MinerBuild, Runs.MinerBuild);
+        _screen.NewBot();
+        _screen.AutoFit(Runs.Mining);
+        Fit("thruster", Heavy);
+        var draft = _screen.Draft;
+
+        _screen.Pick(First);
+        Assert.That((_screen.CreateCopy(), Card.CopyArmed, _screen.Draft), Is.EqualTo((false, true, draft)));
+        _screen.Pick(Second);
+        Assert.That(Card.CopyArmed, Is.False, "it was armed for the other bot");
+        Assert.That(_screen.CreateCopy(), Is.False);
+        _screen.Back();
+        Assert.That((Card.CopyArmed, _screen.Draft), Is.EqualTo((false, draft)));
+
+        _screen.CreateCopy();
+        Assert.That(_screen.CreateCopy(), Is.True);
+        Assert.That(_screen.Draft!.Build, Is.EqualTo(Runs.MinerBuild));
+    }
+
+    [Test]
+    public void CopyFrom_PlansTheOtherBotsFittings_AndTheFactoryMakesThemSo()
+    {
+        var like = Runs.MinerBuild.With("thruster", Heavy).With("power", null);
+        Open(Runs.MinerBuild, like);
+        var program = Bot(First).Program;
+
+        Assert.That(Card.Copies, Is.EqualTo(new[] { new CopyChoice(Second, Bot(Second).Name, "MINING ROCKS") }));
+        Assert.That(_screen.CopyFrom(First), Is.False, "a bot is no copy of itself");
+        Assert.That(_screen.CopyFrom(Second), Is.True);
+        Assert.That((Box("thruster").Mark, Box("power").Mark, Card.Strip.Headline), Is.EqualTo(("PLANNED", "PLANNED", "PLANNED REFIT · 2 CHANGES")));
+        Assert.That(Bot(First).Build, Is.EqualTo(Runs.MinerBuild), "nothing is changed until it is sent");
+        Assert.That(_screen.CopyFrom(Second), Is.False, "it is planned so already");
+
+        Order();
+        Assert.That(Card.Copies, Is.Empty, "nothing can be planned while its refit is ordered");
+        Until(() => Bot(First).Build == like && Bot(First).Hangar is not null);
+        Assert.That(Bot(First).Program, Is.EqualTo(program));
+    }
+
+    [Test]
+    public void CopyFrom_ListsABotOnAnotherFrame_AndCannotTakeIt()
+    {
+        Open(Runs.MinerBuild, Runs.Set(Runs.Mining, Surveyor));
+
+        Assert.That(Card.Copies.Single().Words, Is.EqualTo($"{Bot(Second).Name} · MINING ROCKS · ANOTHER FRAME"));
+        Assert.That(_screen.CopyFrom(Second), Is.False);
+        Assert.That(Card.Strip.Headline, Is.EqualTo(RoboticsScreen.NothingPlanned));
+    }
+
+    [Test]
+    public void CopyFrom_OnADraft_MakesItACopy_WhateverItsFrame_AndOrdersNothing()
+    {
+        Open(Runs.MinerBuild, Runs.Set(Runs.Mining, Surveyor));
+        _screen.NewBot();
+        Fit("thruster", Heavy);
+
+        Assert.That(Card.Copies.Select(c => c.Refusal), Is.EqualTo(new string?[] { null, null }));
+        Assert.That(_screen.CopyFrom(Second), Is.True);
+        Assert.That((Card.IsDraft, _screen.Draft), Is.EqualTo((true, new BotDesign(Bot(Second).Build, Bot(Second).Program))));
+        Assert.That(Engine.Snapshot.Orders, Is.Empty);
+    }
+
+    [Test]
+    public void CopyFromABrokenBot_PlansWholeParts()
+    {
+        Open(Runs.MinerBuild, Runs.MinerBuild.With("thruster", Heavy).WithBroken("thruster"));
+
+        Assert.That(_screen.CopyFrom(Second), Is.True);
+        Assert.That((Box("thruster").Content, Card.Strip.CanRepair, Card.Strip.Refusal), Is.EqualTo(("Heavy Thruster", false, (string?)null)));
     }
 
     /// <summary>Both shipped frames have the same five sockets, so the frame that lacks one is the test's own.</summary>

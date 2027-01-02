@@ -168,6 +168,11 @@ public sealed partial class PickerRow : PanelContainer
 
         var subline = Line(_choice.Subline ?? "");
         subline.ThemeTypeVariation = ShellTheme.Note;
+        if (_choice.Refused)
+        {
+            CardVeil.Lay(this, under, subline);
+        }
+
         under.AddChild(subline);
 
         if (_choice.Note is not null)

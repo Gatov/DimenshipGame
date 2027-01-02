@@ -130,6 +130,19 @@ public sealed partial class FacilityCanvas : ScrollContainer
         return _blocks.TryGetValue(first, out var found) ? $"LINE {found.Number}: {shown.Message}" : shown.Message;
     }
 
+    /// <summary>
+    /// Scrolls to the end, where a new rule goes: the command that adds one stands over the rules, so in a long program it would seem to do nothing.
+    /// A frame later, since a rule just drawn has no height yet.
+    /// </summary>
+    public async void ShowLast()
+    {
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (IsInstanceValid(this))
+        {
+            ScrollVertical = (int)GetVScrollBar().MaxValue;
+        }
+    }
+
     /// <summary>Marks the line the facility's job came from, or none.</summary>
     public void MarkJob(string? step)
     {

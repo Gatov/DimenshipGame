@@ -249,14 +249,13 @@ public static class DemoPlaythrough
             Settle();
         }
 
-        // A new bot on the Robotics screen's own model: NEW BOT, what its hint asks for, and the button's two presses. The
+        // A new bot on the Robotics screen's own model: what its hint asks for, and the button's two presses. The
         // director looks after each, as it does in the shell, where a draft ticks the camera's line before anything is ordered.
         void Assemble(params (string Step, Func<RoboticsScreen, bool> Press)[] presses)
         {
             var screen = new RoboticsScreen(catalog, engine.Execute, engine.PlanOrder);
             screen.See(engine.Snapshot);
             foreach (var (step, press) in presses
-                .Prepend(("take NEW BOT", s => { s.NewBot(); return s.Card is { IsDraft: true }; }))
                 .Append(("take ASSEMBLE", s => !s.Press() && s.Card?.Strip.Button is { Armed: true }))
                 .Append(("take CONFIRM ASSEMBLE", s => s.Press())))
             {
@@ -273,25 +272,30 @@ public static class DemoPlaythrough
             }
         }
 
+        static (string, Func<RoboticsScreen, bool>) NewBot() =>
+            ("take NEW BOT", s => { s.NewBot(); return s.Card is { IsDraft: true }; });
+
         static (string, Func<RoboticsScreen, bool>) OnFrame(string step, ItemId frame) =>
             (step, s => { s.UseFrame(frame); return s.Draft?.Build.Frame == frame; });
 
         // A copy of the first bot aboard for a purpose, on the program that one keeps.
-        void AssembleCopy(PurposeId purpose, string words) => Assemble((words, s =>
-        {
-            if (engine.Snapshot.Bots.FirstOrDefault(b => b.Purpose == purpose) is not { } first)
-                return false;
-            s.CopyOf(first.Id);
-            return s.Draft?.Build == first.Build.Repaired();
-        }));
+        void AssembleCopy(PurposeId purpose, string words) => Assemble(
+            (words, s =>
+            {
+                if (engine.Snapshot.Bots.FirstOrDefault(b => b.Purpose == purpose) is not { } first)
+                    return false;
+                s.Pick(first.Id);
+                return s.Card?.Bot == first.Id;
+            }),
+            ("take CREATE COPY", s => s.CreateCopy()));
 
         // One more fighter: a copy while there is one to copy, and else a Hauler by AUTO FIT, whose words are the ones it lists the purpose by.
         void AssembleFighter()
         {
             if (engine.Snapshot.Bots.Any(b => b.Purpose == Combat))
-                AssembleCopy(Combat, "take COPY OF the first fighter");
+                AssembleCopy(Combat, "pick the first fighter");
             else
-                Assemble(OnFrame("take HAULER", Hauler), ("take AUTO FIT, Fighting drones", s => s.AutoFit(Combat)));
+                Assemble(NewBot(), OnFrame("take HAULER", Hauler), ("take AUTO FIT, Fighting drones", s => s.AutoFit(Combat)));
         }
 
         // Whether the hold is short of what one more fighter takes: something it lacks that nobody aboard would make, by the
@@ -302,6 +306,7 @@ public static class DemoPlaythrough
 
         // The camera and the camouflage, by hand: a Surveyor runs both off its own power.
         void AssembleEvidenceBot() => Assemble(
+            NewBot(),
             OnFrame("take SURVEYOR", Surveyor),
             ("open the TOOL box", s => { s.PickSocket("tool"); return s.Choices.Count > 0; }),
             ("fit the High-Res Evidence Camera", s => s.Take(new FittingId("high_res_evidence_camera"))),
@@ -494,7 +499,7 @@ public static class DemoPlaythrough
                     // The campaign goes on: a second miner, then both to the Rift.
                     case "second_miner" when CrewTrip(snapshot) is null && PublisherDemo.Miners(snapshot) < 2:
                         if (!BotOrder.UnderWay(snapshot, catalog, Mining))
-                            AssembleCopy(Mining, "take COPY OF the first miner");
+                            AssembleCopy(Mining, "pick the first miner");
                         break;
 
                     case "second_miner" when CrewTrip(snapshot) is null && PadIdle(snapshot):

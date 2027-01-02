@@ -15,7 +15,7 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class FacilityEditor : HSplitContainer
 {
-    /// <summary>The words of the command under the rules and of the large one on an empty canvas.</summary>
+    /// <summary>The words of the command over the rules and of the one on an empty canvas.</summary>
     public const string AddRuleText = "+ ADD RULE";
 
     private readonly ProgramScreen _screen;
@@ -68,11 +68,16 @@ public sealed partial class FacilityEditor : HSplitContainer
         column.AddChild(_note);
         column.AddChild(ShellTheme.Divider());
 
+        // Over the rules and not under them, where it was the last thing on the screen and looked at last.
+        _rules = Line();
+        _rules.AddChild(ShellTheme.Text("RULES", ShellTheme.Caption));
+        _rules.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        _rules.AddChild(Ladder.Button(AddRuleText, AddRule, ShellTheme.ApplySecondary));
+        column.AddChild(_rules);
+
         _canvas = new FacilityCanvas(_screen) { Edited = () => Pressed(), Typing = () => _apply.Disabled = _faulty };
         column.AddChild(_canvas);
 
-        _rules = Line();
-        column.AddChild(_rules);
         column.AddChild(Footer());
 
         _palette = new FacilityPalette(_screen);
@@ -93,7 +98,6 @@ public sealed partial class FacilityEditor : HSplitContainer
         if (afresh)
         {
             _palette.Refresh(snapshot);
-            AddRules();
         }
 
         var program = _screen.Shown is { } shown ? snapshot.Program(shown) : null;
@@ -267,10 +271,10 @@ public sealed partial class FacilityEditor : HSplitContainer
         return row;
     }
 
-    private void AddRules()
+    private void AddRule()
     {
-        ShellTheme.Clear(_rules);
-        _rules.AddChild(Ladder.Button(AddRuleText, () => Press(() => _screen.Edit(e => e.AddRule()))));
+        Press(() => _screen.Edit(e => e.AddRule()));
+        _canvas.ShowLast();
     }
 
     private void Press(Action press)

@@ -8,21 +8,17 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// A directive's briefing: projector glass over the shell (<see cref="ProjectorGlass"/>), as
+/// A directive's briefing: projector glass over the middle of the window (<see cref="ProjectorGlass"/>), as
 /// the owner's sketch draws a mission directive. The kicker and sim clock and the title run across
 /// the top; beneath them the beat's line art is projected into a gridded frame on the left, and the
-/// body, the objectives, the hint and the two commands stand on the right.
-/// <para>
-/// <b>It is one glass for every directive, and the launch screen's</b> (<see cref="MissionGlass"/>): the same size in the
-/// same place whatever the orders, the drawing or the hint, so one directive follows another as another projection on one
-/// pane. The orders scroll above their commands if they ever outgrow it, and never stretch it: sized by its content, the
-/// glass stood taller for the longest orders, jumped again as their hint came out, and ran down over the console.
-/// </para>
+/// body, the objectives, the hint and the two commands stand on the right. <b>Every directive has the same
+/// glass in the same place</b> (<see cref="BriefingGlass"/>): words that need more room than it has are scrolled,
+/// with the commands under them always in sight.
 /// <para>
 /// <b>A drawing wider than <see cref="WideAspect"/> to one lies across the glass instead</b>, the
 /// whole width under the title's rule, with the orders beneath it: the mission scenes are strips
-/// of 16:3, shaped for the console's feed, and in the left half of the glass such a strip drew a
-/// sliver with half the glass empty above and below it.
+/// of 16:3, shaped for the console's feed, and in the left half of a 16:9 pane such a strip drew a
+/// sliver with half the glass empty above and below it. The glass keeps its 16:9 size either way.
 /// </para>
 /// <para>
 /// It was a strip at two fifths of the window's width along its bottom edge, with a 180-pixel art
@@ -99,8 +95,8 @@ public sealed partial class BriefingPanel : PanelContainer
     /// </summary>
     private (int W, int H)? _wide;
 
-    /// <summary>The room at the last <see cref="Fit"/>, null before the first.</summary>
-    private Vector2? _fitted;
+    /// <summary>What the orders say, which scrolls where it is taller than the glass leaves it. The commands are not in it.</summary>
+    private readonly ScrollContainer _words;
 
     private readonly Label _kicker;
     private readonly Label _clock;
@@ -158,29 +154,26 @@ public sealed partial class BriefingPanel : PanelContainer
         _art.ProblemFound += ShowArt;
         _artFrame.AddChild(_art);
 
-        var side = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        side.AddThemeConstantOverride("separation", ShellPalette.SpaceLg);
-        columns.AddChild(side);
+        var orders = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        orders.AddThemeConstantOverride("separation", ShellPalette.SpaceLg);
+        columns.AddChild(orders);
 
-        // The orders ask the glass for no height, and take what stands between the drawing and the commands. The commands
-        // are outside the scroll, so they stand at the glass's foot and no length of orders can put them out of sight.
-        var scroll = new ScrollContainer
+        _words = new ScrollContainer
         {
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
-        side.AddChild(scroll);
-
-        var orders = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        orders.AddThemeConstantOverride("separation", ShellPalette.SpaceLg);
-        scroll.AddChild(orders);
+        orders.AddChild(_words);
+        var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        words.AddThemeConstantOverride("separation", ShellPalette.SpaceLg);
+        _words.AddChild(words);
 
         _body = new VBoxContainer();
         _body.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        orders.AddChild(_body);
+        words.AddChild(_body);
 
         _objectives = new VBoxContainer();
-        orders.AddChild(_objectives);
+        words.AddChild(_objectives);
 
         var heading = ShellTheme.Text("OBJECTIVES", ShellTheme.Caption);
         heading.AddThemeFontSizeOverride("font_size", ShellPalette.FontBody);
@@ -193,10 +186,11 @@ public sealed partial class BriefingPanel : PanelContainer
         _hint.AddThemeColorOverride("font_color", ShellPalette.Projection);
         _hint.AddThemeFontSizeOverride("font_size", ShellPalette.FontBriefing);
         _hint.Visible = false;
-        orders.AddChild(_hint);
+        words.AddChild(_hint);
 
+        // The commands stand at the foot of the glass, under the words and never scrolled with them.
         var buttons = new HBoxContainer();
-        side.AddChild(buttons);
+        orders.AddChild(buttons);
 
         _hintButton = new Button { Text = "HINT" };
         ShellTheme.ApplySecondary(_hintButton);
@@ -208,6 +202,7 @@ public sealed partial class BriefingPanel : PanelContainer
         {
             HintRequested?.Invoke();
             FocusDefault();
+            ShowHint();
         };
         buttons.AddChild(_hintButton);
 
@@ -235,29 +230,32 @@ public sealed partial class BriefingPanel : PanelContainer
     }
 
     /// <summary>
-    /// Sizes the glass for the <paramref name="room"/> it has (<see cref="GlassScreen.Room"/>), and the art frame within
-    /// it. The glass is every mission's and asks nothing of the beat: a directive whose drawing will not load keeps it
-    /// too, and stands on a pane with room to spare.
-    /// <para>
-    /// A wide drawing's frame is the glass's inner width and as tall as the drawing at that width
-    /// plus the trace's inset, so the strip fills it edge to edge and the orders take what is left.
-    /// </para>
+    /// Sizes the glass for a window of <paramref name="window"/> (<see cref="BriefingGlass.Size"/>), and the drawing's frame in it. The glass
+    /// is that size with a drawing that failed too: the words then have the whole width.
     /// </summary>
-    public void Fit(Vector2 room)
+    public void Fit(Vector2 window)
     {
-        _fitted = room;
-        var size = GlassScreen.Mission(room);
-        CustomMinimumSize = size;
+        var (width, height) = BriefingGlass.Size((window.X, window.Y), ShellPalette.Space2Xl, ProjectorGlass.EmitterReach);
+        CustomMinimumSize = new Vector2(width, height);
+        FitArtFrame();
+    }
 
+    /// <summary>
+    /// Sizes the drawing's frame in the glass as <see cref="Fit"/> left it. A wide drawing's frame is the glass's inner width and as tall as the drawing at that width
+    /// plus the trace's inset, so the strip fills it edge to edge and the orders take what is left.
+    /// </summary>
+    private void FitArtFrame()
+    {
+        var width = CustomMinimumSize.X;
         if (_wide is { } canvas)
         {
             var inset = 2 * ArtInset;
-            var inner = size.X - GetThemeStylebox("panel").GetMinimumSize().X - inset;
+            var inner = width - GetThemeStylebox("panel").GetMinimumSize().X - inset;
             _artFrame.CustomMinimumSize = new Vector2(0, Mathf.Floor(inner * canvas.H / canvas.W) + inset);
         }
         else
         {
-            _artFrame.CustomMinimumSize = new Vector2(size.X * ArtWidthShare, ArtMinHeight);
+            _artFrame.CustomMinimumSize = new Vector2(width * ArtWidthShare, ArtMinHeight);
         }
     }
 
@@ -318,6 +316,8 @@ public sealed partial class BriefingPanel : PanelContainer
             _body.AddChild(ShellTheme.Wrapped(line, ShellTheme.Plate));
         }
 
+        // The last directive may have been left scrolled to its hint.
+        _words.ScrollVertical = 0;
         BindArt(beat.Art);
         _checklist.Bind(beat);
         _objectives.Visible = beat.Objectives.Count > 0;
@@ -349,12 +349,6 @@ public sealed partial class BriefingPanel : PanelContainer
 
         PlaceArtFrame();
         ShowArt();
-
-        // The frame's shape is this drawing's, and the glass's size nobody's: only the frame changes here.
-        if (_fitted is { } room)
-        {
-            Fit(room);
-        }
     }
 
     /// <summary>
@@ -386,7 +380,13 @@ public sealed partial class BriefingPanel : PanelContainer
     /// has a size: a briefing whose art is missing or broken shows without the frame, never with an
     /// empty frame where the drawing should be.
     /// </summary>
-    private void ShowArt() => _artFrame.Visible = HasArt;
+    private void ShowArt()
+    {
+        _artFrame.Visible = HasArt;
+
+        // Fitted again, because the next drawing's frame is its own shape in the same glass.
+        FitArtFrame();
+    }
 
     /// <summary>
     /// The readings of <paramref name="beat"/>, the one bound, that move while the panel is up: the
@@ -408,6 +408,19 @@ public sealed partial class BriefingPanel : PanelContainer
         if (tick is { } now)
         {
             _clock.Text = Units.FormatSimTime(now);
+        }
+    }
+
+    /// <summary>
+    /// Scrolls to the hint just asked for, which comes up under the objectives and so may be out of sight. A frame later, since a label just shown has
+    /// no height to scroll to yet.
+    /// </summary>
+    private async void ShowHint()
+    {
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (IsInstanceValid(this) && _hint.Visible)
+        {
+            _words.EnsureControlVisible(_hint);
         }
     }
 

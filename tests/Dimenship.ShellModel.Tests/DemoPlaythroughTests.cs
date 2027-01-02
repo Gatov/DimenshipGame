@@ -96,7 +96,7 @@ public class DemoPlaythroughTests
     public void TheSecondFighter_IsACopyOfTheFirst()
     {
         var (presses, bots) = PressedOn("prepare");
-        Assert.That(presses, Is.EqualTo(new[] { "take NEW BOT", "take COPY OF the first fighter", "take ASSEMBLE", "take CONFIRM ASSEMBLE" }));
+        Assert.That(presses, Is.EqualTo(new[] { "pick the first fighter", "take CREATE COPY", "take ASSEMBLE", "take CONFIRM ASSEMBLE" }));
         Assert.That(bots.Where(b => b.Purpose == Fights.Fighting).Select(b => b.Build), Is.EqualTo(new[] { Fights.Build, Fights.Build }));
         Assert.That(bots.Select(b => b.Name).Distinct().Count(), Is.EqualTo(bots.Count));
     }

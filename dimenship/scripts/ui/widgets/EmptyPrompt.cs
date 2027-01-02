@@ -4,11 +4,11 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// What stands in the middle of a view with nothing in it yet: that it is empty, over the one command that fills it, large.
+/// What stands in the middle of a view with nothing in it yet: that it is empty, over the one command that fills it.
 /// <para>
-/// The same command is small and at an edge once there is something to look at. On an empty view that left the player with a
-/// blank middle and the way on in a corner, so a view shows this in its place and hides the small one meanwhile: the
-/// same command twice would read as two.
+/// The same command is at the top of the view once there is something to look at. On an empty view that left the player with a
+/// blank middle and the way on in a corner, so a view shows this in its place and hides the other meanwhile: the
+/// same command twice would read as two. It is a main command of the usual size: filled and alone it is found at once, and a larger one shouted.
 /// </para>
 /// </summary>
 public sealed partial class EmptyPrompt : CenterContainer
@@ -30,7 +30,7 @@ public sealed partial class EmptyPrompt : CenterContainer
         column.AddChild(_note);
 
         _command = new Button { Text = command, SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
-        ShellTheme.ApplyPrimaryLarge(_command);
+        ShellTheme.ApplyPrimary(_command);
         Ladder.OnPress(_command, pressed);
         column.AddChild(_command);
     }

@@ -10,7 +10,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   sets state, a refresh follows against the latest snapshot, and the view draws what the model says.
   The player picks the mission type, then the site, sees the craft with its bays (placed by `BayLayout`),
   the hangar's bots on a rail (two cards whole and the rest scrolled to, and down to one where the glass would otherwise grow: **the glass is one size for every mission**,
-  `MissionGlass`, and the list is what gives way to a type that locks, a second site or a refusal of two lines, in `FitStock`, **within the layout that finds the need**, or the glass is drawn a frame at the wrong size) and the trip as a bar (`TripBar`, drawn from the kernel's own phase lengths,
+  and the list is what gives way to a type that locks, a second site or a refusal of two lines, in `FitStock`, **within the layout that finds the need**, or the glass is drawn a frame at the wrong size) and the trip as a bar (`TripBar`, drawn from the kernel's own phase lengths,
   so a timed site's bar and its trip cannot disagree; a rock field's is the middle sample's, and a fight's the site's limit; `TripWords` words all three), and presses CONFIRM LAUNCH, which issues the composer's `LaunchExpedition`
   through `ShellActions.Execute` and closes on an accepted launch; a refusal stays on the screen in the
   kernel's words. `ShellRoot.OpenLaunch` is `ShellActions.LaunchRequested`, from the pad's LAUNCH and from
@@ -45,7 +45,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `CraftBaysSidecarTests` holds it. **A bay is filled from its own picker** (`LaunchHoloscreen` opens
   one beside the bay pressed, titled `BAY 2 · CHOOSE A BOT`, and `Pick` calls `Fill(bay, bot)`). It lists the free bots whose tool is for
   the site's work by name (`LaunchComposer.BotsFor`, `HM-K8 · HAULER`), and one greyed `NO BOT FREE` row when there is none. A bot that cannot do the work says why in place of
-  its program (`NO THRUSTER`): a field takes it and it stays aboard, and at a timed site its row is greyed. The rail lists every bot in the hangar and greys what a launch refuses, with the reason (`WAITING FOR REFIT`, `NOT FOR MINING`); an empty
+  its program (`NO THRUSTER`): a field takes it and it stays aboard, and at a timed site its row is greyed. The rail lists every bot in the hangar and puts what a launch refuses under a dark veil, with the reason bright over it (`CardVeil`, which the bay picker lays on a refused bot too; `WAITING FOR REFIT`, `NOT FOR MINING`); an empty
   open bay says `ADD A BOT` when a spare is free and `ASSEMBLE ONE IN ROBOTICS` when none is, a closed one
   `CLOSED · SITE LIMIT 1`; an emptied bay and an untouched one read alike (Ruling TB5-2). **A filled bay at a rock field flies the
   program its bot keeps** (bots are individuals spec, Decision 5): its subline reads `PROGRAM: NEAREST ROCK`, or why its bot will stay aboard, and its picker's last
