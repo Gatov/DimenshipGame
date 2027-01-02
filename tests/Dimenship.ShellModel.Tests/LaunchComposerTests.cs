@@ -352,19 +352,19 @@ public class LaunchComposerTests
     }
 
     /// <summary>
-    /// A site takes what a tool is for, so a surveyor with a gun fills a bay at the ship wreck beside a hauler, and a hauler with
-    /// a laser or with no tool fills none.
+    /// A site takes what a tool is for, so of four haulers the two with a gun fill the bays at the ship wreck, whichever gun it is, and one
+    /// with a laser or with no tool fills none.
     /// </summary>
     [Test]
     public void ACrew_IsPickedByWhatTheToolsAreFor_AndNotByFrame()
     {
         var composer = AtTheShipWreck(
-            Runs.Set(Runs.Mining, Hauler), Vessel.Bare(Hauler), Runs.Set(Fights.Fighting, Surveyor), Runs.Set(Fights.Fighting, Hauler));
+            Runs.Set(Runs.Mining, Hauler), Vessel.Bare(Hauler), Fights.Far, Fights.Build);
 
         Assert.That(composer.Stock.Select(b => (b.Name, b.Refused)),
-            Is.EqualTo(new[] { ("HM-K8", true), ("H-K8", true), ("SF-K8", false), ("HF-K8", false) }));
-        Assert.That(composer.BotsFor(2).Select(b => b.Name), Is.EqualTo(new[] { "HF-K8" }), "bay 1 holds the surveyor");
-        Assert.That(composer.ProgramsFor(1).Select(p => p.Id), Has.One.EqualTo(Fights.Fighter.Id).And.None.EqualTo(NearestRock), "the programs for fights, on either frame");
+            Is.EqualTo(new[] { ("HM-K8", true), ("H-K8", true), ("HF-K8", false), ("HF-B3", false) }));
+        Assert.That(composer.BotsFor(2).Select(b => b.Name), Is.EqualTo(new[] { "HF-B3" }), "bay 1 holds the first of them");
+        Assert.That(composer.ProgramsFor(1).Select(p => p.Id), Has.One.EqualTo(Fights.Fighter.Id).And.None.EqualTo(NearestRock), "the programs for fights");
     }
 
     [Test]
@@ -1115,7 +1115,7 @@ public class LaunchComposerTests
     {
         var hauler = Runs.Set(Fighting, Hauler);
         var one = AtTheShipWreck(hauler);
-        var two = AtTheShipWreck(hauler.With("tool", new FittingId("rail_gun_mk1")), Runs.Set(Fighting, Surveyor));
+        var two = AtTheShipWreck(hauler.With("tool", new FittingId("rail_gun_mk1")), hauler.With("thruster", new FittingId("compact_thruster")));
         two.Fill(2, Second);
         var limit = one.Site.Field!.WorkLimit;
         var length = 50 + limit;
@@ -1157,7 +1157,7 @@ public class LaunchComposerTests
                 }),
             },
         };
-        var crew = new[] { new CrewMember(Runs.Set(Fighting, Surveyor).With("tool", new FittingId("rail_gun_mk1")), stays, 1) };
+        var crew = new[] { new CrewMember(Fights.Far, stays, 1) };
         var works = Enumerable.Range(1, 3).Select(seed => Fights.Fly((ulong)seed, crew).WorkTicks).ToList();
 
         Assert.That(works.Max(), Is.GreaterThan(Fights.Site.Field!.WorkLimit));

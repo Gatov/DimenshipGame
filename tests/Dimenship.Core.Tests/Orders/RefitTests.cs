@@ -386,14 +386,14 @@ public class RefitTests
         var engine = Vessel(metal: 0);
         var away = Put(engine, Miner);
         var ordered = Put(engine, Miner);
-        var small = Put(engine, Shipped.BasicSet("combat", Surveyor));
+        var small = Put(engine, Shipped.BasicSet("evidence", Surveyor));
         Assert.That(Launch(engine, away), Is.TypeOf<CommandAccepted>());
         Refitted(engine, ordered, Quick);
 
         var tooLarge = small.Build.With("thruster", new FittingId("heavy_thruster"));
         AssertRefused(engine, away.Id, Quick, "HM-K8 is not in the hangar.");
         AssertRefused(engine, ordered.Id, Miner.With("tool", null), "HM-B3 already has a refit ordered.");
-        AssertRefused(engine, small.Id, small.Build, "SF-K8 is already built so.");
+        AssertRefused(engine, small.Id, small.Build, "SE-K8 is already built so.");
         AssertRefused(engine, small.Id, tooLarge, "Heavy Thruster goes only on a large frame.");
         AssertRefused(engine, small.Id, small.Build.With("power", new FittingId("compact_thruster")), "Compact Thruster does not go in a power socket.");
         AssertRefused(engine, new BotId(99), Quick, "There is no bot 99.");
@@ -523,8 +523,8 @@ public class RefitTests
         var engine = Vessel();
         var bot = Put(engine, Miner);
 
-        AssertRefused(engine, bot.Id, Shipped.BasicSet("combat", Surveyor), "A bot's frame cannot be changed.");
-        Assert.That(() => bot.Build = Shipped.BasicSet("combat", Surveyor), Throws.InvalidOperationException, "nor by anything that writes a bot's build");
+        AssertRefused(engine, bot.Id, Shipped.BasicSet("evidence", Surveyor), "A bot's frame cannot be changed.");
+        Assert.That(() => bot.Build = Shipped.BasicSet("evidence", Surveyor), Throws.InvalidOperationException, "nor by anything that writes a bot's build");
         Assert.That(bot.Build, Is.EqualTo(Miner));
     }
 

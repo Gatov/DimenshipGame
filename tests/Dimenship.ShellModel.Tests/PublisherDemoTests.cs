@@ -895,8 +895,8 @@ public class PublisherDemoTests
     }
 
     /// <summary>
-    /// A Hauler may fight as well as mine and a Surveyor as well as film, so a beat that counted frames would take a fighter for its
-    /// extraction bot or for its evidence bot.
+    /// A Hauler may fight as well as mine, and a Surveyor have no camera yet, so a beat that counted frames would take a fighter for its
+    /// extraction bot or a bare frame for its evidence bot.
     /// </summary>
     [Test]
     public void TheObjectives_CountBotsByPurpose_WhateverTheirFrame()
@@ -907,10 +907,10 @@ public class PublisherDemoTests
         var vessel = new Vessel();
         vessel.Commission(new ExecutorId("dock_a"));
         vessel.PutInHangar(Runs.Set(Fights.Fighting, HaulerFrame));
-        vessel.PutInHangar(Runs.Set(Fights.Fighting, SurveyorFrame));
+        vessel.PutInHangar(Vessel.Bare(SurveyorFrame));
         vessel.Tick();
-        var fighting = vessel.Engine.Snapshot;
-        Assert.That(new[] { Done("rift", 0, fighting), Done("evidence_bot", 2, fighting), Done("watch", 0, fighting) }, Is.All.False, "both frames, and both with a gun");
+        var neither = vessel.Engine.Snapshot;
+        Assert.That(new[] { Done("rift", 0, neither), Done("evidence_bot", 2, neither), Done("watch", 0, neither) }, Is.All.False, "both frames, and neither fit for the work");
 
         vessel.PutInHangar(Runs.Set(Runs.Evidence, SurveyorFrame));
         vessel.Tick();

@@ -376,13 +376,13 @@ public class ProgramScreenTests
         Assert.That(_screen.KeptAway, Is.EqualTo(new[] { "HM-B3 IS AT FACTORY AND KEEPS NEAREST ROCK" }));
     }
 
-    /// <summary>What a bot is for is its tool's, so a surveyor with a gun is given the fighters' program and a hauler with a laser keeps its own.</summary>
+    /// <summary>What a bot is for is its tool's, so each hauler with a gun is given the fighters' program and one with a laser keeps its own.</summary>
     [Test]
-    public void GiveToAll_GivesAProgramToEveryBotOfThePurposeAtHome_OfEitherFrame()
+    public void GiveToAll_GivesAProgramToEveryBotOfThePurposeAtHome_AndToNoOtherOfItsFrame()
     {
         _vessel.PutInHangar(TripRuns.Set(Fights.Fighting, Miner));
         _vessel.PutInHangar(TripRuns.Set(Mining, Miner));
-        _vessel.PutInHangar(TripRuns.Set(Fights.Fighting, Surveyor));
+        _vessel.PutInHangar(Fights.Far);
         _vessel.PutInHangar(Vessel.Bare(Surveyor));
         _vessel.Engine.Advance(1);
         var own = ((CommandAccepted)_vessel.Engine.Execute(new CloneProgram(Fights.Fighter.Id, null))).Program!.Value;

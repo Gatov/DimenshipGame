@@ -1,7 +1,8 @@
 # A Frame's Size Says What Goes on It: Design
 
 Date: 2027-01-02
-Status: Built. Two sizes, and a small frame that takes no mining equipment and no big power source, are the owner's (2027-01-02). The rest of the
+Status: Built, and amended the same day by the owner: Decision 6 (only the Hauler fights, and the Surveyor is built for gravity). The owner's are the
+two sizes, and that the small frame takes no mining equipment, no big power source and no weapon, and the large one no camouflage. The rest of the
 table is its author's, listed under *Calls to check*.
 
 ## Goal
@@ -15,6 +16,8 @@ how much they carry, and the small one reads as a Hauler with less hold. Each fr
 
 - The owner, 2027-01-02: "this bot is small. We should restrict what's in it, making rules. For example, mining equipment and big power source
   shouldn't. Same should be true for other hulls. For now I can think of just 2 types we have - bigger and small".
+- The owner, later that day: "No current weapons can fit small hull. Camouflage can't fit hauler (it's a lamp). Only hauler frame can equip weapons.
+  Also, surveyor bot is for gravity".
 - `2026-12-25-bot-equipment-and-robotics-design.md` ("the equipment spec"), Decisions 1, 3, 6 and 12, and its third call to check: "either frame can
   be made into a miner". **That no longer holds.**
 - `2026-12-29-camouflage-design.md`, Decision 6 and its third call to check: AUTO FIT's story set on both frames. **Only the Surveyor has one now.**
@@ -44,20 +47,18 @@ goes on.
 
 | Goes on | Parts |
 |---|---|
-| **Large only** (Hauler) | Mining Laser Mk1, Rail Gun Mk1, Heavy Thruster, Power Core Mk2, Endurance Cell |
+| **Large only** (Hauler) | Mining Laser Mk1, Pulse Gun Mk1, Rail Gun Mk1, Heavy Thruster, Power Core Mk2, Endurance Cell |
 | **Small only** (Surveyor) | High-Res Evidence Camera, Camouflage |
-| **Either** | Compact Thruster, Standard Thruster, Power Core Mk1, Pulse Gun Mk1, Armour Plate Mk1 |
+| **Either** | Compact Thruster, Standard Thruster, Power Core Mk1, Armour Plate Mk1 |
 
 *Why:*
 
-- The laser and the two big power sources are the owner's. The rail gun and the heavy thruster are of the same kind: the largest tool there is, and a
-  thruster that takes two thirds of the Surveyor's space.
+- The laser, the two weapons and the two big power sources are the owner's. The heavy thruster is of the same kind: it takes two thirds of the
+  Surveyor's space.
 - The camera and the camouflage are what a small machine is for. A bot passes for a ceiling light by being about as large as one.
-- Both frames may still fight, with the pulse gun and the plate, so a player who wants a light fighter has one. The Surveyor's own 200 of power and
-  the core Mk1 run all it can be given.
 
-So `Mining rocks` has one basic set, on the Hauler, and `Story missions` one, on the Surveyor. What a bot is for is still asked of its tool and never
-of its frame, in the kernel and on every screen: a Hauler is a miner or a fighter, and a Surveyor a witness or a fighter.
+So `Mining rocks` and `Fighting drones` have one basic set each, on the Hauler, and `Story missions` one, on the Surveyor. What a bot is for is still
+asked of its tool and never of its frame, in the kernel and on every screen: a Hauler is a miner or a fighter, and a frame with no tool is neither.
 
 ### 4. Robotics says it
 
@@ -74,13 +75,29 @@ of its frame, in the kernel and on every screen: a Hauler is a miner or a fighte
 `hauler_frame.camouflaged.svg`, drawn earlier the same day, is gone: no Hauler can wear camouflage. A frame that takes camouflage needs the second
 drawing, and `BotArtTests` asks for it by the catalog.
 
+### 6. Only the Hauler fights, and the Surveyor is built for gravity
+
+Both weapons are `large`, and the Surveyor's fighting set is gone. The Surveyor is built for places with gravity and the Hauler for the void, where
+nothing weighs anything (`docs/design/world-rules.md`, section 5). Every site there is agrees: the corridor is at home, and the rocks and the two
+wrecks are in open space.
+
+**No launch asks about gravity**, and no site says whether it has any. A site takes a tool's purpose and no tool goes on both frames, so each frame is
+already kept to its places. A rule of its own could be broken by nothing a player can build, and a field nothing reads is state ahead of its system
+(#108). `EachShippedSite_TakesOneFrame_TheSurveyorUnderGravity_AndTheHaulerInTheVoid` holds it, and fails the day a tool or a site breaks it. A mine
+under gravity, or a small weapon, is when the rule needs a field.
+
+*Rejected:* a loader rule that a weapon is always `large`. The owner speaks of the weapons there are now, and `NoWeapon_GoesOnTheSurveyor` asks it of
+each that ships.
+
 ## What follows
 
-- **No shipped build is over its frame's space any more.** A Surveyor's largest parts take 950 of its 1,200 kg, and a Hauler's 1,550 of 2,400. The rule
+- **No shipped build is over its frame's space any more.** A Surveyor's largest parts take 850 of its 1,200 kg, and a Hauler's 1,550 of 2,400. The rule
   stays, for parts to come, and its tests use frames of their own.
 - **The demo plays as it did.** It builds a Hauler to mine, a Surveyor to film and Haulers to fight. Its checkpoints were recorded again and differ in
   the content version alone.
-- **Saves made before are reported as drift**, as on any change of content (0.15.0). A saved bot that breaks the table is named with its reason, and
+- **A Surveyor is a witness or nothing, for now.** A thruster, the core Mk1 and the armour plate still go on it, and none of them does anything for it
+  yet: the corridor's bot flies on thrusters of its own, runs on its own power, and has to wear camouflage where the plate would be.
+- **Saves made before are reported as drift**, as on any change of content (0.16.0). A saved bot that breaks the table is named with its reason, and
   nothing is taken off it.
 
 ## How we know it works
@@ -92,7 +109,9 @@ drawing, and `BotArtTests` asks for it by the catalog.
 
 ## Calls to check
 
-1. **The rail gun and the heavy thruster are the Hauler's alone.** A Surveyor with a rail gun would be a light sniper, if that is wanted.
-2. **The camera and the camouflage are the Surveyor's alone.** Before, AUTO FIT could build a filming Hauler that also passed for a ceiling light.
-3. **The standard thruster goes on both.** It takes a third of the Surveyor's space.
-4. **Both frames may fight.**
+1. **The heavy thruster is the Hauler's alone.**
+2. **The camera is the Surveyor's alone**, as the camouflage is.
+3. **The two lighter thrusters, the core Mk1 and the armour plate still go on a Surveyor**, though nothing it does today needs them. Thrusters made for
+   the void could be closed to it too, which would leave its THRUSTER box with nothing to fit.
+
+Settled by the owner, 2027-01-02: no weapon on a Surveyor, and no camouflage on a Hauler.

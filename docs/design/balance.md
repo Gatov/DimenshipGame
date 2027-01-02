@@ -288,8 +288,8 @@ A bot is a frame and what is fitted to it (`docs/superpowers/specs/2026-12-25-bo
   adds 20 kg of metal to that, which is the same two reactor runs, so
   the opening and the demo stand on the numbers they had. `ShippedBotTests` and `DesignOrderTests` hold both.
 - **A frame's size keeps the two apart** (`docs/superpowers/specs/2027-01-02-frame-sizes-design.md`, Decision 3). Space alone did not: the laser, a
-  thruster and the largest core fitted in a Surveyor, which was then a Hauler with less hold. The heavy parts are now the Hauler's alone and the
-  camera and the camouflage the Surveyor's. No part's numbers changed, and no shipped build comes near its frame's space: 950 of 1,200 kg and 1,550
+  thruster and the largest core fitted in a Surveyor, which was then a Hauler with less hold. The heavy parts and the weapons are now the Hauler's alone and the
+  camera and the camouflage the Surveyor's. No part's numbers changed, and no shipped build comes near its frame's space: 850 of 1,200 kg and 1,550
   of 2,400 at the most.
 - **The hold is the volume left over.** Every fitting takes the place of the load it could have carried, kilogram for kilogram, so each
   gain has one price the player can read. The Hauler has twice the Surveyor's volume, and that is what the frame is for.

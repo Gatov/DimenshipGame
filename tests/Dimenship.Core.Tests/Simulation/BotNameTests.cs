@@ -39,7 +39,7 @@ public class BotNameTests
     [Test]
     public void AName_TakesTheFramesLetterAndTheFirstToolsPurposes_AndTheFramesAloneWithNoTool()
     {
-        var engine = Shipped.StockedEngine();
+        var engine = Shipped.AnyFrameEngine();
         Put(engine, DefaultVessel.Hauler, "mining");
         Put(engine, DefaultVessel.Surveyor, "evidence");
         Put(engine, DefaultVessel.Surveyor, "combat");
@@ -52,7 +52,7 @@ public class BotNameTests
     [Test]
     public void EachPairOfLetters_CountsItsOwnBots()
     {
-        var engine = Shipped.StockedEngine();
+        var engine = Shipped.AnyFrameEngine();
         foreach (var (frame, purpose) in new[]
                  {
                      (DefaultVessel.Hauler, "mining"), (DefaultVessel.Hauler, "combat"), (DefaultVessel.Hauler, "mining"),

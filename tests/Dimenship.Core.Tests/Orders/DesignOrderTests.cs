@@ -58,19 +58,19 @@ public class DesignOrderTests
         var engine = Vessel();
         var own = WrittenForFights(engine, "Its Own");
 
-        // Neither the frame's usual work nor its usual program: a Surveyor that fights, flying what the player wrote.
-        var design = Design("combat", Surveyor, own);
+        // Neither the frame's usual work nor its usual program: a Hauler that fights, flying what the player wrote.
+        var design = Design("combat", Hauler, own);
         var order = Order(engine, design, FactoryB);
 
         var job = Job(engine, order);
         Assert.That((order.Jobs.Count, job.Job, job.ExecutorId), Is.EqualTo((1, (TaskAction)new Assemble(design), FactoryB)));
-        Assert.That((order.Goal, order.Destination), Is.EqualTo((new ItemAmount(Surveyor, 1_000), (StorageId?)Hangar)));
+        Assert.That((order.Goal, order.Destination), Is.EqualTo((new ItemAmount(Hauler, 1_000), (StorageId?)Hangar)));
 
         RunUntilComplete(engine, order.Id, 5_000);
 
         var bot = engine.State.Bots.Bots.Single();
-        Assert.That((bot.Build, bot.Program, bot.Hangar, bot.Name), Is.EqualTo((design.Build, (ProgramId?)own, (StorageId?)Hangar, "SF-K8")));
-        Assert.That(engine.Available(Hangar, Surveyor), Is.EqualTo(1_000));
+        Assert.That((bot.Build, bot.Program, bot.Hangar, bot.Name), Is.EqualTo((design.Build, (ProgramId?)own, (StorageId?)Hangar, "HF-K8")));
+        Assert.That(engine.Available(Hangar, Hauler), Is.EqualTo(1_000));
         Assert.That(engine.State.Bots.Homebound, Is.Empty, "nobody is owed a bot any more");
         Assert.That(engine.State.Journal.Events.Count(e => e.Code == EventCode.BotEnrolled), Is.EqualTo(1));
     }
@@ -98,7 +98,7 @@ public class DesignOrderTests
         var engine = Vessel();
         var laser = new FittingId("mining_laser_mk1");
 
-        AssertRefused(engine, new BotDesign(Shipped.BasicSet("combat", Surveyor).With("tool", laser), null), "Mining Laser Mk1 goes only on a large frame.");
+        AssertRefused(engine, new BotDesign(Shipped.BasicSet("evidence", Surveyor).With("tool", laser), null), "Mining Laser Mk1 goes only on a large frame.");
         AssertRefused(engine, new BotDesign(BareHauler.With("power", laser), null), "Mining Laser Mk1 does not go in a power socket.");
 
         // Planned while there was a place, and placed when there was none.
@@ -206,13 +206,13 @@ public class DesignOrderTests
 
         Order(engine, Design("mining", Hauler, gone));
         Order(engine, Design("mining", Hauler, Basic));
-        Order(engine, Design("combat", Surveyor, NearestRock));
+        Order(engine, Design("combat", Hauler, NearestRock));
         Order(engine, Design("evidence", Surveyor, NearestRock));
         Accept(engine, new DeleteProgram(gone));
         Until(engine, () => engine.State.Bots.Bots.Count == 4);
 
         Assert.That(engine.State.Bots.Bots.Select(b => (b.Name, b.Program)),
-            Is.EquivalentTo(new[] { ("HM-K8", (ProgramId?)chosen), ("HM-B3", chosen), ("SF-K8", new ProgramId("basic_fighter")), ("SE-K8", null) }));
+            Is.EquivalentTo(new[] { ("HM-K8", (ProgramId?)chosen), ("HM-B3", chosen), ("HF-K8", new ProgramId("basic_fighter")), ("SE-K8", null) }));
     }
 
     [Test]
@@ -278,8 +278,8 @@ public class DesignOrderTests
         static SimulationEngine Ordered()
         {
             var engine = Vessel();
-            Order(engine, Design("combat", Surveyor, WrittenForFights(engine, "Its Own")), FactoryA);
-            Order(engine, Design("mining", Hauler), FactoryA);
+            Order(engine, Design("combat", Hauler, WrittenForFights(engine, "Its Own")), FactoryA);
+            Order(engine, Design("evidence", Surveyor), FactoryA);
             return engine;
         }
 

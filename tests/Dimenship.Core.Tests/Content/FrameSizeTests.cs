@@ -11,12 +11,12 @@ namespace Dimenship.Core.Tests.Content;
 public class FrameSizeTests
 {
     private static readonly string[] LargeOnly =
-        { "mining_laser_mk1", "heavy_thruster", "power_core_mk2", "endurance_cell", "rail_gun_mk1" };
+        { "mining_laser_mk1", "heavy_thruster", "power_core_mk2", "endurance_cell", "rail_gun_mk1", "pulse_gun_mk1" };
 
     private static readonly string[] SmallOnly = { "high_res_evidence_camera", "camouflage" };
 
     private static readonly string[] Either =
-        { "compact_thruster", "standard_thruster", "power_core_mk1", "pulse_gun_mk1", "armour_plate_mk1" };
+        { "compact_thruster", "standard_thruster", "power_core_mk1", "armour_plate_mk1" };
 
     private static FrameDefinition Frame(ItemId item) => Shipped.Catalog.Item(item)!.Frame!;
 
@@ -51,14 +51,18 @@ public class FrameSizeTests
         }
     }
 
-    /// <summary>A weapon on the smaller frame has to be fed by what that frame takes, or its fighter could be built and never leave.</summary>
+    /// <summary>
+    /// Only the Hauler fights (Decision 6). Asked of every weapon there is and not of the two by name, so one added without a size, which
+    /// would go on any frame, fails here.
+    /// </summary>
     [Test]
-    public void TheSmallFramesPower_CarriesItsGun_ItsThrusterAndItsPlate()
+    public void NoWeapon_GoesOnTheSurveyor()
     {
-        var build = Shipped.BasicSet("combat", DefaultVessel.Surveyor).With("thruster", new FittingId("standard_thruster"));
+        var weapons = Shipped.Catalog.Fittings.Where(f => f.Tool?.Weapon is not null).ToList();
 
-        Assert.That(BotBuilds.Fault(Shipped.Catalog, build), Is.Null);
-        Assert.That(BotReading.Of(Shipped.Catalog, build).Power, Is.GreaterThanOrEqualTo(0));
+        Assert.That(weapons, Is.Not.Empty);
+        Assert.That(weapons.Where(w => Frame(DefaultVessel.Surveyor).Takes(w.Size)).Select(w => w.Label), Is.Empty);
+        Assert.That(weapons.Where(w => !Frame(DefaultVessel.Hauler).Takes(w.Size)).Select(w => w.Label), Is.Empty);
     }
 
     private static string? FaultOn(ItemId frame, FittingDefinition fitting) =>

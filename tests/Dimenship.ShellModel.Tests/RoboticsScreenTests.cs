@@ -31,6 +31,7 @@ public class RoboticsScreenTests
     private static readonly FittingId CoreMk2 = new("power_core_mk2");
     private static readonly BotId First = new(1);
     private static readonly BotId Second = new(2);
+    private static readonly BotId Third = new(3);
 
     private Vessel _vessel = null!;
     private RoboticsScreen _screen = null!;
@@ -278,14 +279,14 @@ public class RoboticsScreenTests
         Open();
         _screen.NewBot();
         _screen.UseFrame(Surveyor);
-        Fit("tool", Pulse);
+        Fit("tool", Camera);
         _screen.PickSocket("thruster");
         var draft = _screen.Draft;
 
         Assert.That(_screen.Choices.Single(c => c.Fitting == Heavy).Refusal, Is.EqualTo("Heavy Thruster goes only on a large frame."));
         Assert.That(_screen.Choices.Where(c => c.Fitting != Heavy).Select(c => c.Refusal), Is.All.Null);
         Assert.That(_screen.Take(Heavy), Is.False);
-        Assert.That(_screen.Take(Pulse), Is.False, "it goes in another kind of socket");
+        Assert.That(_screen.Take(Camera), Is.False, "it goes in another kind of socket");
         Assert.That(_screen.Draft, Is.EqualTo(draft));
     }
 
@@ -300,7 +301,7 @@ public class RoboticsScreenTests
                 Open();
                 _screen.NewBot();
                 _screen.UseFrame(Surveyor);
-                Fit("tool", Pulse);
+                Fit("tool", Camera);
                 if (fitted is not null)
                 {
                     Fit("thruster", fitted);
@@ -409,10 +410,10 @@ public class RoboticsScreenTests
     [Test]
     public void ADraftOverItsSpace_IsRefusedInWords_AndAPartCanStillBeTakenOut()
     {
-        Open(Runs.MinerBuild.With("tool", Pulse));
+        Open(Runs.MinerBuild);
         var cramped = Vessel.Catalog with
         {
-            Items = Vessel.Catalog.Items.Select(i => i.Id == Surveyor ? i with { Frame = i.Frame! with { Volume = 700_000 } } : i).ToList(),
+            Items = Vessel.Catalog.Items.Select(i => i.Id == Surveyor ? i with { Frame = i.Frame! with { Volume = 500_000 } } : i).ToList(),
         };
         _screen = new RoboticsScreen(cramped, Engine.Execute, new SimulationEngine(cramped, Engine.State).PlanOrder);
         See();
@@ -420,7 +421,7 @@ public class RoboticsScreenTests
         _screen.CopyOf(First);
         _screen.UseFrame(Surveyor);
 
-        Assert.That(Card.Strip.Refusal, Is.EqualTo("A Surveyor has 700 kg of space, and these fittings take 800 kg."));
+        Assert.That(Card.Strip.Refusal, Is.EqualTo("A Surveyor has 500 kg of space, and these fittings take 600 kg."));
         Assert.That(Card.Strip.Button!.Enabled, Is.False);
         Assert.That(_screen.Press(), Is.False);
         Assert.That(Figure("HOLD"), Is.EqualTo("-100 kg"));
@@ -445,7 +446,7 @@ public class RoboticsScreenTests
         Assert.That(_screen.AutoFit(Runs.Evidence), Is.False, "no frame of its size films");
 
         _screen.UseFrame(Surveyor);
-        Assert.That(_screen.AutoFits.Select(p => p.Label), Is.EqualTo(new[] { "Story missions", "Fighting drones" }));
+        Assert.That(_screen.AutoFits.Select(p => p.Label), Is.EqualTo(new[] { "Story missions" }));
         Assert.That(_screen.AutoFit(Runs.Mining), Is.False);
     }
 
@@ -622,7 +623,7 @@ public class RoboticsScreenTests
     [Test]
     public void AutoFit_OnABot_PlansOnlyTheSwapsItNeeds()
     {
-        Open(Runs.MinerBuild.With("thruster", Heavy), Runs.Set(Fighting, Surveyor));
+        Open(Runs.MinerBuild.With("thruster", Heavy), Vessel.Bare(Surveyor).With("thruster", Compact).With("power", CoreMk1));
 
         Assert.That(_screen.AutoFit(Runs.Mining), Is.True);
         Assert.That(Card.Boxes.Where(b => b.Mark is not null).Select(b => (b.Socket, b.Fitting)), Is.EqualTo(new[] { ("thruster", (FittingId?)Standard) }));
@@ -905,20 +906,25 @@ public class RoboticsScreenTests
     [Test]
     public void ACopy_StartsOnTheBotsFrameFittingsAndProgram_WhereverTheBotIs()
     {
-        var built = Runs.Set(Fighting, Surveyor).With("thruster", Standard);
-        Open(Runs.MinerBuild, built);
+        var built = Runs.Set(Fighting, Hauler).With("thruster", Compact);
+        var filming = Runs.Set(Runs.Evidence, Surveyor);
+        Open(Runs.MinerBuild, built, filming);
         var written = ((CommandAccepted)Engine.Execute(new AddProgram(ProgramFor.OfPurpose(Fighting), "To The End", Fights.ToTheEnd.Rules))).Program!.Value;
         Accept(new SetBotProgram(Second, written));
         Engine.State.Vessel.Computer!.Found = new FoundSite(Fights.ShipWreck, Engine.State.Clock.Tick);
         Accept(new LaunchExpedition(DockA, Fights.ShipWreck, new[] { Second }));
 
         _screen.NewBot();
-        Assert.That(Card.Copies, Is.EqualTo(new[] { new CopyChoice(First, Bot(First).Name, "MINING ROCKS"), new CopyChoice(Second, Bot(Second).Name, "FIGHTING DRONES") }));
+        Assert.That(Card.Copies, Is.EqualTo(new[] { new CopyChoice(First, Bot(First).Name, "MINING ROCKS"), new CopyChoice(Second, Bot(Second).Name, "FIGHTING DRONES"), new CopyChoice(Third, Bot(Third).Name, "STORY MISSIONS") }));
         Assert.That(Card.Frames, Is.EqualTo(new[] { new FrameChoice(Hauler, "HAULER", true), new FrameChoice(Surveyor, "SURVEYOR", false) }));
         _screen.CopyOf(Second);
 
         Assert.That(_screen.Draft, Is.EqualTo(new BotDesign(built, written)));
-        Assert.That((Card.FrameLabel, Card.Program.Label, Card.Record), Is.EqualTo(("SURVEYOR", "To The End", (string?)null)));
+        Assert.That((Card.FrameLabel, Card.Program.Label, Card.Record), Is.EqualTo(("HAULER", "To The End", (string?)null)));
+
+        _screen.CopyOf(Third);
+        Assert.That(_screen.Draft, Is.EqualTo(new BotDesign(filming, null)));
+        Assert.That(Card.FrameLabel, Is.EqualTo("SURVEYOR"));
     }
 
     [Test]
@@ -982,9 +988,9 @@ public class RoboticsScreenTests
     [Test]
     public void CopyFrom_ListsABotOnAnotherFrame_AndCannotTakeIt()
     {
-        Open(Runs.MinerBuild, Runs.Set(Fighting, Surveyor));
+        Open(Runs.MinerBuild, Runs.Set(Runs.Evidence, Surveyor));
 
-        Assert.That(Card.Copies.Single().Words, Is.EqualTo($"{Bot(Second).Name} · FIGHTING DRONES · ANOTHER FRAME"));
+        Assert.That(Card.Copies.Single().Words, Is.EqualTo($"{Bot(Second).Name} · STORY MISSIONS · ANOTHER FRAME"));
         Assert.That(_screen.CopyFrom(Second), Is.False);
         Assert.That(Card.Strip.Headline, Is.EqualTo(RoboticsScreen.NothingPlanned));
     }
@@ -992,7 +998,7 @@ public class RoboticsScreenTests
     [Test]
     public void CopyFrom_OnADraft_MakesItACopy_WhateverItsFrame_AndOrdersNothing()
     {
-        Open(Runs.MinerBuild, Runs.Set(Fighting, Surveyor));
+        Open(Runs.MinerBuild, Runs.Set(Runs.Evidence, Surveyor));
         _screen.NewBot();
         Fit("thruster", Heavy);
 
@@ -1017,10 +1023,10 @@ public class RoboticsScreenTests
     {
         var items = Vessel.Catalog.Items.Select(i => i.Id != Surveyor ? i : i with
         {
-            // No thruster socket, and one of the power socket's name that takes a sensor.
-            Frame = i.Frame! with { Sockets = new SocketDefinition[] { new("tool", SocketKind.Tool), new("power", SocketKind.Sensor) } },
+            // Large, so that only its sockets differ: no thruster's, and one of the power socket's name that takes a sensor.
+            Frame = i.Frame! with { Size = FrameSize.Large, Sockets = new SocketDefinition[] { new("tool", SocketKind.Tool), new("power", SocketKind.Sensor) } },
         }).ToList();
-        Open(Runs.MinerBuild.With("tool", Pulse));
+        Open(Runs.MinerBuild);
         _screen = new RoboticsScreen(Vessel.Catalog with { Items = items }, Engine.Execute, Engine.PlanOrder);
         See();
         _screen.NewBot();
@@ -1028,7 +1034,7 @@ public class RoboticsScreenTests
         _screen.PickSocket("thruster");
         _screen.UseFrame(Surveyor);
 
-        Assert.That(_screen.Draft!.Build, Is.EqualTo(new BotBuild(Surveyor, new SocketFitting[] { new("tool", Pulse), new("power", null) })));
+        Assert.That(_screen.Draft!.Build, Is.EqualTo(new BotBuild(Surveyor, new SocketFitting[] { new("tool", Laser), new("power", null) })));
         Assert.That(_screen.Dropped, Is.EqualTo(new[] { "Standard Thruster", "Power Core Mk1" }));
         Assert.That(Card.Strip.Notes, Has.Member("THE SURVEYOR TAKES NO: STANDARD THRUSTER, POWER CORE MK1"));
         Assert.That(Card.Boxes.Select(b => (b.Mark, b.Picked)), Is.All.EqualTo(((string?)null, false)));
@@ -1071,7 +1077,7 @@ public class RoboticsScreenTests
         _screen.UseFrame(Surveyor);
         _screen.PickSocket("tool");
         Assert.That(_screen.Choices.Where(c => c.Refusal is not null).Select(c => c.Refusal),
-            Is.EqualTo(new[] { "Mining Laser Mk1 goes only on a large frame.", "Rail Gun Mk1 goes only on a large frame." }));
+            Is.EqualTo(new[] { "Mining Laser Mk1 goes only on a large frame.", "Rail Gun Mk1 goes only on a large frame.", "Pulse Gun Mk1 goes only on a large frame." }));
         _screen.PickSocket("power");
         Assert.That(_screen.Choices.Where(c => c.Refusal is null).Select(c => c.Fitting), Is.EqualTo(new FittingId?[] { null, CoreMk1 }));
     }

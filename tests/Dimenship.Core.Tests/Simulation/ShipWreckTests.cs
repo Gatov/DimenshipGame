@@ -48,28 +48,25 @@ public class ShipWreckTests
     }
 
     /// <summary>
-    /// Two, so that range against following is a choice from the first build, and one plate, which either frame can carry (Decision 8). The
-    /// long gun is the Hauler's alone (frame sizes spec, Decision 3).
+    /// Two, so that range against following is a choice from the first build, and one plate (Decision 8), and all three on the Hauler, the
+    /// only frame that fights (frame sizes spec, Decision 6).
     /// </summary>
     [Test]
-    public void TwoWeaponsShip_AndOnePlate_AndEitherFrameCarriesThePlateAndAWeapon()
+    public void TwoWeaponsShip_AndOnePlate_AndTheHaulerCarriesThePlateWithEither()
     {
         var weapons = Shipped.Catalog.Fittings.Where(f => f.Tool?.Weapon is not null).ToList();
         var plate = Shipped.Catalog.Fittings.Single(f => f.Part == PartKind.Armour);
+        var set = Shipped.Catalog.Purpose(Fighting)!.BasicSets.Single();
 
         Assert.That(weapons, Has.Count.EqualTo(2));
         Assert.That(weapons.Select(w => w.Tool!.Purpose), Is.All.EqualTo(Fighting));
-        foreach (var frame in new[] { DefaultVessel.Hauler, DefaultVessel.Surveyor })
+        Assert.That(set.Frame, Is.EqualTo(DefaultVessel.Hauler));
+        Assert.That(set.Sockets.Single(s => s.Socket == "defense").Fitting, Is.EqualTo(plate.Id), "the shipped program keeps a bot without armour at the craft");
+        foreach (var weapon in weapons)
         {
-            var set = Shipped.Catalog.Purpose(Fighting)!.BasicSet(frame)!;
-            Assert.That(set.Sockets.Single(s => s.Socket == "defense").Fitting, Is.EqualTo(plate.Id), "the shipped program keeps a bot without armour at the craft");
-            var carried = weapons.Where(w => BotBuilds.Fault(Shipped.Catalog, set.With("tool", w.Id)) is null).ToList();
-            Assert.That(carried, Has.Count.EqualTo(frame == DefaultVessel.Hauler ? 2 : 1), $"{frame}");
-            foreach (var weapon in carried)
-            {
-                var build = set.With("tool", weapon.Id);
-                Assert.That(BotReading.Of(Shipped.Catalog, build).Lack(Site.Field!), Is.EqualTo(BotLack.None), $"{weapon.Id} on {frame}");
-            }
+            var build = set.With("tool", weapon.Id);
+            Assert.That(BotBuilds.Fault(Shipped.Catalog, build), Is.Null, $"{weapon.Id}");
+            Assert.That(BotReading.Of(Shipped.Catalog, build).Lack(Site.Field!), Is.EqualTo(BotLack.None), $"{weapon.Id}");
         }
     }
 
@@ -205,12 +202,12 @@ public class ShipWreckTests
         return new SimulationEngine(Shipped.Catalog, state);
     }
 
-    /// <summary>A lone surveyor with no armour, told to fight to the end: the first seed it is lost at, flown and docked.</summary>
+    /// <summary>A lone hauler with no armour, told to fight to the end: the first seed it is lost at, flown and docked.</summary>
     private static (SimulationEngine Engine, Mission Trip) Lost()
     {
         for (var skipped = 0; skipped < 40; skipped++)
         {
-            var engine = Engine(Shipped.BasicSet("combat", DefaultVessel.Surveyor).With("defense", null));
+            var engine = Engine(Shipped.BasicSet("combat", DefaultVessel.Hauler).With("defense", null));
             for (var i = 0; i < skipped; i++)
             {
                 engine.State.Random.Next(RngDomain.Mission);

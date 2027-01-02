@@ -119,6 +119,7 @@
       "id": "pulse_gun_mk1",
       "label": "Pulse Gun Mk1",
       "kind": "tool",
+      "size": "large",
       "volume": 200000,
       "mass": 160000,
       "power": -200000,

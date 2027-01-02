@@ -32,11 +32,12 @@ public class BotOrderTests
             Is.EqualTo(new OrderRequest(new ItemAmount(DefaultVessel.Hauler, 1_000), DefaultVessel.Hangar, Design: design)));
     }
 
-    /// <summary>A Hauler with a laser is a miner under way and no fighter, and a gun is one on either frame.</summary>
+    /// <summary>A Hauler with a laser is a miner under way and no fighter, and a gun makes one of any frame that takes it.</summary>
     [Test]
     public void UnderWay_AsksWhatTheBotIsFor_AndNeverItsFrame()
     {
-        var engine = WithHold(new ItemAmount(DefaultVessel.BasicMetals, 1_000_000), new ItemAmount(DefaultVessel.TechnicalMaterials, 100_000));
+        var engine = new SimulationEngine(Shipped.AnyFrame,
+            WithHold(new ItemAmount(DefaultVessel.BasicMetals, 1_000_000), new ItemAmount(DefaultVessel.TechnicalMaterials, 100_000)).State);
         Assert.That(UnderWay(Mining), Is.False, "before any order");
 
         var fighter = Order(engine, Design("combat", DefaultVessel.Hauler));
@@ -49,7 +50,7 @@ public class BotOrderTests
         RunUntilComplete(engine, miner.Id, 5_000);
         Assert.That(UnderWay(Mining), Is.False, "once the order completes");
 
-        Order(engine, Design("combat", DefaultVessel.Surveyor));
+        Order(engine, new BotDesign(engine.Catalog.Purpose(Fighting)!.BasicSet(DefaultVessel.Surveyor)!, null));
         Assert.That((UnderWay(Mining), UnderWay(Fighting)), Is.EqualTo((false, true)), "the smaller frame");
 
         bool UnderWay(PurposeId purpose) => BotOrder.UnderWay(engine.Snapshot, engine.Catalog, purpose);

@@ -197,7 +197,7 @@ internal sealed class RandomPlayer
                 ShippedFight.Catalog, ShippedFight.Fighter, ShippedFight.Fighter, ShippedFight.Fighter, ShippedFight.Miner),
             PlayedVessel.ShipWreck => WithTwoBotFactories(
                 QuickToFind, Shipped.BasicSet("combat", DefaultVessel.Hauler), Shipped.BasicSet("combat", DefaultVessel.Hauler),
-                Shipped.BasicSet("combat", DefaultVessel.Surveyor), ShippedFight.Miner),
+                Shipped.BasicSet("combat", DefaultVessel.Hauler).With("tool", new FittingId("rail_gun_mk1")), ShippedFight.Miner),
             _ => SimulationEngine.NewGame(ShippedFight.Peace, Shipped.DefaultVessel.WithHoldStock(new[]
             {
                 new ItemAmount(DefaultVessel.BasicMetals, 6_300_000), new ItemAmount(DefaultVessel.Hydrogen, 1_500_000),
@@ -828,12 +828,13 @@ internal sealed class RandomPlayer
 
     /// <summary>
     /// A new bot on a frame: the basic set of some purpose, or one time in four the bare frame, which cannot work and may be
-    /// built all the same. Chosen by the bots' own numbers, so what is asked of the factories stays the seed's.
+    /// built all the same. Where it fights, a frame that can is built to, and one that takes no weapon as it ever is. Chosen by the bots' own numbers, so what is asked of the factories stays the seed's.
     /// </summary>
     private OrderRequest ARandomBot(ItemId frame)
     {
-        var sets = Catalog.Purposes.Where(p => !ItFights || p.Id == ShippedFight.Fighting)
-            .Select(p => p.BasicSet(frame)).OfType<BotBuild>().ToList();
+        var sets = ItFights && Catalog.Purpose(ShippedFight.Fighting)!.BasicSet(frame) is { } fighter
+            ? new List<BotBuild> { fighter }
+            : Catalog.Purposes.Select(p => p.BasicSet(frame)).OfType<BotBuild>().ToList();
         var build = _botRandom.Next(4) == 0 ? BotBuilds.Empty(Catalog, frame) : _botRandom.OneOf(sets);
         return BotOrder.New(Engine.Snapshot, new BotDesign(build, null));
     }

@@ -30,9 +30,9 @@ internal static class Shipped
     public static BotBuild BasicSet(ItemId kind) => BasicSet(kind.Value == "hauler" ? "mining" : "evidence", kind);
 
     /// <summary>
-    /// The shipped catalog with every fitting for any frame, and the miner's and the story's sets for both. For a rule that no bot's frame
-    /// may decide: as shipped the laser is never on a Surveyor nor the camera on a Hauler, so a kernel that read the frame would answer
-    /// right by luck.
+    /// The shipped catalog with every fitting for any frame, and every purpose's set for both. For a rule that no bot's frame may decide: as
+    /// shipped the laser and the guns are never on a Surveyor nor the camera on a Hauler, so a kernel that read the frame would answer right
+    /// by luck.
     /// </summary>
     public static ContentCatalog AnyFrame => AnyFrames.Value;
 
@@ -40,7 +40,9 @@ internal static class Shipped
     {
         var hauler = new ItemId("hauler");
         var surveyor = new ItemId("surveyor");
-        var miner = BasicSet("combat", surveyor).With("tool", new FittingId("mining_laser_mk1")).With("defense", null);
+        var miner = BotBuilds.Empty(Catalog, surveyor).With("tool", new FittingId("mining_laser_mk1"))
+            .With("thruster", new FittingId("compact_thruster")).With("power", new FittingId("power_core_mk1"));
+        var fighter = miner.With("tool", new FittingId("pulse_gun_mk1")).With("defense", new FittingId("armour_plate_mk1"));
         var camera = (BasicSet("evidence", surveyor) with { Frame = hauler }).With("power", new FittingId("power_core_mk1"));
         return Catalog with
         {
@@ -49,10 +51,14 @@ internal static class Shipped
             {
                 "mining" => p with { BasicSets = p.BasicSets.Append(miner).ToList() },
                 "evidence" => p with { BasicSets = p.BasicSets.Append(camera).ToList() },
+                "combat" => p with { BasicSets = p.BasicSets.Append(fighter).ToList() },
                 _ => p,
             }).ToList(),
         };
     });
+
+    /// <summary>The stocked vessel over <see cref="AnyFrame"/>.</summary>
+    public static SimulationEngine AnyFrameEngine() => new(AnyFrame, StockedEngine().State);
 
     public static Scenario DefaultVessel
     {

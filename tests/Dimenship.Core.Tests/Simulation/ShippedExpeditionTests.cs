@@ -43,18 +43,25 @@ public class ShippedExpeditionTests
         Assert.That(engine.State.Clock.Tick, Is.LessThanOrEqualTo(Bound));
     }
 
+    /// <summary>
+    /// The Surveyor is built for places with gravity and the Hauler for the void (world rules, section 5). No rule of a launch says so: a
+    /// site takes a tool's purpose, and no tool goes on both frames. So a part or a site that broke it would do it in silence, but for this.
+    /// </summary>
     [Test]
-    public void EachShippedSite_TakesBotsOfOnePurpose_ThatSomeFrameIsFittedFor()
+    public void EachShippedSite_TakesOneFrame_TheSurveyorUnderGravity_AndTheHaulerInTheVoid()
     {
         foreach (var site in Shipped.Catalog.Strata)
         {
-            ItemId[] fitted = site.Kind switch
+            // The story's sites are at home. The rocks and the wrecks are in open space.
+            var frame = site.Kind == MissionKind.Investigation ? DefaultVessel.Surveyor : DefaultVessel.Hauler;
+            var tools = Shipped.Catalog.Fittings.Where(f => f.Tool?.Purpose == site.Purpose).ToList();
+
+            Assert.That(Shipped.Catalog.Purpose(site.Purpose!.Value)!.BasicSets.Select(s => s.Frame), Is.EqualTo(new[] { frame }), $"{site.Id}");
+            Assert.That(tools, Is.Not.Empty, $"{site.Id}");
+            foreach (var other in Shipped.Catalog.Items.Where(i => i.Frame is not null && i.Id != frame))
             {
-                MissionKind.Mining => new[] { DefaultVessel.Hauler },
-                MissionKind.Combat => new[] { DefaultVessel.Hauler, DefaultVessel.Surveyor },
-                _ => new[] { DefaultVessel.Surveyor },
-            };
-            Assert.That(Shipped.Catalog.Purpose(site.Purpose!.Value)!.BasicSets.Select(s => s.Frame), Is.EquivalentTo(fitted), $"{site.Id}");
+                Assert.That(tools.Where(t => other.Frame!.Takes(t.Size)).Select(t => t.Label), Is.Empty, $"{other.Label} at {site.Id}");
+            }
         }
     }
 
