@@ -1,7 +1,8 @@
 # A Busyness Chart on Each Building: Design
 
 Date: 2027-01-02
-Status: Built. Approved by the owner on 2027-01-02 ("Approve, build it").
+Status: Built. Approved by the owner on 2027-01-02 ("Approve, build it"). Decision 2 was amended the same day: a changeover is marked on its bar
+(`2027-01-02-changeovers-on-the-busyness-chart-design.md`).
 For: the base graph, and with it the publisher demo, PGC London, 18 and 19 January 2027. The owner chooses the build on 11 January.
 
 ## Goal

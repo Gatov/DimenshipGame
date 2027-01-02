@@ -114,7 +114,7 @@ internal sealed class SnapshotBuilder
                 _resolve.SwitchOverTicks(executor))
             {
                 Hangar = executor.Hangar,
-                Worked = new WorkHistory(executor.Utilization.WorkedPermille()),
+                History = new WorkHistory(executor.Utilization.Bars()),
                 Run = _resolve.RunOrNone(executor),
                 Program = executor.Program,
                 Cores = computer is null ? null : _cores.Of(executor),

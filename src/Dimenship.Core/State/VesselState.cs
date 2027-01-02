@@ -269,8 +269,9 @@ public sealed class UtilizationWindow
     }
 
     /// <summary>
-    /// How much of each bucket was worked, in permille, oldest first: the bars of a facility's chart
-    /// (<c>2027-01-02-busyness-chart-on-buildings-design.md</c>, Decision 5). Only a bucket that holds ticks has one, so a
+    /// How much of each bucket was worked and how much went on a changeover, in permille, oldest first: the bars of a
+    /// facility's chart (<c>2027-01-02-busyness-chart-on-buildings-design.md</c>, Decision 5, and
+    /// <c>2027-01-02-changeovers-on-the-busyness-chart-design.md</c>, Decision 1). Only a bucket that holds ticks has one, so a
     /// young ring answers fewer than it has buckets and an empty one none.
     /// <para>
     /// A bucket's share is of the ticks it holds and not of its width. Every bucket but the newest is full, so the two are
@@ -282,17 +283,17 @@ public sealed class UtilizationWindow
     /// cleared. Read from bucket 0, a chart would jump by the head's place every time the ring moved on.
     /// </para>
     /// </summary>
-    public int[] WorkedPermille()
+    public WorkBar[] Bars()
     {
         var buckets = Working.Length;
-        var bars = new List<int>(buckets);
+        var bars = new List<WorkBar>(buckets);
         for (var step = 1; step <= buckets; step++)
         {
             var bucket = (Head + step) % buckets;
             var ticks = BucketTotal(bucket);
             if (ticks > 0)
             {
-                bars.Add((int)(Working[bucket] * 1000 / ticks));
+                bars.Add(new WorkBar((int)(Working[bucket] * 1000 / ticks), (int)(SwitchingOver[bucket] * 1000 / ticks)));
             }
         }
 

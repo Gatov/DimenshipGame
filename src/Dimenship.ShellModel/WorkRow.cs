@@ -6,7 +6,8 @@ namespace Dimenship.ShellModel;
 
 /// <summary>
 /// The reading row of a facility's card on the base graph: its words, and the bars of its chart where it has one
-/// (<c>docs/superpowers/specs/2027-01-02-busyness-chart-on-buildings-design.md</c>, Decisions 1 and 4).
+/// (<c>docs/superpowers/specs/2027-01-02-busyness-chart-on-buildings-design.md</c>, Decisions 1 and 4; what a bar holds is
+/// <c>2027-01-02-changeovers-on-the-busyness-chart-design.md</c>'s).
 /// <para>
 /// <b>Which facility has a chart is decided here and not by the card.</b> A reactor, a factory and the dust collector
 /// have one once built. A Launch Pad has none: it makes nothing, so its window reads idle for ever, and its usage is
@@ -25,8 +26,8 @@ namespace Dimenship.ShellModel;
 /// </para>
 /// </summary>
 /// <param name="Words">What the row reads, which may be nothing.</param>
-/// <param name="Bars">The worked share of each ten seconds in permille, oldest first, and null for no chart.</param>
-public sealed record WorkRow(string Words, IReadOnlyList<int>? Bars)
+/// <param name="Bars">What each ten seconds went on, oldest first, and null for no chart.</param>
+public sealed record WorkRow(string Words, IReadOnlyList<WorkBar>? Bars)
 {
     /// <summary>
     /// How many bars a chart has once its facility is ten minutes old: the kernel's window over its bucket. A view
@@ -48,7 +49,7 @@ public sealed record WorkRow(string Words, IReadOnlyList<int>? Bars)
         var buffer = snapshot.Storage(executor.LocalStorage);
         if (buffer is not null && HasChart(executor))
         {
-            return new WorkRow(ordered, executor.Worked.Permille);
+            return new WorkRow(ordered, executor.History.Bars);
         }
 
         var said = executor.Room is null ? makes : ordered;
