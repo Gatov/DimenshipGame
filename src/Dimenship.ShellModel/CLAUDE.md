@@ -395,7 +395,7 @@ every flier's place, turn, aim and cargo, the shots, the breaks and falls, and t
 - **It reads the run and works nothing out**: places are `FieldRun.Place`'s, a shot is one of `FieldRun.Shots`, and a flash stands on the very note
   the report words, so a picture, a lane's mark and a line are one moment. A stage that asked who was in range would one day draw a hit nobody took.
 - **A flier is turned by its thrust and its gun by its enemy** (`FlierNose`, `FlierPose.Aim`), on a retreat too. A push under a tenth of the full is rounding in a flight at top speed, and turns
-  nobody.
+  nobody and burns nothing (`FlierPose.PushPermille`, a bot's alone). `WeaponOf` is the one thing of a stage its run does not say: the builds the mission saved do.
 - **It is a function of its moment**, so a pause holds it and a scrub draws it right both ways. `LaneOn` counts lanes as `ReplayLanes.All` does.
 - **The Lost Freighter's drawing is three windows high**, because its drones give ground and lead a bot off a strip of one, and a frame reaches only as far as there is a
   drawing (`WhoeverFightsAtTheFreighter_IsOnItsDrawing_OnEveryShippedProgram`). A longer chase asks for a taller one.

@@ -176,6 +176,12 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   bot is two glyphs, `hauler` turned to its nose and `turret` over it turned to its aim, and a drone is one. The
   ship is the artwork's (`ship_wreck.svg`), and `FightStageTests` holds it to where the site puts it. Below a locator's
   size the fliers are dots, as miners are. A lost trip's countdown reads `LOST` and not `LANDED` (`TripHeader.Over`).
+- **A bot has two drawings, and its size on the screen chooses** (`docs/superpowers/specs/2027-01-01-bots-drawn-closer-design.md`). From `ClosePx` (32) up a miner and a
+  fighter are lines over a solid dark body (`*_lines`, `*_body`), so a nearer bot covers a farther one; under it they are the one silhouette, which reads better there. It is asked
+  of the scale the scene was laid out at and never of a zoom's own frame, and of the first bot for the whole crew. The body is a rect of its own, because `projection.gdshader`
+  paints all it is given in one colour. A gun is the file named by its fitting's id, else `turret`, so **a new weapon wants a glyph and a row in `MissionGlyphs.Side`**.
+  `DrawFlame` is a miner's flame and a fighter's, whose length is `FlierPose.PushPermille`. Drones have none, since red ones would be taken for shots, and no armour
+  is drawn, since plates would stay on a bot that has lost them.
 - **Any trip that is home can be played again** (`docs/superpowers/specs/2026-12-23-mission-replay-design.md`). A trip's
   line in the log links to it: its landing's at either level (one link a trip; the launch is a line at verbose only, with none), and every line of the log's `missions` filter,
   which reads the mission records (`TripLog`) and not the journal, whose 512 events lose a launch in about two hours.

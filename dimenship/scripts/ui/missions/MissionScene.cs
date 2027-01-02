@@ -85,6 +85,12 @@ public sealed partial class MissionScene : Control
     public const int LocatorPx = 12;
 
     /// <summary>
+    /// How many pixels across a bot has to be to be drawn close, in lines over a solid body (bots drawn closer spec, Decision 1). Side by side from 12 to 57
+    /// pixels, those lines run together under about 30, and the plain silhouette reads better there.
+    /// </summary>
+    private const int ClosePx = 32;
+
+    /// <summary>
     /// The size and the strength of a miner from a bay past the first, in permille: each bay flies at its own depth, which is
     /// why two miners may cross (seeded rock field spec, Decision 5), and drawn alike they would be seen to collide.
     /// </summary>
@@ -953,12 +959,20 @@ public sealed partial class MissionScene : Control
     /// <summary><paramref name="actor"/>'s glyph and its rect at the scene's scale and the actor's own size.</summary>
     private void Dress(Actor actor)
     {
+        // By the first bot's size for them all, so that a crew is never drawn two ways at once.
+        var close = actor.Closer is not null && DrawnClose(_crew[0].Miner.Side * _laid / 1000f);
         // An even side, so that half of it is a whole pixel and the engine has nothing to round.
         var scale = Mathf.CeilToInt(_laid * actor.SizePermille / 1000f);
         var side = 2 * Mathf.CeilToInt(actor.Canvas * scale / 2000f);
         actor.Rect.Size = new Vector2(side, side);
         actor.Rect.Position = new Vector2(-side / 2, -side / 2);
-        actor.Rect.Texture = MissionArtLibrary.GlyphTexture(actor.Name, scale);
+        var lines = close ? MissionArtLibrary.GlyphTexture($"{actor.Closer}_lines", scale) : null;
+        actor.Rect.Texture = lines ?? MissionArtLibrary.GlyphTexture(actor.Name, scale);
+        if (actor.Body is { } body)
+        {
+            (body.Size, body.Position) = (actor.Rect.Size, actor.Rect.Position);
+            body.Texture = lines is null ? null : MissionArtLibrary.GlyphTexture($"{actor.Closer}_body", scale);
+        }
     }
 
     /// <summary>
@@ -1466,10 +1480,22 @@ public sealed partial class MissionScene : Control
 
         private int _strength = -1;
 
-        public Actor(string name)
+        public Actor(string name, string? closer = null)
         {
-            Name = name;
+            (Name, Closer) = (name, closer);
             Canvas = MissionGlyphs.Side(name);
+            if (closer is not null)
+            {
+                Body = new TextureRect
+                {
+                    MouseFilter = MouseFilterEnum.Ignore,
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.Scale,
+                    Modulate = ShellPalette.BotBody,
+                };
+                Node.AddChild(Body);
+            }
+
             ProjectionGlow.Apply(Rect, _glow);
             Node.AddChild(Rect);
         }
@@ -1479,6 +1505,15 @@ public sealed partial class MissionScene : Control
 
         /// <summary>The glyph's name, which is both its file and its cache key.</summary>
         public string Name { get; }
+
+        /// <summary>The bot whose closer drawing this actor has from <see cref="ClosePx"/> up (<c>miner_lines</c> over <c>miner_body</c>), or null for an actor drawn one way.</summary>
+        public string? Closer { get; }
+
+        /// <summary>
+        /// The solid body under the closer drawing's lines. A rect of its own because the projection material paints all it is given in one colour, and it
+        /// stays solid where the lines are dimmed for their depth: a body seen through would melt into the bot behind it.
+        /// </summary>
+        public TextureRect? Body { get; }
 
         /// <summary>Its authored square in scene units, the size of its SVG's viewBox: a rect larger than the drawing would stretch it soft.</summary>
         public int Canvas { get; }
@@ -1516,7 +1551,7 @@ public sealed partial class MissionScene : Control
     {
         public CrewLane() => Cargo = new Cargo(Marks) { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
 
-        public Actor Miner { get; } = new("miner");
+        public Actor Miner { get; } = new("miner", closer: "miner");
 
         public Marks Marks { get; } = new() { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
 
@@ -1551,14 +1586,6 @@ public sealed partial class MissionScene : Control
     /// </summary>
     private sealed partial class Marks : Control
     {
-        /// <summary>
-        /// The flame in the miner's own frame, in permille of its side (nose along
-        /// +x): it leaves the aft engine, as wide as the engine, and fades out over half a side at
-        /// full length. One stroke and not the dashes of the large glyph's plume, which at a
-        /// 24-unit miner would be a few dots (rift mining animation spec, Decision 9).
-        /// </summary>
-        private const int EngineX = -375, EngineWidth = 125, FlameReach = 500;
-
         /// <summary>
         /// The cargo marks in the miner's own frame, in permille of its side: the collector's mouth and
         /// the radius its glowing arc bows on (the mouth is <see cref="NoseReachPermille"/>), how far either side of the nose the arc sweeps, and where
@@ -1637,9 +1664,7 @@ public sealed partial class MissionScene : Control
 
             if (Burning)
             {
-                DrawPolylineColors(
-                    [Point(EngineX, 0, unit), Point(EngineX - (FlameReach * FlamePermille / 1000f), 0, unit)],
-                    [Dimmed(ShellPalette.Exhaust), ShellPalette.ExhaustEnd], EngineWidth * unit, antialiased: true);
+                DrawFlame(this, Centre, Heading, unit, FlamePermille, Strength);
             }
 
             for (var i = 0; Dusty && i < ThrusterPuffs.Count; i++)
@@ -1739,6 +1764,28 @@ public sealed partial class MissionScene : Control
     {
         public override void _Draw() => under.DrawCargo(this);
     }
+
+    /// <summary>
+    /// A bot's flame in its own frame, in permille of its side (nose along +x): it leaves the aft engine, as wide as the
+    /// engine, and fades out over half a side at full length. One stroke and not the dashes of the large glyph's plume, which at a
+    /// 24-unit miner would be a few dots (rift mining animation spec, Decision 9).
+    /// </summary>
+    private const int EngineX = -375, EngineWidth = 125, FlameReach = 500;
+
+    /// <summary>
+    /// Draws the flame of a bot that stands at <paramref name="centre"/>, turned to <paramref name="heading"/>, <paramref name="unit"/> pixels to a permille of its
+    /// side, <paramref name="permille"/> of the full length. A miner's and a fighter's are this one, since they are one machine.
+    /// </summary>
+    private static void DrawFlame(CanvasItem layer, Vector2 centre, float heading, float unit, float permille, float strength)
+    {
+        var nose = Vector2.Right.Rotated(heading) * unit;
+        layer.DrawPolylineColors(
+            [centre + (nose * EngineX), centre + (nose * (EngineX - (FlameReach * permille / 1000f)))],
+            [new Color(ShellPalette.Exhaust, ShellPalette.Exhaust.A * strength), ShellPalette.ExhaustEnd], EngineWidth * unit, antialiased: true);
+    }
+
+    /// <summary>Whether a bot <paramref name="pixels"/> across at the scale the scene was laid out at is drawn close. Never asked of a zoom's own frame, or a bot would change while the camera moves.</summary>
+    private static bool DrawnClose(float pixels) => pixels >= ClosePx;
 
     /// <summary>
     /// Draws one speck of dust or gas on <paramref name="layer"/> at <paramref name="at"/>, at <paramref name="scale"/> pixels

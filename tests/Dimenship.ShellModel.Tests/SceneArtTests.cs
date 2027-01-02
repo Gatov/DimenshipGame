@@ -236,6 +236,18 @@ public class SceneArtTests
         Assert.That(XDocument.Parse(svg).Root!.Attribute("viewBox")!.Value, Is.EqualTo($"0 0 {MissionGlyphs.MinerSide} {MissionGlyphs.MinerSide}"));
     }
 
+    /// <summary>A bot is drawn with the gun it has, by the fitting's id; one with no drawing falls back to a turret that is any gun's.</summary>
+    [Test]
+    public void EveryWeaponThatShips_HasADrawing()
+    {
+        var weapons = Vessel.Catalog.Fittings.Where(f => f.Tool?.Weapon is not null).ToList();
+        Assert.That(weapons, Is.Not.Empty);
+        foreach (var weapon in weapons)
+        {
+            Assert.That(File.Exists(Path.Combine(AppContext.BaseDirectory, "assets", "missions", "glyphs", $"{weapon.Id}.svg")), Is.True, weapon.Label);
+        }
+    }
+
     [Test]
     public void EveryPebbleARockMayBeDrawnAs_IsThere()
     {

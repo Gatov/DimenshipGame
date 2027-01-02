@@ -38,6 +38,7 @@ public sealed partial class MissionScene
         _fight.RasterPermille = _laid;
         _fight.Reads = Live;
         _fight.Simple = Simple;
+        _fight.FlamePermille = _presented is { } moment ? StageMarks.FlamePermille(moment.PhasePermille) : 1000;
         _fight.QueueRedraw();
     }
 
@@ -80,7 +81,12 @@ public sealed partial class MissionScene
         /// <summary>Whether who still flies is a dot, and no shot or flash is drawn (<see cref="MissionScene.Simple"/>).</summary>
         public bool Simple { get; set; }
 
+        /// <summary>How long a flame at full thrust is this moment, in permille of its full reach (<see cref="StageMarks.FlamePermille"/>).</summary>
+        public int FlamePermille { get; set; } = 1000;
+
         private float PerUnit => Fit.Scale;
+
+        private bool Close => DrawnClose(BotSide * RasterPermille / 1000f);
 
         public override void _Draw()
         {
@@ -91,16 +97,25 @@ public sealed partial class MissionScene
 
             DrawRing(On(stage.Ship), stage.Ring * PerUnit / 1000f);
 
+            // Under every flier and every shot, so a flame hides nobody and no hit. None on a card, whose bots are dots.
+            foreach (var bot in pose.Bots)
+            {
+                if (!Simple && bot.PushPermille > 0 && BotSide * PerUnit >= LocatorPx)
+                {
+                    DrawFlame(this, On(bot.At), Heading(bot.Nose), BotSide * PerUnit / 1000f, bot.PushPermille * FlamePermille / 1000f, strength: 1f);
+                }
+            }
+
             for (var i = 0; i < pose.Drones.Count; i++)
             {
                 DrawDrone(pose.Drones[i], i + 1);
             }
 
-            foreach (var bot in pose.Bots)
+            for (var i = 0; i < pose.Bots.Count; i++)
             {
-                if (bot.Doing != FlierDoing.Aboard)
+                if (pose.Bots[i].Doing != FlierDoing.Aboard)
                 {
-                    DrawBot(bot);
+                    DrawBot(pose.Bots[i], stage.WeaponOf(i));
                 }
             }
 
@@ -164,19 +179,24 @@ public sealed partial class MissionScene
             Write($"{number}", On(drone.At), DroneSide, colour);
         }
 
-        private void DrawBot(FlierPose bot)
+        private void DrawBot(FlierPose bot, FittingId? weapon)
         {
             var down = bot.Doing == FlierDoing.Down;
             var colour = down ? ShellPalette.Wreck : ShellPalette.Projection;
-            DrawFlier("hauler", bot, BotSide, colour);
+            var close = Close && DrawGlyph("hauler_body", On(bot.At), Heading(bot.Nose), BotSide * PerUnit, ShellPalette.BotBody);
+            DrawFlier(close ? "hauler_lines" : "hauler", bot, BotSide, colour);
 
             if (Simple && !down)
             {
                 return;
             }
 
-            // The gun is over the hull and turns by itself, since the hull points where it is pushed.
-            DrawGlyph("turret", On(bot.At), bot.Aim is { } aim ? (float)Math.Atan2(aim.Y, aim.X) : Heading(bot.Nose), BotSide * PerUnit, colour);
+            // The gun is over the hull and turns by itself, since the hull points where it is pushed. One with no drawing of its own is any gun.
+            var turned = bot.Aim is { } aim ? (float)Math.Atan2(aim.Y, aim.X) : Heading(bot.Nose);
+            if (!close || weapon is not { } gun || !DrawGlyph($"{gun}", On(bot.At), turned, BotSide * PerUnit, colour))
+            {
+                DrawGlyph("turret", On(bot.At), turned, BotSide * PerUnit, colour);
+            }
 
             if (down || !Reads || bot.FullPermille <= 0 || BotSide * PerUnit < LocatorPx)
             {

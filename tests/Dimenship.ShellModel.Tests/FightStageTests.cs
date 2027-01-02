@@ -1,5 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using Dimenship.Core.Trips;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
@@ -233,6 +235,78 @@ public sealed class FightStageTests
         Assert.That(sideways, Is.GreaterThan(0), "fixture: nobody ever pushed more across the line to its enemy than along it");
 
         static BotLeg LastBefore(FieldRun run, int bot) => run.LegAt(bot, (run.Outcomes[bot].DownAt!.Value * 1000) - 1);
+    }
+
+    /// <summary>A flame is the run's own thrust, so what a tactic does is seen; the least push that turns a hull is the least that burns.</summary>
+    [Test]
+    public void AFlame_IsTheShareOfItsFullThrust_AndNoneUnderATenth()
+    {
+        var (burning, coasting) = (0, 0);
+        foreach (var (run, _, seed) in Fights.Trips)
+        {
+            var stage = Stage(run);
+            for (var tick = 0; tick < run.WorkTicks; tick++)
+            {
+                var pose = stage.At(tick * 1000L);
+                for (var bot = 0; bot < run.Bots.Count; bot++)
+                {
+                    var (push, full) = (run.BotThrust(bot, tick).Speed, run.Accelerates(bot));
+                    var share = push * 10 < full ? 0 : (int)Math.Min(1000, push * 1000 / full);
+                    Assert.That(pose.Bots[bot].PushPermille, Is.EqualTo(share), $"seed {seed}, bot {bot}, tick {tick}");
+                    (burning, coasting) = (burning + (share > 0 ? 1 : 0), coasting + (share == 0 ? 1 : 0));
+                }
+            }
+        }
+
+        Assert.That((burning > 0, coasting > 0), Is.EqualTo((true, true)), "fixture: nobody burned, or nobody coasted");
+    }
+
+    [Test]
+    public void NobodyBurns_WhoIsDownOrAboardOrAtWork()
+    {
+        var still = 0;
+        foreach (var (run, _, seed) in Fights.Trips)
+        {
+            var stage = Stage(run);
+            for (long at = 0; at < (run.WorkTicks + 5) * 1000; at += 500)
+            {
+                foreach (var bot in stage.At(at).Bots.Where(b => b.Doing is FlierDoing.Down or FlierDoing.Aboard or FlierDoing.Loading or FlierDoing.Unloading))
+                {
+                    still++;
+                    Assert.That(bot.PushPermille, Is.Zero, $"seed {seed}, {at}, {bot.Doing}");
+                }
+            }
+        }
+
+        Assert.That(still, Is.GreaterThan(0), "fixture: everybody flew all the time");
+    }
+
+    /// <summary>A replay is paused and scrubbed both ways, and a flame that kept anything from the frame before would differ.</summary>
+    [Test]
+    public void TheSameMoment_BurnsTheSame_AfterAScrub()
+    {
+        var run = Fights.Trips[0].Run;
+        var (forward, back) = (Stage(run), Stage(run));
+        var moments = Enumerable.Range(0, (int)run.WorkTicks * 4).Select(i => i * 250L).ToList();
+        var seen = moments.ToDictionary(at => at, at => forward.At(at).Bots.Select(b => b.PushPermille).ToArray());
+
+        foreach (var at in Enumerable.Reverse(moments))
+        {
+            Assert.That(back.At(at).Bots.Select(b => b.PushPermille), Is.EqualTo(seen[at]), $"{at}");
+        }
+    }
+
+    [Test]
+    public void EachBot_HasTheWeaponOfItsOwnBuild()
+    {
+        var run = Fights.Fly(1, new CrewMember(Fights.Far, Fights.Fighter), new CrewMember(Fights.Build, Fights.Fighter));
+        var mission = new MissionState(
+            new MissionId(1), Fights.ShipWreck, new ExecutorId("dock_a"), Fights.Site.Kind, MissionPhase.Working, 0, run.WorkTicks, Array.Empty<ItemAmount>(),
+            new[] { 1, 2 }, new StorageId("main_hold"), SiteWork.Of(Fights.Site, run), Run: run) { Builds = new[] { Fights.Far, Fights.Build } };
+        var stage = SiteTimelines.For(mission, Vessel.Catalog)!.Fight!;
+
+        Assert.That(new[] { stage.WeaponOf(0), stage.WeaponOf(1) }, Is.EqualTo(new FittingId?[] { new("rail_gun_mk1"), new("pulse_gun_mk1") }));
+        Assert.That(Stage(Fights.Trips[0].Run).WeaponOf(0), Is.Null, "a stage that was told of no build names no weapon");
     }
 
     [Test]

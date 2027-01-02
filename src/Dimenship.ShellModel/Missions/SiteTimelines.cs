@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.Trips;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Robotics;
 
 namespace Dimenship.ShellModel.Missions;
 
@@ -62,7 +63,9 @@ public static class SiteTimelines
     {
         ArgumentNullException.ThrowIfNull(mission);
         ArgumentNullException.ThrowIfNull(catalog);
-        return For(mission.Site, mission.Run, mission.Builds.Any(build => BotReading.Of(catalog, build).HasCamouflage));
+        return For(
+            mission.Site, mission.Run, mission.Builds.Any(build => BotReading.Of(catalog, build).HasCamouflage),
+            mission.Builds.Select(build => BotArt.ToolOf(catalog, build)).ToArray());
     }
 
     /// <summary>
@@ -72,15 +75,16 @@ public static class SiteTimelines
     /// <paramref name="run"/> is the trip's run as the snapshot carries it on the mission (<c>MissionState.Run</c>), which
     /// is what the Rift's miners fly. A Rift trip with none is one whose field is unseen, and its timeline the craft's flight
     /// alone (<see cref="Unseen"/>), and so is a fight's: null there would have the feed say the site has no scene.
+    /// <paramref name="tools"/> is each bot's tool in the run's order, which only a fight draws (<see cref="FightStage.WeaponOf"/>).
     /// </summary>
-    public static MissionTimeline? For(StratumId site, FieldRun? run, bool hidden)
+    public static MissionTimeline? For(StratumId site, FieldRun? run, bool hidden, IReadOnlyList<FittingId?>? tools = null)
     {
         if (site == RiftSite)
             return run is null ? Unseen : Rift(run);
         if (site == DayBehindSite)
             return hidden ? DayBehind : DayBehindInTheOpen;
         if (FightDocks.TryGetValue(site, out var dock))
-            return run is null ? Unseen : Fight(run, dock);
+            return run is null ? Unseen : Fight(run, dock, tools);
         return null;
     }
 
@@ -92,9 +96,9 @@ public static class SiteTimelines
     private static readonly MissionTimeline Unseen =
         new(Array.Empty<TimelineEvent>());
 
-    /// <summary>A fight with a swarm, flown as <paramref name="run"/> has it (<see cref="FightStage"/>), on a scene whose first dock is <paramref name="dock"/>.</summary>
-    private static MissionTimeline Fight(FieldRun run, (int X, int Y) dock) =>
-        new(Array.Empty<TimelineEvent>(), WorkTicks: run.WorkTicks, Fight: new FightStage(run, dock));
+    /// <summary>A fight with a swarm, flown as <paramref name="run"/> has it (<see cref="FightStage"/>), on a scene whose first dock is <paramref name="dock"/>, with <paramref name="tools"/>.</summary>
+    private static MissionTimeline Fight(FieldRun run, (int X, int Y) dock, IReadOnlyList<FittingId?>? tools) =>
+        new(Array.Empty<TimelineEvent>(), WorkTicks: run.WorkTicks, Fight: new FightStage(run, dock, tools));
 
     /// <summary>
     /// The Shallow Rift: a crew of space miners flying <paramref name="run"/>, one lane per bot, on the trip's own field

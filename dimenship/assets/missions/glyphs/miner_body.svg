@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The solid body under miner_lines.svg: its silhouette with the collector's cone, which the stage paints dark
+       (2027-01-01-bots-drawn-closer-design.md, Decision 3). -->
+  <path d="M6.25 9.75 L7.5 8.75 H15.5 L18 10.5 V13.5 L15.5 15.25 H7.5 L6.25 14.25 H4 L3 15.25 V8.75 L4 9.75 Z" fill="#ffffff" stroke="none"/>
+  <path d="M6.3 3.25 H10.7 A0.8 0.8 0 0 1 11.5 4.05 V4.85 A0.8 0.8 0 0 1 10.7 5.65 H10 L10.5 9 H8.5 L7.5 5.65 H6.3 A0.8 0.8 0 0 1 5.5 4.85 V4.05 A0.8 0.8 0 0 1 6.3 3.25 Z" fill="#ffffff" stroke="none"/>
+  <path d="M6.3 20.75 H10.7 A0.8 0.8 0 0 0 11.5 19.95 V19.15 A0.8 0.8 0 0 0 10.7 18.35 H10 L10.5 15 H8.5 L7.5 18.35 H6.3 A0.8 0.8 0 0 0 5.5 19.15 V19.95 A0.8 0.8 0 0 0 6.3 20.75 Z" fill="#ffffff" stroke="none"/>
+  <path d="M15 10 L21 4.75 Q23 12 21 19.25 L15 14 Z" fill="#ffffff" stroke="none"/>
+</svg>

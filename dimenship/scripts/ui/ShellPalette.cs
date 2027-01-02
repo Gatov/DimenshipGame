@@ -210,6 +210,9 @@ public static class ShellPalette
     /// <summary>A rock's body, dark and all but solid, so what lies behind a rock is behind it and not in it.</summary>
     public static readonly Color RockBody = new(Color.FromHtml("101E26"), 0.92f);
 
+    /// <summary>A bot's body under its lit lines, where it is drawn close: dark and all but solid, so a nearer bot covers a farther one. A little bluer than a rock's, as its lines are.</summary>
+    public static readonly Color BotBody = new(Color.FromHtml("12303F"), 0.96f);
+
     /// <summary>
     /// A line drawn on the lit projector glass, where <see cref="ProjectionGuide"/> all but vanishes:
     /// the launch holoscreen's leader lines, its glass boxes' borders and a closed bay's dashes. The

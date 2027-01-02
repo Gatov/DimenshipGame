@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="0.65" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The Rail Gun Mk1 on a bot seen from above, facing +x: two long rails held by their clamps on a square mount,
+       after its large drawing. The ring is about the centre (12, 12), so the stage can turn it on hauler_lines.svg and leave
+       the hull (2027-01-01-bots-drawn-closer-design.md, Decision 4). -->
+  <rect x="9.8" y="10" width="4.2" height="4" rx="0.5" fill="#ffffff" fill-opacity="0.45"/>
+  <path d="M14 11 H23.5 M14 13 H23.5" stroke-width="0.7"/>
+  <path d="M16.5 10.5 V13.5 M19.5 10.5 V13.5 M22.5 10.5 V13.5" stroke-width="0.55"/>
+</svg>

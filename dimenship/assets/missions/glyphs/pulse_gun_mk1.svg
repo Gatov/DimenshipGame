@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="0.65" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The Pulse Gun Mk1 on a bot seen from above, facing +x: a short twin barrel on a round mount, after its large
+       drawing. The ring is about the centre (12, 12), so the stage can turn it on hauler_lines.svg and leave
+       the hull (2027-01-01-bots-drawn-closer-design.md, Decision 4). -->
+  <circle cx="12" cy="12" r="2.15" fill="#ffffff" fill-opacity="0.45"/>
+  <path d="M14 11 H19.5 M14 13 H19.5" stroke-width="0.95"/>
+  <path d="M19.8 10.3 V13.7"/>
+</svg>

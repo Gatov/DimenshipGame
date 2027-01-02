@@ -39,6 +39,9 @@ public static class MissionGlyphs
     {
         "craft" or "craft_drive" => CraftSide,
         "miner" or "surveyor" or "hauler" or "fighter" or "turret" or "drone" => MinerSide,
+
+        // A bot drawn closer, its solid body and the lines over it, and the guns that turn on it, each by its fitting's id.
+        "miner_body" or "miner_lines" or "hauler_body" or "hauler_lines" or "pulse_gun_mk1" or "rail_gun_mk1" => MinerSide,
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "No glyph has this name."),
     };
 }

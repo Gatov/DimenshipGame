@@ -40,9 +40,10 @@ public readonly record struct FlierNose(StagePoint From, StagePoint To, int Perm
 /// <summary>
 /// One flier at one moment: where it is, which way it is turned, which way its gun points (a direction of any length, or null for a gun with nobody
 /// to point at, which then lies along the nose), what it does, and how full it is in permille. A bot is full of cargo, and a drone that is down of
-/// the scrap still left of it; a drone that flies holds 0.
+/// the scrap still left of it; a drone that flies holds 0. <see cref="PushPermille"/> is how hard a bot's thruster pushes, of its fullest, and nothing
+/// where that turns no hull either. A drone's is always 0, because it is drawn with no flame: red ones would be taken for the red of its shots.
 /// </summary>
-public readonly record struct FlierPose(StagePoint At, FlierNose Nose, StagePoint? Aim, FlierDoing Doing, int FullPermille);
+public readonly record struct FlierPose(StagePoint At, FlierNose Nose, StagePoint? Aim, FlierDoing Doing, int FullPermille, int PushPermille = 0);
 
 /// <summary>
 /// One shot in the tick it is fired, from where its shooter is to where its target is at the moment drawn. <see cref="Told"/> is whether it did
@@ -110,16 +111,24 @@ public sealed class FightStage
     /// <summary>By flier, the bots before the drones, and by tick: the way its thruster pushes, or pushed last.</summary>
     private readonly IReadOnlyList<StagePoint[]> _noses;
 
+    /// <summary>By bot and by tick: how hard its thruster pushes, in permille of its fullest, and 0 under <see cref="LeastPush"/>.</summary>
+    private readonly IReadOnlyList<int[]> _pushes;
+
+    /// <summary>By bot, the weapon it left with, or null; empty for a stage nobody told.</summary>
+    private readonly IReadOnlyList<FittingId?> _weapons;
+
     /// <summary>
     /// The stage of <paramref name="run"/>, whose field is counted from <paramref name="dock"/> of the scene at one unit to a metre: the scale at which
     /// a fight all round the ship fits the scene's height, where a rock field, which lies along it, is drawn half as large again.
+    /// <paramref name="weapons"/> is what each bot has to shoot with, in the run's order, which the run itself does not say.
     /// </summary>
-    public FightStage(FieldRun run, (int X, int Y) dock)
+    public FightStage(FieldRun run, (int X, int Y) dock, IReadOnlyList<FittingId?>? weapons = null)
     {
         ArgumentNullException.ThrowIfNull(run);
         var swarm = run.Swarm ?? throw new ArgumentException("A run with no swarm has no fight to stage.", nameof(run));
         _run = run;
         _dock = dock;
+        _weapons = weapons ?? Array.Empty<FittingId?>();
         Ship = On(swarm.Ship);
         Ring = swarm.Ring;
         _shots = run.Shots.ToLookup(shot => shot.At);
@@ -129,6 +138,9 @@ public sealed class FightStage
             .Concat(Enumerable.Range(0, run.Drones.Count)
                 .Select(drone => NosesOf(run.DronePath(drone).Count, tick => run.DroneThrust(drone, tick), swarm.Drone.Acceleration, new StagePoint(-1, 0))))
             .ToList();
+        _pushes = Enumerable.Range(0, run.Bots.Count)
+            .Select(bot => Enumerable.Range(0, run.BotPath(bot).Count).Select(tick => PushOf(run.BotThrust(bot, tick), run.Accelerates(bot))).ToArray())
+            .ToList();
     }
 
     /// <summary>Where the ship lies.</summary>
@@ -136,6 +148,9 @@ public sealed class FightStage
 
     /// <summary>How far round it the drones see everybody, in thousandths of a scene unit.</summary>
     public long Ring { get; }
+
+    /// <summary>The weapon of <paramref name="bot"/>, by its place in the run, broken or whole, or null for one with none or of which nothing was said.</summary>
+    public FittingId? WeaponOf(int bot) => bot >= 0 && bot < _weapons.Count ? _weapons[bot] : null;
 
     /// <summary>How many lanes a replay of this trip has: the bots', then the drones'.</summary>
     private int Lanes => _run.Bots.Count + _run.Drones.Count;
@@ -198,12 +213,14 @@ public sealed class FightStage
         var over = IsOver(milliTick);
         var left = over && !_run.ComesHome(bot);
         var aimed = LastOf(_run.Outcomes[bot].DownAt, milliTick);
+        var doing = left ? FlierDoing.Down : over ? FlierDoing.Aboard : DoingOf(_run.LegAt(bot, milliTick).Kind, aboard: FlierDoing.Aboard);
         return new FlierPose(
             On(_run.Place(bot, milliTick)),
             Nose(bot, aimed),
             Aim(isDrone: false, bot, aimed),
-            left ? FlierDoing.Down : over ? FlierDoing.Aboard : DoingOf(_run.LegAt(bot, milliTick).Kind, aboard: FlierDoing.Aboard),
-            left ? 0 : ShellMath.Permille(_run.Carried(bot, milliTick), _run.Carries(bot)));
+            doing,
+            left ? 0 : ShellMath.Permille(_run.Carried(bot, milliTick), _run.Carries(bot)),
+            doing is FlierDoing.Out or FlierDoing.Fighting ? Push(bot, milliTick) : 0);
     }
 
     private FlierPose Drone(int drone, long milliTick)
@@ -240,6 +257,21 @@ public sealed class FightStage
         return new FlierNose(noses[tick], noses[Math.Min(tick + 1, noses.Length - 1)], (int)(moment % Units.MilliPerTick));
     }
 
+    /// <summary>How hard a bot is pushed, part way from one tick's push to the next as its nose is, so a flame grows and does not jump.</summary>
+    private int Push(int bot, long milliTick)
+    {
+        var pushes = _pushes[bot];
+        var tick = (int)Math.Min(milliTick / Units.MilliPerTick, pushes.Length - 1);
+        var (from, to) = (pushes[tick], pushes[Math.Min(tick + 1, pushes.Length - 1)]);
+        return from + (int)((to - from) * (milliTick % Units.MilliPerTick) / Units.MilliPerTick);
+    }
+
+    /// <summary>A thrust as a share of the fullest, and nothing where it is too small to turn a hull (<see cref="LeastPush"/>): a flame must not say what the hull does not.</summary>
+    private static int PushOf(FieldVelocity thrust, long acceleration) =>
+        IsPush(thrust, acceleration) ? (int)Math.Min(1000, thrust.Speed * 1000 / acceleration) : 0;
+
+    private static bool IsPush(FieldVelocity thrust, long acceleration) => acceleration > 0 && thrust.Speed * LeastPush >= acceleration;
+
     /// <summary>Which way a flier's gun points: at whoever it is after, or still shoots at in a retreat, or null. That of one that fell stays where it was (<see cref="LastOf"/>).</summary>
     private StagePoint? Aim(bool isDrone, int flier, long moment)
     {
@@ -271,7 +303,7 @@ public sealed class FightStage
         for (var tick = 0; tick < ticks; tick++)
         {
             var push = thrust(tick);
-            noses[tick] = push.Speed * LeastPush >= acceleration ? new StagePoint(push.X, push.Y) : tick > 0 ? noses[tick - 1] : null;
+            noses[tick] = IsPush(push, acceleration) ? new StagePoint(push.X, push.Y) : tick > 0 ? noses[tick - 1] : null;
         }
 
         var first = noses.FirstOrDefault(nose => nose is not null) ?? unpushed;
