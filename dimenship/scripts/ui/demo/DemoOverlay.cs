@@ -61,6 +61,7 @@ public sealed partial class DemoOverlay : Control
     private readonly ShellActions _actions;
     private readonly DemoDirector _director;
     private readonly Control _frame;
+    private readonly Control _glassFrame;
     private readonly Control _trackerSlot;
     private readonly DemoPorts _ports;
 
@@ -117,9 +118,13 @@ public sealed partial class DemoOverlay : Control
     private bool _tripUnderWay;
 
     /// <param name="frame">
-    /// The shell's centre view, which a briefing is sized for and centred over, and whose top-right
-    /// corner the tracker falls back to when its slot is hidden. The overlay covers the whole window
-    /// and knows nothing else of the shell's layout.
+    /// The shell's centre view, whose top-right corner the tracker falls back to when its slot is hidden. The overlay
+    /// covers the whole window and knows nothing else of the shell's layout.
+    /// </param>
+    /// <param name="glassFrame">
+    /// The centre view and the console together, which a briefing is sized for and centred over, as the launch screen is.
+    /// Never the centre view alone, whose height is the console's split to give: the glass would shrink and move with a
+    /// console raised for a trip or dragged, and be another glass from one mission to the next.
     /// </param>
     /// <param name="trackerSlot">
     /// The empty control under the inspector zone that the tracker stands over and reserves its own
@@ -130,11 +135,13 @@ public sealed partial class DemoOverlay : Control
     /// the overlay one it has already put back on a beat.
     /// </param>
     /// <param name="ports">What the overlay may read or change outside itself.</param>
-    public DemoOverlay(ShellActions actions, DemoDirector director, Control frame, Control trackerSlot, DemoPorts ports)
+    public DemoOverlay(
+        ShellActions actions, DemoDirector director, Control frame, Control glassFrame, Control trackerSlot, DemoPorts ports)
     {
         _actions = actions;
         _director = director;
         _frame = frame;
+        _glassFrame = glassFrame;
         _trackerSlot = trackerSlot;
         _ports = ports;
         Name = "DemoOverlay";
@@ -209,10 +216,11 @@ public sealed partial class DemoOverlay : Control
         _tracker.ScreenRequested += OnScreenRequested;
         AddChild(_tracker);
 
-        // The frame moves whenever a split is dragged or the window resized (and when the console
-        // is raised for a trip), and the briefing's and the tracker's minimums change with the rows
-        // a beat gives them, so each is placed again on either rather than once.
-        _frame.ItemRectChanged += PlaceLayers;
+        // The centre view moves whenever a split is dragged or the window resized (and when the console
+        // is raised for a trip), and the tracker's minimum changes with the rows a beat gives it, so it is placed
+        // again on either rather than once. The briefing's glass moves with the window and the inspector alone.
+        _frame.ItemRectChanged += PlaceTracker;
+        _glassFrame.ItemRectChanged += PlaceBriefing;
         _panel.MinimumSizeChanged += PlaceBriefing;
         _tracker.MinimumSizeChanged += PlaceTracker;
 
@@ -220,7 +228,8 @@ public sealed partial class DemoOverlay : Control
         // window does; the tracker's showing and hiding is what takes and gives back that room.
         _trackerSlot.ItemRectChanged += PlaceTracker;
         _tracker.VisibilityChanged += PlaceTracker;
-        PlaceLayers();
+        PlaceBriefing();
+        PlaceTracker();
 
         // Beat zero is on screen before the first snapshot arrives: the intro plate is the first
         // thing the demo shows, and it should not wait on the simulation to be shown it.
@@ -318,7 +327,8 @@ public sealed partial class DemoOverlay : Control
         // The centre view outlives the overlay, which frees itself after the last beat and is
         // replaced on every presenter jump; a handler left on it would be called on a freed node
         // the next time a split moved.
-        _frame.ItemRectChanged -= PlaceLayers;
+        _frame.ItemRectChanged -= PlaceTracker;
+        _glassFrame.ItemRectChanged -= PlaceBriefing;
 
         // The slot outlives the overlay too, and must not keep the room of a tracker that is gone.
         _trackerSlot.ItemRectChanged -= PlaceTracker;
@@ -418,21 +428,14 @@ public sealed partial class DemoOverlay : Control
         DriveReveal();
     }
 
-    /// <summary>The glass and the tracker over the centre view, placed again whenever it moves.</summary>
-    private void PlaceLayers()
-    {
-        PlaceBriefing();
-        PlaceTracker();
-    }
-
     /// <summary>
-    /// Sizes the briefing for the centre view and centres it there, so the glass stands over the base
-    /// graph the directive is about rather than along the window's foot.
+    /// Sizes the briefing's glass and centres it where the launch screen's stands, so the glass of one mission is the
+    /// glass of the next.
     /// </summary>
     private void PlaceBriefing()
     {
-        var frame = _frame.GetGlobalRect();
-        _panel.Fit(frame.Size);
+        var frame = _glassFrame.GetGlobalRect();
+        _panel.Fit(GlassScreen.Room(frame.Size));
         GlassScreen.Centre(_panel, frame);
     }
 

@@ -9,8 +9,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   Decisions 3 and 12). It renders `LaunchComposer` as `MakeControls` renders `MakeHereModel`: a choice
   sets state, a refresh follows against the latest snapshot, and the view draws what the model says.
   The player picks the mission type, then the site, sees the craft with its bays (placed by `BayLayout`),
-  the hangar's bots on a rail (two cards whole and the rest scrolled to: the glass grows with what it holds, and a card a bot
-  would push CONFIRM LAUNCH off a small screen) and the trip as a bar (`TripBar`, drawn from the kernel's own phase lengths,
+  the hangar's bots on a rail (two cards whole and the rest scrolled to, and down to one where the glass would otherwise grow: **the glass is one size for every mission**,
+  `MissionGlass`, and the list is what gives way to a type that locks, a second site or a refusal of two lines, in `FitStock`, **within the layout that finds the need**, or the glass is drawn a frame at the wrong size) and the trip as a bar (`TripBar`, drawn from the kernel's own phase lengths,
   so a timed site's bar and its trip cannot disagree; a rock field's is the middle sample's, and a fight's the site's limit; `TripWords` words all three), and presses CONFIRM LAUNCH, which issues the composer's `LaunchExpedition`
   through `ShellActions.Execute` and closes on an accepted launch; a refusal stays on the screen in the
   kernel's words. `ShellRoot.OpenLaunch` is `ShellActions.LaunchRequested`, from the pad's LAUNCH and from
@@ -22,7 +22,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   would take it as a press, and Esc closes the bay picker, then the screen. A key or click during the rise
   finishes it and is spent there, the presenter's keys excepted, and `Revealing` says it is still rising.
   **While the glass rises its content is transparent, never `Visible = false`**: a hidden control is not laid out, so a wrapped sentence with no
-  width yet claims a line a letter, and the glass, which grows to what it holds, shows far too tall for the first lit frame.
+  width yet claims a line a letter, more than the hangar's list can give up, and the glass shows far too tall for the first lit frame.
   **A row is lit or fully transparent, never between**: the craft, the thumbnails and
   the site are drawn through the projection shader, which writes its own colour and ignores a modulate, so a fade would show them whole at once;
   at no alpha at all the engine skips the row and its children. **Never wrap the stage in a `ClipChildren`**: the site's `HexWindow` is one, and

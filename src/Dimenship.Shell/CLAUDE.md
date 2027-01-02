@@ -54,7 +54,7 @@ owner's, and the paces take theirs from it. `GlassMotion` answers, for a pace (`
 `GlassPace.Later`, whose drawing comes up in half of `ScanReveal.Ms`, because a later briefing may take about half the first's time; the
 rules' tests work against fixed paces of their own so a tuning moves none of them) and elapsed time, which stage a briefing is in (rise, trace,
 flicker) and how far through it in permille, plus `Slab`'s four corners for the tilted pane and
-`FlickerOn` per row. `PlateSequence` does the same for a story plate's steps, `max(arts, lines)` of
+`FlickerOn` per row. `MissionGlass` is the one size of the glass a mission is shown on, answered from the room alone, and how far a list on it gives way. `PlateSequence` does the same for a story plate's steps, `max(arts, lines)` of
 them, each bringing up a drawing and flickering its sentence. `GlassPlateMotion` composes the two for
 the campaign intro, a plate on rising glass: the rise and its flicker with no art strip, then the
 plate. Both take an optional list of holds, one per step, for a chat, whose messages each stay as long as they take to read

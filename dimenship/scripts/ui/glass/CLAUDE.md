@@ -20,8 +20,13 @@ itself is in that screen's own notes (`demo/`, `intro/`, `launch/`), and the tim
   `_Input`: the intro finishes its reveal on any key, and the launch screen lets F5 to F8 pass (`Skips`), swallows Space
   and has a picker for Esc to close first. **The launch screen is drawn and then placed, each frame, and the intro the
   other way about**, so the slab is aimed at the rect the intro has just been given and at the one the launch screen had.
-  The demo's overlay is no `GlassScreen`: it outlives its briefings, and asks it for `Scrim`, `Centre` and `Skips`, and
-  its `BriefingPanel` for `Light`. The start screen shares only the slab and the drawing.
+  The demo's overlay is no `GlassScreen`: it outlives its briefings, and asks it for `Scrim`, `Room`, `Centre` and `Skips`, and
+  its `BriefingPanel` for `Mission` and `Light`. The start screen shares only the slab and the drawing.
+- **Every mission is on the same glass** (the owner, 2027-01-02): a directive's briefing, a launch and a simulation's setup take their size
+  from `GlassScreen.Mission` (`MissionGlass` in `Dimenship.Shell`, 1280 by 800) and are centred over the same frame, and **content is fitted to
+  the glass, never the glass to its content**. A panel grows to its minimum whatever it is told, so what may run long needs somewhere to give:
+  a briefing's orders scroll, and the launch's hangar list shortens. A new row on either is checked with the longest mission. The intro and the lawyer's plate are
+  stories and keep their own 16:9.
 - **`LaserArt` brings a drawing up by a scan** (`ScanReveal`; `docs/superpowers/specs/2027-01-02-scan-reveal-design.md`). It has one
   rendering, the rasterised, projected texture of every other line art in the shell, and `projection.gdshader` cuts that at the row
   (`scan_row`) and heats it under it (`scan_heat`, `scan_tail`), in **canvas** pixels, so that a turned glyph is cut by the row its

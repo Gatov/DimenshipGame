@@ -19,7 +19,7 @@ namespace Dimenship.Ui;
 /// </para>
 /// <para>
 /// The demo's overlay is not one of these. It lives through the whole demo and shows a briefing only some of the time, so it
-/// shares what a briefing needs and no more: <see cref="Scrim"/>, <see cref="Centre"/> and <see cref="Skips"/>.
+/// shares what a briefing needs and no more: <see cref="Scrim"/>, <see cref="Room"/>, <see cref="Mission"/>, <see cref="Centre"/> and <see cref="Skips"/>.
 /// </para>
 /// </summary>
 public abstract partial class GlassScreen : Control
@@ -63,8 +63,8 @@ public abstract partial class GlassScreen : Control
     protected abstract Control[][] Fill(VBoxContainer column);
 
     /// <summary>
-    /// The least size of the glass within <paramref name="room"/>, which is the frame less its inset and the emitter's
-    /// reach. Content that needs more height than that grows the glass rather than clip.
+    /// The least size of the glass within <paramref name="room"/> (<see cref="Room"/>). Content that needs more height than
+    /// that grows the glass rather than clip, so a screen whose glass is to keep its size fits its content here too.
     /// </summary>
     protected abstract Vector2 Fit(Vector2 room);
 
@@ -174,9 +174,7 @@ public abstract partial class GlassScreen : Control
     protected void Place()
     {
         var frame = _frame.GetGlobalRect();
-        _panel.CustomMinimumSize = Fit(new Vector2(
-            frame.Size.X - (2 * ShellPalette.Space2Xl),
-            frame.Size.Y - (2 * ShellPalette.Space2Xl) - ProjectorGlass.EmitterReach));
+        _panel.CustomMinimumSize = Fit(Room(frame.Size));
         Centre(_panel, frame);
     }
 
@@ -209,6 +207,21 @@ public abstract partial class GlassScreen : Control
         }
 
         return scrim;
+    }
+
+    /// <summary>The room a glass has over a frame of <paramref name="frame"/>: the frame less its inset and the emitter's reach.</summary>
+    public static Vector2 Room(Vector2 frame) => new(
+        frame.X - (2 * ShellPalette.Space2Xl),
+        frame.Y - (2 * ShellPalette.Space2Xl) - ProjectorGlass.EmitterReach);
+
+    /// <summary>
+    /// The glass of a mission within <paramref name="room"/> (<see cref="MissionGlass"/>), which a briefing and a launch
+    /// share: whoever shows a mission asks here and adds nothing of its own.
+    /// </summary>
+    public static Vector2 Mission(Vector2 room)
+    {
+        var (width, height) = MissionGlass.Size(room.X, room.Y);
+        return new Vector2(width, height);
     }
 
     /// <summary>

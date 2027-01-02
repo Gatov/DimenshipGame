@@ -151,7 +151,7 @@ public sealed class DemoHost
 
     private void AddOverlay()
     {
-        _overlay = new DemoOverlay(_context.Actions, _director, _centre, _trackerSlot, Ports());
+        _overlay = new DemoOverlay(_context.Actions, _director, _centre, _consoleSplit, _trackerSlot, Ports());
 
         // The overlay frees itself after the last beat. Dropping the reference as it leaves the
         // tree is what keeps <see cref="Deliver"/> from delivering a snapshot to a freed node. A restart takes

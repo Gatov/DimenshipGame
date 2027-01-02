@@ -8,17 +8,21 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// A directive's briefing: projector glass over the centre view (<see cref="ProjectorGlass"/>), as
+/// A directive's briefing: projector glass over the shell (<see cref="ProjectorGlass"/>), as
 /// the owner's sketch draws a mission directive. The kicker and sim clock and the title run across
 /// the top; beneath them the beat's line art is projected into a gridded frame on the left, and the
-/// body, the objectives, the hint and the two commands stand on the right. The overlay places and
-/// sizes it from the centre view (<see cref="Fit"/>) at 16:9, as large as the view allows at
-/// 1280x720 and no larger than <see cref="MaxWidth"/> above it.
+/// body, the objectives, the hint and the two commands stand on the right.
+/// <para>
+/// <b>It is one glass for every directive, and the launch screen's</b> (<see cref="MissionGlass"/>): the same size in the
+/// same place whatever the orders, the drawing or the hint, so one directive follows another as another projection on one
+/// pane. The orders scroll above their commands if they ever outgrow it, and never stretch it: sized by its content, the
+/// glass stood taller for the longest orders, jumped again as their hint came out, and ran down over the console.
+/// </para>
 /// <para>
 /// <b>A drawing wider than <see cref="WideAspect"/> to one lies across the glass instead</b>, the
 /// whole width under the title's rule, with the orders beneath it: the mission scenes are strips
-/// of 16:3, shaped for the console's feed, and in the left half of a 16:9 pane such a strip drew a
-/// sliver with half the glass empty above and below it. The glass keeps its 16:9 size either way.
+/// of 16:3, shaped for the console's feed, and in the left half of the glass such a strip drew a
+/// sliver with half the glass empty above and below it.
 /// </para>
 /// <para>
 /// It was a strip at two fifths of the window's width along its bottom edge, with a 180-pixel art
@@ -50,9 +54,6 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class BriefingPanel : PanelContainer
 {
-    /// <summary>The widest the glass grows, in pixels: past it, the orders' lines run longer than reads at a glance.</summary>
-    private const float MaxWidth = 1100f;
-
     /// <summary>
     /// The art frame's share of the glass's width: a drawing beside its orders, never over them. It
     /// takes the whole height under the title, so the frame and the orders end level.
@@ -98,7 +99,7 @@ public sealed partial class BriefingPanel : PanelContainer
     /// </summary>
     private (int W, int H)? _wide;
 
-    /// <summary>The centre view's size at the last <see cref="Fit"/>, null before the first.</summary>
+    /// <summary>The room at the last <see cref="Fit"/>, null before the first.</summary>
     private Vector2? _fitted;
 
     private readonly Label _kicker;
@@ -157,9 +158,22 @@ public sealed partial class BriefingPanel : PanelContainer
         _art.ProblemFound += ShowArt;
         _artFrame.AddChild(_art);
 
+        var side = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        side.AddThemeConstantOverride("separation", ShellPalette.SpaceLg);
+        columns.AddChild(side);
+
+        // The orders ask the glass for no height, and take what stands between the drawing and the commands. The commands
+        // are outside the scroll, so they stand at the glass's foot and no length of orders can put them out of sight.
+        var scroll = new ScrollContainer
+        {
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        side.AddChild(scroll);
+
         var orders = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         orders.AddThemeConstantOverride("separation", ShellPalette.SpaceLg);
-        columns.AddChild(orders);
+        scroll.AddChild(orders);
 
         _body = new VBoxContainer();
         _body.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
@@ -181,11 +195,8 @@ public sealed partial class BriefingPanel : PanelContainer
         _hint.Visible = false;
         orders.AddChild(_hint);
 
-        // The commands stand at the foot of the orders, wherever the orders end.
-        orders.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
-
         var buttons = new HBoxContainer();
-        orders.AddChild(buttons);
+        side.AddChild(buttons);
 
         _hintButton = new Button { Text = "HINT" };
         ShellTheme.ApplySecondary(_hintButton);
@@ -224,35 +235,29 @@ public sealed partial class BriefingPanel : PanelContainer
     }
 
     /// <summary>
-    /// Sizes the glass for a centre view of <paramref name="frame"/>: 16:9, as wide as the view less
-    /// its inset allows, up to <see cref="MaxWidth"/>, and no taller than the view less its inset
-    /// and the emitter's reach. A beat whose orders need more height than that grows the glass
-    /// taller rather than clip them. A beat with no drawing to show (art that
-    /// failed) keeps the width and takes only its text's height: a 16:9 pane around a few lines
-    /// read as an empty screen. The overlay reads the size back to place it, and
-    /// places it again when a bind or a failed drawing changes the content.
+    /// Sizes the glass for the <paramref name="room"/> it has (<see cref="GlassScreen.Room"/>), and the art frame within
+    /// it. The glass is every mission's and asks nothing of the beat: a directive whose drawing will not load keeps it
+    /// too, and stands on a pane with room to spare.
     /// <para>
     /// A wide drawing's frame is the glass's inner width and as tall as the drawing at that width
     /// plus the trace's inset, so the strip fills it edge to edge and the orders take what is left.
     /// </para>
     /// </summary>
-    public void Fit(Vector2 frame)
+    public void Fit(Vector2 room)
     {
-        _fitted = frame;
-        var room = frame.Y - (2 * ShellPalette.Space2Xl) - ProjectorGlass.EmitterReach;
-        var width = Mathf.Min(Mathf.Min(frame.X - (2 * ShellPalette.Space2Xl), MaxWidth), room * 16f / 9f);
-
-        CustomMinimumSize = new Vector2(width, HasArt ? width * 9f / 16f : 0);
+        _fitted = room;
+        var size = GlassScreen.Mission(room);
+        CustomMinimumSize = size;
 
         if (_wide is { } canvas)
         {
             var inset = 2 * ArtInset;
-            var inner = width - GetThemeStylebox("panel").GetMinimumSize().X - inset;
+            var inner = size.X - GetThemeStylebox("panel").GetMinimumSize().X - inset;
             _artFrame.CustomMinimumSize = new Vector2(0, Mathf.Floor(inner * canvas.H / canvas.W) + inset);
         }
         else
         {
-            _artFrame.CustomMinimumSize = new Vector2(width * ArtWidthShare, ArtMinHeight);
+            _artFrame.CustomMinimumSize = new Vector2(size.X * ArtWidthShare, ArtMinHeight);
         }
     }
 
@@ -344,6 +349,12 @@ public sealed partial class BriefingPanel : PanelContainer
 
         PlaceArtFrame();
         ShowArt();
+
+        // The frame's shape is this drawing's, and the glass's size nobody's: only the frame changes here.
+        if (_fitted is { } room)
+        {
+            Fit(room);
+        }
     }
 
     /// <summary>
@@ -375,18 +386,7 @@ public sealed partial class BriefingPanel : PanelContainer
     /// has a size: a briefing whose art is missing or broken shows without the frame, never with an
     /// empty frame where the drawing should be.
     /// </summary>
-    private void ShowArt()
-    {
-        _artFrame.Visible = HasArt;
-
-        // Fitted again, because the glass's height depends on whether there is a drawing, and the
-        // 16:9 minimum would otherwise hide the change from the overlay: a beat with no drawing
-        // kept the height of the one before it. A changed minimum is what tells the overlay to place it again.
-        if (_fitted is { } frame)
-        {
-            Fit(frame);
-        }
-    }
+    private void ShowArt() => _artFrame.Visible = HasArt;
 
     /// <summary>
     /// The readings of <paramref name="beat"/>, the one bound, that move while the panel is up: the

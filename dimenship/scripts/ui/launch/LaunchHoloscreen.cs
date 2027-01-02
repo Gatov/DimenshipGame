@@ -67,8 +67,8 @@ namespace Dimenship.Ui;
 /// </para>
 /// <para>
 /// <b>While the glass rises the content is transparent and never <c>Visible = false</c></b>, because a hidden control is not
-/// laid out: a wrapped sentence with no width yet claims a line for every letter, and the glass, which grows to what it
-/// holds, would be shown far too tall for the first lit frame.
+/// laid out: a wrapped sentence with no width yet claims a line for every letter, more than the hangar's list can give
+/// up, and the glass would be shown far too tall for the first lit frame.
 /// </para>
 /// <para>
 /// <b>A locked mission type or site is drawn, never hidden</b> (spec Decision 4,
@@ -82,16 +82,6 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class LaunchHoloscreen : GlassScreen
 {
-    /// <summary>The glass's widest, in pixels: past it the flight plan's parts drift apart.</summary>
-    private const float MaxWidth = 1280f;
-
-    /// <summary>
-    /// The glass's width over its height, at most: the mockup's proportion, a little wider than 16:9
-    /// gives up, because the flight plan is a row of craft, route and site under a header and over a
-    /// readout, and at 16:9 on a short window the boxes of the two bays no longer cleared each other.
-    /// </summary>
-    private const float Aspect = 1.6f;
-
     /// <summary>The left rail's width: the type and site buttons and the hangar's rows.</summary>
     private const float RailWidth = 240f;
 
@@ -100,6 +90,9 @@ public sealed partial class LaunchHoloscreen : GlassScreen
 
     /// <summary>How many of the hangar's bots the rail shows whole before the rest are scrolled to (<see cref="ListHeight"/>).</summary>
     private const int StockCards = 2;
+
+    /// <summary>How many it still shows whole when the rest of the glass needs the room (<see cref="FitStock"/>).</summary>
+    private const int FewestStockCards = 1;
 
     /// <summary>A site's scene in its rail entry: a window as wide as the scenes are.</summary>
     private static readonly Vector2 SiteThumb = new(64, 58);
@@ -139,6 +132,9 @@ public sealed partial class LaunchHoloscreen : GlassScreen
     private VBoxContainer _siteList = null!;
     private ScrollContainer _stockScroll = null!;
     private VBoxContainer _stockList = null!;
+
+    /// <summary>The glass's height as last fitted, which the hangar's list gives way to.</summary>
+    private float _glassHeight;
     private FlightPlanStage _stage = null!;
     private Label _tripTotal = null!;
     private Label _tripSaving = null!;
@@ -220,6 +216,11 @@ public sealed partial class LaunchHoloscreen : GlassScreen
         var trip = BuildTrip();
         var commands = BuildCommands();
 
+        // Placed again within the layout that finds more to hold, and not only with the next frame: the glass would be drawn
+        // once at the size it asked for before the hangar's list gave way. Never straight after a change is written, when a
+        // sentence newly shown has no width yet and claims a line a letter.
+        column.MinimumSizeChanged += Place;
+
         return new[] { header, new Control[] { middle }, new Control[] { trip }, new Control[] { commands } };
     }
 
@@ -298,11 +299,33 @@ public sealed partial class LaunchHoloscreen : GlassScreen
         return settled;
     }
 
-    /// <summary>The glass as large as the room allows, at no wider than <see cref="Aspect"/> and <see cref="MaxWidth"/>.</summary>
+    /// <summary>
+    /// The glass every mission is shown on (<see cref="GlassScreen.Mission"/>), and the hangar's list fitted to it.
+    /// </summary>
     protected override Vector2 Fit(Vector2 room)
     {
-        var width = Mathf.Min(room.X, MaxWidth);
-        return new Vector2(width, Mathf.Min(room.Y, width / Aspect));
+        var size = GlassScreen.Mission(room);
+        _glassHeight = size.Y;
+        FitStock();
+        return size;
+    }
+
+    /// <summary>
+    /// Gives the hangar's list its height: its own while there is room, and less where the glass would grow for it. The
+    /// list is what gives way because it scrolls already. A type that locks, a refusal of two lines or a mission with
+    /// another site each took their height from the glass, which then changed size under the player's hand.
+    /// </summary>
+    private void FitStock()
+    {
+        var content = _column.GetCombinedMinimumSize().Y + _column.GetParent<Control>().GetThemeStylebox("panel").GetMinimumSize().Y;
+        var height = MissionGlass.ListHeight(
+            _glassHeight,
+            content - _stockScroll.GetCombinedMinimumSize().Y,
+            ListHeight(_stockList, StockCards),
+            ListHeight(_stockList, FewestStockCards));
+
+        // Setting a minimum to what it already is tells nobody, so a frame that moved nothing costs no layout.
+        _stockScroll.CustomMinimumSize = new Vector2(0, height);
     }
 
     private Control[] BuildHeader()
@@ -1024,13 +1047,13 @@ public sealed partial class LaunchHoloscreen : GlassScreen
             }
         }
 
-        _stockScroll.CustomMinimumSize = new Vector2(0, ListHeight(_stockList, StockCards));
+        FitStock();
     }
 
     /// <summary>
     /// How tall a list of the rail stands (the hangar's bots, a simulation's past trips): all of it while it is short, else
-    /// its first <paramref name="whole"/> cards and half the next, which shows that there are more to scroll to. The glass is as tall as what it holds (<see cref="Place"/>), so a list that grew
-    /// a card for each bot would push CONFIRM LAUNCH off the foot of a small screen.
+    /// its first <paramref name="whole"/> cards and half the next, which shows that there are more to scroll to. The glass is one size for every mission (<see cref="MissionGlass"/>), and a list that grew
+    /// a card for each bot would outgrow it.
     /// </summary>
     private static float ListHeight(VBoxContainer list, int whole)
     {
