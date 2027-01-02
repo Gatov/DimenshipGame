@@ -52,6 +52,7 @@ A date in the name means a record of that day. Its paths are kept working; its w
 | `docs/art/rock-field/mockup.html` | An animated mockup of a seeded rock field, opened in a browser (2026-12-23) |
 | `docs/art/corridor-scene/` | The 3D scene the lead plate's drawing (`corridor.svg`) is made from: its scripts, and a `.glb` for Blender (2026-12-24) |
 | `docs/art/pgc-demo/` | The first fight of the PGC demo as the game draws it: three drones down, one left, and the crew goes home (2026-12-30, before content 0.14.0 made the swarm three) |
+| `docs/art/scan-reveal.png` | Four drawings as they come up off the projector, each half drawn and then whole: the intro's first, Mara, the corridor and the Rift (2027-01-02) |
 
 They are where an idea came from. The running game and the specs have since moved on from their labels and numbers.
 
