@@ -1,7 +1,7 @@
 # A Drawing Comes Up Off the Projector: Design
 
 Date: 2027-01-02
-Status: Approved by the owner from a moving mock-up, 2027-01-02. Built the same day.
+Status: Approved by the owner from a moving mock-up, 2027-01-02. Built the same day. Decisions 1 and 2 amended the same day: quicker, and a wider band of heat.
 For: every drawing that used to draw itself: the scene of a trip in the Missions feed, the briefings, and the story's plates, and with them the publisher
 demo, PGC London, 18 and 19 January 2027. The owner chooses the build on 11 January.
 Replaces: the stroke-by-stroke trace of publisher demo plan 6 (`docs/superpowers/plans/2026-12-12-publisher-demo-6-glass-and-story-art.md`), and the
@@ -47,6 +47,13 @@ laser." Then, of a mock-up with the corridor, the Rift, the lawyer and the intro
 2. **A later briefing takes half, 350 ms.** The publisher demo's rule that a later briefing is revealed in about half the first's time stands
    (publisher demo spec, D3), and its test holds it. A plate keeps the whole 700 a drawing, since it is watched and not waited for: the
    intro's four drawings are 1.4 s longer together.
+   **Amended the same day, after the owner played it:** "The animation of laser projection is way too slow. It shouldn't be the focus of attention. Maybe we
+   can make glow to stay a bit longer, so, about 20-30% of the image is glowing (fading)", and then "speeding up 1.5-2x should do better". So the scan
+   takes **400 ms**, 1.75 times as fast, a later briefing **200**, and a plate 400 a drawing. Stills of a half-drawn briefing showed why the glow was
+   not seen: the heat fell with the square of the distance under the row and stopped at half, so a line a third of the way down the tail could not be told
+   from one at rest, and only the row read as hot. The heat now falls evenly, a line on the row is at **full heat**, and it cools in **160 ms**, which makes
+   the tail two fifths of the drawing's height and what is seen to glow about a quarter of it. A long level line does light up as the row crosses it, for
+   those 160 ms; Decision 1 feared that at 700.
 3. **How far a line has cooled is its distance under the row, and no time is kept for it.** The tail is the share of the height that a scan climbs in 450 of its 700 ms.
    So a scan at half the length has the same picture at the same permille. Once the drawing is whole the row goes on up out of sight until the last line is cold.
 4. **A plate or a briefing is scanned over its ink, and a trip's scene over its window.** The lawyer stands in the middle of her canvas, and a scan from its

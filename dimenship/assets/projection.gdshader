@@ -9,7 +9,8 @@ shader_type canvas_item;
 // A SubViewport with engine glow was rejected: its bloom would reach the text and the boxes too.
 //
 // A drawing comes up off the projector by a scan (Dimenship.Shell's ScanReveal): nothing above
-// `scan_row` is drawn, and a line under it is hotter the nearer it is, cold `scan_tail` below. Both are
+// `scan_row` is drawn, and a line under it is hotter the nearer it is, cold `scan_tail` below. The heat
+// falls evenly along the tail: squared, it was gone a third of the way down and only the row read as hot. Both are
 // canvas pixels and not shares of the texture, so a turned glyph on a stage is cut and lit by the same
 // row as the artwork it stands on. At rest the row is far above everything and the heat is nothing.
 
@@ -45,7 +46,7 @@ void fragment() {
 	vec3 colour = tint.rgb;
 
 	float age = clamp((down - scan_row) / max(scan_tail, 1.0), 0.0, 1.0);
-	float heat = scan_heat * (1.0 - age) * (1.0 - age);
+	float heat = scan_heat * (1.0 - age);
 
 	if (heat > 0.001) {
 		// Hot, a line throws light farther than the halo it keeps.

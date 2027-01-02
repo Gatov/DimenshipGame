@@ -76,7 +76,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   so the shell delivers the tick the driver has just advanced to before any view reads `TickPhase`;
   in tree order the shell delivered first, and on every frame a tick landed the trip and the belt
   cargo were drawn most of a tick back. The overlay never holds the accelerators during a trip. The
-  corridor's trip is authored whole and always the same (`SiteTimelines.DayBehind`). **The scene comes up off the projector as a trip opens**, over `ScanReveal.Ms` (700 ms)
+  corridor's trip is authored whole and always the same (`SiteTimelines.DayBehind`). **The scene comes up off the projector as a trip opens**, over `ScanReveal.Ms` (400 ms)
   of the frame's own delta and not of ticks, so a paused trip still shows its scene come up, the
   craft and its bots with it (`missions/CLAUDE.md`). A scene that will not load costs the art and
   not the trip: the feed names the problem over its readings, which go on following ticks. The

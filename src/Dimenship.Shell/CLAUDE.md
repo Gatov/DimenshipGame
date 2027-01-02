@@ -49,8 +49,8 @@ in silence, because a shape dropped quietly is missing from the ink a scan is me
 in `dimenship/scripts/ui/glass/CLAUDE.md`). **`ScanReveal` is how every drawing comes up**
 (`docs/superpowers/specs/2027-01-02-scan-reveal-design.md`): a row of light climbs the box it is given, what is under the
 row is drawn, and a line cools with its distance under it, over a tail that is a share of the height and never a time, so a
-scan of any length has one picture at one permille. Its three numbers (700 ms, 450 to cool, half heat) are the
-owner's, and the paces take theirs from it. `GlassMotion` answers, for a pace (`GlassPace.First`,
+scan of any length has one picture at one permille. Its three numbers (400 ms, 160 to cool, full heat) are the
+owner's (quicker, and about a quarter of the drawing seen to glow), and the paces take theirs from it. `GlassMotion` answers, for a pace (`GlassPace.First`,
 `GlassPace.Later`, whose drawing comes up in half of `ScanReveal.Ms`, because a later briefing may take about half the first's time; the
 rules' tests work against fixed paces of their own so a tuning moves none of them) and elapsed time, which stage a briefing is in (rise, trace,
 flicker) and how far through it in permille, plus `Slab`'s four corners for the tilted pane and

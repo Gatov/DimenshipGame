@@ -49,18 +49,26 @@ public readonly record struct ScanMoment(float Row, float Tail, bool Lit);
 /// </summary>
 public static class ScanReveal
 {
-    /// <summary>How long a scan takes, in frame milliseconds: under about half a second the climb is not seen as one.</summary>
-    public const int Ms = 700;
-
-    /// <summary>How long a line takes to cool once it is drawn, and so how long a whole drawing goes on changing.</summary>
-    public const int CoolMs = 450;
+    /// <summary>
+    /// How long a scan takes, in frame milliseconds. Short enough that the drawing is there before the eye has settled on
+    /// how it came: at 700 the scan was the thing watched, on a glass whose words are what is to be read.
+    /// </summary>
+    public const int Ms = 400;
 
     /// <summary>
-    /// How hot a line is on the row. At half the projection's cyan is wholly the palette's hot colour there
-    /// (<c>projection.gdshader</c>), and any more only throws more light round it: a long level line, which the row
-    /// crosses whole in one frame, would flash.
+    /// How long a line takes to cool once it is drawn, and so how long a whole drawing goes on changing. With
+    /// <see cref="Ms"/> it is the tail's share of the height, 400 of 1000: the heat falls evenly along the tail
+    /// (<c>projection.gdshader</c>), its faint half is hardly seen, and what is seen to glow is then about a quarter of
+    /// the drawing. Lengthen a scan and this with it, or the band of heat narrows to the row.
     /// </summary>
-    public const int HeatPermille = 500;
+    public const int CoolMs = 160;
+
+    /// <summary>
+    /// How hot a line is on the row: wholly the palette's hot colour, with the light a hot line throws round it at full
+    /// strength. At half, the colour alone was hot and the glow could not be told from a line at rest, so the
+    /// heat was seen only as the row itself.
+    /// </summary>
+    public const int HeatPermille = 1000;
 
     /// <summary>
     /// The scan over what stands between <paramref name="top"/> and <paramref name="bottom"/>, <paramref name="permille"/> of the
