@@ -3,6 +3,7 @@ using System.Linq;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using Godot;
 
@@ -114,18 +115,45 @@ public sealed partial class SimulationDriver : Node
         _accumulator = 0;
     }
 
-    /// <summary>Advances exactly one tick. Only meaningful while paused.</summary>
-    public void Step()
+    /// <summary>
+    /// The status bar's SKIP (<c>docs/superpowers/specs/2027-01-02-skip-to-the-next-event-design.md</c>, Decisions 2, 4
+    /// and 5): takes the clock to the end of the first wait to end, an hour at most, and answers the ticks it asked for. Where
+    /// the wait ends is <see cref="FastForward"/>'s rule and none of this driver's, which only runs the loop, a tick at a
+    /// time, so the tick that ends the wait is the last one advanced.
+    /// <para>
+    /// It lands as a finished order does, at ×1, or still paused with PLAY returning to ×1, whatever ended the wait: a
+    /// clock that jumped to a craft's return and then ran on at ×30 would be past the next thing before the player had
+    /// looked at this one. Paused or running, it advances, as <see cref="AdvanceTicks"/> does; refused once the kernel
+    /// has faulted, and a fault part way stops it where it stands.
+    /// </para>
+    /// </summary>
+    /// <param name="objectiveReady">Whether a Campaign's director would tick an objective on a snapshot; never, outside one.</param>
+    /// <param name="storyPending">Whether a Campaign's reply is on its way, which is run to with nothing else under way.</param>
+    public long Skip(Func<WorldSnapshot, bool> objectiveReady, bool storyPending)
     {
-        if (IsPaused)
+        if (FaultMessage is not null)
         {
-            SafeAdvance(1);
+            return 0;
         }
+
+        var advanced = FastForward.Run(
+            () => _engine.Snapshot,
+            () => AdvanceTicks(1),
+            objectiveReady,
+            storyPending: storyPending,
+            throughTrips: false);
+
+        if (advanced > 0)
+        {
+            ResetToNormalSpeed();
+        }
+
+        return advanced;
     }
 
     /// <summary>
-    /// Advances a fixed number of ticks regardless of pause state, for debug time-skips. Unlike
-    /// <see cref="Step"/> this deliberately ignores the pause gate: a debug affordance that
+    /// Advances a fixed number of ticks regardless of pause state, for debug time-skips and the presses that run a wait
+    /// out. It deliberately ignores the pause gate: a debug affordance that
     /// silently does nothing while the sim happens to be running is worse than useless, because
     /// the failure looks like the simulation being wrong rather than the tool not firing. Still
     /// refuses once the kernel has faulted.

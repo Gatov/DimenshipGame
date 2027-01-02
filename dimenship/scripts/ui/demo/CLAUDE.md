@@ -166,7 +166,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   count. Without that F8 after UNLOAD saw nothing to wait for and advanced nothing,
   and the Matter Mix then went down the line at the clock's speed. Open-ended standing orders (the
   dust collector's run and the line out of its buffer) are never a wait, or every press between
-  beats would run the full hour of `FastForward.Cap`. The checkpoints are **recorded by playing the
+  beats would run the full hour of `FastForward.Cap`.
+  **The status bar's SKIP is the same rule for every player, with one difference** (`FastForward.Run`'s `throughTrips: false`: an order,
+  a scan or an unloading ending while a craft is away ends the player's wait and not the presenter's). In a Campaign it asks `DemoHost.WouldTick`
+  and `StoryPending`, so it stops where the director would tick and runs to Mara's reply as F8 does; F8 itself is unchanged.
+  The checkpoints are **recorded by playing the
   demo through** (`tools/Dimenship.DemoCheckpoints`), never hand-edited, and
   `TheShippedCheckpoints_AreWhatRecordingGivesToday` fails the build when they go stale. After a
   content or beat change, regenerate them:

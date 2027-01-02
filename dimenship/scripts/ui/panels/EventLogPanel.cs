@@ -428,8 +428,8 @@ public sealed partial class EventLogPanel : PanelBase
     {
         if (snapshot.TotalEventsEmitted == 0)
         {
-            return "Nothing has happened yet: the vessel starts paused. Space runs it and . steps " +
-                   "one tick. On the base graph, click a dashed slot to build it, " +
+            return "Nothing has happened yet: the vessel starts paused. Space runs it, and . skips to " +
+                   "the next event once something is under way. On the base graph, click a dashed slot to build it, " +
                    "and press F to fit the whole vessel in view.";
         }
 

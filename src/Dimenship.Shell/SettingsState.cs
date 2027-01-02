@@ -75,15 +75,27 @@ public sealed record SoundSettings(
     bool EffectsEnabled);
 
 /// <summary>
+/// What the player chose about how the game is played, as against how it is drawn or heard.
+/// <para>
+/// <see cref="AskBeforeSkip"/> is whether the status bar's SKIP asks before it jumps the clock
+/// (<c>docs/superpowers/specs/2027-01-02-skip-to-the-next-event-design.md</c>, Decisions 9 and 10). It is on until the player
+/// ticks DON'T ASK AGAIN: a press moves the clock by up to an hour and cannot be taken back, so the first one is explained.
+/// It is a preference of this machine and no part of a save, because it is about the player's hands and not about a world,
+/// and a world opened on another machine must not bring an answer nobody there gave.
+/// </para>
+/// </summary>
+public sealed record GameplaySettings(bool AskBeforeSkip);
+
+/// <summary>
 /// Everything the settings menu can change, and the whole of what <c>user://settings.json</c>
 /// holds. Process-wide and not part of a save: these are preferences about this machine, and a
 /// world carried to another one must not bring a resolution with it.
 /// <para>
-/// There is deliberately no gameplay group. The Gameplay tab is a stub, and inventing fields for
-/// it now would mean shipping a settings file whose values nothing reads.
+/// The gameplay group holds one flag, and gains one only when something reads it: a field invented ahead of its
+/// reader would ship a settings file whose values do nothing.
 /// </para>
 /// </summary>
-public sealed record SettingsState(GraphicsSettings Graphics, SoundSettings Sound)
+public sealed record SettingsState(GraphicsSettings Graphics, SoundSettings Sound, GameplaySettings Gameplay)
 {
     /// <summary>
     /// What a player who has never opened this menu gets. The resolution matches the design size
@@ -103,5 +115,6 @@ public sealed record SettingsState(GraphicsSettings Graphics, SoundSettings Soun
             MusicVolumePermille: 800,
             MusicEnabled: true,
             EffectsVolumePermille: 800,
-            EffectsEnabled: true));
+            EffectsEnabled: true),
+        new GameplaySettings(AskBeforeSkip: true));
 }

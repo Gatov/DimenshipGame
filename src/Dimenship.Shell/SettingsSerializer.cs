@@ -63,7 +63,9 @@ public static class SettingsSerializer
         int? EffectsVolumePermille,
         bool? EffectsEnabled);
 
-    private sealed record Dto(GraphicsDto? Graphics, SoundDto? Sound);
+    private sealed record GameplayDto(bool? AskBeforeSkip);
+
+    private sealed record Dto(GraphicsDto? Graphics, SoundDto? Sound, GameplayDto? Gameplay);
 
     public static string ToJson(SettingsState state) =>
         JsonSerializer.Serialize(
@@ -81,7 +83,8 @@ public static class SettingsSerializer
                     state.Sound.MusicVolumePermille,
                     state.Sound.MusicEnabled,
                     state.Sound.EffectsVolumePermille,
-                    state.Sound.EffectsEnabled)),
+                    state.Sound.EffectsEnabled),
+                new GameplayDto(state.Gameplay.AskBeforeSkip)),
             Options);
 
     public static SettingsLoadResult Load(string? json, SettingsState defaults)
@@ -111,7 +114,8 @@ public static class SettingsSerializer
         return new SettingsLoadResult(
             new SettingsState(
                 ReadGraphics(dto.Graphics, defaults.Graphics, warnings),
-                ReadSound(dto.Sound, defaults.Sound, warnings)),
+                ReadSound(dto.Sound, defaults.Sound, warnings),
+                ReadGameplay(dto.Gameplay, defaults.Gameplay, warnings)),
             warnings,
             UsedDefault: false);
     }
@@ -160,6 +164,21 @@ public static class SettingsSerializer
             Flag(dto.MusicEnabled, "MusicEnabled", defaults.MusicEnabled, warnings),
             Volume(dto.EffectsVolumePermille, "EffectsVolumePermille", defaults.EffectsVolumePermille, warnings),
             Flag(dto.EffectsEnabled, "EffectsEnabled", defaults.EffectsEnabled, warnings));
+    }
+
+    /// <summary>
+    /// A file with no gameplay group warns once and asks before a skip. It is not unusable, or the store would put the
+    /// player's resolution and volumes aside with it.
+    /// </summary>
+    private static GameplaySettings ReadGameplay(GameplayDto? dto, GameplaySettings defaults, List<string> warnings)
+    {
+        if (dto is null)
+        {
+            warnings.Add("settings file has no gameplay section; using defaults for all of it");
+            return defaults;
+        }
+
+        return new GameplaySettings(Flag(dto.AskBeforeSkip, "AskBeforeSkip", defaults.AskBeforeSkip, warnings));
     }
 
     private static WindowMode ReadMode(string? value, WindowMode fallback, List<string> warnings)

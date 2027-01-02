@@ -418,4 +418,97 @@ public class FastForwardTests
 
         Assert.That(FastForward.SomethingUnderWay(engine.Snapshot), Is.False, "a held order makes nothing until released");
     }
+
+    /// <summary>The status bar's SKIP, as the driver binds it: the first wait to end, a craft away or not.</summary>
+    private static long PressSkip(SimulationEngine engine) =>
+        FastForward.Run(() => engine.Snapshot, () => engine.Advance(1), _ => false, throughTrips: false);
+
+    /// <summary>
+    /// The player asked for the next event, whichever it is, where the presenter asks to see a trip through: the same order
+    /// that <see cref="FastForward_AnOrderFinishingWhileACraftIsAway_DoesNotEndTheWait"/> passes over ends the player's wait.
+    /// </summary>
+    [Test]
+    public void ThePlayersSkip_EndsWhereAnOrderFinishes_WhileACraftIsAway()
+    {
+        var engine = WithARiftLaunchedAndAnOrderRunning();
+        var before = engine.Snapshot;
+
+        var now = before;
+        while (AnOrderActive(now) && now.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase)))
+        {
+            engine.Advance(1);
+            now = engine.Snapshot;
+        }
+
+        Assert.That(now.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase)), Is.True, "fixture: the order finished first");
+        Assert.That(FastForward.WaitEnded(before, now, throughTrips: false), Is.True);
+    }
+
+    [Test]
+    public void ThePlayersSkip_StopsOnTheTickTheOrderIsDone_WithTheCraftStillAway()
+    {
+        var engine = WithARiftLaunchedAndAnOrderRunning();
+
+        var ticks = PressSkip(engine);
+
+        Assert.That(ticks, Is.GreaterThan(0).And.LessThan(FastForward.Cap));
+        Assert.That(AnOrderActive(engine.Snapshot), Is.False, "the order is what ended");
+        Assert.That(engine.Snapshot.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase)), Is.True, "and the craft flies on");
+        Assert.That(engine.Snapshot.RecentEvents.Last(e => e.Code == EventCode.OrderCompleted).Tick, Is.EqualTo(engine.Snapshot.Tick));
+    }
+
+    [Test]
+    public void ThePlayersSkip_EndsWhereAScanFindsItsSite_WhileACraftIsAway()
+    {
+        var engine = WithARiftLaunched();
+        var before = engine.Snapshot;
+        var scanning = before with { Computer = before.Computer! with { Scan = new ScanReading(299, 300, true) } };
+
+        Assert.That(FastForward.WaitEnded(scanning, before, throughTrips: false), Is.True);
+    }
+
+    /// <summary>With nothing else under way the two presses are one: a trip ends both.</summary>
+    [Test]
+    public void ThePlayersSkip_SeesATripHome_AsThePresentersDoes()
+    {
+        var engine = WithARiftLaunched();
+
+        var ticks = PressSkip(engine);
+
+        Assert.That(ticks, Is.GreaterThan(0).And.LessThan(FastForward.Cap));
+        Assert.That(engine.Snapshot.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase)), Is.False);
+    }
+
+    [Test]
+    public void TheWaits_AreCountedByWhatTheyAre()
+    {
+        var away = WithARiftLaunchedAndAnOrderRunning().Snapshot;
+        Assert.That(FastForward.Count(away), Is.EqualTo(new WaitCount(Crafts: 1, Orders: 1, Scan: false, Unloads: 0, Hauls: 0)));
+
+        var scanning = new Vessel().Engine;
+        scanning.Advance(1);
+        StartAScan(scanning);
+        Assert.That(FastForward.Count(scanning.Snapshot), Is.EqualTo(new WaitCount(0, 0, Scan: true, 0, 0)));
+
+        var (home, _) = WithTheRiftCraftHome();
+        Assert.That(home.Execute(PadCargo.UnloadCommand(home.Snapshot, new ExecutorId("dock_a"))!), Is.Not.InstanceOf<CommandRefused>());
+        var unloading = FastForward.Count(home.Snapshot);
+        Assert.That(unloading.Unloads, Is.GreaterThan(0));
+        Assert.That(unloading with { Unloads = 0 }, Is.EqualTo(default(WaitCount)), "and nothing else is under way there");
+    }
+
+    /// <summary>The button is lit by the count, so the two must never disagree about whether there is anything to reach.</summary>
+    [Test]
+    public void NothingIsCounted_WhereNothingIsUnderWay()
+    {
+        var opening = new Vessel().Engine;
+        Assert.That(FastForward.Count(opening.Snapshot), Is.EqualTo(default(WaitCount)), "the dust collector's standing order is no wait");
+        Assert.That(FastForward.Count(opening.Snapshot).Any, Is.False);
+
+        var order = PlaceComponents(opening, 2);
+        Assert.That(FastForward.Count(opening.Snapshot).Any, Is.True);
+        Assert.That(opening.Execute(new HoldOrder(order)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(FastForward.Count(opening.Snapshot).Orders, Is.EqualTo(0), "a held order makes nothing until released");
+        Assert.That(FastForward.Count(opening.Snapshot).Any, Is.EqualTo(FastForward.SomethingUnderWay(opening.Snapshot)));
+    }
 }

@@ -136,6 +136,19 @@ public sealed class DemoHost
     /// <summary>A presenter's key. Only a presenter's Campaign has a kit, so the keys do nothing in a player's.</summary>
     public void Handle(PresenterCommand command) => _presenter?.Handle(command);
 
+    /// <summary>
+    /// Whether the director would tick an objective on <paramref name="snapshot"/>, for the status bar's SKIP, which
+    /// every player of a Campaign has: it stops there as the presenter's F8 does, or a press would carry the clock past
+    /// the step a beat was waiting on and the briefing would rise an hour late. It asks the director and changes nothing.
+    /// </summary>
+    public bool WouldTick(WorldSnapshot snapshot) => _director.WouldTick(snapshot, Facts());
+
+    /// <summary>
+    /// Whether the story's reply is on its way (<see cref="DemoDirector.ReplyPending"/>): a wait with nothing aboard
+    /// moving, which SKIP runs to as F8 does, and which lights it with nothing else under way.
+    /// </summary>
+    public bool StoryPending => _director.ReplyPending;
+
     private void AddOverlay()
     {
         _overlay = new DemoOverlay(_context.Actions, _director, _centre, _trackerSlot, Ports());

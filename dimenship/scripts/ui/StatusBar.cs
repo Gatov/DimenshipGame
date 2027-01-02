@@ -5,6 +5,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
+using Dimenship.ShellModel;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -26,12 +27,13 @@ public sealed partial class StatusBar : HBoxContainer
     private readonly SimulationDriver _driver;
     private readonly ShellActions _actions;
     private readonly Func<bool> _verbose;
+    private readonly Func<SkipState> _skipState;
 
     private Label _time = null!;
     private IconSlot _stateIcon = null!;
     private Label _state = null!;
     private Button _playPause = null!;
-    private Button _step = null!;
+    private Button _skip = null!;
     private Label _clock = null!;
     private Label _tick = null!;
     private Label _stratum = null!;
@@ -42,6 +44,9 @@ public sealed partial class StatusBar : HBoxContainer
     /// <summary>Which face the transport button is currently wearing. <see cref="Refresh"/> runs
     /// every frame, and swapping a texture it is already showing is work for nothing.</summary>
     private bool? _offeringPlay;
+
+    /// <summary>The tooltip SKIP is wearing, for the same reason: it says why the button is off, and is asked every frame.</summary>
+    private string? _skipTip;
 
     /// <summary>The snapshot and the fault the clock, the health and the summary were last drawn from. Reference
     /// inequality is the change test, as in <see cref="ShellRoot"/>: they are drawn per snapshot, not per frame.</summary>
@@ -59,12 +64,20 @@ public sealed partial class StatusBar : HBoxContainer
     /// frame: the tick count and the stratum's code are the developer's readings and show only then.
     /// The clock beside them is the player's and always shows.
     /// </param>
-    public StatusBar(SimulationDriver driver, ShellActions actions, Func<bool> verbose)
+    /// <param name="skip">
+    /// What SKIP stands on (<see cref="SkipState"/>), read every frame: whether it is lit and what its tooltip says. The
+    /// bar is handed it and works none of it out, so the button cannot be lit by another rule than the press runs on.
+    /// </param>
+    public StatusBar(SimulationDriver driver, ShellActions actions, Func<bool> verbose, Func<SkipState> skip)
     {
         _driver = driver;
         _actions = actions;
         _verbose = verbose;
+        _skipState = skip;
     }
+
+    /// <summary>The SKIP button, which its question stands over.</summary>
+    public Control SkipButton => _skip;
 
     public override void _Ready()
     {
@@ -75,12 +88,14 @@ public sealed partial class StatusBar : HBoxContainer
         _time.AddThemeColorOverride("font_color", ShellPalette.TextPrimary);
 
         _playPause = AddIconButton("pause", _driver.TogglePause);
-        _step = AddIconButton("step", _driver.Step);
 
         foreach (var speed in SimulationDriver.Speeds.Skip(1))
         {
             _speedButtons.Add(AddButton($"×{speed}", () => _driver.SetSpeed(speed)));
         }
+
+        // Right of the fastest speed, since it goes further than any of them (skip spec, Decision 1).
+        _skip = AddIconButton("fast_forward", () => _actions.SkipRequested());
 
         AddChild(new IconSlot("status", "time", IconSlot.RowSize, ShellPalette.TextDim));
         _clock = AddReading(Units.FormatSimTime(0));
@@ -129,7 +144,13 @@ public sealed partial class StatusBar : HBoxContainer
             _playPause.TooltipText = _driver.IsPaused ? "PLAY" : "PAUSE";
         }
 
-        _step.Disabled = !_driver.IsPaused;
+        var skip = _skipState();
+        _skip.Disabled = !skip.Lit;
+        if (_skipTip != skip.Tip)
+        {
+            _skipTip = skip.Tip;
+            _skip.TooltipText = skip.Tip;
+        }
 
         for (var i = 0; i < _speedButtons.Count; i++)
         {
@@ -323,17 +344,23 @@ public sealed partial class StatusBar : HBoxContainer
         return label;
     }
 
+    /// <summary>
+    /// A control of the clock. <b>None takes the keyboard's focus</b>: each has a key (Space, <c>[</c>, <c>]</c>, <c>.</c>),
+    /// and a focused button takes Space as a press of itself. ×30 pressed by the mouse would then be pressed again by the
+    /// Space meant to pause, after a skip or a finished order had brought the clock back to ×1, and the clock would run on
+    /// at ×30 past what it stopped for.
+    /// </summary>
     private Button AddButton(string text, Action onPressed)
     {
-        var button = new Button { Text = text };
+        var button = new Button { Text = text, FocusMode = FocusModeEnum.None };
         button.Pressed += onPressed;
         AddChild(button);
         return button;
     }
 
     /// <summary>
-    /// A control of the clock: the glyph alone, with the word for it as the tooltip. PAUSE and STEP sit
-    /// together in a fixed order and are the only two of the bar's controls with no text, which is what
+    /// A control of the clock: the glyph alone, with the word for it as the tooltip. PAUSE and SKIP stand
+    /// at the two ends of the speeds in a fixed order and are the only two of the bar's controls with no text, which is what
     /// makes them readable without labels; anything else on the bar keeps its text.
     /// </summary>
     private Button AddIconButton(string name, Action onPressed)

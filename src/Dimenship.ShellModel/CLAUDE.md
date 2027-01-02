@@ -92,6 +92,12 @@ real engine by the commands the shell issues, deriving each move from the snapsh
 (records one world and demo file per beat entered, both ending in `\n`), `FastForward` (runs a wait
 to its end, capped), `PresenterCommand` (the four keys' names) and `CheckpointChoice` (which
 checkpoint a jump lands on: the beat on screen names it).
+**`FastForward` is the status bar's SKIP too** (`docs/superpowers/specs/2027-01-02-skip-to-the-next-event-design.md`), in every campaign: `Run` and
+`WaitEnded` take `throughTrips`, true for the presenter (a craft away hides every other end) and false for the player (the first end of any
+kind). `FastForward.Count` answers what is under way by kind, a `WaitCount`, and `SomethingUnderWay` is that count's `Any`, so the button is lit
+by the sum the press runs on. `SkipState` is what the button stands on (the waits, the story's reply, a fault, a modal surface up): its `Lit`,
+`Tip` and `Line`; `SkipPress.Of` is what a press does (nothing, ask, jump) and `Withdrawn` when an open question goes; `SkipWords` has every word,
+and names what is under way without saying which ends first, since nothing aboard promises when an order is done.
 Plan 7's rehearsal rules are in `Demo/Rehearsal/`: `DemoGlance` (what the overlay shows this frame,
 read and never acted on), `RehearsalLog` (fed one glance per frame of frame time, with whether the
 presenter is waiting on the game), `RehearsalReport` (the log judged against `RehearsalTargets.D1`, the
