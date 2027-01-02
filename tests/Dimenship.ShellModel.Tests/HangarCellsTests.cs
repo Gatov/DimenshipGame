@@ -10,7 +10,7 @@ namespace Dimenship.ShellModel.Tests;
 /// <summary>What the hangar's card shows of each bot, and the rule that lights a pad's craft.</summary>
 public class HangarCellsTests
 {
-    /// <summary>Launch Pad 1 built, and a miner, an Evidence Bot and a second miner in the hangar.</summary>
+    /// <summary>Launch Pad 1 built, and a miner, an evidence bot with its camouflage and a second miner in the hangar.</summary>
     private static SimulationEngine Crewed()
     {
         var state = Shipped.State();
@@ -31,7 +31,7 @@ public class HangarCellsTests
         var cells = Cells(snapshot);
 
         Assert.That(cells.Select(c => c.Name), Is.EqualTo(snapshot.Bots.Select(b => b.Name)));
-        Assert.That(cells.Select(c => c.Glyph), Is.EqualTo(new[] { "miner", "surveyor", "miner" }), "what each is for, which its frame's icon did not say");
+        Assert.That(cells.Select(c => c.Glyph), Is.EqualTo(new[] { "miner", "lamp", "miner" }), "what each is for, which its frame's icon did not say");
         Assert.That(cells.Select(c => c.Home), Is.All.True);
         Assert.That(cells[0].Tip, Is.EqualTo($"{snapshot.Bots[0].Name} · HAULER"), "a bot at home says no place");
     }

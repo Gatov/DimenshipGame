@@ -345,9 +345,9 @@ public class LaunchComposerTests
 
         Assert.That(composer.Stock, Is.EqualTo(new[]
         {
-            new HangarBot(First, "HM-K8", Hauler, NearestRock, Aboard: true, Lack: null, Refused: false) { Tool = new("mining_laser_mk1") },
-            new HangarBot(Second, "SE-K8", Surveyor, null, Aboard: false, Lack: null, Refused: true) { Tool = new("high_res_evidence_camera") },
-            new HangarBot(Third, "HM-B3", Hauler, NearestRock, Aboard: false, Lack: null, Refused: false) { Tool = new("mining_laser_mk1") },
+            new HangarBot(First, "HM-K8", Hauler, NearestRock, Aboard: true, Lack: null, Refused: false) { Picture = "loadouts/frames/hauler_frame.svg+loadouts/tools/mining_laser_mk1.svg" },
+            new HangarBot(Second, "SE-K8", Surveyor, null, Aboard: false, Lack: null, Refused: true) { Picture = "loadouts/frames/surveyor_frame.camouflaged.svg+loadouts/tools/high_res_evidence_camera.svg" },
+            new HangarBot(Third, "HM-B3", Hauler, NearestRock, Aboard: false, Lack: null, Refused: false) { Picture = "loadouts/frames/hauler_frame.svg+loadouts/tools/mining_laser_mk1.svg" },
         }));
     }
 

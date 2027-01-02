@@ -1,33 +1,69 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <!-- Surveyor Frame: the evidence bot of the corridor trip, large (assets/missions/glyphs/evidence_bot.json). A
-       flattened hemisphere with its flat side up, two clamps on its back, a fin behind, an antenna and two thrusters at the
-       rim. The tool is a drawing of its own (../tools/). Line art only: colour and glow are the shader's. Every ringed port is a socket connector, drawn whether or not
-       anything is fitted. Port centres must match surveyor_frame.json. -->
-  <path d="M340 300 H860 C860 410 740 470 600 470 C460 470 340 410 340 300 Z"/>
-  <path d="M356 318 H844" stroke-width="1"/>
-  <path d="M372 356 C410 420 500 452 600 452 C700 452 790 420 828 356" stroke-width="1"/>
-  <path d="M520 318 V447 M680 318 V447" stroke-width="1"/>
-  <path d="M450 300 V268 H494 V300 M706 300 V268 H750 V300"/>
-  <path d="M438 268 H506 M694 268 H762 M438 262 H506 M694 262 H762"/>
-  <path d="M600 300 V206"/>
-  <path d="M586 236 H614 M590 222 H610" stroke-width="1"/>
-  <circle cx="600" cy="196" r="10"/>
-  <circle cx="600" cy="196" r="4" stroke-width="1"/>
-  <path d="M346 340 L268 322 L286 268 L340 300"/>
-  <path d="M286 312 L330 322" stroke-width="1"/>
-  <path d="M392 430 L380 470 H438 L428 452"/>
-  <path d="M388 470 L394 500 H424 L430 470"/>
-  <path d="M398 508 L409 556 L420 508" stroke-width="1"/>
-  <circle cx="409" cy="452" r="10"/>
-  <circle cx="409" cy="452" r="4" stroke-width="1"/>
-  <path d="M808 430 L820 470 H762 L772 452"/>
-  <path d="M812 470 L806 500 H776 L770 470"/>
-  <path d="M802 508 L791 556 L780 508" stroke-width="1"/>
-  <circle cx="790" cy="362" r="10"/>
-  <circle cx="790" cy="362" r="4" stroke-width="1"/>
-  <rect x="556" y="350" width="88" height="56" rx="6"/>
+  <!-- Surveyor Frame: an open robot chassis seen from the side, nose to the right, with no plate on it and its works on
+       show: two rails on four ribs, a reaction wheel aft, a card rack and the power cradle in the middle, a propellant
+       bottle and its pipes forward, and the cables between them. Line art only: colour and glow are the shader's. With
+       camouflage fitted the bot is drawn as surveyor_frame.camouflaged.svg instead, and the tool is a drawing of its own
+       (../tools/). Every ringed port is a socket connector, drawn whether or not anything is fitted. Port centres must
+       match surveyor_frame.json, in both drawings. Nothing is filled, so a line stops where something stands before it. -->
+  <!-- The two rails. -->
+  <path d="M446 288 H754 V302 H446 Z"/>
+  <path d="M588 421 H446 V435 H588 M612 421 H754 V435 H612"/>
+  <!-- The ribs between them, and the braces of the two end bays. -->
+  <path d="M456 302 V421 M466 302 V421 M734 302 V421 M744 302 V421"/>
+  <path d="M542 302 V421 M548 302 V421 M652 302 V421 M658 302 V421" stroke-width="1"/>
+  <path d="M466 302 L482 320 M542 302 L527 320 M466 421 L482 403 M542 421 L527 403" stroke-width="1"/>
+  <!-- The reaction wheel in its gimbal. -->
+  <circle cx="504" cy="361" r="33"/>
+  <circle cx="504" cy="361" r="25" stroke-width="1"/>
+  <circle cx="504" cy="361" r="6"/>
+  <path d="M504 355 V336 M504 367 V386 M498 361 H479 M510 361 H529" stroke-width="1"/>
+  <path d="M466 361 H471 M537 361 H542"/>
+  <!-- The card rack over the power cradle. -->
+  <path d="M560 308 H640 V338 H560 Z"/>
+  <path d="M570 313 V333 M580 313 V333 M590 313 V333 M600 313 V333 M610 313 V333 M620 313 V333 M630 313 V333" stroke-width="1"/>
+  <!-- The power cradle (power): open clips and the bare connector. -->
+  <path d="M574 352 H556 V404 H574 M626 352 H644 V404 H626"/>
+  <path d="M548 366 H556 M548 390 H556 M644 366 H652 M644 390 H652" stroke-width="1"/>
+  <circle cx="600" cy="378" r="22" stroke-width="1"/>
   <circle cx="600" cy="378" r="10"/>
   <circle cx="600" cy="378" r="4" stroke-width="1"/>
+  <!-- The propellant bottle, its valve, and the pipe to the thrusters. -->
+  <rect x="672" y="316" width="48" height="66" rx="20"/>
+  <path d="M672 336 H720 M672 362 H720" stroke-width="1"/>
+  <path d="M690 382 V390 H702 V382"/>
+  <path d="M696 390 V407 H666 V421" stroke-width="1"/>
+  <!-- Loose cables. -->
+  <path d="M590 338 C590 346 584 344 584 352 M610 338 C610 346 616 344 616 352" stroke-width="1"/>
+  <path d="M640 330 C652 330 660 344 666 344 H672" stroke-width="1"/>
+  <path d="M560 318 C546 318 552 308 530 308 C514 308 520 318 504 318 V328" stroke-width="1"/>
+  <path d="M594 288 C598 272 592 256 598 242 C601 234 600 228 600 222" stroke-width="1"/>
+  <!-- The neck and the bare head: a yoke with the sensor's connector in it (sensor). -->
+  <path d="M584 288 L592 222 M616 288 L608 222"/>
+  <path d="M587 262 H613 M590 240 H610" stroke-width="1"/>
+  <path d="M572 222 H628 M572 222 V176 H586 M628 222 V176 H614"/>
+  <circle cx="600" cy="196" r="10"/>
+  <circle cx="600" cy="196" r="4" stroke-width="1"/>
+  <!-- The bare mounting lugs along the top rail, where nothing is bolted on. -->
+  <path d="M480 288 V278 H496 V288 M704 288 V278 H720 V288"/>
+  <!-- The tool mount on the nose (tool). -->
+  <path d="M744 346 H762 L775 355 M744 378 H762 L775 369"/>
+  <circle cx="790" cy="362" r="16"/>
+  <circle cx="790" cy="362" r="10"/>
+  <circle cx="790" cy="362" r="4" stroke-width="1"/>
+  <!-- The thruster aft, on an arm (thruster), and its twin forward. -->
+  <path d="M446 421 L413 441 M446 435 L420 450"/>
+  <path d="M434 428.5 L438 439" stroke-width="1"/>
+  <circle cx="409" cy="452" r="10"/>
+  <circle cx="409" cy="452" r="4" stroke-width="1"/>
+  <path d="M392 470 H426 L434 504 H384 Z"/>
+  <path d="M399 470 V462 M419 470 V462"/>
+  <path d="M389 486 H429" stroke-width="1"/>
+  <path d="M704 435 V452 H738 V435"/>
+  <path d="M711 462 V470 M731 462 V470 M708 452 V462 H734 V452"/>
+  <path d="M704 470 H738 L746 504 H696 Z"/>
+  <path d="M701 486 H741" stroke-width="1"/>
+  <!-- The empty armour bracket under the belly (defense). -->
   <circle cx="600" cy="428" r="10"/>
   <circle cx="600" cy="428" r="4" stroke-width="1"/>
+  <path d="M560 435 V448 H640 V435"/>
 </svg>

@@ -66,9 +66,9 @@ demo/checkpoints/            The recorded checkpoints: a world save and a direct
 export_presets.cfg           The Windows Desktop export preset (Dimenship.sln beside it is what the C# export requires)
 content/                     The JSON content tree: manifest.json, catalog/, scenarios/
 assets/icons/{facility,item,status,control}/   Flat SVG icons, tinted at runtime
-assets/loadouts/{frames,tools,fittings}/   The bots' frames in line art + JSON sidecars that place their sockets, each tool as it is mounted on one, and a picture of each fitting that ships
+assets/loadouts/{frames,tools,fittings}/   The bots' frames in line art, bare and as the lamp camouflage makes of them, + JSON sidecars that place their sockets, each tool as it is mounted on one, and a picture of each fitting that ships
 assets/missions/scenes/      A site's scene line art + its JSON sidecar of named places, one pair per site
-assets/missions/glyphs/      The craft (hull and drive), miner, surveyor, hauler, turret, fighter and drone glyphs, the miner and the hauler drawn closer, a gun per weapon and the craft seen small, and the evidence bot and the cleaner in jointed
+assets/missions/glyphs/      The craft (hull and drive), miner, surveyor, lamp (a bot in camouflage), hauler, turret, fighter and drone glyphs, the miner and the hauler drawn closer, a gun per weapon and the craft seen small, and the evidence bot and the cleaner in jointed
                              pieces with a file of joints each, that the mission animation stands on a scene
 assets/missions/rocks/       The five pebbles a trip's rocks are drawn as, in line art on a 32-unit square
 assets/demo/                 The demo's own line art (Plan 6, the intro redrawn to the story): four intro panels, the lawyer,

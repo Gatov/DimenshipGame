@@ -17,7 +17,7 @@ public static class MissionGlyphs
     /// <summary>The craft's side: the largest, because it carries the bots.</summary>
     public const int CraftSide = 128;
 
-    /// <summary>The Rift's miner: a silhouette about a fifth of the craft. The Surveyor's, on the Robotics roster beside it, is on the same square.</summary>
+    /// <summary>The Rift's miner: a silhouette about a fifth of the craft. The Surveyor's and the lamp's, on the Robotics roster beside it, are on the same square.</summary>
     public const int MinerSide = 24;
 
     /// <summary>
@@ -38,7 +38,7 @@ public static class MissionGlyphs
     public static int Side(string name) => name switch
     {
         "craft" or "craft_drive" => CraftSide,
-        "miner" or "surveyor" or "hauler" or "fighter" or "turret" or "drone" => MinerSide,
+        "miner" or "surveyor" or "lamp" or "hauler" or "fighter" or "turret" or "drone" => MinerSide,
 
         // A bot drawn closer, its solid body and the lines over it, and the guns that turn on it, each by its fitting's id.
         "miner_body" or "miner_lines" or "hauler_body" or "hauler_lines" or "pulse_gun_mk1" or "rail_gun_mk1" => MinerSide,

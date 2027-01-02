@@ -308,15 +308,15 @@ public sealed record CardStrip(
     OrderButton? Button, OrderRow? Order, bool CanClear, bool CanRepair = false);
 
 /// <summary>
-/// Everything the card shows, of a bot or of the draft (<paramref name="Bot"/> null). The boxes, the figures and
-/// <paramref name="Lack"/> are of the bot as planned; <paramref name="Purpose"/>, <paramref name="Program"/> and
+/// Everything the card shows, of a bot or of the draft (<paramref name="Bot"/> null). The <paramref name="Picture"/>
+/// (<see cref="BotArt.Picture(ContentCatalog, BotBuild)"/>), the boxes, the figures and <paramref name="Lack"/> are of the bot as planned; <paramref name="Purpose"/>, <paramref name="Program"/> and
 /// <paramref name="Record"/> are of the bot as it is. <paramref name="Frames"/> is the draft's first row and empty for a bot, whose frame never
 /// changes. <paramref name="Copies"/> are the bots a draft can be a copy of, and for a bot the others it can be refitted to be like, which is none
 /// while nothing can be planned for it. <paramref name="CanFit"/> is false for a bot that is away or whose refit is
 /// ordered: its boxes can be looked at, and nothing can be planned for it.
 /// </summary>
 public sealed record BotCard(
-    BotId? Bot, string Name, ItemId Frame, string FrameLabel, string Purpose, string Where, CardProgram Program, string? Record,
+    BotId? Bot, string Name, ItemId Frame, string Picture, string FrameLabel, string Purpose, string Where, CardProgram Program, string? Record,
     IReadOnlyList<SocketBox> Boxes, IReadOnlyList<BotFigure> Figures, string? Lack,
     IReadOnlyList<FrameChoice> Frames, IReadOnlyList<CopyChoice> Copies, CardStrip Strip, bool CanFit)
 {

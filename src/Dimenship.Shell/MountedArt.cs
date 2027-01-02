@@ -33,7 +33,8 @@ public static class MountedArt
 
     /// <summary>
     /// The drawing at <paramref name="path"/>, a file's own or one of <see cref="Join"/>'s, with <paramref name="read"/> to answer a file's text or null for one
-    /// that is not there. The sidecar that places the tool is beside the frame, under its name.
+    /// that is not there. The sidecar that places the tool is beside the frame, under its name up to the first point: a frame drawn twice, bare and
+    /// <c>.camouflaged</c>, keeps its sockets where they were, and a second sidecar could only disagree.
     /// </summary>
     public static MountedDrawing Read(string path, Func<string, string?> read)
     {
@@ -53,7 +54,7 @@ public static class MountedArt
             return new MountedDrawing(frame, $"'{parts[1]}' is missing");
         }
 
-        var sidecar = Path.ChangeExtension(parts[0], ".json");
+        var sidecar = $"{parts[0][..parts[0].IndexOf('.', parts[0].LastIndexOf('/') + 1)]}.json";
         return FrameArtSerializer.Load(read(sidecar)).Art?.Sockets.FirstOrDefault(s => s.Id == ToolSocket) is { } socket
             ? new MountedDrawing(Compose(frame, tool, socket.Anchor), null)
             : new MountedDrawing(frame, $"'{sidecar}' places no tool");

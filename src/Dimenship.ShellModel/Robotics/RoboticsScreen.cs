@@ -565,7 +565,7 @@ public sealed class RoboticsScreen : IParked
         return rows;
     }
 
-    private string GlyphOf(BotBuild build) => BotArt.Glyph(_catalog, build.Frame, BotArt.ToolOf(_catalog, build));
+    private string GlyphOf(BotBuild build) => BotArt.Glyph(_catalog, build);
 
     private IReadOnlyList<FittingChoice> ChoicesNow()
     {
@@ -616,7 +616,7 @@ public sealed class RoboticsScreen : IParked
             ? Array.Empty<string>()
             : new[] { $"NO SOCKET FOR: {string.Join(", ", Dropped).ToUpperInvariant()}" };
         return new BotCard(
-            null, NewBotName, draft.Build.Frame, _words.Item(draft.Build.Frame), PurposeLabel(reading), BotPlace.Draft,
+            null, NewBotName, draft.Build.Frame, BotArt.Picture(_catalog, draft.Build), _words.Item(draft.Build.Frame), PurposeLabel(reading), BotPlace.Draft,
             Program(snapshot, reading.Purpose, BotOrder.StartsOn(snapshot, _catalog, draft), null), null,
             SocketBoxes.Of(_catalog, OnOffer, draft.Build, _start!.Build, SocketBoxes.Changed, _socket), BotFigures.Of(reading), lack,
             _catalog.Items.Where(i => i.Frame is not null)
@@ -632,7 +632,7 @@ public sealed class RoboticsScreen : IParked
         var lack = BotFigures.Lack(reading, _catalog);
         var where = BotPlace.Of(bot, snapshot);
         return new BotCard(
-            bot.Id, bot.Name, bot.Kind, _words.Item(bot.Kind), PurposeLabel(BotReading.Of(_catalog, bot.Build)), where,
+            bot.Id, bot.Name, bot.Kind, BotArt.Picture(_catalog, shown), _words.Item(bot.Kind), PurposeLabel(BotReading.Of(_catalog, bot.Build)), where,
             Program(snapshot, bot.Purpose, bot.Program, bot.Hangar is null ? $"{bot.Name} IS {where}" : null),
             BotRecord.Of(snapshot, _catalog, bot.Id).Words,
             SocketBoxes.Of(_catalog, OnOffer, shown, bot.Build, SocketBoxes.Planned, _socket), BotFigures.Of(reading), lack,

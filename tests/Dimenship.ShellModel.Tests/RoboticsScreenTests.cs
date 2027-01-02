@@ -574,6 +574,30 @@ public class RoboticsScreenTests
         Assert.That(_screen.Choices.Select(c => c.Fitting), Has.One.EqualTo((FittingId?)Pulse));
     }
 
+    /// <summary>The card draws the bot as planned, so the player sees the lamp as the camouflage goes in, and the bare frame again as it comes out.</summary>
+    [Test]
+    public void TheCardsPicture_IsTheBareFrame_UntilTheCamouflageIsPlanned()
+    {
+        const string Bare = "loadouts/frames/surveyor_frame.svg+loadouts/tools/high_res_evidence_camera.svg";
+        const string Lamp = "loadouts/frames/surveyor_frame.camouflaged.svg+loadouts/tools/high_res_evidence_camera.svg";
+        var camouflage = new FittingId("camouflage");
+
+        Open(BotBuilds.Empty(Vessel.Catalog, Surveyor).With("tool", Camera));
+        Assert.That(Card.Picture, Is.EqualTo(Bare));
+        Fit("defense", camouflage);
+        Assert.That(Card.Picture, Is.EqualTo(Lamp), "planned");
+        Fit("defense", null);
+        Assert.That(Card.Picture, Is.EqualTo(Bare));
+
+        _screen.NewBot();
+        _screen.UseFrame(Surveyor);
+        Fit("tool", Camera);
+        Assert.That(Card.Picture, Is.EqualTo(Bare));
+        Fit("defense", camouflage);
+        Assert.That(Card.Picture, Is.EqualTo(Lamp), "drafted");
+        Assert.That(_screen.Roster.Select(r => Path.GetFileNameWithoutExtension(r.Glyph)), Is.EqualTo(new[] { "surveyor", "lamp" }));
+    }
+
     [Test]
     public void TheCamouflagesChoice_SaysItIsADisguise_AndListsItsPatterns_AndNoOtherDoes()
     {

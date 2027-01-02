@@ -41,8 +41,8 @@ public sealed record LaunchBay(int Number, bool Open, BotId? Bot, string? Note, 
 public sealed record HangarBot(
     BotId Id, string Name, ItemId Kind, ProgramId? Program, bool Aboard, string? Lack, bool Refused, string? Where = null)
 {
-    /// <summary>What is in its tool socket, which its picture shows, or null.</summary>
-    public FittingId? Tool { get; init; }
+    /// <summary>Its drawing, large, as Robotics shows it (<see cref="BotArt.Picture(ContentCatalog, BotBuild)"/>), or null for none.</summary>
+    public string? Picture { get; init; }
 }
 
 /// <summary>
@@ -332,7 +332,7 @@ public sealed class LaunchComposer : ILaunchSetup
 
     private HangarBot Row(BotState bot) => new(
         bot.Id, bot.Name, bot.Kind, bot.Program, _aboard.Contains(bot.Id),
-        bot.RefitOrder is null ? LackOf(bot) : BotPlace.WaitingForRefit, Refused: bot.RefitOrder is not null || !SiteTakes(bot)) { Tool = BotArt.ToolOf(_catalog, bot.Build) };
+        bot.RefitOrder is null ? LackOf(bot) : BotPlace.WaitingForRefit, Refused: bot.RefitOrder is not null || !SiteTakes(bot)) { Picture = BotArt.Picture(_catalog, bot.Build) };
 
     /// <summary>Why a bot cannot do the chosen site's work, in words, or null: nothing is wrong, or its tool is for other work.</summary>
     private string? LackOf(BotState bot)

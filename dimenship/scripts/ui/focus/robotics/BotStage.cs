@@ -12,8 +12,9 @@ namespace Dimenship.Ui;
 /// The middle of a bot's card: its frame drawn as projected line art, a <see cref="FittingBox"/> for each socket, and a leader
 /// from each box to the part it sits in (bot equipment spec, Decision 10).
 /// <para>
-/// The drawing shows the frame, with every connector, and the tool that is fitted, planned or drafted: a bot is told by its tool, and a gun fitted under
-/// a miner's cone read as a refit that had not worked. Every other fitting shows only in its box (<see cref="MountedArt"/>). The boxes stand where the frame's sidecar puts them and are <b>never moved</b> to avoid each other. A stage too
+/// The drawing is the card's to name (<see cref="BotCard.Picture"/>): the frame, with every connector, or the lamp it becomes with camouflage, and the
+/// tool that is fitted, planned or drafted. A bot is told by its tool, and a gun fitted under a miner's cone read as a refit that had not worked. Every
+/// other fitting shows only in its box (<see cref="MountedArt"/>). The boxes stand where the frame's sidecar puts them and are <b>never moved</b> to avoid each other. A stage too
 /// small for that says so, since a layout worked out here would be a second answer to where a box belongs. With no usable art
 /// the boxes stand in a plain column under the problem, because a bot can be fitted without its picture.
 /// </para>
@@ -38,6 +39,7 @@ public sealed partial class BotStage : Control
     private Label _notice = null!;
 
     private ItemId? _frame;
+    private string _picture = string.Empty;
     private ArtEntry<FrameArt>? _entry;
     private IReadOnlyList<SocketBox> _shown = Array.Empty<SocketBox>();
 
@@ -86,7 +88,8 @@ public sealed partial class BotStage : Control
         }
     }
 
-    public void Show(ItemId frame, IReadOnlyList<SocketBox> boxes)
+    /// <param name="picture">The bot's drawing, on the same canvas and with the same ports whatever is fitted.</param>
+    public void Show(ItemId frame, string picture, IReadOnlyList<SocketBox> boxes)
     {
         if (_frame != frame || !_shown.Select(b => b.Socket).SequenceEqual(boxes.Select(b => b.Socket)))
         {
@@ -96,6 +99,7 @@ public sealed partial class BotStage : Control
         }
 
         _shown = boxes;
+        _picture = picture;
         for (var i = 0; i < boxes.Count; i++)
         {
             var box = boxes[i];
@@ -176,8 +180,7 @@ public sealed partial class BotStage : Control
         _art.Position = new Vector2(fit.OffsetX, fit.OffsetY);
         _art.Size = new Vector2(
             StageGeometry.Scale(art.Canvas.W, fit.ScalePermille), StageGeometry.Scale(art.Canvas.H, fit.ScalePermille));
-        _art.Texture = FrameArtLibrary.Rasterise(
-            frame, _shown.FirstOrDefault(box => box.Socket == MountedArt.ToolSocket)?.Fitting, fit.ScalePermille);
+        _art.Texture = FrameArtLibrary.Rasterise(_picture, fit.ScalePermille);
 
         var rects = new List<(int X, int Y, int W, int H)>();
         var leaders = new List<IReadOnlyList<(int X, int Y)>>();

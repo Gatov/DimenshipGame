@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Surveyor Frame with camouflage fitted: the evidence bot of the corridor trip, large
+       (assets/missions/glyphs/evidence_bot.json), which passes for one of the corridor's lamps. A flattened hemisphere with
+       its flat side up, two clamps on its back, a fin behind, an antenna and two thrusters at the rim. The bot without
+       camouflage is surveyor_frame.svg, and the tool is a drawing of its own (../tools/). Line art only: colour and glow are
+       the shader's. Every ringed port is a socket connector, drawn whether or not anything is fitted. Port centres are the
+       bare frame's and must match surveyor_frame.json. -->
+  <path d="M340 300 H860 C860 410 740 470 600 470 C460 470 340 410 340 300 Z"/>
+  <path d="M356 318 H844" stroke-width="1"/>
+  <path d="M372 356 C410 420 500 452 600 452 C700 452 790 420 828 356" stroke-width="1"/>
+  <path d="M520 318 V447 M680 318 V447" stroke-width="1"/>
+  <path d="M450 300 V268 H494 V300 M706 300 V268 H750 V300"/>
+  <path d="M438 268 H506 M694 268 H762 M438 262 H506 M694 262 H762"/>
+  <path d="M600 300 V206"/>
+  <path d="M586 236 H614 M590 222 H610" stroke-width="1"/>
+  <circle cx="600" cy="196" r="10"/>
+  <circle cx="600" cy="196" r="4" stroke-width="1"/>
+  <path d="M346 340 L268 322 L286 268 L340 300"/>
+  <path d="M286 312 L330 322" stroke-width="1"/>
+  <path d="M392 430 L380 470 H438 L428 452"/>
+  <path d="M388 470 L394 500 H424 L430 470"/>
+  <path d="M398 508 L409 556 L420 508" stroke-width="1"/>
+  <circle cx="409" cy="452" r="10"/>
+  <circle cx="409" cy="452" r="4" stroke-width="1"/>
+  <path d="M808 430 L820 470 H762 L772 452"/>
+  <path d="M812 470 L806 500 H776 L770 470"/>
+  <path d="M802 508 L791 556 L780 508" stroke-width="1"/>
+  <circle cx="790" cy="362" r="10"/>
+  <circle cx="790" cy="362" r="4" stroke-width="1"/>
+  <rect x="556" y="350" width="88" height="56" rx="6"/>
+  <circle cx="600" cy="378" r="10"/>
+  <circle cx="600" cy="378" r="4" stroke-width="1"/>
+  <circle cx="600" cy="428" r="10"/>
+  <circle cx="600" cy="428" r="4" stroke-width="1"/>
+</svg>

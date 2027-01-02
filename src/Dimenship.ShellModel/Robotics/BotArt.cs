@@ -23,30 +23,47 @@ public static class BotArt
     /// <summary>A fitting's picture, on a square.</summary>
     public static string Fitting(FittingId fitting) => $"loadouts/fittings/{fitting}.svg";
 
-    /// <summary>A frame's line art, large, with nothing on its tool port.</summary>
-    public static string Drawing(ItemId frame) => $"{Frames}/{frame}_frame.svg";
+    /// <summary>
+    /// A frame's line art, large, with nothing on its tool port: the bare machine, or the lamp it passes for once it is
+    /// <paramref name="camouflaged"/>. Two whole drawings and not a shell over the frame, because line art hides nothing and the works would
+    /// show through it. A frame drawn as a lamp before anyone fitted a disguise left the fitting nothing to change.
+    /// </summary>
+    public static string Drawing(ItemId frame, bool camouflaged = false) => $"{Frames}/{frame}_frame{(camouflaged ? ".camouflaged" : string.Empty)}.svg";
 
-    /// <summary>Where the frame's sockets are on its <see cref="Drawing"/>, and their boxes beside it.</summary>
+    /// <summary>Where the frame's sockets are on both its <see cref="Drawing"/>s, and their boxes beside it. One file, so no box moves as camouflage goes in.</summary>
     public static string Placement(ItemId frame) => $"{Frames}/{frame}_frame.json";
 
     /// <summary>A tool's line art, large, as it is mounted on a frame (<see cref="MountedArt"/>).</summary>
     public static string Tool(FittingId tool) => $"loadouts/tools/{tool}.svg";
 
-    /// <summary>A frame's line art with <paramref name="tool"/> on it, which is how a bot is shown wherever it is shown large; null for one with none.</summary>
-    public static string Picture(ItemId frame, FittingId? tool) => MountedArt.Join(Drawing(frame), tool is { } fitted ? Tool(fitted) : null);
+    /// <summary>A frame's line art with <paramref name="tool"/> on it, or with none for null.</summary>
+    public static string Picture(ItemId frame, FittingId? tool, bool camouflaged = false) =>
+        MountedArt.Join(Drawing(frame, camouflaged), tool is { } fitted ? Tool(fitted) : null);
+
+    /// <summary>A bot as it is shown wherever it is shown large: its frame or its disguise, with its tool on it.</summary>
+    public static string Picture(ContentCatalog catalog, BotBuild build) => Picture(build.Frame, ToolOf(catalog, build), IsCamouflaged(catalog, build));
 
     /// <summary>The tool a build has, broken or whole, or null.</summary>
     public static FittingId? ToolOf(ContentCatalog catalog, BotBuild build) =>
         build.Sockets.Select(s => s.Fitting).FirstOrDefault(f => f is { } fitting && catalog.Fitting(fitting)?.Tool is not null);
 
     /// <summary>
-    /// A frame seen small, on a list. The Hauler's shows its tool: the miner's cone, a barrel, or a bare nose. The Surveyor's is one for all, whose tool
-    /// lies inside its bowl.
+    /// Whether a build has camouflage in it, broken or whole, as <see cref="ToolOf"/> asks: broken, it is still on the bot, and its box says so.
+    /// Whether it hides the bot is <see cref="BotReading.HasCamouflage"/>.
     /// </summary>
-    public static string Glyph(ContentCatalog catalog, ItemId frame, FittingId? tool)
+    private static bool IsCamouflaged(ContentCatalog catalog, BotBuild build) =>
+        build.Sockets.Any(s => s.Fitting is { } fitting && catalog.Fitting(fitting) is { IsCamouflage: true });
+
+    /// <summary>
+    /// A bot seen small, on a list. With camouflage it is the lamp it passes for, on either frame. Else the Hauler's shows its tool: the miner's cone,
+    /// a barrel, or a bare nose. The Surveyor's is one for all, since its tool is too small to read there.
+    /// </summary>
+    public static string Glyph(ContentCatalog catalog, BotBuild build)
     {
-        var part = tool is { } fitted ? catalog.Fitting(fitted)?.Tool : null;
-        var name = frame.Value != "hauler" || part is null ? frame.Value
+        var frame = build.Frame;
+        var part = ToolOf(catalog, build) is { } fitted ? catalog.Fitting(fitted)?.Tool : null;
+        var name = IsCamouflaged(catalog, build) ? "lamp"
+            : frame.Value != "hauler" || part is null ? frame.Value
             : part.Weapon is not null ? "fighter"
             : part.CutsPerTick > 0 ? "miner"
             : frame.Value;

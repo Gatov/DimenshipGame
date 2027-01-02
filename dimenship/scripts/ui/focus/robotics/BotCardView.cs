@@ -178,7 +178,7 @@ public sealed partial class BotCardView : VBoxContainer
         _record.Text = card.Record ?? string.Empty;
         _recordRow.Visible = card.Record is not null;
 
-        Stage.Show(card.Frame, card.Boxes);
+        Stage.Show(card.Frame, card.Picture, card.Boxes);
         _readings.Refresh(card.Figures, card.Lack);
         _strip.Refresh(card.Strip, snapshot, outlined);
     }

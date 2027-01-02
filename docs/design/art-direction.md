@@ -23,7 +23,7 @@ The player is a researcher framed for a murder he did not commit, hiding aboard 
 - **The player.** Seen only at the console in the intro. A figure, not a portrait.
 - **The ship's AI.** A voice and a screen, never a face.
 - **Mara Quell, his lawyer.** She sends requests across the strata and judges the evidence. Drawn today as a figure, because her face is still the owner's to decide.
-- **The machines.** Surveyor and Hauler robot frames, the small Rift miner, the craft that carries them, an evidence bot that passes for a ceiling light, a cleaner (a witness).
+- **The machines.** Surveyor and Hauler robot frames, the small Rift miner, the craft that carries them, an evidence bot (a Surveyor that camouflage makes pass for a ceiling light), a cleaner (a witness).
 
 **The places so far.** The vessel's control room; the native world at night (lab, hangar dome, enforcement drones); the void; the Shallow Rift, an asteroid belt the miners work; and a stratum one day behind home, where a bot rewatches the night of the murder from a corridor.
 
@@ -139,18 +139,18 @@ Every asset is a hand-authored SVG. The game tests every shipped file, and a fil
 | Kind | Canvas (units) | Stroke width | Count today |
 | --- | --- | --- | --- |
 | Story drawing (intro, lawyer, evidence, launch pad, program card) | 1280 x 720 | 4 | 8 |
-| Robot frame | 1200 x 720, machine about 560 x 480 | 2 outline, 1 detail | 2 |
+| Robot frame, bare and in camouflage | 1200 x 720, machine about 560 x 480 | 2 outline, 1 detail | 4 |
 | Fitting | 96 x 96 | 2 outline, 1 detail | 8 |
 | Mission scene | 1600 x 300, a wide thin strip | 2 | 2 |
 | Craft glyph | 128 x 128 | as drawn | 2 (hull, drive) |
 | Evidence bot and cleaner, in jointed pieces | per piece, in scene units | as drawn | 15 |
-| Miner and Surveyor glyphs (silhouettes) | 24 x 24 | 1.5 | 2 |
+| Miner, Surveyor and lamp glyphs (silhouettes) | 24 x 24 | 1.5 | 3 |
 | Rock (pebble) | 32 x 32 | 2.5 | 5 |
 | Console icon | 40 x 40 | filled | 51 |
 
 **Sidecars.** Some drawings have a JSON file beside them naming points in the drawing's own coordinates: a frame's socket ports, the craft's cargo bay hatches, a scene's landing ring and docks. If you move a port, hatch or landmark, the sidecar must move with it. Tell the developer which points changed, or edit the coordinates yourself.
 
-**Every connector stays drawn.** A robot frame shows every socket as a ringed port whether or not anything is fitted. That is what lets one drawing serve every build.
+**Every connector stays drawn.** A robot frame shows every socket as a ringed port whether or not anything is fitted. That is what lets one drawing serve every build. Camouflage is the exception, and the only one: it changes the whole outline, so each frame has a second drawing for it, with its ports at the same places.
 
 ## What exists today
 
@@ -160,9 +160,9 @@ About 100 drawings ship in the build, all under `dimenship/assets/` in the repos
 | --- | --- | --- |
 | `demo/` | `intro_1` to `intro_4`, `lawyer`, `corridor`, `launch_pad` | The story plates: the control room alarm, enforcement drones at the hangar, the shift, the ring in the void, Mara with her tablet, the evidence clip, the launch pad. |
 | `missions/scenes/` | `shallow_rift`, `native_day_behind` (+ JSON) | Mission sites: the asteroid belt, and the corridor outside the victim's lab. |
-| `missions/glyphs/` | `craft`, `craft_drive`, `miner`, `surveyor`, `hauler`, `turret`, `fighter`, `drone`, `evidence_*`, `cleaner_*` (+ JSON) | The actors on a mission scene, and the Surveyor's small picture for lists. The evidence bot and the cleaner are pieces, and a file beside them says how they join. |
+| `missions/glyphs/` | `craft`, `craft_drive`, `miner`, `surveyor`, `lamp`, `hauler`, `turret`, `fighter`, `drone`, `evidence_*`, `cleaner_*` (+ JSON) | The actors on a mission scene, and the small pictures for lists of the Surveyor and of a bot in camouflage. The evidence bot and the cleaner are pieces, and a file beside them says how they join. |
 | `missions/rocks/` | `pebble_1` to `pebble_5` | Asteroids a miner works, shrinking as they are cut and ending in dust. |
-| `loadouts/frames/` | `surveyor_frame`, `hauler_frame` (+ JSON) | The two robot chassis, with their ports. |
+| `loadouts/frames/` | `surveyor_frame`, `hauler_frame`, each also as `.camouflaged` (+ JSON) | The two robot chassis, with their ports, and the ceiling light each becomes with camouflage fitted. The Surveyor is an open chassis: no armour, its works on show. |
 | `loadouts/tools/` | `mining_laser_mk1`, `pulse_gun_mk1`, `rail_gun_mk1`, `high_res_evidence_camera` | Each tool as it sits on a chassis, drawn over its tool port. The dust collector's cone belongs to the mining laser. |
 | `loadouts/fittings/` | 8: `mining_laser_mk1`, `high_res_evidence_camera`, three thrusters and three power cores | What goes in a robot's sockets, one drawing for each that ships. |
 | `icons/facility/` | 6 | Factory, extractor, matter reactor, mission dock, power, storage. |

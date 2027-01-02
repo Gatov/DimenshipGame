@@ -34,7 +34,7 @@ public static class HangarCells
             var frame = catalog.LabelOf(bot.Kind).ToUpperInvariant();
             return new HangarCell(
                 bot.Name,
-                Path.GetFileNameWithoutExtension(BotArt.Glyph(catalog, bot.Kind, BotArt.ToolOf(catalog, bot.Build))),
+                Path.GetFileNameWithoutExtension(BotArt.Glyph(catalog, bot.Build)),
                 bot.Hangar == storage,
                 place == BotPlace.InHangar ? $"{bot.Name} · {frame}" : $"{bot.Name} · {frame} · {place}");
         }).ToList();

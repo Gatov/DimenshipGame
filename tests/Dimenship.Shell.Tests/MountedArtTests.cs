@@ -14,6 +14,7 @@ public class MountedArtTests
             { "frame": "a", "artwork": "a.svg", "canvas": { "width": 1200, "height": 720 },
               "sockets": [ { "id": "tool", "anchor": { "x": 700, "y": 300 }, "box": { "x": 1000, "y": 300 } } ] }
             """,
+        ["frames/a.hidden.svg"] = Frame,
         ["frames/bare.svg"] = Frame,
         ["tools/t.svg"] = Tool,
     };
@@ -31,6 +32,11 @@ public class MountedArtTests
         Assert.That((strokes[1].Points[0].X, strokes[1].Points[0].Y, strokes[1].Points[^1].X), Is.EqualTo((700f, 300f, 710f)));
         Assert.That((strokes[0].Width, strokes[1].Width), Is.EqualTo((2f, 4f)));
     }
+
+    /// <summary>A frame's other drawing has no sidecar of its own, or the two could place one socket twice.</summary>
+    [Test]
+    public void AFramesOtherDrawing_TakesItsToolWhereTheFrameDoes() =>
+        Assert.That(Read("frames/a.hidden.svg+tools/t.svg"), Is.EqualTo(Read("frames/a.svg+tools/t.svg")));
 
     [Test]
     public void AFrameWithNoTool_IsItsOwnFile()

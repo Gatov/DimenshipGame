@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Hauler Frame with camouflage fitted: the same lamp the Surveyor becomes (surveyor_frame.camouflaged.svg), wider and
+       deeper because a longer hull has to go inside. A flattened bowl with its flat side up, two clamps on its back, a
+       thruster at each end of its rim and the sensor mast standing through the top. Line art only: colour and glow are the
+       shader's. The tool is a drawing of its own (../tools/). Every ringed port is a socket connector, drawn whether or not
+       anything is fitted. Port centres are the bare frame's and must match hauler_frame.json. -->
+  <path d="M290 290 H830 C830 420 704 504 560 504 C416 504 290 420 290 290 Z"/>
+  <path d="M308 308 H812" stroke-width="1"/>
+  <path d="M322 352 C360 436 456 484 560 484 C664 484 760 436 798 352" stroke-width="1"/>
+  <path d="M470 308 V476 M650 308 V476" stroke-width="1"/>
+  <!-- The ceiling clamps. -->
+  <path d="M400 290 V258 H448 V290 M580 290 V258 H628 V290"/>
+  <path d="M386 258 H462 M566 258 H642 M386 252 H462 M566 252 H642"/>
+  <!-- The sensor mast (sensor). -->
+  <path d="M684 290 V218"/>
+  <path d="M670 248 H698 M674 234 H694" stroke-width="1"/>
+  <circle cx="684" cy="208" r="10"/>
+  <circle cx="684" cy="208" r="4" stroke-width="1"/>
+  <!-- The main engine, folded in behind the bowl (thruster). -->
+  <circle cx="377" cy="370" r="26" stroke-width="1"/>
+  <circle cx="377" cy="370" r="10"/>
+  <circle cx="377" cy="370" r="4" stroke-width="1"/>
+  <!-- A thruster under each end of the rim. -->
+  <path d="M352 446 L340 484 H398 L389 468"/>
+  <path d="M348 484 L354 514 H384 L390 484"/>
+  <path d="M358 522 L369 570 L380 522" stroke-width="1"/>
+  <path d="M768 446 L780 484 H722 L731 468"/>
+  <path d="M772 484 L766 514 H736 L730 484"/>
+  <path d="M762 522 L751 570 L740 522" stroke-width="1"/>
+  <!-- The tool's port (tool), which looks out of the bowl. -->
+  <circle cx="752" cy="370" r="10"/>
+  <circle cx="752" cy="370" r="4" stroke-width="1"/>
+  <!-- Power hatch (power). -->
+  <rect x="509" y="349" width="88" height="56" rx="6"/>
+  <circle cx="553" cy="377" r="10"/>
+  <circle cx="553" cy="377" r="4" stroke-width="1"/>
+  <!-- The camouflage's own socket (defense). -->
+  <circle cx="585" cy="470" r="10"/>
+  <circle cx="585" cy="470" r="4" stroke-width="1"/>
+</svg>

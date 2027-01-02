@@ -513,7 +513,7 @@ public sealed class SimulationComposer : ILaunchSetup
     private HangarBot Row(BotState bot) => new(
         bot.Id, bot.Name, bot.Kind, bot.Program, BayOf(bot.Id) is not null, LackOf(bot), Refused: false, Where: BotPlace.Of(bot, _snapshot))
     {
-        Tool = BotArt.ToolOf(_catalog, BuildOf(bot)),
+        Picture = BotArt.Picture(_catalog, BuildOf(bot)),
     };
 
     /// <summary>The copies in the bays, in bay order, each fitted as <see cref="BuildOf"/> says and on the program it flies now.</summary>

@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Simulation;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Robotics;
 using NUnit.Framework;
@@ -17,6 +18,11 @@ public class BotArtTests
     /// <summary>Every tool that ships, and none.</summary>
     private static readonly FittingId?[] Tools = Vessel.Catalog.Fittings.Where(f => f.Tool is not null).Select(f => (FittingId?)f.Id).Append(null).ToArray();
 
+    /// <summary>A frame as it is, and as the lamp camouflage makes of it.</summary>
+    private static readonly bool[] Looks = { false, true };
+
+    private static readonly FittingId Camouflage = Vessel.Catalog.Fittings.Single(f => f.IsCamouflage).Id;
+
     /// <summary>
     /// The smallest stage the view gives, then the ones a 1920x1080 window comes to with the console open and closed. Boxes
     /// keep their size while the drawing scales, so each is another layout.
@@ -26,6 +32,12 @@ public class BotArtTests
     private static string PathOf(string art) => Path.Combine(AppContext.BaseDirectory, "assets", art);
 
     private static string Read(string art) => File.ReadAllText(PathOf(art));
+
+    /// <summary>A build with this tool, and in its defense socket the camouflage or nothing.</summary>
+    private static BotBuild Build(ItemId frame, FittingId? tool, bool camouflaged = false) =>
+        BotBuilds.Empty(Vessel.Catalog, frame).With("tool", tool).With("defense", camouflaged ? Camouflage : null);
+
+    private static string GlyphOf(BotBuild build) => BotArt.Glyph(Vessel.Catalog, build);
 
     private static string[] SocketsOf(ItemDefinition frame) => frame.Frame!.Sockets.Select(s => s.Name).ToArray();
 
@@ -43,18 +55,24 @@ public class BotArtTests
         }
     }
 
-    /// <summary>A leader that ends where nothing is drawn points at bare hull, and the sidecar alone cannot show it.</summary>
+    /// <summary>
+    /// A leader that ends where nothing is drawn points at bare hull, and the sidecar alone cannot show it. Both of a frame's drawings are held to the
+    /// one sidecar, or its leaders would miss as camouflage goes in.
+    /// </summary>
     [Test]
     public void EverySocketsAnchor_IsThePortDrawnThere_AndNoPortIsLeftWithoutASocket()
     {
         foreach (var frame in Frames)
         {
             var art = FrameArtSerializer.Load(Read(BotArt.Placement(frame.Id))).Art!;
-            var ports = System.Xml.Linq.XDocument.Parse(Read(BotArt.Drawing(frame.Id))).Descendants()
-                .Where(e => e.Name.LocalName == "circle" && e.Attribute("r")!.Value == "10")
-                .Select(e => ((int)e.Attribute("cx")!, (int)e.Attribute("cy")!));
+            foreach (var camouflaged in Looks)
+            {
+                var ports = System.Xml.Linq.XDocument.Parse(Read(BotArt.Drawing(frame.Id, camouflaged))).Descendants()
+                    .Where(e => e.Name.LocalName == "circle" && e.Attribute("r")!.Value == "10")
+                    .Select(e => ((int)e.Attribute("cx")!, (int)e.Attribute("cy")!));
 
-            Assert.That(ports, Is.EquivalentTo(art.Sockets.Select(s => s.Anchor)), frame.Label);
+                Assert.That(ports, Is.EquivalentTo(art.Sockets.Select(s => s.Anchor)), $"{frame.Label}, camouflaged: {camouflaged}");
+            }
         }
     }
 
@@ -74,10 +92,13 @@ public class BotArtTests
 
             foreach (var frame in Frames)
             {
-                Assert.That(PathOf(BotArt.Drawing(frame.Id)), Does.Exist, frame.Label);
-                foreach (var tool in Tools)
+                foreach (var camouflaged in Looks)
                 {
-                    Assert.That(PathOf(BotArt.Glyph(Vessel.Catalog, frame.Id, tool)), Does.Exist, $"{frame.Label} with {tool}");
+                    Assert.That(PathOf(BotArt.Drawing(frame.Id, camouflaged)), Does.Exist, frame.Label);
+                    foreach (var tool in Tools)
+                    {
+                        Assert.That(PathOf(GlyphOf(Build(frame.Id, tool, camouflaged))), Does.Exist, $"{frame.Label} with {tool}");
+                    }
                 }
             }
         });
@@ -85,17 +106,17 @@ public class BotArtTests
 
     /// <summary>
     /// Every frame with every tool is one drawing that can be traced, cropped and rasterised, all of it on the canvas and no two alike. The hauler's frame once
-    /// had the miner's cone drawn into it, and a bot refitted with a gun was still shown with that.
+    /// had the miner's cone drawn into it, and a bot refitted with a gun was still shown with that. A disguise is another drawing, and carries its tool too.
     /// </summary>
     [Test]
     public void ABotsPicture_ShowsTheToolItHas()
     {
-        foreach (var frame in Frames)
+        foreach (var (frame, camouflaged) in Frames.SelectMany(f => Looks.Select(look => (f, look))))
         {
             var strokes = new List<int>();
             foreach (var tool in Tools)
             {
-                var picture = MountedArt.Read(BotArt.Picture(frame.Id, tool), art => File.Exists(PathOf(art)) ? Read(art) : null);
+                var picture = MountedArt.Read(BotArt.Picture(Vessel.Catalog, Build(frame.Id, tool, camouflaged)), art => File.Exists(PathOf(art)) ? Read(art) : null);
                 Assert.That((picture.Problem, picture.Svg is null), Is.EqualTo(((string?)null, false)), $"{frame.Label} with {tool}");
 
                 var traced = SvgStrokes.Parse(picture.Svg!);
@@ -110,10 +131,33 @@ public class BotArtTests
         }
     }
 
+    /// <summary>
+    /// The Surveyor was once drawn as the corridor's lamp whatever was in it, so fitting the camouflage changed nothing the player could see. Armour
+    /// goes in the same socket and is no disguise, and a broken one is still on the bot.
+    /// </summary>
+    [Test]
+    public void ABot_IsALamp_WithCamouflageInIt_AndNotBefore()
+    {
+        var plate = Vessel.Catalog.Fittings.First(f => f.Part == PartKind.Armour).Id;
+        foreach (var frame in Frames)
+        {
+            var bare = BotBuilds.Empty(Vessel.Catalog, frame.Id);
+            var hidden = bare.With("defense", Camouflage);
+
+            foreach (var (build, camouflaged) in new[] { (bare, false), (bare.With("defense", plate), false), (hidden, true), (hidden.WithBroken("defense"), true) })
+            {
+                Assert.That(BotArt.Picture(Vessel.Catalog, build), Is.EqualTo(BotArt.Drawing(frame.Id, camouflaged)), frame.Label);
+                Assert.That(Path.GetFileNameWithoutExtension(GlyphOf(build)) == "lamp", Is.EqualTo(camouflaged), frame.Label);
+            }
+
+            Assert.That(Read(BotArt.Drawing(frame.Id, camouflaged: true)), Is.Not.EqualTo(Read(BotArt.Drawing(frame.Id))), frame.Label);
+        }
+    }
+
     [Test]
     public void AHaulersGlyph_ShowsWhatItIsFor()
     {
-        string Of(string? tool) => Path.GetFileNameWithoutExtension(BotArt.Glyph(Vessel.Catalog, new("hauler"), tool is null ? null : new FittingId(tool)));
+        string Of(string? tool) => Path.GetFileNameWithoutExtension(GlyphOf(Build(new("hauler"), tool is null ? null : new FittingId(tool))));
 
         Assert.That(new[] { Of("mining_laser_mk1"), Of("pulse_gun_mk1"), Of("high_res_evidence_camera"), Of(null) }, Is.EqualTo(new[] { "miner", "fighter", "hauler", "hauler" }));
     }
@@ -123,7 +167,7 @@ public class BotArtTests
     public void TheNewDrawings_AreWellFormed()
     {
         var drawings = Vessel.Catalog.Fittings.Select(f => BotArt.Fitting(f.Id))
-            .Concat(Frames.SelectMany(f => Tools.Select(t => BotArt.Glyph(Vessel.Catalog, f.Id, t)).Append(BotArt.Drawing(f.Id))))
+            .Concat(Frames.SelectMany(f => Looks.SelectMany(look => Tools.Select(t => GlyphOf(Build(f.Id, t, look))).Append(BotArt.Drawing(f.Id, look)))))
             .Concat(Tools.OfType<FittingId>().Select(BotArt.Tool)).Distinct();
 
         foreach (var drawing in drawings)

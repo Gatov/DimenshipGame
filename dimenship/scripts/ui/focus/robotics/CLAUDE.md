@@ -25,11 +25,16 @@ and tested in `src/Dimenship.ShellModel/Robotics/`; read their notes in `src/Dim
   logs a warning when a box stands taller than `StageGeometry.BoxHeight`.
 - **A broken part is coloured by `SocketBox.Broken`, never by its words.** REPAIR stands beside the one button only while the strip says it can
   (`CanRepair`), and it plans, so it needs no second press.
-- **A new frame needs** a drawing, a sidecar with every socket on an `r=10` port, and a glyph. `BotArt.Glyph` answers
-  `<frame>.svg` by itself; the hauler's is by its tool.
+- **A new frame needs** two drawings (below), a sidecar with every socket on an `r=10` port, and a glyph. `BotArt.Glyph` answers
+  `<frame>.svg` by itself; the hauler's is by its tool, and a bot with camouflage is `lamp.svg` whatever its frame.
+- **A frame is drawn bare, and as a lamp once camouflage is in it**: `<frame>_frame.svg` has no plate on it and its works on show, and
+  `<frame>_frame.camouflaged.svg` is the closed bowl it passes for. Two whole drawings, since line art hides nothing and the works would show through a
+  shell laid over them, and **one sidecar for both**, so their ports are at the same places and no box moves as the camouflage goes in. Nothing of the
+  disguise belongs in the bare one: a Surveyor drawn as the lamp from the start left the fitting nothing to change. `BotArt.Picture` chooses, off the build;
+  the stage draws the path its card names (`BotCard.Picture`) and asks no fitting.
 - **A tool is drawn apart from the frames**, in `assets/loadouts/tools/<fitting>.svg`, on 480x320 with its mount at (240, 160) and forward to the right, and
   `MountedArt` puts it on a frame's `tool` port. A new tool needs that file besides its box's picture. A frame draws nothing on its port, or every bot wears it.
-  `BotArt.Picture` names a frame with its tool as one path, which the card, the launch screen and the demo's briefings all load.
+  `BotArt.Picture` names a bot's drawing with its tool as one path, which the card, the launch screen and the demo's briefings all load.
 - **The strip is pinned under the scrolled card, and its button hangs from the strip's foot** (`BotCardView`, `CardStripView`).
   In the scroll it would be out of sight at a large UI scale, and hung from the top it would move as the arming press takes a
   refusal away. The strip's notes wrap, so what an ordered refit changes is drawn whole, however many sockets it names.

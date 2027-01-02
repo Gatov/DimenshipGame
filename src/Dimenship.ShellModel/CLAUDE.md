@@ -301,7 +301,7 @@ each, unbuilt slots included, since the kernel refuses to delete a program for t
 
 `Robotics/` holds the Robotics screen's rules (`2026-12-25-bot-equipment-and-robotics-design.md`, Decision 10). **`RoboticsScreen`** is the screen's
 state: the bot picked, one draft, the refits planned, the socket picked, and the button's `ConfirmGate`. The rows and words it answers with are in
-`RoboticsRows.cs` (`BotPlace`, `BotFigures`, `FittingWords`, `CardWords`), `SocketBoxes` marks the boxes and `BotRecord` reads a bot's trips. `BotArt` names the drawings, by the frame's id.
+`RoboticsRows.cs` (`BotPlace`, `BotFigures`, `FittingWords`, `CardWords`), `SocketBoxes` marks the boxes and `BotRecord` reads a bot's trips. `BotArt` names the drawings, by the frame's id, its tool and whether camouflage is in it.
 
 - **Nothing but a second press of the button, a rename and a change of program changes the world.** A draft and a planned refit are the
   player's thoughts: kept for the session (`ParkedLifetime.World`), never saved, and free until ordered. A plan is kept while its bot is away.
