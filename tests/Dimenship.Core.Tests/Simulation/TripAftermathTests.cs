@@ -82,7 +82,7 @@ public class TripAftermathTests
     [TestCase("power", "SE-K8 has a broken power core.")]
     public void ATimedSite_RefusesABrokenBot_NamingThePart(string socket, string reason)
     {
-        // The surveyor runs a camera without a core, so the one a broken core stops has more to feed.
+        // The Surveyor runs all that goes on it without a core, so the one a broken core stops is given a Hauler's thruster, as no order would.
         var camera = Shipped.BasicSet("evidence", Surveyor).With("thruster", new FittingId("standard_thruster")).With("power", new FittingId("power_core_mk1")).With("defense", null);
         var engine = Engine(camera.WithBroken(socket));
         var before = Written(engine);

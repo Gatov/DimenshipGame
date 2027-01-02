@@ -39,17 +39,17 @@ public class DesignOrderTests
     private static ProgramId WrittenForFights(SimulationEngine engine, string name) =>
         Accept(engine, new AddProgram(ProgramFor.OfPurpose(Fighting), name, engine.Catalog.FirstProgramFor(ProgramFor.OfPurpose(Fighting))!.Rules)).Program!.Value;
 
-    /// <summary>The figures of the two bot recipes the designs replaced, with 20 kg of metal and 600 of energy on the second for its camouflage.</summary>
+    /// <summary>The figures of the two bot recipes the designs replaced, with 35 kg of metal and 1,200 of energy on the second for its camouflage and its hover engine.</summary>
     [Test]
-    public void TheTwoDesignsTheDemoBuilds_TakeTheMaterialTimeAndPowerTheirRecipesDid_AndTheCamouflages()
+    public void TheMinersSetAndTheEvidenceBots_TakeTheMaterialTimeAndPowerTheirRecipesDid_AndWhatWasAdded()
     {
         var miner = JobRecipe.Of(Shipped.Catalog, new Assemble(Design("mining", Hauler)));
         Assert.That(miner.Inputs, Is.EqualTo(new[] { new ItemAmount(BasicMetals, 300_000) }));
         Assert.That((miner.Energy.Value, new MachineRun(8, 2_400).Of(miner).TicksOf(1), miner.RequiredFacilityType), Is.EqualTo((4_800L, 16L, FacilityType.Factory)));
 
         var camera = JobRecipe.Of(Shipped.Catalog, new Assemble(Design("evidence", Surveyor)));
-        Assert.That(camera.Inputs, Is.EqualTo(new[] { new ItemAmount(BasicMetals, 85_000), new ItemAmount(TechnicalMaterials, 35_000) }));
-        Assert.That((camera.Energy.Value, new MachineRun(8, 2_400).Of(camera).TicksOf(1), camera.RequiredFacilityType), Is.EqualTo((7_800L, 26L, FacilityType.Factory)));
+        Assert.That(camera.Inputs, Is.EqualTo(new[] { new ItemAmount(BasicMetals, 100_000), new ItemAmount(TechnicalMaterials, 35_000) }));
+        Assert.That((camera.Energy.Value, new MachineRun(8, 2_400).Of(camera).TicksOf(1), camera.RequiredFacilityType), Is.EqualTo((8_400L, 28L, FacilityType.Factory)));
     }
 
     [Test]

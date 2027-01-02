@@ -384,7 +384,10 @@ public class LaunchComposerTests
 
     private static readonly BotBuild Grounded = Runs.MinerBuild.With("thruster", null);
 
-    /// <summary>The camera and a thruster, which the Surveyor's own power does not run.</summary>
+    /// <summary>
+    /// The camera and a thruster, which the Surveyor's own power does not run. No order would build it, since that thruster is the Hauler's
+    /// and what goes on a Surveyor never draws more than it has, so the vessel is given one: the rule is for the parts to come.
+    /// </summary>
     private static readonly BotBuild Dim = Runs.Set(Runs.Evidence, Surveyor).With("thruster", new FittingId("standard_thruster"));
 
     private static Vessel VesselOf(params BotBuild[] bots)

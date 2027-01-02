@@ -116,7 +116,7 @@
       "bot": true,
       "unit": "count",
       "frame": {
-        "letter": "S", "size": "small", "volume": 1200000, "mass": 800000, "power": 200000,
+        "letter": "S", "size": "small", "volume": 1200000, "mass": 800000, "power": 300000,
         "cost": [ { "item": "basic_metals", "quantity": 65000 }, { "item": "technical_materials", "quantity": 15000 } ],
         "energy": 4500,
         "sockets": [
@@ -127,7 +127,7 @@
           { "name": "defense", "kind": "defense" }
         ]
       },
-      "notes": "The smaller frame, built for places with gravity (docs/design/world-rules.md, section 5), with 200 of power of its own, so it runs the camera with no core fitted. It is the only one that takes the camera and the camouflage, and it takes none of the heavy parts, and so no weapon. Same rules as hauler: what a bot on it is for and can do is what is fitted, and the publisher demo's evidence bot is this frame with a camera."
+      "notes": "The smaller frame, built for places with gravity (docs/design/world-rules.md, section 5), with 300 of power of its own, so it runs the camera, the camouflage and the hover engine with no core fitted. It is the only one that takes those three, and it takes none of the heavy parts, no weapon, and no thruster made for the void. Same rules as hauler: what a bot on it is for and can do is what is fitted, and the publisher demo's evidence bot is this frame with a camera."
     },
     {
       "id": "scrap",

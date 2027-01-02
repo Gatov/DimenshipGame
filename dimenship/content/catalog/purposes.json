@@ -27,6 +27,7 @@
           "frame": "surveyor",
           "fittings": [
             { "socket": "tool", "fitting": "high_res_evidence_camera" },
+            { "socket": "thruster", "fitting": "hover_engine" },
             { "socket": "defense", "fitting": "camouflage" }
           ]
         }

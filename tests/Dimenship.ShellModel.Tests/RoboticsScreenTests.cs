@@ -27,6 +27,7 @@ public class RoboticsScreenTests
     private static readonly FittingId Compact = new("compact_thruster");
     private static readonly FittingId Standard = new("standard_thruster");
     private static readonly FittingId Heavy = new("heavy_thruster");
+    private static readonly FittingId Hover = new("hover_engine");
     private static readonly FittingId CoreMk1 = new("power_core_mk1");
     private static readonly FittingId CoreMk2 = new("power_core_mk2");
     private static readonly BotId First = new(1);
@@ -254,6 +255,7 @@ public class RoboticsScreenTests
         Assert.That(_screen.Choices.Select(c => (c.Fitting, c.Label, c.InBox)), Is.EqualTo(new[]
         {
             ((FittingId?)null, "EMPTY", false), (Compact, "Compact Thruster", false), (Standard, "Standard Thruster", true), (Heavy, "Heavy Thruster", false),
+            (Hover, "Hover Engine", false),
         }));
         var compact = _screen.Choices[1];
         Assert.That(compact.Figures, Is.EqualTo(new FigureChange[]
@@ -262,7 +264,7 @@ public class RoboticsScreenTests
             new("MASS", "2,000 kg", "1,870 kg"), new("CUTS", "200 kg/s", "200 kg/s"), new("ACCELERATION", "10 m/s²", "5.3 m/s²"),
         }));
         Assert.That(compact.Figures.Where(f => f.Changes).Select(f => f.Label), Is.EqualTo(new[] { "SPACE", "HOLD", "POWER", "MASS", "ACCELERATION" }));
-        Assert.That(_screen.Choices.Select(c => c.LackWith), Is.EqualTo(new[] { "NO THRUSTER", null, null, null }));
+        Assert.That(_screen.Choices.Select(c => c.LackWith), Is.EqualTo(new[] { "NO THRUSTER", null, null, null, null }));
 
         Assert.That(Engine.Snapshot, Is.SameAs(before));
         Assert.That((Card.Boxes.Any(b => b.Mark is not null), Card.Strip.CanClear), Is.EqualTo((false, false)));
@@ -283,8 +285,11 @@ public class RoboticsScreenTests
         _screen.PickSocket("thruster");
         var draft = _screen.Draft;
 
-        Assert.That(_screen.Choices.Single(c => c.Fitting == Heavy).Refusal, Is.EqualTo("Heavy Thruster goes only on a large frame."));
-        Assert.That(_screen.Choices.Where(c => c.Fitting != Heavy).Select(c => c.Refusal), Is.All.Null);
+        Assert.That(_screen.Choices.Select(c => (c.Fitting, c.Refusal)), Is.EqualTo(new[]
+        {
+            ((FittingId?)null, (string?)null), (Compact, "Compact Thruster goes only on a large frame."),
+            (Standard, "Standard Thruster goes only on a large frame."), (Heavy, "Heavy Thruster goes only on a large frame."), (Hover, null),
+        }));
         Assert.That(_screen.Take(Heavy), Is.False);
         Assert.That(_screen.Take(Camera), Is.False, "it goes in another kind of socket");
         Assert.That(_screen.Draft, Is.EqualTo(draft));
@@ -294,9 +299,9 @@ public class RoboticsScreenTests
     [Test]
     public void AChoice_IsOfferedACommand_ExactlyWhenItCanBeTaken()
     {
-        foreach (var fitted in new FittingId?[] { null, Compact })
+        foreach (var fitted in new FittingId?[] { null, Hover })
         {
-            foreach (var wanted in new FittingId?[] { null, Compact, Standard, Heavy })
+            foreach (var wanted in new FittingId?[] { null, Hover, Compact, Heavy })
             {
                 Open();
                 _screen.NewBot();
@@ -335,14 +340,14 @@ public class RoboticsScreenTests
     {
         Open(Runs.MinerBuild);
         _screen.PickSocket("thruster");
-        Assert.That(Marks(), Is.EqualTo(new[] { null, null, "FITTED", null }));
+        Assert.That(Marks(), Is.EqualTo(new[] { null, null, "FITTED", null, null }));
 
         Fit("thruster", Heavy);
-        Assert.That(Marks(), Is.EqualTo(new[] { null, null, "FITTED", "PLANNED" }));
+        Assert.That(Marks(), Is.EqualTo(new[] { null, null, "FITTED", "PLANNED", null }));
         Assert.That((FittingWords.Command(_screen.Choices[2]), FittingWords.Standing(_screen.Choices[3])), Is.EqualTo(("KEEP STANDARD THRUSTER", "PLANNED")));
 
         Fit("thruster", null);
-        Assert.That(Marks(), Is.EqualTo(new[] { "PLANNED", null, "FITTED", null }));
+        Assert.That(Marks(), Is.EqualTo(new[] { "PLANNED", null, "FITTED", null, null }));
         Assert.That(FittingWords.Standing(_screen.Choices[0]), Is.EqualTo("PLANNED EMPTY"));
 
         Fit("thruster", Standard);
@@ -351,7 +356,7 @@ public class RoboticsScreenTests
         _screen.NewBot();
         _screen.CopyOf(First);
         Fit("thruster", Heavy);
-        Assert.That(Marks(), Is.EqualTo(new[] { null, null, null, "FITTED" }), "a draft carries nothing but what is in its boxes");
+        Assert.That(Marks(), Is.EqualTo(new[] { null, null, null, "FITTED", null }), "a draft carries nothing but what is in its boxes");
 
         string?[] Marks() => _screen.Choices.Select(c => c.Mark).ToArray();
     }
@@ -410,10 +415,10 @@ public class RoboticsScreenTests
     [Test]
     public void ADraftOverItsSpace_IsRefusedInWords_AndAPartCanStillBeTakenOut()
     {
-        Open(Runs.MinerBuild);
+        Open(Runs.MinerBuild.With("defense", Plate));
         var cramped = Vessel.Catalog with
         {
-            Items = Vessel.Catalog.Items.Select(i => i.Id == Surveyor ? i with { Frame = i.Frame! with { Volume = 500_000 } } : i).ToList(),
+            Items = Vessel.Catalog.Items.Select(i => i.Id == Surveyor ? i with { Frame = i.Frame! with { Volume = 300_000 } } : i).ToList(),
         };
         _screen = new RoboticsScreen(cramped, Engine.Execute, new SimulationEngine(cramped, Engine.State).PlanOrder);
         See();
@@ -421,12 +426,12 @@ public class RoboticsScreenTests
         _screen.CopyOf(First);
         _screen.UseFrame(Surveyor);
 
-        Assert.That(Card.Strip.Refusal, Is.EqualTo("A Surveyor has 500 kg of space, and these fittings take 600 kg."));
+        Assert.That(Card.Strip.Refusal, Is.EqualTo("A Surveyor has 300 kg of space, and these fittings take 350 kg."));
         Assert.That(Card.Strip.Button!.Enabled, Is.False);
         Assert.That(_screen.Press(), Is.False);
-        Assert.That(Figure("HOLD"), Is.EqualTo("-100 kg"));
+        Assert.That(Figure("HOLD"), Is.EqualTo("-50 kg"));
 
-        Fit("thruster", null);
+        Fit("defense", null);
         Assert.That((Card.Strip.Refusal, Card.Strip.Button!.Enabled), Is.EqualTo(((string?)null, true)));
     }
 
@@ -623,7 +628,7 @@ public class RoboticsScreenTests
     [Test]
     public void AutoFit_OnABot_PlansOnlyTheSwapsItNeeds()
     {
-        Open(Runs.MinerBuild.With("thruster", Heavy), Vessel.Bare(Surveyor).With("thruster", Compact).With("power", CoreMk1));
+        Open(Runs.MinerBuild.With("thruster", Heavy), Vessel.Bare(Surveyor).With("power", CoreMk1));
 
         Assert.That(_screen.AutoFit(Runs.Mining), Is.True);
         Assert.That(Card.Boxes.Where(b => b.Mark is not null).Select(b => (b.Socket, b.Fitting)), Is.EqualTo(new[] { ("thruster", (FittingId?)Standard) }));
@@ -633,7 +638,7 @@ public class RoboticsScreenTests
         _screen.Pick(Second);
         Assert.That(_screen.AutoFit(Runs.Evidence), Is.True);
         Assert.That(Card.Boxes.Where(b => b.Mark is not null).Select(b => (b.Socket, b.Fitting)),
-            Is.EqualTo(new[] { ("tool", (FittingId?)Camera), ("thruster", null), ("power", null), ("defense", new FittingId("camouflage")) }), "a socket the set leaves empty is emptied");
+            Is.EqualTo(new[] { ("tool", (FittingId?)Camera), ("thruster", Hover), ("power", null), ("defense", new FittingId("camouflage")) }), "a socket the set leaves empty is emptied");
     }
 
     [Test]
@@ -1061,7 +1066,7 @@ public class RoboticsScreenTests
         _screen.CopyOf(Second);
         _screen.UseFrame(Hauler);
         Assert.That(_screen.Draft!.Build, Is.EqualTo(Vessel.Bare(Hauler)));
-        Assert.That(Card.Strip.Notes, Has.Member("THE HAULER TAKES NO: HIGH-RES EVIDENCE CAMERA, CAMOUFLAGE"));
+        Assert.That(Card.Strip.Notes, Has.Member("THE HAULER TAKES NO: HIGH-RES EVIDENCE CAMERA, HOVER ENGINE, CAMOUFLAGE"));
     }
 
     /// <summary>A part for the other frame stays on the list, or the player would look for the laser and not learn where it goes.</summary>

@@ -72,7 +72,7 @@ public class CamouflageLoaderTests
     public void APattern_HasAnIdOfItsOwn_AndALabel(string patterns, string path) =>
         AssertOnlyError(ContentTree.Valid().Write(ContentTree.Patterns, patterns).Load(), ContentTree.Patterns, path);
 
-    /// <summary>The Surveyor has just the power for both, so the evidence bot needs no core (Decision 1).</summary>
+    /// <summary>The Surveyor runs both off its own power, so the evidence bot needs no core (Decision 1).</summary>
     [Test]
     public void TheShippedCorridor_AsksForACeilingLight_AndASurveyorRunsTheCameraAndTheCamouflage()
     {
@@ -82,6 +82,7 @@ public class CamouflageLoaderTests
         var reading = BotReading.Of(Shipped.Catalog, BotBuilds.Empty(Shipped.Catalog, DefaultVessel.Surveyor)
             .With("tool", new FittingId("high_res_evidence_camera")).With("defense", camouflage.Id));
 
-        Assert.That((reading.Power, reading.Armour, reading.Lack(atField: false)), Is.EqualTo((0L, 0L, BotLack.None)));
+        Assert.That(reading.Power, Is.GreaterThanOrEqualTo(0));
+        Assert.That((reading.Armour, reading.Lack(atField: false)), Is.EqualTo((0L, BotLack.None)));
     }
 }

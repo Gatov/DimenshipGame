@@ -84,7 +84,7 @@ internal static class ShippedFight
         };
         var fighter = Shipped.BasicSet("mining", DefaultVessel.Hauler).With("tool", Gun).With("defense", Plate);
         var small = BotBuilds.Empty(shipped, DefaultVessel.Surveyor).With("tool", Gun)
-            .With("thruster", new FittingId("compact_thruster")).With("power", new FittingId("power_core_mk1"));
+            .With("thruster", new FittingId("hover_engine")).With("power", new FittingId("power_core_mk1"));
         return shipped with
         {
             Fittings = shipped.Fittings.Append(gun).Append(plate).Select(f => f with { Strength = Strength }).ToList(),

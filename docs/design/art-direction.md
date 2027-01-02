@@ -164,7 +164,7 @@ About 100 drawings ship in the build, all under `dimenship/assets/` in the repos
 | `missions/rocks/` | `pebble_1` to `pebble_5` | Asteroids a miner works, shrinking as they are cut and ending in dust. |
 | `loadouts/frames/` | `surveyor_frame`, `hauler_frame`, `surveyor_frame.camouflaged` (+ JSON) | The two robot chassis, with their ports, and the ceiling light the Surveyor becomes with camouflage fitted. The Surveyor is an open chassis: no armour, its works on show. |
 | `loadouts/tools/` | `mining_laser_mk1`, `pulse_gun_mk1`, `rail_gun_mk1`, `high_res_evidence_camera` | Each tool as it sits on a chassis, drawn over its tool port. The dust collector's cone belongs to the mining laser. |
-| `loadouts/fittings/` | 8: `mining_laser_mk1`, `high_res_evidence_camera`, three thrusters and three power cores | What goes in a robot's sockets, one drawing for each that ships. |
+| `loadouts/fittings/` | 13: the mining laser, the camera, two guns, three thrusters, `hover_engine`, three power cores, the armour plate and the camouflage | What goes in a robot's sockets, one drawing for each that ships. |
 | `icons/facility/` | 6 | Factory, extractor, matter reactor, mission dock, power, storage. |
 | `icons/item/` | 12 | Materials and products: metals, void dust, matter mix, bot types and others. |
 | `icons/status/` | 16 | Energy, alert, blocked, idle, queue, temperature and other states. |

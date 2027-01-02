@@ -11,12 +11,13 @@ namespace Dimenship.Core.Tests.Content;
 public class FrameSizeTests
 {
     private static readonly string[] LargeOnly =
-        { "mining_laser_mk1", "heavy_thruster", "power_core_mk2", "endurance_cell", "rail_gun_mk1", "pulse_gun_mk1" };
+    {
+        "mining_laser_mk1", "rail_gun_mk1", "pulse_gun_mk1", "compact_thruster", "standard_thruster", "heavy_thruster", "power_core_mk2", "endurance_cell",
+    };
 
-    private static readonly string[] SmallOnly = { "high_res_evidence_camera", "camouflage" };
+    private static readonly string[] SmallOnly = { "high_res_evidence_camera", "camouflage", "hover_engine" };
 
-    private static readonly string[] Either =
-        { "compact_thruster", "standard_thruster", "power_core_mk1", "armour_plate_mk1" };
+    private static readonly string[] Either = { "power_core_mk1", "armour_plate_mk1" };
 
     private static FrameDefinition Frame(ItemId item) => Shipped.Catalog.Item(item)!.Frame!;
 
@@ -63,6 +64,22 @@ public class FrameSizeTests
         Assert.That(weapons, Is.Not.Empty);
         Assert.That(weapons.Where(w => Frame(DefaultVessel.Surveyor).Takes(w.Size)).Select(w => w.Label), Is.Empty);
         Assert.That(weapons.Where(w => !Frame(DefaultVessel.Hauler).Takes(w.Size)).Select(w => w.Label), Is.Empty);
+    }
+
+    /// <summary>
+    /// A thruster is made for the void or for gravity, as its frame is (Decision 7), so none goes on both. One added without a size would,
+    /// and would put a void's thruster on the Surveyor again.
+    /// </summary>
+    [Test]
+    public void NoThruster_GoesOnBothFrames()
+    {
+        var thrusters = Shipped.Catalog.Fittings.Where(f => f.Thruster is not null).ToList();
+
+        Assert.That(
+            thrusters.Where(t => Frame(DefaultVessel.Surveyor).Takes(t.Size)).Select(t => t.Label), Is.EqualTo(new[] { "Hover Engine" }));
+        Assert.That(
+            thrusters.Where(t => Frame(DefaultVessel.Hauler).Takes(t.Size)).Select(t => t.Label),
+            Is.EqualTo(new[] { "Compact Thruster", "Standard Thruster", "Heavy Thruster" }));
     }
 
     private static string? FaultOn(ItemId frame, FittingDefinition fitting) =>

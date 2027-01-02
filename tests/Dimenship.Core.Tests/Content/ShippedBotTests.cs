@@ -51,20 +51,26 @@ public class ShippedBotTests
         Assert.That(reading.Power, Is.EqualTo(170_000));
     }
 
+    /// <summary>
+    /// The corridor asks for the camera and the camouflage and for no engine, so a bot with those two goes there. The set has the hover
+    /// engine too, and all three run on the Surveyor's own power: with none to spare, so a fourth that draws needs a core.
+    /// </summary>
     [Test]
-    public void TheSurveyorsCameraAndCamouflage_CostTwentyKilogramsMoreThanTheEvidenceBotDid_AndItHasPowerForBoth()
+    public void TheSurveyorsSet_IsTheCameraTheCamouflageAndTheHoverEngine_AndNeedsNoCore()
     {
         var build = BotBuilds.Empty(Catalog, DefaultVessel.Surveyor).With("tool", new FittingId("high_res_evidence_camera"))
             .With("defense", new FittingId("camouflage"));
 
-        Assert.That(BasicSet(Evidence, DefaultVessel.Surveyor), Is.EqualTo(build));
-        AssertCosts(
-            build, new() { [BasicMetals] = 85_000, [TechnicalMaterials] = 35_000 }, 7800);
+        var set = build.With("thruster", new FittingId("hover_engine"));
 
-        var reading = BotReading.Of(Catalog, build);
-        Assert.That(reading.Purpose, Is.EqualTo(Evidence));
-        Assert.That(reading.Power, Is.GreaterThanOrEqualTo(0));
-        Assert.That(reading.Lack(atField: false), Is.EqualTo(BotLack.None));
+        Assert.That(BasicSet(Evidence, DefaultVessel.Surveyor), Is.EqualTo(set));
+        AssertCosts(build, new() { [BasicMetals] = 85_000, [TechnicalMaterials] = 35_000 }, 7800);
+        AssertCosts(set, new() { [BasicMetals] = 100_000, [TechnicalMaterials] = 35_000 }, 8400);
+
+        var (without, with) = (BotReading.Of(Catalog, build), BotReading.Of(Catalog, set));
+        Assert.That((without.Purpose, without.Power, without.Acceleration, without.Lack(atField: false)), Is.EqualTo(((PurposeId?)Evidence, 100_000L, 0L, BotLack.None)));
+        Assert.That((with.Purpose, with.Power, with.Lack(atField: false)), Is.EqualTo(((PurposeId?)Evidence, 0L, BotLack.None)));
+        Assert.That(with.Acceleration, Is.Positive);
     }
 
     [Test]
